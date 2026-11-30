@@ -8,6 +8,9 @@ export type Insight = {
   summary: string; client_said: string; objections: string[]
   offer_explained: 'yes' | 'partly' | 'no' | 'unknown'
   next_step: string; coaching: string; worth_listening: boolean
+  // Phase 727 - service quality (an AI opinion of a machine-made transcript: a pointer, never a pay input)
+  customer_mood: 'happy' | 'neutral' | 'unhappy' | 'unknown'; mood_reason: string
+  service_score: number | null; complaint: boolean; complaint_text: string
 }
 
 const text = (v: unknown, max: number) => (v == null ? '' : String(v)).trim().slice(0, max)
@@ -21,6 +24,8 @@ export function parseInsight(reply: string): Insight | null {
   if (!o || typeof o !== 'object') return null
   const obj = Array.isArray(o.objections) ? o.objections : (o.objections ? [o.objections] : [])
   const oe = String(o.offer_explained || '').toLowerCase()
+  const mood = String(o.customer_mood || '').toLowerCase()
+  const score = o.service_score == null || o.service_score === '' ? NaN : Number(o.service_score)
   return {
     summary: text(o.summary, 1200),
     client_said: text(o.client_said, 800),
@@ -29,6 +34,11 @@ export function parseInsight(reply: string): Insight | null {
     next_step: text(o.next_step, 400),
     coaching: text(o.coaching, 600),
     worth_listening: o.worth_listening === true,
+    customer_mood: (['happy', 'neutral', 'unhappy'].includes(mood) ? mood : 'unknown') as Insight['customer_mood'],
+    mood_reason: text(o.mood_reason, 300),
+    service_score: Number.isFinite(score) && Math.round(score) >= 1 && Math.round(score) <= 5 ? Math.round(score) : null,
+    complaint: o.complaint === true,
+    complaint_text: o.complaint === true ? text(o.complaint_text, 300) : '',
   }
 }
 
@@ -52,6 +62,11 @@ Reply with ONLY a JSON object, no other text:
   "offer_explained": "yes | partly | no  (did the sales person clearly explain what is being offered and the price?)",
   "next_step": "What was agreed to happen next, and when. Empty if nothing was agreed.",
   "coaching": "One specific thing the sales person should do better next time. Empty if the call was handled well.",
-  "worth_listening": true or false  (true only if the owner should hear it: a real opportunity, an unhappy client, a pricing dispute, or a badly handled call)
+  "worth_listening": true or false  (true only if the owner should hear it: a real opportunity, an unhappy client, a pricing dispute, or a badly handled call),
+  "customer_mood": "happy | neutral | unhappy  (how the CLIENT sounded by the end of the call)",
+  "mood_reason": "The one thing the client said that shows this mood. Empty if neutral.",
+  "service_score": 1 to 5, or null if the transcript is too unclear to judge. Score the SALES PERSON's service on this call: 5 = greeted properly, listened, answered the question asked, was clear about offer and price, agreed a next step, stayed polite; 3 = polite but missed one or two of these; 1 = rude, dismissive, wrong information, or left the client without an answer. Judge only what is in the transcript. A short call the client ended is not the sales person's fault.,
+  "complaint": true or false  (true only if the client raised a problem with our service: a campaign or screen not running, a billing or payment dispute, a missed promise, no response to earlier calls),
+  "complaint_text": "The complaint in the client's terms, one sentence. Empty if complaint is false."
 }
 If the transcript is empty, unintelligible, or not a business call, set summary to say so, leave the other text fields empty and worth_listening false.`

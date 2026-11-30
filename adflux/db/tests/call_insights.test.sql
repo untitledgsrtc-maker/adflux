@@ -30,10 +30,13 @@ BEGIN
   PERFORM public.save_call_insight(cid, 'failed', NULL, NULL, NULL, 'service down');
   IF NOT EXISTS (SELECT 1 FROM public.claim_call_insight(cid, 400)) THEN RAISE EXCEPTION 'failed_can_retry'; END IF;
   PERFORM public.save_call_insight(cid, 'done', 'namaste ...', 'gu',
-     '{"summary":"Client wants a quote.","objections":["price"],"offer_explained":"partly","next_step":"Send quote","coaching":"","client_said":"ok","worth_listening":true}'::jsonb, NULL);
+     '{"summary":"Client wants a quote.","objections":["price"],"offer_explained":"partly","next_step":"Send quote","coaching":"","client_said":"ok","worth_listening":true,"customer_mood":"unhappy","mood_reason":"waited two days","service_score":4,"complaint":true,"complaint_text":"screen off"}'::jsonb, NULL);
   SELECT * INTO r FROM public.call_insights WHERE call_id = cid;
   IF r.status <> 'done' OR r.summary <> 'Client wants a quote.' OR r.worth_listening IS NOT TRUE OR r.objections <> ARRAY['price']
      OR r.user_id <> u OR r.transcript <> 'namaste ...' THEN RAISE EXCEPTION 'save_done: %', to_jsonb(r); END IF;
+  IF r.customer_mood IS DISTINCT FROM 'unhappy' OR r.service_score IS DISTINCT FROM 4 OR r.complaint IS NOT TRUE
+     OR r.complaint_text IS DISTINCT FROM 'screen off' OR r.mood_reason IS DISTINCT FROM 'waited two days'
+    THEN RAISE EXCEPTION 'save_score_fields: %', to_jsonb(r); END IF;
   IF EXISTS (SELECT 1 FROM public.claim_call_insight(cid, 400)) THEN RAISE EXCEPTION 'done_not_claimed_again'; END IF;
 
   -- daily spend guard: with the cap at 0 nothing is claimed
@@ -41,12 +44,28 @@ BEGIN
   VALUES (u, lead, lphone, '2020-07-01 14:00+05:30', 95, 'connected', 'outgoing', u::text || '/2020-07/c.m4a') RETURNING id INTO cid_short;
   IF EXISTS (SELECT 1 FROM public.claim_call_insight(cid_short, 0)) THEN RAISE EXCEPTION 'daily_cap_blocks'; END IF;
 
-  -- who can read: admin yes; the rep (and everyone else) no
+  -- who can read (Phase 727): the rep reads their OWN notes; another rep reads none
   PERFORM set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
   EXECUTE 'SET LOCAL ROLE authenticated';
   SELECT count(*) INTO n FROM public.call_insights WHERE call_id = cid;
   EXECUTE 'RESET ROLE';
-  IF n <> 0 THEN RAISE EXCEPTION 'rep_cannot_read_notes: %', n; END IF;
+  IF n <> 1 THEN RAISE EXCEPTION 'rep_reads_own_note: %', n; END IF;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',
+     (SELECT id FROM public.users WHERE is_active AND role = 'sales' AND COALESCE(is_sales_head, false) = false AND id <> u ORDER BY created_at LIMIT 1),
+     'role', 'authenticated')::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  SELECT count(*) INTO n FROM public.call_insights WHERE call_id = cid;
+  EXECUTE 'RESET ROLE';
+  IF n <> 0 THEN RAISE EXCEPTION 'other_rep_cannot_read: %', n; END IF;
+  -- the sales head reads everyone's
+  IF EXISTS (SELECT 1 FROM public.users WHERE is_active AND COALESCE(is_sales_head, false)) THEN
+    PERFORM set_config('request.jwt.claims', json_build_object('sub',
+       (SELECT id FROM public.users WHERE is_active AND COALESCE(is_sales_head, false) ORDER BY created_at LIMIT 1), 'role', 'authenticated')::text, true);
+    EXECUTE 'SET LOCAL ROLE authenticated';
+    SELECT count(*) INTO n FROM public.call_insights WHERE call_id = cid;
+    EXECUTE 'RESET ROLE';
+    IF n <> 1 THEN RAISE EXCEPTION 'sales_head_reads_all: %', n; END IF;
+  END IF;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', adm, 'role', 'authenticated')::text, true);
   EXECUTE 'SET LOCAL ROLE authenticated';
   SELECT count(*) INTO n FROM public.call_insights WHERE call_id = cid;

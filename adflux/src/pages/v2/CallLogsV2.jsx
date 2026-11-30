@@ -59,9 +59,10 @@ export default function CallLogsV2() {
 
   // Separate, non-blocking read: the call list never waits for (or fails on) the notes.
   async function loadNotes() {
-    if (!isPrivileged || !targetUserId) return
+    // Phase 727: the rep reads their own notes and the sales head reads his team's; the database decides.
+    if (!targetUserId) return
     const { data } = await supabase.from('call_insights')
-      .select('call_id, status, summary, client_said, objections, offer_explained, next_step, coaching, worth_listening, transcript, error')
+      .select('call_id, status, summary, client_said, objections, offer_explained, next_step, coaching, worth_listening, transcript, error, customer_mood, mood_reason, service_score, complaint, complaint_text')
       .eq('user_id', targetUserId)
       .gte('call_at', `${dateFrom}T00:00:00+05:30`).lte('call_at', `${dateTo}T23:59:59+05:30`)
       .limit(500)
@@ -102,6 +103,17 @@ export default function CallLogsV2() {
 
   useEffect(() => { load() /* eslint-disable-next-line */ }, [targetUserId, dateFrom, dateTo])
   useAutoRefresh(load)
+
+  const service = useMemo(() => {
+    const done = Object.values(notesById).filter(n => n.status === 'done')
+    const scores = done.map(n => n.service_score).filter(v => v != null)
+    return {
+      scored: scores.length,
+      avg: scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : null,
+      unhappy: done.filter(n => n.customer_mood === 'unhappy').length,
+      complaints: done.filter(n => n.complaint).length,
+    }
+  }, [notesById])
 
   // Filter by search (phone or lead name) + direction.
   const visibleRows = useMemo(() => {
@@ -199,6 +211,15 @@ export default function CallLogsV2() {
           value={String(stats.outgoing.count + stats.incoming.count + stats.missed.count)}
           label={`${stats.outgoing.count} outgoing · ${stats.incoming.count} incoming · ${stats.missed.count} missed`}
         />
+      )}
+
+      {/* Phase 727 - service on recorded calls in this date range (AI's view; a pointer, not a pay input) */}
+      {service.scored > 0 && (
+        <div className="v2d-panel" style={{ padding: '10px 14px', marginBottom: 10, fontSize: 13, color: 'var(--text)' }}>
+          <b>Service score {service.avg} / 5</b> across {service.scored} recorded call{service.scored > 1 ? 's' : ''}
+          {' · '}{service.unhappy} unhappy customer{service.unhappy === 1 ? '' : 's'}
+          {' · '}{service.complaints} complaint{service.complaints === 1 ? '' : 's'}
+        </div>
       )}
 
       <div style={{
@@ -357,8 +378,9 @@ export default function CallLogsV2() {
                       {formatDuration(r.duration_seconds)}
                       {/* Phase 725 - recording from the phone's own recorder; admin only */}
                       {isPrivileged && r.recording_url && <RecordingPlayer path={r.recording_url} />}
-                      {isPrivileged && r.recording_url && (
-                        <CallInsightNote callId={r.id} durationSeconds={r.duration_seconds} note={notesById[r.id]} onChanged={loadNotes} />
+                      {(notesById[r.id] || (isPrivileged && r.recording_url)) && (
+                        <CallInsightNote callId={r.id} durationSeconds={r.duration_seconds} note={notesById[r.id]}
+                                         onChanged={loadNotes} canWrite={isPrivileged} />
                       )}
                     </Td>
                     <Td>{formatDateTime(r.call_at)}</Td>

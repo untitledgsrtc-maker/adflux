@@ -50,4 +50,27 @@ test('audio_types_the_transcriber_accepts', () => {
   assert.equal(audioType('noext'), null)
 })
 
+test('service_score_mood_and_complaint', () => {
+  const r = parseInsight('{"summary":"s","customer_mood":"Unhappy","mood_reason":"Screen was off for two days","service_score":2,"complaint":true,"complaint_text":"LED off at Rajkot bus stand"}')
+  assert.equal(r.customer_mood, 'unhappy')
+  assert.equal(r.mood_reason, 'Screen was off for two days')
+  assert.equal(r.service_score, 2)
+  assert.equal(r.complaint, true)
+  assert.equal(r.complaint_text, 'LED off at Rajkot bus stand')
+})
+
+test('score_out_of_range_or_missing_is_null_not_a_guess', () => {
+  assert.equal(parseInsight('{"summary":"s","service_score":9}').service_score, null)
+  assert.equal(parseInsight('{"summary":"s","service_score":0}').service_score, null)
+  assert.equal(parseInsight('{"summary":"s","service_score":"4"}').service_score, 4)
+  assert.equal(parseInsight('{"summary":"s","service_score":3.6}').service_score, 4)
+  const r = parseInsight('{"summary":"s"}')
+  assert.equal(r.service_score, null)
+  assert.equal(r.customer_mood, 'unknown')
+  assert.equal(r.complaint, false)
+  assert.equal(r.complaint_text, '')
+  assert.equal(parseInsight('{"summary":"s","customer_mood":"angry","complaint":"yes"}').customer_mood, 'unknown')
+  assert.equal(parseInsight('{"summary":"s","complaint":"yes"}').complaint, false)
+})
+
 test('limits', () => { assert.equal(DAILY_CAP, 400); assert.equal(MIN_SECONDS, 30) })

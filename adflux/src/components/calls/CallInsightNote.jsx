@@ -3,13 +3,24 @@
 // or more has no note yet, offers "Write AI note" (process-recording function).
 // The note is a reading aid: it never changes the call, the lead or any score.
 import { useState } from 'react'
-import { Sparkles, Loader2, ChevronDown, ChevronUp, Headphones } from 'lucide-react'
+import { Sparkles, Loader2, ChevronDown, ChevronUp, Headphones, AlertTriangle } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { toastError } from '../v2/Toast'
 
+// Phase 727 - customer mood: word + colour, never colour alone
+const MOOD = {
+  happy:   { text: 'Customer happy',   color: 'var(--success)' },
+  neutral: { text: 'Customer neutral', color: 'var(--text-muted)' },
+  unhappy: { text: 'Customer unhappy', color: 'var(--danger)' },
+}
+const chip = (color) => ({
+  display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 999,
+  fontSize: 12, fontWeight: 600, color, border: `1px solid ${color}`,
+})
+
 const OFFER = { yes: 'Offer explained clearly', partly: 'Offer partly explained', no: 'Offer not explained' }
 
-export default function CallInsightNote({ callId, durationSeconds, note, onChanged }) {
+export default function CallInsightNote({ callId, durationSeconds, note, onChanged, canWrite = false }) {
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
 
@@ -25,7 +36,8 @@ export default function CallInsightNote({ callId, durationSeconds, note, onChang
   const wrap = { marginTop: 6, maxWidth: 360, fontSize: 13, color: 'var(--text)', whiteSpace: 'normal' }
 
   if (!note || note.status === 'failed') {
-    if ((Number(durationSeconds) || 0) < 30) return null
+    // only admin / co_owner can ask for a note; the rep and sales head just read what exists
+    if (!canWrite || (Number(durationSeconds) || 0) < 30) return null
     return (
       <div style={wrap}>
         {note?.status === 'failed' && (
@@ -48,13 +60,22 @@ export default function CallInsightNote({ callId, durationSeconds, note, onChang
 
   return (
     <div style={wrap}>
-      {note.worth_listening && (
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginBottom: 4, padding: '2px 8px', borderRadius: 999,
-                      fontSize: 12, fontWeight: 600, color: 'var(--warning)', border: '1px solid var(--warning)' }}>
-          <Headphones size={14} strokeWidth={1.6} /> Worth listening
-        </div>
-      )}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+        {note.service_score != null && (
+          <span style={chip('var(--text)')} title="AI's view of the service on this call, 1 (poor) to 5 (very good)">
+            Service {note.service_score}/5
+          </span>
+        )}
+        {MOOD[note.customer_mood] && <span style={chip(MOOD[note.customer_mood].color)}>{MOOD[note.customer_mood].text}</span>}
+        {note.complaint && (
+          <span style={chip('var(--danger)')}><AlertTriangle size={14} strokeWidth={1.6} /> Complaint</span>
+        )}
+        {note.worth_listening && (
+          <span style={chip('var(--warning)')}><Headphones size={14} strokeWidth={1.6} /> Worth listening</span>
+        )}
+      </div>
       <div>{note.summary || 'No summary.'}</div>
+      {note.complaint && note.complaint_text && <div style={{ marginTop: 4 }}><b>Complaint:</b> {note.complaint_text}</div>}
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 4, padding: '6px 0', minHeight: 32,
                        background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 12, cursor: 'pointer' }}>
@@ -63,6 +84,7 @@ export default function CallInsightNote({ callId, durationSeconds, note, onChang
       </button>
       {open && (
         <div style={{ display: 'grid', gap: 6, fontSize: 13 }}>
+          {note.mood_reason && <div><b>Why this mood:</b> {note.mood_reason}</div>}
           {note.client_said && <div><b>Client said:</b> {note.client_said}</div>}
           {note.objections?.length > 0 && <div><b>Objections:</b> {note.objections.join(', ')}</div>}
           {OFFER[note.offer_explained] && <div>{OFFER[note.offer_explained]}</div>}

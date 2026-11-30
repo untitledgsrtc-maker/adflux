@@ -22318,3 +22318,12 @@ Additive only; the old tracking code is NOT deleted yet (phones on APK 96019 sti
 - **NOT VERIFIED END TO END:** no recording exists yet and the function cannot be called from this Mac (needs the service key or an admin login). First real run = first recorded call from a test phone. If notes fail, read `call_insights.error`.
 - **Not built:** automatic delete of audio after 90 days (nothing is that old before March 2027; storage rows cannot be deleted by SQL, it needs a small scheduled function), weekly per-rep coaching summary.
 - Tests: `bash scripts/test-tracking-server.sh` now runs 12 files (3 node + 9 SQL).
+
+## 727 · Service score, customer mood, complaint flag on AI call notes (2026-11-30)
+
+Owner asked for "NPS from the transcript". Real NPS is a number the customer gives; it was NOT built (a WhatsApp survey after a campaign / payment is the way, needs owner-approved wording + a Meta template). Built instead ("option 1"):
+
+- `call_insights` gains `customer_mood` (happy / neutral / unhappy / unknown), `mood_reason`, `service_score` (1-5 or NULL when the transcript is too unclear), `complaint`, `complaint_text`. Prompt + `parseInsight` in `supabase/functions/process-recording/insight.ts`; an out-of-range score or unknown mood is stored empty, never guessed.
+- Read access: the person whose call it is (own rows), the sales head (`is_sales_head()`), admin / co_owner. Audio playback and "Write AI note" stay admin / co_owner.
+- Call log page: chips on each note + one summary line for the date range (average service score, unhappy customers, complaints).
+- **It is an AI opinion of a machine-made transcript. Do NOT feed it into `compute_daily_score`, incentives, salary or any pay rule.** The scoring words in the prompt should be tuned after the first real Gujarati / Hindi transcripts.
