@@ -73,6 +73,8 @@ jobs:
   # Phase 729 - smoke test on an Android emulator: the signed app must install, open,
   # survive a simulated phone restart, and schedule its background jobs, with no crash.
   # It cannot log in (no test account), so this proves "does not crash", not "tracks".
+  # It starts with the network OFF (must show the app's own offline page), then turns the
+  # network ON (the page must open the live site by itself).
   smoke:
     needs: build
     runs-on: ubuntu-latest
@@ -101,10 +103,17 @@ jobs:
             adb shell pm grant in.untitledad.app android.permission.READ_PHONE_STATE
             adb shell pm grant in.untitledad.app android.permission.ACTIVITY_RECOGNITION
             adb shell pm grant in.untitledad.app android.permission.POST_NOTIFICATIONS
+            adb shell svc wifi disable; adb shell svc data disable; sleep 4
             adb logcat -c
             adb shell am start -W -n in.untitledad.app/.MainActivity
-            sleep 45
+            sleep 20
+            adb exec-out screencap -p > screen-offline.png
+            adb shell svc wifi enable; adb shell svc data enable
+            for i in $(seq 1 30); do adb shell ping -c1 -W2 app.untitledad.in >/dev/null 2>&1 && break; sleep 3; done
+            adb shell ping -c1 -W3 app.untitledad.in
+            sleep 40
             adb exec-out screencap -p > screen-open.png
+            adb logcat -d | grep -E "Capacitor.*(Loading|app.untitledad|localhost)" | tail -8 || true
             adb shell pidof in.untitledad.app
             adb root && sleep 3
             adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -n in.untitledad.app/.track.BootReceiver
@@ -121,5 +130,6 @@ jobs:
         with:
           name: smoke-evidence
           path: |
+            screen-offline.png
             screen-open.png
             logcat.txt

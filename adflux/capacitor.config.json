@@ -7,7 +7,7 @@
     "url": "https://app.untitledad.in",
     "cleartext": false,
     "androidScheme": "https",
-    "errorPath": "/"
+    "errorPath": "app-offline.html"
   },
   "android": {
     "allowMixedContent": false,
