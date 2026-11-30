@@ -22327,3 +22327,14 @@ Owner asked for "NPS from the transcript". Real NPS is a number the customer giv
 - Read access: the person whose call it is (own rows), the sales head (`is_sales_head()`), admin / co_owner. Audio playback: admin / co_owner and, from Phase 728, the sales head. "Write AI note" stays admin / co_owner.
 - Call log page: chips on each note + one summary line for the date range (average service score, unhappy customers, complaints).
 - **It is an AI opinion of a machine-made transcript. Do NOT feed it into `compute_daily_score`, incentives, salary or any pay rule.** The scoring words in the prompt should be tuned after the first real Gujarati / Hindi transcripts.
+
+## 729-731 · New app switched on for the whole team (2026-12-01)
+
+Owner: "switch it on for everyone now", before the two-phone test, after an emulator smoke test he asked for.
+
+- **Fleet link `https://app.untitledad.in/apk` now serves 0.97.0 (97000)**, sha256 `0c4fb20c...1eaea8`, 48.7 MB. Old 0.96.19 kept at `apk/untitled-os-0.96.19-backup.apk` in storage (rollback: copy it back to `apk/untitled-os.apk` and set `app_version` 97000 `is_active=false`). People who already reinstalled cannot go back without uninstalling again.
+- **`app_version` row 97000**, not mandatory. `AppUpdateBanner` + `src/utils/appUpdateRule.js` (`needsReinstall`, `REINSTALL_FROM = 97000`): from an older app the banner shows download / uninstall / install steps and opens the file in the phone's browser (the native installer would be refused: new signing key).
+- **Phase 730 `public/app-offline.html`** + `capacitor.config.json errorPath`: the shell's error path was `/` (a broken `https://localhost//`), so a launch with no signal showed Android's raw error page and stayed there. Now a plain no-internet page that retries by itself.
+- **Emulator smoke test** = job `smoke` in the Android workflow (Android 14, starts offline, then online, simulated restart, crash scan, screenshots in artifact `smoke-evidence`). It cannot log in: it proves install / open / no crash / offline page / jobs scheduled, NOT tracking, calls or recordings. `ping` does not work on the build machine.
+- **Still unproven on a real phone:** location collection, km, call upload, recordings, AI notes. First day's data must be checked: `device_health_status`, `gps_pings.source='native_v2'`, `call_logs.device_call_id`, `call_insights.error`. The office check-in site is still assigned to nobody.
+- Reinstall-day rule still applies: the first native point switches that day to the new km rule; a mid-day reinstall loses the morning's GPS km unless admin adds it by claim.
