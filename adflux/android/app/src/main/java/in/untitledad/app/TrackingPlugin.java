@@ -232,6 +232,14 @@ public class TrackingPlugin extends Plugin {
                 payload.put("gapMs", now - last);
                 notifyListeners("forceStopDetected", payload);
             }
+            // Phase 722: the old event fired before the website was listening and was lost.
+            // Keep the evidence instead: while checked in, no location point for 20+ minutes
+            // means the collector was stopped (app killed, battery saver, permission removed).
+            // The website reads it with getLastForceStop() once it is ready.
+            long lastPoint = prefs.getLong("last_point_ms", 0L);
+            if (prefs.getBoolean("tracking_on", false) && lastPoint > 0 && (now - lastPoint) > 20L * 60L * 1000L) {
+                prefs.edit().putLong("fs_at", lastPoint).putLong("fs_gap", now - lastPoint).apply();
+            }
             prefs.edit().putLong(PREF_LAST_HEARTBEAT, now).apply();
         } catch (Throwable t) {
             Log.e(TAG, "checkForceStopOnLaunch failed: " + t.getMessage());
@@ -624,6 +632,28 @@ public class TrackingPlugin extends Plugin {
         } catch (Throwable t) {
             call.reject("requestActivityRecognition failed: " + t.getMessage());
         }
+    }
+
+    @PluginMethod
+    public void getLastForceStop(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) { call.reject("Plugin context null"); return; }
+        SharedPreferences p = ctx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE);
+        long at = p.getLong("fs_at", 0L);
+        JSObject ret = new JSObject();
+        ret.put("at", at > 0 ? at : null);
+        ret.put("gapMs", at > 0 ? p.getLong("fs_gap", 0L) : null);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void ackForceStop(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) { call.reject("Plugin context null"); return; }
+        ctx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit().remove("fs_at").remove("fs_gap").apply();
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
     }
 
     @PluginMethod
