@@ -22298,3 +22298,13 @@ Plan `docs/superpowers/plans/2026-11-30-field-tracking-rebuild-2-android.md`. Re
 - **Home cities set (Phase 712)** for nine people in `user_tracking_settings`. Nobody has a check-in site yet.
 - **NOT VERIFIED:** nothing has run on a real phone. Location service, call upload, recordings and restart handling are compiled only. First real end-to-end = the two test phones (plan Task 12 checklist).
 - **Still to do:** Task 12 two-phone check; stage 3 (delete old web tracker / `gpsDistance.js` / JS call layers, km everywhere from server, fence + health UI, play button, assign office site to telecallers, publish to the fleet link + `app_version` row, close the 5,771 inactive follow-ups after checking follow_ups triggers); stage 4 transcript + AI note. Check whether any Google Cloud API key is restricted to the OLD signing certificate.
+
+## 725 · Tracking rebuild stage 3a: screens (2026-11-30)
+
+Additive only; the old tracking code is NOT deleted yet (phones on APK 96019 still need it).
+
+- `RecordingPlayer` (call log, admin/co_owner) plays `call_logs.recording_url` from private bucket `call-recordings` via a 10-minute signed link.
+- `WorkV2.doCheckIn(gpsOverride)` (frozen, guardian PASS): writes `check_in_gps_accuracy_m`; a fence refusal (`src/utils/checkinFence.js`, messages start `CHECKIN_OUTSIDE_SITE` / `CHECKIN_NO_FIX`) opens `OffsiteCheckinPrompt` = "check my location again" (exact fix) or "send reason to admin" (`request_offsite_checkin`, then the check-in passes as waiting). A click event passed to `doCheckIn` is ignored as an override on purpose.
+- `/pending-approvals` mounts `OffsiteCheckinApprovals` (`decide_offsite_checkin`). `/team-dashboard` mounts `PhoneHealthCard` (view `device_health_status`; renders nothing until one phone on the new app reports). TA approvals show an Outstation label from `daily_ta.is_outstation`.
+- **Follow-ups of inactive users were NOT bulk-closed.** `followup_after_done` would, on close, spawn the next nurture follow-up for the same inactive owner and can move a QuoteSent lead to Nurture. The real fix is reassigning the ~634 leads (existing bulk reassign), an owner decision.
+- **Still to do (stage 3b, only after the two test phones pass):** assign the Vadodara Office site to the telecallers in `user_tracking_settings`; fleet APK at `/apk` + `app_version` row; then delete `backgroundGps.js`, `gpsDistance.js` (map/day-summary/WhatsApp km must read `daily_ta.km_traveled` first), the JS call layers, `netGapTracker.js`; "why this km" admin view (`km_v2_stretches`); 90-day recording delete. Stage 4: transcript + AI note.
