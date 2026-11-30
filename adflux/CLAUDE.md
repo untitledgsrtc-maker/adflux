@@ -22324,6 +22324,6 @@ Additive only; the old tracking code is NOT deleted yet (phones on APK 96019 sti
 Owner asked for "NPS from the transcript". Real NPS is a number the customer gives; it was NOT built (a WhatsApp survey after a campaign / payment is the way, needs owner-approved wording + a Meta template). Built instead ("option 1"):
 
 - `call_insights` gains `customer_mood` (happy / neutral / unhappy / unknown), `mood_reason`, `service_score` (1-5 or NULL when the transcript is too unclear), `complaint`, `complaint_text`. Prompt + `parseInsight` in `supabase/functions/process-recording/insight.ts`; an out-of-range score or unknown mood is stored empty, never guessed.
-- Read access: the person whose call it is (own rows), the sales head (`is_sales_head()`), admin / co_owner. Audio playback and "Write AI note" stay admin / co_owner.
+- Read access: the person whose call it is (own rows), the sales head (`is_sales_head()`), admin / co_owner. Audio playback: admin / co_owner and, from Phase 728, the sales head. "Write AI note" stays admin / co_owner.
 - Call log page: chips on each note + one summary line for the date range (average service score, unhappy customers, complaints).
 - **It is an AI opinion of a machine-made transcript. Do NOT feed it into `compute_daily_score`, incentives, salary or any pay rule.** The scoring words in the prompt should be tuned after the first real Gujarati / Hindi transcripts.

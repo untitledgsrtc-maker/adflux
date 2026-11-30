@@ -28,6 +28,7 @@ export default function CallLogsV2() {
   const params   = useParams()
   const profile  = useAuthStore(s => s.profile)
   const isPrivileged = ['admin', 'co_owner'].includes(profile?.role)
+  const canPlay = isPrivileged || !!profile?.is_sales_head   // Phase 728: sales head can play recordings too
 
   // /calls (rep view) → params.userId undefined → show own.
   // /admin/calls/:userId (admin view) → show that user's calls.
@@ -376,8 +377,8 @@ export default function CallLogsV2() {
                     </Td>
                     <Td>
                       {formatDuration(r.duration_seconds)}
-                      {/* Phase 725 - recording from the phone's own recorder; admin only */}
-                      {isPrivileged && r.recording_url && <RecordingPlayer path={r.recording_url} />}
+                      {/* Phase 725 / 728 - recording from the phone's own recorder; admin, co_owner, sales head */}
+                      {canPlay && r.recording_url && <RecordingPlayer path={r.recording_url} />}
                       {(notesById[r.id] || (isPrivileged && r.recording_url)) && (
                         <CallInsightNote callId={r.id} durationSeconds={r.duration_seconds} note={notesById[r.id]}
                                          onChanged={loadNotes} canWrite={isPrivileged} />

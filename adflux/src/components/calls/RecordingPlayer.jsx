@@ -1,4 +1,4 @@
-// Phase 725 — play a call recording (admin / co_owner only).
+// Phase 725 / 728 — play a call recording (admin, co_owner, sales head).
 // The audio sits in the private `call-recordings` bucket; the path is in
 // call_logs.recording_url. A short-lived signed link is made only when Play is
 // tapped, so nothing is fetched for rows nobody listens to.
