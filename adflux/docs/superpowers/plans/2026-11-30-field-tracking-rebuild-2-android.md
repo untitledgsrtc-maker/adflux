@@ -6,7 +6,7 @@
 
 **Architecture:** Java only (matches the existing `android/app/src/main/java/in/untitledad/app/`). A foreground service owns a FusedLocation subscription and writes every point to a local SQLite queue; a single `Uploader` drains queues to the Plan 1 endpoints. WorkManager runs the call sync, recording upload and retry jobs. Pure logic (batch building, cursor maths, recording matching, sampling choice) lives in plain classes with JUnit tests so it is verified in CI; Android-bound classes stay thin. The APK is built and signed on GitHub Actions because this Mac has no JDK or Android SDK.
 
-**Tech Stack:** Java 17, Android Gradle Plugin 8.13, compileSdk 36, minSdk 24, Capacitor Android, `com.google.android.gms:play-services-location:21.3.0`, `androidx.work:work-runtime:2.9.1`, JUnit 4, GitHub Actions, Supabase Edge Functions.
+**Tech Stack:** Java 21 (Capacitor requires it), Android Gradle Plugin 8.13, compileSdk 36, minSdk 24, Capacitor Android, `com.google.android.gms:play-services-location:21.3.0`, `androidx.work:work-runtime:2.9.1`, JUnit 4, GitHub Actions, Supabase Edge Functions.
 
 **Spec:** `docs/superpowers/specs/2026-11-30-field-tracking-rebuild-design.md` (sections 1, 3, 6, 7, 8). Server contract: `docs/superpowers/plans/2026-11-30-field-tracking-rebuild-1-server.md` and CLAUDE.md section "703-711".
 
