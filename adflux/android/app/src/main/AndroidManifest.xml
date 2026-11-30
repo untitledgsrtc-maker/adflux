@@ -65,6 +65,20 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
+        <!-- Phase 715/718 (tracking rebuild) - motion detection result, and
+             restart handling (phone reboot / app update). -->
+        <receiver
+            android:name=".track.ActivityTransitionReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".track.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Phase 228 Part A (2026-07-14) — real-time incoming-call listener.
              Fires on ring / answer / hangup even when the app is backgrounded
              or killed; records each incoming call (answered vs missed + a
@@ -129,6 +143,14 @@
          reboot. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Phase 715-722 (tracking rebuild): still / walking / vehicle detection,
+         restart after reboot, exact follow-up alarms, reading the phone's own
+         call recordings. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
 
     <!-- Phase 56 — File access for offer-letter / quote PDFs the
          rep downloads on device. -->

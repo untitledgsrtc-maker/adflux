@@ -103,6 +103,8 @@ public class CallStateReceiver extends BroadcastReceiver {
                 e.commit();
 
             } else if (TelephonyManager.EXTRA_STATE_IDLE.equals(state)) {
+                // Phase 719: the call is over - upload the phone's call list (app can be closed).
+                try { in.untitledad.app.track.Jobs.callSyncSoon(ctx); } catch (Throwable ignored) { }
                 String prev = p.getString("cs_state", "");
                 boolean wasIncoming = p.getBoolean("cs_incoming", false);
                 if (!prev.isEmpty() && wasIncoming) {

@@ -378,6 +378,11 @@ public class TrackingPlugin extends Plugin {
                 ctx.startService(svc);
             }
             Log.d(TAG, "startTracking — service start requested");
+            // Phase 718: remember "checked in" for restarts, start motion detection and the safety-net jobs.
+            ctx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit()
+                    .putBoolean("tracking_on", true).putBoolean("health_due", true).apply();
+            in.untitledad.app.track.ActivityTransitions.register(ctx);
+            in.untitledad.app.track.Jobs.schedulePeriodic(ctx);
             JSObject ret = new JSObject();
             ret.put("ok", true);
             call.resolve(ret);
@@ -392,7 +397,10 @@ public class TrackingPlugin extends Plugin {
         Context ctx = getContext();
         if (ctx == null) { call.reject("Plugin context null"); return; }
         try {
+            // Phase 718: "checked out" must survive a restart; the service's onDestroy sends what is queued.
+            ctx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit().putBoolean("tracking_on", false).apply();
             ctx.stopService(new Intent(ctx, LocationTrackingService.class));
+            in.untitledad.app.track.ActivityTransitions.unregister(ctx);
             Log.d(TAG, "stopTracking — service stop requested");
             JSObject ret = new JSObject();
             ret.put("ok", true);
@@ -419,7 +427,9 @@ public class TrackingPlugin extends Plugin {
             SharedPreferences.Editor ed = prefs.edit();
             if (url != null && !url.isEmpty()) ed.putString("ingest_url", url); else ed.remove("ingest_url");
             if (token != null && !token.isEmpty()) ed.putString("ingest_token", token); else ed.remove("ingest_token");
+            ed.putBoolean("health_due", true);
             ed.apply();
+            in.untitledad.app.track.Jobs.schedulePeriodic(ctx);   // Phase 718: calls + queue drain need only the token
             Log.d(TAG, "setTrackingContext stored (url=" + (url != null) + " token=" + (token != null) + ")");
             JSObject ret = new JSObject();
             ret.put("ok", true);
@@ -569,6 +579,72 @@ public class TrackingPlugin extends Plugin {
             call.resolve(ret);
         } catch (Throwable t) {
             call.reject("requestBatteryUnrestricted failed: " + t.getMessage());
+        }
+    }
+
+    // ─── Phase 718/721 — new collector: info, motion permission, flush, health ───
+    // The website reads collectorVer to know this shell collects location and
+    // calls by itself, and then leaves both alone.
+    @PluginMethod
+    public void getCollectorInfo(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) { call.reject("Plugin context null"); return; }
+        try {
+            SharedPreferences p = ctx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE);
+            JSObject ret = new JSObject();
+            ret.put("collectorVer", in.untitledad.app.track.Uploader.COLLECTOR_VER);
+            ret.put("trackingOn", p.getBoolean("tracking_on", false));
+            ret.put("pending", in.untitledad.app.track.PointStore.get(ctx).pendingCount());
+            long lp = p.getLong("last_point_ms", 0L), lu = p.getLong("last_upload_ms", 0L);
+            ret.put("lastPointAt", lp > 0 ? lp : null);
+            ret.put("lastUploadAt", lu > 0 ? lu : null);
+            call.resolve(ret);
+        } catch (Throwable t) {
+            call.reject("getCollectorInfo failed: " + t.getMessage());
+        }
+    }
+
+    // Shows Android's "physical activity" prompt if it has not been answered.
+    // Tracking works without it (motion is then "unknown"); with it, standing
+    // still is detected on the phone itself.
+    @PluginMethod
+    public void requestActivityRecognition(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) { call.reject("Plugin context null"); return; }
+        try {
+            boolean granted = in.untitledad.app.track.ActivityTransitions.hasPermission(ctx);
+            if (!granted && Build.VERSION.SDK_INT >= 29 && getActivity() != null) {
+                androidx.core.app.ActivityCompat.requestPermissions(getActivity(),
+                        new String[]{ Manifest.permission.ACTIVITY_RECOGNITION }, 7303);
+            }
+            if (granted) in.untitledad.app.track.ActivityTransitions.register(ctx);
+            JSObject ret = new JSObject();
+            ret.put("granted", granted);
+            call.resolve(ret);
+        } catch (Throwable t) {
+            call.reject("requestActivityRecognition failed: " + t.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void flushNow(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) { call.reject("Plugin context null"); return; }
+        in.untitledad.app.track.Uploader.uploadNow(ctx);
+        in.untitledad.app.track.Jobs.callSyncSoon(ctx);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void getHealth(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) { call.reject("Plugin context null"); return; }
+        try {
+            call.resolve(JSObject.fromJSONObject(in.untitledad.app.track.HealthReporter.build(ctx)));
+        } catch (Throwable t) {
+            call.reject("getHealth failed: " + t.getMessage());
         }
     }
 

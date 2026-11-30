@@ -6,108 +6,86 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.location.Location;
-import android.location.LocationListener;
 import android.location.LocationManager;
+import android.os.BatteryManager;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.IBinder;
+import android.os.Looper;
 import android.util.Log;
+
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
-import org.json.JSONObject;
+
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationCallback;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationResult;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
+
+import java.util.UUID;
+
+import in.untitledad.app.track.MotionState;
+import in.untitledad.app.track.PointMapper;
+import in.untitledad.app.track.PointStore;
+import in.untitledad.app.track.TrackPoint;
+import in.untitledad.app.track.Uploader;
 
 /**
- * Phase 103.D.3 — native foreground location service.
+ * The ONE location collector (tracking rebuild, Phase 716 - replaces the old
+ * LocationManager service and the website's own tracker).
  *
- * STEP 1 (this commit) is LOG-ONLY. It writes NOTHING to the server.
- * Its only job is to prove, on a real device, that a foreground service
- * keeps receiving location fixes AFTER the app is fully closed (swiped
- * from recents) — the case the JS / web-view path can't cover (the
- * web view dies, so no ping is written). Verify via logcat:
+ * Runs as a foreground service from check-in to check-out. Every fix from
+ * Google's combined location service is labelled (speed, still / walking /
+ * vehicle, fake-GPS flag, battery) and written to an on-phone queue first;
+ * Uploader sends the queue in batches, so nothing is lost without signal or
+ * when the app is closed. The server alone turns points into km.
  *
- *     adb logcat -s UntitledLocSvc
- *
- * Expect "FIX lat=.. lng=.." lines every ~2 min WITH THE APP CLOSED.
- * If they keep coming, Step 2 adds the native server write. If the OEM
- * kills the service on close, we learn that here — before any server
- * write or functional change exists, so there is zero risk to current
- * functions at this step.
- *
- * Design choices:
- *   • Framework LocationManager (android.location.*) — NO Play Services
- *     dependency, so it always compiles. FusedLocationProvider can be
- *     swapped in later for better battery if needed.
- *   • START_STICKY — Android restarts the service if the system kills
- *     it for memory (not the same as an OEM force-stop).
- *   • Foreground notification (Android 8+ requirement for long-running
- *     background work) + foregroundServiceType=location (Android 14+).
- *   • GPS_PROVIDER + NETWORK_PROVIDER (matches TrackingPlugin.isGpsOn —
- *     network provider keeps working when a rep is on battery-saver).
- *
- * Started / stopped from JS via TrackingPlugin.startTracking() /
- * stopTracking(). Step 1 wiring starts it on app init (ungated, for
- * testing on the owner's device); Step 3 will gate it to field sales
- * and tie start/stop to check-in / checkout.
+ * Started / stopped by TrackingPlugin (check-in / check-out), BootReceiver
+ * (phone restart) and the server's stop signal (checked out while app closed).
  */
 public class LocationTrackingService extends Service {
 
     private static final String TAG        = "UntitledLocSvc";
     private static final String CHANNEL_ID = "untitled_tracking_fg";
     private static final int    NOTIF_ID   = 7301;
-    private static final long   MIN_TIME_MS = 120000L; // ~2 min between fixes
-    private static final float  MIN_DIST_M  = 0f;       // time-based, not distance
 
-    private LocationManager  locationManager;
-    private LocationListener listener;
-    private int fixCount = 0;
-
-    @Override
-    public void onCreate() {
-        super.onCreate();
-        Log.d(TAG, "onCreate");
-    }
+    private FusedLocationProviderClient fused;
+    private LocationCallback callback;
+    private BroadcastReceiver providerReceiver;
+    private long currentIntervalMs = -1L;
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        Log.d(TAG, "onStartCommand");
-        // CRITICAL (Android 12+): a service started via
-        // startForegroundService() MUST call startForeground() within
-        // ~5 seconds or the OS kills the process
-        // (ForegroundServiceDidNotStartInTimeException — owner crash
-        // 2026-05-31). So promote FIRST, before any other check, so the
-        // deadline can never be missed. TrackingPlugin already refuses
-        // to start this service without location permission, so the
-        // location-typed startForeground below succeeds.
+        // CRITICAL (Android 12+): startForeground() must be called within ~5 s of
+        // startForegroundService() or the OS kills the process (owner crash
+        // 2026-05-31). Promote FIRST, before anything else.
         boolean promoted = startInForeground();
         if (!promoted || !hasLocationPermission()) {
-            Log.e(TAG, "cannot run (promoted=" + promoted + ") — stopping");
+            Log.e(TAG, "cannot run (promoted=" + promoted + ") - stopping");
             stopSelf();
             return START_NOT_STICKY;
         }
-        startLocationUpdates();
+        setTrackingFlag(true);
+        requestUpdates(MotionState.intervalMs(MotionState.current(this), null));
+        registerProviderReceiver();
         return START_STICKY;
     }
 
+    private void setTrackingFlag(boolean on) {
+        getSharedPreferences(Uploader.PREF_FILE, Context.MODE_PRIVATE).edit().putBoolean("tracking_on", on).apply();
+    }
+
     private boolean hasLocationPermission() {
-        boolean fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-                == PackageManager.PERMISSION_GRANTED;
-        boolean coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
-                == PackageManager.PERMISSION_GRANTED;
-        return fine || coarse;
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void createChannel() {
@@ -135,20 +113,8 @@ public class LocationTrackingService extends Service {
                 .build();
     }
 
-    private void updateNotification(String text) {
-        try {
-            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) nm.notify(NOTIF_ID, buildNotification(text));
-        } catch (Throwable t) {
-            Log.w(TAG, "updateNotification failed: " + t.getMessage());
-        }
-    }
-
     private boolean startInForeground() {
         createChannel();
-        // Production text — Android requires a persistent notification for
-        // a foreground location service. Keep it plain + honest (reps see
-        // it all day). The debug "N fixes · last HH:MM" counter is gone.
         Notification notif = buildNotification("Sharing your location with the office");
         try {
             if (Build.VERSION.SDK_INT >= 29) {
@@ -156,7 +122,6 @@ public class LocationTrackingService extends Service {
             } else {
                 startForeground(NOTIF_ID, notif);
             }
-            Log.d(TAG, "startForeground OK");
             return true;
         } catch (Throwable t) {
             Log.e(TAG, "startForeground failed: " + t.getMessage());
@@ -164,144 +129,103 @@ public class LocationTrackingService extends Service {
         }
     }
 
-    private void startLocationUpdates() {
-        locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
-        if (locationManager == null) {
-            Log.e(TAG, "LocationManager unavailable");
-            return;
-        }
-        listener = new LocationListener() {
-            @Override
-            public void onLocationChanged(Location loc) {
-                // Phase 103.D.3 — log the fix + POST it to the ingest-gps
-                // Edge so it lands in gps_pings even with the app closed.
-                // The foreground notification stays the static production
-                // line (no per-fix counter — that was a debug aid).
-                fixCount++;
-                Log.d(TAG, "FIX #" + fixCount + " lat=" + loc.getLatitude()
-                        + " lng=" + loc.getLongitude()
-                        + " acc=" + loc.getAccuracy()
-                        + " provider=" + loc.getProvider());
-                Integer acc = loc.hasAccuracy() ? Math.round(loc.getAccuracy()) : null;
-                postPing(loc.getLatitude(), loc.getLongitude(), acc);
+    /** (Re)subscribes at the given sampling gap. Safe to call repeatedly. */
+    private void requestUpdates(long intervalMs) {
+        try {
+            if (fused == null) fused = LocationServices.getFusedLocationProviderClient(this);
+            if (callback == null) {
+                callback = new LocationCallback() {
+                    @Override public void onLocationResult(LocationResult result) {
+                        if (result == null) return;
+                        for (Location loc : result.getLocations()) onFix(loc);
+                    }
+                };
+            } else {
+                fused.removeLocationUpdates(callback);
             }
-            @Override public void onProviderEnabled(String p)  { Log.d(TAG, "provider enabled " + p); }
-            @Override public void onProviderDisabled(String p) { Log.d(TAG, "provider disabled " + p); }
-            @Override public void onStatusChanged(String p, int s, Bundle e) { }
+            LocationRequest req = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
+                    .setMinUpdateIntervalMillis(Math.max(5000L, intervalMs / 2))
+                    .setMinUpdateDistanceMeters(0f)
+                    .setWaitForAccurateLocation(false)
+                    .build();
+            fused.requestLocationUpdates(req, callback, Looper.getMainLooper());
+            currentIntervalMs = intervalMs;
+            Log.d(TAG, "location updates every " + intervalMs + " ms");
+        } catch (SecurityException se) {
+            // permission taken away while running: stop cleanly; the health report shows why
+            Log.e(TAG, "location permission lost - stopping");
+            stopSelf();
+        } catch (Throwable t) {
+            Log.e(TAG, "requestUpdates failed: " + t.getMessage());
+        }
+    }
+
+    private void onFix(final Location loc) {
+        try {
+            final String motion = MotionState.current(this);
+            boolean mock = Build.VERSION.SDK_INT >= 31 ? loc.isMock() : loc.isFromMockProvider();
+            int batt = -1;
+            try {
+                BatteryManager bm = (BatteryManager) getSystemService(Context.BATTERY_SERVICE);
+                if (bm != null) batt = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            } catch (Throwable ignored) { }
+            final TrackPoint p = PointMapper.build(UUID.randomUUID().toString(), loc.getTime(),
+                    loc.getLatitude(), loc.getLongitude(),
+                    loc.hasAccuracy(), loc.getAccuracy(), loc.hasSpeed(), loc.getSpeed(),
+                    loc.hasBearing(), loc.getBearing(),
+                    PointMapper.provider(loc.getProvider()), motion, mock, batt);
+            final Context app = getApplicationContext();
+            Uploader.EXEC.execute(new Runnable() {
+                @Override public void run() {
+                    try {
+                        PointStore.get(app).insert(p);
+                        app.getSharedPreferences(Uploader.PREF_FILE, Context.MODE_PRIVATE)
+                                .edit().putLong("last_point_ms", p.tMs).apply();
+                        Uploader.runBlocking(app, false);
+                    } catch (Throwable t) { Log.w(TAG, "queue write failed: " + t.getMessage()); }
+                }
+            });
+            // sample faster while moving, slower while still
+            long wanted = MotionState.intervalMs(motion, loc.hasSpeed() ? loc.getSpeed() : null);
+            if (wanted != currentIntervalMs) requestUpdates(wanted);
+        } catch (Throwable t) {
+            Log.w(TAG, "onFix failed: " + t.getMessage());
+        }
+    }
+
+    /** When Location is switched back on, subscribe again (the old service only logged it). */
+    private void registerProviderReceiver() {
+        if (providerReceiver != null) return;
+        providerReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                try {
+                    LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+                    if (lm != null && lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                        requestUpdates(MotionState.intervalMs(MotionState.current(LocationTrackingService.this), null));
+                    }
+                } catch (Throwable t) { Log.w(TAG, "provider change handling failed: " + t.getMessage()); }
+            }
         };
         try {
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                locationManager.requestLocationUpdates(
-                        LocationManager.GPS_PROVIDER, MIN_TIME_MS, MIN_DIST_M, listener);
-                Log.d(TAG, "requested GPS_PROVIDER updates");
-            }
-            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                locationManager.requestLocationUpdates(
-                        LocationManager.NETWORK_PROVIDER, MIN_TIME_MS, MIN_DIST_M, listener);
-                Log.d(TAG, "requested NETWORK_PROVIDER updates");
-            }
-        } catch (SecurityException se) {
-            Log.e(TAG, "requestLocationUpdates SecurityException: " + se.getMessage());
+            ContextCompat.registerReceiver(this, providerReceiver,
+                    new IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED);
         } catch (Throwable t) {
-            Log.e(TAG, "requestLocationUpdates failed: " + t.getMessage());
-        }
-    }
-
-    // Phase 103.D.3 Step 2 — POST one fix to the ingest-gps Edge on a
-    // background thread (never the main thread → no NetworkOnMainThread
-    // exception). Reads the endpoint + device token from SharedPreferences
-    // (written by TrackingPlugin.setTrackingContext from JS). If unset
-    // (not configured yet), this is a no-op and the service stays
-    // log-only. Errors are swallowed — a failed POST never crashes the
-    // service. The Edge maps the token → user and writes gps_pings.
-    private void postPing(final double lat, final double lng, final Integer accuracy) {
-        SharedPreferences prefs = getSharedPreferences("untitled_tracking", Context.MODE_PRIVATE);
-        final String url = prefs.getString("ingest_url", null);
-        final String token = prefs.getString("ingest_token", null);
-        if (url == null || token == null) {
-            return; // not configured — log-only
-        }
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                HttpURLConnection conn = null;
-                try {
-                    JSONObject payload = new JSONObject();
-                    payload.put("token", token);
-                    payload.put("lat", lat);
-                    payload.put("lng", lng);
-                    if (accuracy != null) payload.put("accuracy_m", (int) accuracy);
-                    byte[] out = payload.toString().getBytes("UTF-8");
-
-                    conn = (HttpURLConnection) new URL(url).openConnection();
-                    conn.setRequestMethod("POST");
-                    conn.setRequestProperty("content-type", "application/json");
-                    conn.setConnectTimeout(15000);
-                    conn.setReadTimeout(15000);
-                    conn.setDoOutput(true);
-                    OutputStream os = conn.getOutputStream();
-                    os.write(out);
-                    os.flush();
-                    os.close();
-                    int code = conn.getResponseCode();
-                    String resp = readResponse(conn, code);
-                    Log.d(TAG, "ping POST -> " + code + " " + resp);
-                    // Phase 103.D.8 — server STOP signal. When the rep is
-                    // checked out for the day, ingest-gps writes NO ping and
-                    // returns {"ok":true,"stop":true}. Stop the foreground
-                    // service so it isn't tracking after the workday. This is
-                    // the ONLY stop path that works with the app fully closed
-                    // (the JS layer is dead, so it can't relay checkout). No
-                    // hardcoded clock — fires at whatever time checkout lands.
-                    if (resp != null && resp.contains("\"stop\":true")) {
-                        Log.d(TAG, "server: checked-out -> stopSelf");
-                        stopSelf();
-                    }
-                } catch (Throwable t) {
-                    Log.w(TAG, "ping POST failed: " + t.getMessage());
-                } finally {
-                    if (conn != null) conn.disconnect();
-                }
-            }
-        }).start();
-    }
-
-    // Phase 103.D.8 — read the small JSON response so postPing can see the
-    // server's stop signal. Uses the error stream for >=400 so the signal
-    // is never missed on a non-2xx. Best-effort: null on any failure.
-    private String readResponse(HttpURLConnection conn, int code) {
-        java.io.InputStream is = null;
-        try {
-            is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
-            if (is == null) return null;
-            BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"));
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = br.readLine()) != null) sb.append(line);
-            br.close();
-            return sb.toString();
-        } catch (Throwable t) {
-            return null;
-        } finally {
-            try { if (is != null) is.close(); } catch (Throwable ignored) {}
+            Log.w(TAG, "provider receiver not registered: " + t.getMessage());
+            providerReceiver = null;
         }
     }
 
     @Override
     public void onDestroy() {
-        Log.d(TAG, "onDestroy — removing updates");
-        try {
-            if (locationManager != null && listener != null) {
-                locationManager.removeUpdates(listener);
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "removeUpdates failed: " + t.getMessage());
-        }
+        try { if (fused != null && callback != null) fused.removeLocationUpdates(callback); }
+        catch (Throwable t) { Log.w(TAG, "removeLocationUpdates failed: " + t.getMessage()); }
+        try { if (providerReceiver != null) unregisterReceiver(providerReceiver); }
+        catch (Throwable ignored) { }
+        providerReceiver = null;
+        Uploader.uploadNow(getApplicationContext());     // send what is left
         super.onDestroy();
     }
 
     @Override
-    public IBinder onBind(Intent intent) {
-        return null; // not a bound service
-    }
+    public IBinder onBind(Intent intent) { return null; }
 }
