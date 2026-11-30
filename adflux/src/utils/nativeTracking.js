@@ -79,6 +79,17 @@ export function setActiveProfile({ role, teamRole } = {}) {
   if (isFieldSales() || cachedRole === 'operation_executive') {
     startNativeLocationTracking().catch(() => {})
   }
+  // Phase 724 - new app shell only (no-op on the old app and in browsers). EVERY role
+  // needs the upload key handed to the app: the call list is uploaded natively for
+  // telecallers too, who are not location-tracked. The key can arrive a little after
+  // login (push registration), so it is handed over again after 20 s. The two optional
+  // permission prompts (motion detection, recorder audio files) are asked here once.
+  hasNativeCollector().then((yes) => {
+    if (!yes || !cachedRole) return
+    setNativeTrackingContext().catch(() => {})
+    setTimeout(() => { setNativeTrackingContext().catch(() => {}) }, 20000)
+    Tracking.requestActivityRecognition?.().catch(() => {})
+  }).catch(() => {})
 }
 
 /**

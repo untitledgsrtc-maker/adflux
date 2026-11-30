@@ -621,13 +621,20 @@ public class TrackingPlugin extends Plugin {
         if (ctx == null) { call.reject("Plugin context null"); return; }
         try {
             boolean granted = in.untitledad.app.track.ActivityTransitions.hasPermission(ctx);
-            if (!granted && Build.VERSION.SDK_INT >= 29 && getActivity() != null) {
-                androidx.core.app.ActivityCompat.requestPermissions(getActivity(),
-                        new String[]{ Manifest.permission.ACTIVITY_RECOGNITION }, 7303);
+            // Asked together in one prompt sequence: motion detection, and reading the
+            // phone recorder's audio files (for call recordings). Both are optional.
+            java.util.List<String> ask = new java.util.ArrayList<>();
+            if (!granted && Build.VERSION.SDK_INT >= 29) ask.add(Manifest.permission.ACTIVITY_RECOGNITION);
+            if (!in.untitledad.app.calls.RecordingFinder.hasPermission(ctx)) {
+                ask.add(Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE);
+            }
+            if (!ask.isEmpty() && getActivity() != null) {
+                androidx.core.app.ActivityCompat.requestPermissions(getActivity(), ask.toArray(new String[0]), 7303);
             }
             if (granted) in.untitledad.app.track.ActivityTransitions.register(ctx);
             JSObject ret = new JSObject();
             ret.put("granted", granted);
+            ret.put("audioGranted", in.untitledad.app.calls.RecordingFinder.hasPermission(ctx));
             call.resolve(ret);
         } catch (Throwable t) {
             call.reject("requestActivityRecognition failed: " + t.getMessage());
