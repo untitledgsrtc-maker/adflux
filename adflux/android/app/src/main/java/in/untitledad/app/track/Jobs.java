@@ -15,6 +15,7 @@ import androidx.work.WorkManager;
 import java.util.concurrent.TimeUnit;
 
 import in.untitledad.app.calls.CallSyncWorker;
+import in.untitledad.app.calls.RecordingUploadWorker;
 
 /** All background job scheduling in one place. Every call is safe to repeat. */
 public final class Jobs {
@@ -52,5 +53,15 @@ public final class Jobs {
                             .setInitialDelay(5, TimeUnit.SECONDS)
                             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build());
         } catch (Throwable t) { Log.w(TAG, "callSyncSoon failed: " + t.getMessage()); }
+    }
+
+    /** After the call list is uploaded: give the phone's recorder a moment to finish saving the file. */
+    public static void recordingSoon(Context ctx) {
+        try {
+            WorkManager.getInstance(ctx.getApplicationContext()).enqueueUniqueWork("recording-upload", ExistingWorkPolicy.REPLACE,
+                    new OneTimeWorkRequest.Builder(RecordingUploadWorker.class).setConstraints(online())
+                            .setInitialDelay(20, TimeUnit.SECONDS)
+                            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 60, TimeUnit.SECONDS).build());
+        } catch (Throwable t) { Log.w(TAG, "recordingSoon failed: " + t.getMessage()); }
     }
 }

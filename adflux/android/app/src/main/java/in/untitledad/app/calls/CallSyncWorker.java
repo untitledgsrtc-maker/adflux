@@ -54,6 +54,8 @@ public class CallSyncWorker extends Worker {
                 boolean ok = false;
                 try { ok = resp.body != null && new JSONObject(resp.body).optBoolean("ok", false); } catch (Throwable ignored) { }
                 if (ok) {
+                    for (CallRow r : rows) RecordingUploadWorker.remember(ctx, r);
+                    in.untitledad.app.track.Jobs.recordingSoon(ctx);
                     cursor = CallCursor.next(cursor, rows);
                     p.edit().putLong("calls_cursor_ms", cursor).putInt("calls_fail", 0)
                             .putLong("last_call_upload_ms", System.currentTimeMillis()).apply();
