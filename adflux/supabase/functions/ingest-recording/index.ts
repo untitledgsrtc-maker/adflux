@@ -54,6 +54,13 @@ serve(async (req) => {
     if (!UUID.test(callId) || !path.startsWith(`${userId}/`)) return json({ ok: false, error: 'bad call or path' }, 400)
     const { error } = await sb.rpc('attach_call_recording', { p_user_id: userId, p_call_id: callId, p_path: path })
     if (error) return json({ ok: false, error: error.message }, 500)
+    // Phase 726: start the transcript + AI note in the background; the phone does not wait for it.
+    const kick = fetch(`${SB_URL}/functions/v1/process-recording`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SB_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ call_id: callId }),
+    }).catch(() => {})
+    try { (globalThis as any).EdgeRuntime?.waitUntil?.(kick) } catch (_) { /* best effort */ }
     return json({ ok: true })
   }
 

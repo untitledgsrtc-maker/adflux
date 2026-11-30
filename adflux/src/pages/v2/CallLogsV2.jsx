@@ -21,6 +21,7 @@ import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import V2Hero from '../../components/v2/V2Hero'
 import RecordingPlayer from '../../components/calls/RecordingPlayer'
+import CallInsightNote from '../../components/calls/CallInsightNote'
 
 export default function CallLogsV2() {
   const navigate = useNavigate()
@@ -54,6 +55,18 @@ export default function CallLogsV2() {
   // every direction; clicking a tile / donut slice narrows to that
   // direction only. Click again to clear.
   const [dirFilter, setDirFilter] = useState('all')
+  const [notesById, setNotesById] = useState({})   // Phase 726: AI notes for recorded calls (admin only)
+
+  // Separate, non-blocking read: the call list never waits for (or fails on) the notes.
+  async function loadNotes() {
+    if (!isPrivileged || !targetUserId) return
+    const { data } = await supabase.from('call_insights')
+      .select('call_id, status, summary, client_said, objections, offer_explained, next_step, coaching, worth_listening, transcript, error')
+      .eq('user_id', targetUserId)
+      .gte('call_at', `${dateFrom}T00:00:00+05:30`).lte('call_at', `${dateTo}T23:59:59+05:30`)
+      .limit(500)
+    setNotesById(Object.fromEntries((data || []).map(n => [n.call_id, n])))
+  }
 
   async function load() {
     if (!targetUserId || !canViewTarget) {
@@ -78,6 +91,7 @@ export default function CallLogsV2() {
       if (callsRes.error) throw callsRes.error
       setRows(callsRes.data || [])
       setTargetUser(userRes.data || null)
+      loadNotes()
     } catch (e) {
       setError(e?.message || 'Failed to load call logs')
       setRows([])
@@ -343,6 +357,9 @@ export default function CallLogsV2() {
                       {formatDuration(r.duration_seconds)}
                       {/* Phase 725 - recording from the phone's own recorder; admin only */}
                       {isPrivileged && r.recording_url && <RecordingPlayer path={r.recording_url} />}
+                      {isPrivileged && r.recording_url && (
+                        <CallInsightNote callId={r.id} durationSeconds={r.duration_seconds} note={notesById[r.id]} onChanged={loadNotes} />
+                      )}
                     </Td>
                     <Td>{formatDateTime(r.call_at)}</Td>
                     <Td><DirectionPill direction={r.direction || 'outgoing'} /></Td>
