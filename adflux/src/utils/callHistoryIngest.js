@@ -37,6 +37,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
 import { supabase } from '../lib/supabase'
+import { hasNativeCollector } from './nativeCollector'
 
 const CallLogReader = registerPlugin('CallLogReader')
 // Phase 228 Part A — the native tracking plugin also exposes drainPendingCalls,
@@ -174,6 +175,9 @@ let scanInFlight = false
 export async function startCallHistoryPoller(userId) {
   if (!Capacitor.isNativePlatform()) return
   if (!userId) return
+  const seq = ++startSeq
+  if (await hasNativeCollector()) return   // Phase 723: the new app collects this itself
+  if (seq !== startSeq) return             // stopped (sign-out) while we were asking
   if (activeUserId === userId && pollTimer) return
 
   activeUserId = userId
@@ -205,7 +209,10 @@ export async function startCallHistoryPoller(userId) {
 /**
  * Stop the poller (sign-out cleanup).
  */
+let startSeq = 0   // Phase 723: bumped by every start and stop
+
 export function stopCallHistoryPoller() {
+  startSeq++
   activeUserId = null
   if (pollTimer) {
     clearInterval(pollTimer)

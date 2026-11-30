@@ -26,6 +26,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 import { supabase } from '../lib/supabase'
 import { rearmBackgroundGps } from './backgroundGps'
 import { createNetGapTracker } from './netGapTracker'
+import { hasNativeCollector } from './nativeCollector'
 
 const Tracking = registerPlugin('UntitledTracking')
 
@@ -320,6 +321,7 @@ async function handleGpsStateChanged({ enabled, atMs }) {
 async function handleNetworkStateChanged({ online, atMs }) {
   console.debug('[tracking] networkStateChanged online=' + online)
   try {
+    if (await hasNativeCollector()) return   // Phase 723: the new app queues points offline; no web guess needed
     await netGapTracker.onNetworkState(!!online, atMs)
   } catch (e) {
     console.warn('[tracking] network gap tracker failed:', e?.message || e)

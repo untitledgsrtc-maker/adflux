@@ -44,11 +44,13 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { supabase } from '../lib/supabase'
 import { findOutgoingCallSeconds } from './callLogReader'
+import { hasNativeCollector } from './nativeCollector'
 
 const CallLogReader = registerPlugin('CallLogReader')
 
 async function reconcileRecentCalls() {
   if (!Capacitor.isNativePlatform()) return
+  if (await hasNativeCollector()) return   // Phase 723: the server fills call seconds from the new app's upload
   try {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user?.id) return

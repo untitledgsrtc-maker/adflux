@@ -75,6 +75,7 @@
 
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { supabase } from '../lib/supabase'
+import { hasNativeCollector } from './nativeCollector'
 // NOTE: @capacitor-community/background-geolocation has NO JS entry
 // (the npm package ships only types + Android/iOS native code). It
 // is wired through Capacitor's runtime bridge via `registerPlugin`.
@@ -178,6 +179,9 @@ export async function startBackgroundGps(userId, opts = {}) {
   // path in WorkV2 (logGpsPing) — don't double-track.
   if (!Capacitor.isNativePlatform()) return null
   if (!userId) return null
+  const seq = ++startSeq
+  if (await hasNativeCollector()) return null   // Phase 723: the new app collects this itself
+  if (seq !== startSeq) return null             // stopped (sign-out) while we were asking
   if (activeWatcherId && activeUserId === userId) return activeWatcherId
 
   // If we already have a watcher for a different user (rare — sign-out
@@ -207,7 +211,10 @@ export async function startBackgroundGps(userId, opts = {}) {
 /**
  * Stop the background watcher + watchdog. Safe to call repeatedly.
  */
+let startSeq = 0   // Phase 723: bumped by every start and stop
+
 export async function stopBackgroundGps() {
+  startSeq++
   if (!Capacitor.isNativePlatform()) return
   stopWatchdog()
   const id = activeWatcherId
@@ -234,6 +241,7 @@ export async function stopBackgroundGps() {
 export async function rearmBackgroundGps(userId) {
   if (!Capacitor.isNativePlatform()) return
   if (!userId) return
+  if (await hasNativeCollector()) return   // Phase 723: the new app collects this itself
   if (rearming) return
   rearming = true
   try {
