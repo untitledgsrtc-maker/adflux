@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { ArrowUpCircle, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { needsReinstall } from '../../utils/appUpdateRule'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase 180 — in-app APK update banner. NATIVE-ONLY (the web/PWA build updates
@@ -70,6 +71,7 @@ export default function AppUpdateBanner() {
         versionCode: data.version_code,
         apkUrl: data.apk_url,
         mandatory: !!data.mandatory,
+        reinstall: needsReinstall(installedBuild, data.version_code),   // Phase 729
       })
     })()
     return () => { cancelled = true }
@@ -81,6 +83,9 @@ export default function AppUpdateBanner() {
     if (busy) return
     setBusy(true)
     try {
+      // Phase 729: the new-key app cannot install over this one. Open the download in
+      // the phone's browser instead (the file must be saved BEFORE this app is uninstalled).
+      if (info.reinstall) throw new Error('reinstall needed')
       // Prefer the native installer (present from the self-updating APK onward).
       const { registerPlugin } = await import('@capacitor/core')
       const Tracking = registerPlugin('UntitledTracking')
@@ -109,15 +114,25 @@ export default function AppUpdateBanner() {
 
   return (
     <div style={{
-      display: 'flex', alignItems: 'center', gap: 10,
+      display: 'flex', alignItems: info.reinstall ? 'flex-start' : 'center', gap: 10,
       padding: '10px 14px', marginBottom: 12,
       background: 'var(--v2-yellow, #FFE600)', color: 'var(--v2-ink-0, #0f172a)',
       borderRadius: 'var(--v2-r, 14px)', fontSize: 13, fontWeight: 600,
     }}>
       <ArrowUpCircle size={18} strokeWidth={1.6} />
-      <span style={{ flex: 1 }}>
-        Update available{info.versionName ? ` (${info.versionName})` : ''} — tap to get the latest app
-      </span>
+      {info.reinstall ? (
+        <span style={{ flex: 1, fontWeight: 500 }}>
+          <b>New app is ready. This one time it needs a fresh install.</b>
+          <br />1. Tap Download and wait for it to finish.
+          <br />2. Uninstall this app.
+          <br />3. Open the downloaded file, tap Install, and log in.
+          <br />Do this before you check in.
+        </span>
+      ) : (
+        <span style={{ flex: 1 }}>
+          Update available{info.versionName ? ` (${info.versionName})` : ''} — tap to get the latest app
+        </span>
+      )}
       <button
         onClick={update}
         disabled={busy}
@@ -128,7 +143,7 @@ export default function AppUpdateBanner() {
           fontSize: 13, fontWeight: 700, opacity: busy ? 0.6 : 1,
         }}
       >
-        {busy ? 'Opening…' : 'Update'}
+        {busy ? 'Opening…' : (info.reinstall ? 'Download' : 'Update')}
       </button>
       {!info.mandatory && (
         <button
