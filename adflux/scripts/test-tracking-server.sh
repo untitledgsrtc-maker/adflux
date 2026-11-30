@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# All server checks for the field tracking rebuild (Plan 1). Exit 0 = all green.
+set -u
+cd "$(dirname "$0")/.."
+node --test supabase/functions/ingest-gps/batch.test.ts >/dev/null 2>&1 && echo "PASS batch.test.ts" || { echo "FAIL batch.test.ts"; exit 1; }
+bash scripts/run-sql-test.sh db/tests/*.test.sql

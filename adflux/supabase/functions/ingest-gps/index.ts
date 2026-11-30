@@ -13,7 +13,8 @@
 // to its user_id and insert with the service role. We NEVER trust a
 // user_id from the request body — only the token→user mapping.
 //
-// POST body: { token: string, lat: number, lng: number, accuracy_m?: number }
+// POST body: { token: string, lat: number, lng: number, accuracy_m?: number }   (old app)
+//        or: { token, v: 2, points: [...] }  (native collector, Phase 706 - see handleBatch)
 //   token = the device's fcm_token (push_subscriptions.fcm_token)
 //
 // Returns: { ok: true } on insert (or { ok:true, dup:true } on a
@@ -39,6 +40,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.0'
+import { mapBatch, dropAfterCheckout, istDay } from './batch.ts'
 
 const SB_URL = Deno.env.get('SUPABASE_URL') || ''
 const SB_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -68,6 +70,9 @@ serve(async (req) => {
   }
 
   const token = typeof body?.token === 'string' ? body.token.trim() : ''
+  // Phase 706 — the native collector (new APK) sends { v: 2, points: [...] }.
+  // The old single-point body below is untouched for phones still on APK 96019.
+  if (body?.v === 2) return await handleBatch(token, body)
   const lat = Number(body?.lat)
   const lng = Number(body?.lng)
   const acc = body?.accuracy_m != null && isFinite(Number(body.accuracy_m))
@@ -129,3 +134,63 @@ serve(async (req) => {
   }
   return json({ ok: true })
 })
+
+// ── Phase 706: batch upload from the native collector ────────────────────────
+// Body: { token, v: 2, ver?: number, points: Point[], health?: object }
+// Reply: { ok, accepted, dup, rejected, stop? }  — stop:true = checked out today.
+// Points are queued on the phone and may arrive hours late, so they are kept
+// unless they were captured AFTER that day's check-out (no post-checkout km).
+async function handleBatch(token: string, body: any) {
+  if (!token) return json({ ok: false, error: 'token required' }, 400)
+  let mapped
+  try {
+    mapped = mapBatch(body.points, Date.now(), Number.isFinite(Number(body.ver)) ? Math.round(Number(body.ver)) : 1)
+  } catch (e) {
+    return json({ ok: false, error: (e as Error).message }, 400)
+  }
+  if (!SB_URL || !SB_KEY) return json({ ok: false, error: 'server not configured' }, 500)
+  const sb = createClient(SB_URL, SB_KEY)
+
+  const { data: subs, error: subErr } = await sb
+    .from('push_subscriptions')
+    .select('user_id')
+    .eq('fcm_token', token)
+    .order('last_seen_at', { ascending: false })
+    .limit(1)
+  if (subErr) return json({ ok: false, error: subErr.message }, 500)
+  const userId = subs?.[0]?.user_id
+  if (!userId) return json({ ok: false, error: 'unknown device' }, 401)
+
+  const istToday = istDay(new Date().toISOString())
+  const days = Array.from(new Set([istToday, ...mapped.rows.map((r) => istDay(r.captured_at))]))
+  const { data: sessions, error: sesErr } = await sb
+    .from('work_sessions')
+    .select('work_date, check_out_at')
+    .eq('user_id', userId)
+    .in('work_date', days)
+  if (sesErr) return json({ ok: false, error: sesErr.message }, 500)
+  const checkoutByDay: Record<string, string | null> = {}
+  for (const s of sessions || []) checkoutByDay[s.work_date as string] = s.check_out_at as string | null
+  const rows = dropAfterCheckout(mapped.rows, checkoutByDay)
+  const afterCheckout = mapped.rows.length - rows.length
+
+  let accepted = 0
+  if (rows.length) {
+    const { data, error } = await sb.rpc('ingest_points_v2', { p_user_id: userId, p_rows: rows })
+    if (error) return json({ ok: false, error: error.message }, 500)
+    accepted = Number(data) || 0
+  }
+
+  // Phone health rides along; a health failure must never fail the upload.
+  if (body.health && typeof body.health === 'object') {
+    try { await sb.rpc('record_device_health', { p_user_id: userId, p_health: body.health }) } catch (_) { /* ignore */ }
+  }
+
+  return json({
+    ok: true,
+    accepted,
+    dup: rows.length - accepted,
+    rejected: mapped.rejected + afterCheckout,
+    ...(checkoutByDay[istToday] ? { stop: true, reason: 'checked-out' } : {}),
+  })
+}
