@@ -142,5 +142,5 @@ BEGIN
 END $$;
 ROLLBACK;
 SELECT CASE WHEN (SELECT count(*) FROM public.work_sessions WHERE work_date < '2020-12-31') = 0
-             AND (SELECT count(*) FROM public.user_tracking_settings WHERE checkin_site_id IS NOT NULL) = 0
+             AND (SELECT count(*) FROM public.user_tracking_settings WHERE checkin_site_id IS NOT NULL) = 0 AND (SELECT count(*) FROM public.work_sessions WHERE work_date < '2020-12-31') = 0
        THEN 'checkin_fence tests passed' ELSE 'LEFTOVER ROWS - rollback failed' END AS result;

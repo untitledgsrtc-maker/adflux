@@ -10,6 +10,7 @@ BEGIN
   SELECT id, center_lat, center_lng INTO home_id, home_lat, home_lng FROM public.city_da_ceilings WHERE city_name = 'Junagadh';
   SELECT center_lat, center_lng INTO away_lat, away_lng FROM public.city_da_ceilings WHERE city_name = 'Veraval';
   PERFORM set_config('app.score_for', u::text, true);
+  UPDATE public.user_tracking_settings SET home_city_id = NULL WHERE user_id = u;   -- start with no home city (rolled back)
 
   -- helper days: d1 all at home; d2 home + 29 min away; d3 home + 31 min away; d4 no home city; d5 old-app points
   -- d1
