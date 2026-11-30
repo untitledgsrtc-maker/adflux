@@ -9,7 +9,7 @@ for f in "$@"; do
   if echo "$out" | grep -q 'tests passed' && ! echo "$out" | grep -q '"_tag":"Error"'; then
     echo "PASS $f"
   else
-    echo "FAIL $f"; echo "$out" | grep -oE 'ERROR[^"]{0,300}' | head -3; fail=1
+    echo "FAIL $f"; echo "$out" | grep -oE 'ERROR[^"]{0,250}' | head -3; fail=1
   fi
 done
 exit $fail

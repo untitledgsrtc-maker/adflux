@@ -66,6 +66,30 @@
 -- REVERT: re-run this file. TRIPWIRE: VERIFY block at the bottom.
 -- ============================================================================
 
+-- Phase 705: the day's native-collector points in the km_v2 point shape ('[]' if none).
+-- RUN ORDER: supabase_phase703_tracking_v2_schema.sql, then db/functions/km_v2_from_points.sql,
+-- then this file. service_role-only on purpose: compute_daily_ta reaches it because it is
+-- SECURITY DEFINER. If compute_daily_ta is ever made INVOKER, every rep recompute fails
+-- (db/tests/compute_daily_ta_v2.test.sql calls it as 'authenticated' to catch that).
+CREATE OR REPLACE FUNCTION public.day_points_v2(p_user_id uuid, p_date date)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           't', captured_at, 'lat', lat, 'lng', lng, 'acc', accuracy_m,
+           'speed', speed_mps, 'provider', provider, 'motion', motion, 'mock', is_mock)), '[]'::jsonb)
+    FROM public.gps_pings
+   WHERE user_id = p_user_id
+     AND source = 'native_v2'
+     AND captured_at >= (p_date::timestamp AT TIME ZONE 'Asia/Kolkata')
+     AND captured_at <  ((p_date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata');
+$function$;
+REVOKE ALL ON FUNCTION public.day_points_v2(uuid, date) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.day_points_v2(uuid, date) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.compute_daily_ta(p_user_id uuid, p_date date)
  RETURNS void
  LANGUAGE plpgsql
@@ -95,31 +119,42 @@ DECLARE
   v_claim_da     numeric := 0;
   v_claim_hotel  numeric := 0;
   v_override_km  numeric;
+  v_pts          jsonb;
 BEGIN
   PERFORM public._assert_self_or_admin(p_user_id);
 
-  FOR v_ping IN
-    SELECT captured_at, lat, lng, accuracy_m
-      FROM public.gps_pings
-     WHERE user_id = p_user_id
-       AND captured_at >= (p_date::timestamp AT TIME ZONE 'Asia/Kolkata')        -- Phase 664: IST calendar day
-       AND captured_at <  ((p_date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
-       AND (accuracy_m IS NULL OR accuracy_m <= 50)
-     ORDER BY captured_at ASC
-  LOOP
-    v_ping_count := v_ping_count + 1;
-    IF v_prev_lat IS NOT NULL THEN
-      v_seg_km  := public.haversine_km(v_prev_lat, v_prev_lng, v_ping.lat, v_ping.lng);
-      v_seg_hrs := GREATEST(EXTRACT(EPOCH FROM (v_ping.captured_at - v_prev_ts)) / 3600.0, 0.0001);
-      v_seg_speed := v_seg_km / v_seg_hrs;
-      IF v_seg_km >= 0.010 AND v_seg_speed <= 120 THEN
-        v_total_km := v_total_km + v_seg_km;
+  -- Phase 705 (30-11-2026): rule chosen per user per day. A day that has points
+  -- from the native collector (source='native_v2') is measured ONLY from those
+  -- points by the single km rule (db/functions/km_v2_from_points.sql). Any other
+  -- day runs the original loop below, byte-identical.
+  v_pts := public.day_points_v2(p_user_id, p_date);
+  IF jsonb_array_length(v_pts) > 0 THEN
+    v_total_km   := public.km_v2_from_points(v_pts);
+    v_ping_count := jsonb_array_length(v_pts);
+  ELSE
+    FOR v_ping IN
+      SELECT captured_at, lat, lng, accuracy_m
+        FROM public.gps_pings
+       WHERE user_id = p_user_id
+         AND captured_at >= (p_date::timestamp AT TIME ZONE 'Asia/Kolkata')        -- Phase 664: IST calendar day
+         AND captured_at <  ((p_date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
+         AND (accuracy_m IS NULL OR accuracy_m <= 50)
+       ORDER BY captured_at ASC
+    LOOP
+      v_ping_count := v_ping_count + 1;
+      IF v_prev_lat IS NOT NULL THEN
+        v_seg_km  := public.haversine_km(v_prev_lat, v_prev_lng, v_ping.lat, v_ping.lng);
+        v_seg_hrs := GREATEST(EXTRACT(EPOCH FROM (v_ping.captured_at - v_prev_ts)) / 3600.0, 0.0001);
+        v_seg_speed := v_seg_km / v_seg_hrs;
+        IF v_seg_km >= 0.010 AND v_seg_speed <= 120 THEN
+          v_total_km := v_total_km + v_seg_km;
+        END IF;
       END IF;
-    END IF;
-    v_prev_lat := v_ping.lat;
-    v_prev_lng := v_ping.lng;
-    v_prev_ts  := v_ping.captured_at;
-  END LOOP;
+      v_prev_lat := v_ping.lat;
+      v_prev_lng := v_ping.lng;
+      v_prev_ts  := v_ping.captured_at;
+    END LOOP;
+  END IF;
 
   -- Phase 178.1 (owner 23-06-2026) — hard 200 km/day ceiling on the GPS-computed
   -- km. The per-segment <=120 km/h filter catches teleport spikes; this catches
@@ -137,6 +172,7 @@ BEGIN
      AND gp.captured_at >= (p_date::timestamp AT TIME ZONE 'Asia/Kolkata')
      AND gp.captured_at <  ((p_date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
      AND (gp.accuracy_m IS NULL OR gp.accuracy_m <= 50)
+     AND (jsonb_array_length(v_pts) = 0 OR gp.source = 'native_v2')   -- Phase 705
    GROUP BY dc.city_name, dc.category, dc.is_home, dc.bike_per_km
    ORDER BY COUNT(*) DESC
    LIMIT 1;
@@ -211,6 +247,7 @@ NOTIFY pgrst, 'reload schema';
 --   pg_get_functiondef(p.oid) LIKE '%ta_override%'                   AS claim_override_path,
 --   pg_get_functiondef(p.oid) LIKE '%daily_ta.status = ''pending''%' AS never_overwrite_approved,
 --   pg_get_functiondef(p.oid) LIKE '%LEAST(v_total_km, 200)%'        AS daily_cap_200_live,
---   pg_get_functiondef(p.oid) LIKE '%AT TIME ZONE ''Asia/Kolkata'')%' AS ist_day_window_664
+--   pg_get_functiondef(p.oid) LIKE '%AT TIME ZONE ''Asia/Kolkata'')%' AS ist_day_window_664,
+--   pg_get_functiondef(p.oid) LIKE '%km_v2_from_points%'             AS native_v2_rule_705
 -- FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
 -- WHERE n.nspname = 'public' AND p.proname = 'compute_daily_ta';
