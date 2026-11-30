@@ -87,6 +87,8 @@ AS $$ SELECT CASE WHEN jsonb_typeof(v) = 'boolean' THEN v::text::boolean END $$;
 CREATE OR REPLACE FUNCTION public._dh_ts(v text) RETURNS timestamptz LANGUAGE plpgsql STABLE
 AS $$ BEGIN RETURN v::timestamptz; EXCEPTION WHEN OTHERS THEN RETURN NULL; END $$;
 
+REVOKE ALL ON FUNCTION public._dh_int(text), public._dh_bool(jsonb), public._dh_ts(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public._dh_int(text), public._dh_bool(jsonb), public._dh_ts(text) TO service_role;
 REVOKE ALL ON FUNCTION public.record_device_health(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.record_device_health(uuid, jsonb) TO service_role;
 

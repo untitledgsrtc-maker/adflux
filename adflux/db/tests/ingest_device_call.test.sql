@@ -47,15 +47,22 @@ BEGIN
   SELECT duration_seconds INTO n FROM public.call_logs WHERE user_id = u AND client_phone = lphone AND call_at < '2021-01-01';
   IF res <> 'duplicate' OR n <> 95 THEN RAISE EXCEPTION 'already_good_duration_not_overwritten: %, %', res, n; END IF;
 
-  -- 5. tap saved under the lead's number, phone dialled a different stored number 3 min later
+  -- 5. I7: tap on the lead (no answer), then a 4-minute call to a NON-lead number 3 min later.
+  --    The lead's row must not take that talk time (old rule: a no-answer row gets no seconds
+  --    from a call matched only by time). It is still absorbed as the tap's dial: no second row.
   ms := t0 + 2 * 3600000;
   INSERT INTO public.call_logs (user_id, lead_id, client_phone, call_at, outcome, notes)
   VALUES (u, lead, lphone, to_timestamp((ms - 180000) / 1000.0), 'no_answer', 'tel-tap audit (test)');
-  res := public.ingest_device_call(u, jsonb_build_object('number', unk2, 'type', 'outgoing', 'date_ms', ms, 'duration_s', 61));
+  res := public.ingest_device_call(u, jsonb_build_object('number', unk2, 'type', 'outgoing', 'date_ms', ms, 'duration_s', 240));
   SELECT count(*) INTO n FROM public.call_logs WHERE user_id = u AND client_phone = unk2;
-  IF res <> 'patched_tap' OR n <> 0 THEN RAISE EXCEPTION 'tap_different_number_within_5min_patched: %, % new rows', res, n; END IF;
-  PERFORM 1 FROM public.call_logs WHERE user_id = u AND client_phone = lphone AND call_at < '2021-01-01' AND duration_seconds = 61;
-  IF NOT FOUND THEN RAISE EXCEPTION 'tap_different_number_within_5min_patched: duration not filled'; END IF;
+  IF n <> 0 THEN RAISE EXCEPTION 'tap_time_match_no_second_row: %, % new rows', res, n; END IF;
+  PERFORM 1 FROM public.call_logs WHERE user_id = u AND client_phone = lphone AND call_at < '2021-01-01' AND duration_seconds = 240;
+  IF FOUND THEN RAISE EXCEPTION 'tap_does_not_take_other_calls_talk_time: lead row got 240 s'; END IF;
+
+  -- 5b. I6: a replacement phone restarts its call ids. Same id, different call time = a new call.
+  res := public.ingest_device_call(u, jsonb_build_object('number', '9000000007', 'type', 'outgoing', 'date_ms', t0 + 9 * 3600000, 'duration_s', 30, 'device_call_id', 'a1'));
+  PERFORM 1 FROM public.call_logs WHERE user_id = u AND client_phone = '9000000007';
+  IF res <> 'inserted' OR NOT FOUND THEN RAISE EXCEPTION 'device_id_reused_by_new_phone_is_new_call: %', res; END IF;
 
   -- 6. missed call: ring seconds are not talk time
   ms := t0 + 3 * 3600000;

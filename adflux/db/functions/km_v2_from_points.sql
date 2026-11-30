@@ -17,9 +17,10 @@
 --   moving  = motion vehicle/bicycle, OR inside a run of >= 3 consecutive
 --             clean points each with speed >= 8 km/h (safety net when the
 --             phone's motion detection is late).
---   A pair of consecutive clean points counts only if BOTH are moving and
---   they are <= 30 min apart. A run counts only once it has moved > 100 m
---   from where it began (so standing-still wobble can never add km).
+--   A pair of consecutive clean points belongs to a run only if BOTH are
+--   moving and they are <= 30 min apart. Inside a run, km is NET movement:
+--   distance is added each time the person is > 100 m from the last counted
+--   spot. Standing-still wobble (even labelled "vehicle") never adds km.
 --   A pair > 30 min apart (signal gap) is reported as 'gap_not_counted'.
 -- ============================================================================
 
@@ -40,9 +41,9 @@ DECLARE
   i       int; j int;
   r       record;
   v_d     numeric; v_secs numeric;
-  run_open boolean := false; run_ok boolean := false;
+  run_open boolean := false;
   run_start timestamptz; run_end timestamptz;
-  run_km numeric := 0; pending numeric := 0;
+  run_km numeric := 0;
   a_lat numeric; a_lng numeric;
 BEGIN
   IF p_points IS NULL OR jsonb_typeof(p_points) <> 'array' OR jsonb_array_length(p_points) < 2 THEN
@@ -88,30 +89,33 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- Distance is counted by NET movement: inside a moving run, km is added only when the
+  -- person is more than 100 m from the last counted spot (then that spot moves forward).
+  -- Wobble around a parked vehicle never gets 100 m away, so it adds nothing, however
+  -- long it lasts and whatever the phone's motion label says.
   FOR i IN 1..GREATEST(n - 1, 0) LOOP
-    v_d := public.haversine_km(la[i], lo[i], la[i + 1], lo[i + 1]);
     IF mov[i] AND mov[i + 1] AND ts[i + 1] - ts[i] <= interval '30 minutes' THEN
       IF NOT run_open THEN
-        run_open := true; run_ok := false; run_km := 0; pending := 0;
-        run_start := ts[i]; a_lat := la[i]; a_lng := lo[i];
+        run_open := true; run_km := 0;
+        run_start := ts[i]; run_end := ts[i]; a_lat := la[i]; a_lng := lo[i];
       END IF;
-      pending := pending + v_d;
-      run_end := ts[i + 1];
-      IF NOT run_ok AND public.haversine_km(a_lat, a_lng, la[i + 1], lo[i + 1]) > 0.100 THEN
-        run_ok := true;
+      v_d := public.haversine_km(a_lat, a_lng, la[i + 1], lo[i + 1]);
+      IF v_d > 0.100 THEN
+        run_km := run_km + v_d; run_end := ts[i + 1];
+        a_lat := la[i + 1]; a_lng := lo[i + 1];
       END IF;
-      IF run_ok THEN run_km := run_km + pending; pending := 0; END IF;
     ELSE
-      IF run_open AND run_ok THEN
+      IF run_open AND run_km > 0 THEN
         start_at := run_start; end_at := run_end; km := run_km; kind := 'moving'; RETURN NEXT;
       END IF;
       run_open := false;
       IF mov[i] AND mov[i + 1] THEN       -- both moving but > 30 min apart
-        start_at := ts[i]; end_at := ts[i + 1]; km := v_d; kind := 'gap_not_counted'; RETURN NEXT;
+        start_at := ts[i]; end_at := ts[i + 1];
+        km := public.haversine_km(la[i], lo[i], la[i + 1], lo[i + 1]); kind := 'gap_not_counted'; RETURN NEXT;
       END IF;
     END IF;
   END LOOP;
-  IF run_open AND run_ok THEN
+  IF run_open AND run_km > 0 THEN
     start_at := run_start; end_at := run_end; km := run_km; kind := 'moving'; RETURN NEXT;
   END IF;
 END;

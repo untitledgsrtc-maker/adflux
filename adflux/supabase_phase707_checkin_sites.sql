@@ -92,6 +92,13 @@ DECLARE
   v_dist_m numeric;
   v_req    text;
 BEGIN
+  -- check_in_site_status is written only here and by decide_offsite_checkin (which sets
+  -- the transaction flag). Anything else a client sends for it is discarded.
+  IF COALESCE(current_setting('app.site_status_write', true), '') <> '1' THEN
+    IF TG_OP = 'UPDATE' THEN NEW.check_in_site_status := OLD.check_in_site_status;
+    ELSE NEW.check_in_site_status := NULL; END IF;
+  END IF;
+
   -- Only the moment of check-in is checked. Check-out and every other update pass through.
   IF NEW.check_in_at IS NULL OR (TG_OP = 'UPDATE' AND OLD.check_in_at IS NOT NULL) THEN
     RETURN NEW;
@@ -129,7 +136,7 @@ $function$;
 
 DROP TRIGGER IF EXISTS trg_ws_checkin_fence ON public.work_sessions;
 CREATE TRIGGER trg_ws_checkin_fence
-  BEFORE INSERT OR UPDATE OF check_in_at ON public.work_sessions
+  BEFORE INSERT OR UPDATE ON public.work_sessions
   FOR EACH ROW EXECUTE FUNCTION public.tg_ws_checkin_fence();
 
 -- 6. Ask for / decide an off-site check-in ----------------------------------
@@ -173,9 +180,11 @@ BEGIN
    WHERE id = p_request_id
   RETURNING * INTO v_req;
   IF NOT FOUND THEN RAISE EXCEPTION 'request not found'; END IF;
+  PERFORM set_config('app.site_status_write', '1', true);
   UPDATE public.work_sessions SET check_in_site_status = v_new
    WHERE user_id = v_req.user_id AND work_date = v_req.work_date
      AND check_in_site_status IN ('pending','approved','rejected');
+  PERFORM set_config('app.site_status_write', '', true);
 END;
 $function$;
 

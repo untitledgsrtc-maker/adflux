@@ -31,6 +31,22 @@ BEGIN
   PERFORM 1 FROM public.gps_pings WHERE user_id = u AND captured_at = '2020-02-03 12:00+05:30' AND source = 'native_v2';
   IF NOT FOUND THEN RAISE EXCEPTION 'source_forced_native_v2'; END IF;
 
+  -- I3: a signed-in rep must not be able to post native points straight into the table
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  BEGIN
+    INSERT INTO public.gps_pings (user_id, captured_at, lat, lng, accuracy_m, source, motion, provider)
+    VALUES (u, '2020-02-04 10:00+05:30', 22.3, 73.16, 8, 'native_v2', 'vehicle', 'gps');
+    EXECUTE 'RESET ROLE';
+    RAISE EXCEPTION 'rep_cannot_insert_native_v2: insert was allowed';
+  EXCEPTION WHEN insufficient_privilege THEN EXECUTE 'RESET ROLE';
+  END;
+  -- ... while the old app's own insert still works
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  INSERT INTO public.gps_pings (user_id, captured_at, lat, lng, accuracy_m, source)
+  VALUES (u, '2020-02-04 10:01+05:30', 22.3, 73.16, 8, 'interval');
+  EXECUTE 'RESET ROLE';
+
   IF public.ingest_points_v2(u, '[]'::jsonb) <> 0 THEN RAISE EXCEPTION 'empty_batch'; END IF;
 END $$;
 ROLLBACK;

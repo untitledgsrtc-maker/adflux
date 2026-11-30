@@ -15,7 +15,7 @@
 --   * voicemail / blocked / unknown type, or no number / time -> skipped.
 --   * rejected is stored as missed.
 --   * phone = last 10 digits.
---   * NEW: a device_call_id already stored for this user -> duplicate.
+--   * NEW: the same device_call_id at the same call time for this user -> duplicate.
 --   * non-outgoing: a row at the EXACT same user+phone+time that is not
 --     outgoing is the same ring; a 'missed' row is upgraded to incoming/
 --     connected when the phone later reports it answered.
@@ -26,7 +26,8 @@
 --     resolves to when it resolves.
 --   * matched row: fill direction if empty; fill duration only if it is empty.
 --     Outgoing duration is real talk time, so it is filled whatever the outcome
---     (Phase 229). For incoming/missed, ring seconds never count as talk time
+--     (Phase 229) - except for a tap matched only by time to a number that is not
+--     the user's lead, which keeps the 102.B gate. For incoming/missed, ring seconds never count as talk time
 --     when the row's outcome is a no-talk outcome (Phase 102.B).
 --   * never changes outcome on an outgoing/tap row, lead stage, follow-ups,
 --     activities or counters (existing triggers on call_logs do their work).
@@ -36,8 +37,11 @@
 -- ============================================================================
 
 ALTER TABLE public.call_logs ADD COLUMN IF NOT EXISTS device_call_id text;
-CREATE UNIQUE INDEX IF NOT EXISTS call_logs_user_device_call_uidx
-  ON public.call_logs (user_id, device_call_id) WHERE device_call_id IS NOT NULL;
+-- The phone's call id restarts at 1 on a new or reset phone, so the id alone is not
+-- unique per person: it is unique together with the call time.
+DROP INDEX IF EXISTS public.call_logs_user_device_call_uidx;
+CREATE UNIQUE INDEX IF NOT EXISTS call_logs_user_device_call_at_uidx
+  ON public.call_logs (user_id, device_call_id, call_at) WHERE device_call_id IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION public.ingest_device_call(p_user_id uuid, p_call jsonb)
  RETURNS text
@@ -57,6 +61,7 @@ DECLARE
   v_lead    uuid;
   v_ex      record;
   v_found   boolean := false;
+  v_by_time boolean := false;   -- matched only by time (number did not match the row)
   v_new_dir text;
   v_new_dur int;
   v_outcome text;
@@ -68,12 +73,12 @@ BEGIN
                        WHEN 'missed' THEN 'missed' WHEN 'rejected' THEN 'missed' END;
   IF v_dir IS NULL THEN RETURN 'skipped'; END IF;
 
-  v_at    := to_timestamp(v_ms / 1000.0);
+  v_at    := timestamptz 'epoch' + v_ms * interval '1 millisecond';   -- exact, no float
   v_phone := regexp_replace(v_number, '[^0-9]', '', 'g');
   IF length(v_phone) >= 10 THEN v_phone := right(v_phone, 10); END IF;
   IF v_phone = '' THEN RETURN 'skipped'; END IF;
 
-  IF v_dev IS NOT NULL AND EXISTS (SELECT 1 FROM public.call_logs WHERE user_id = p_user_id AND device_call_id = v_dev) THEN
+  IF v_dev IS NOT NULL AND EXISTS (SELECT 1 FROM public.call_logs WHERE user_id = p_user_id AND device_call_id = v_dev AND call_at = v_at) THEN
     RETURN 'duplicate';
   END IF;
 
@@ -125,12 +130,16 @@ BEGIN
        AND (v_lead IS NULL OR lead_id = v_lead)
      ORDER BY abs(extract(epoch FROM (call_at - v_at))) LIMIT 1;
     v_found := FOUND;
+    v_by_time := FOUND;
   END IF;
 
   IF v_found THEN
     v_new_dir := CASE WHEN v_ex.direction = 'outgoing' AND v_dir <> 'outgoing' THEN v_dir
                       WHEN v_ex.direction IS NULL THEN v_dir END;
-    v_new_dur := CASE WHEN v_dir = 'outgoing' THEN v_dur
+    -- Outgoing talk time fills the row when the row is this same number, or a tap on the
+    -- lead this number belongs to. A tap matched ONLY by time to an unknown number keeps
+    -- the old gate: a no-answer row never takes seconds from some other call.
+    v_new_dur := CASE WHEN v_dir = 'outgoing' AND NOT (v_by_time AND v_lead IS NULL) THEN v_dur
                       WHEN v_ex.outcome = ANY (c_no_talk) THEN 0
                       ELSE v_dur END;
     IF NOT (COALESCE(v_ex.duration_seconds, 0) = 0 AND v_new_dur > 0) THEN v_new_dur := NULL; END IF;
@@ -195,4 +204,4 @@ NOTIFY pgrst, 'reload schema';
 
 -- VERIFY
 SELECT has_function_privilege('authenticated', 'public.ingest_device_call(uuid, jsonb)', 'EXECUTE') AS must_be_false,
-       (SELECT count(*) FROM pg_indexes WHERE indexname = 'call_logs_user_device_call_uidx')        AS index_expect_1;
+       (SELECT count(*) FROM pg_indexes WHERE indexname = 'call_logs_user_device_call_at_uidx')        AS index_expect_1;

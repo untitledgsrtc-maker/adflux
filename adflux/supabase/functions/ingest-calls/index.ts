@@ -18,6 +18,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.0'
+import { replyFor, type Counts } from './reply.ts'
 
 const SB_URL = Deno.env.get('SUPABASE_URL') || ''
 const SB_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -72,5 +73,6 @@ serve(async (req) => {
 
   const { data, error } = await sb.rpc('ingest_device_calls', { p_user_id: userId, p_calls: calls })
   if (error) return json({ ok: false, error: error.message }, 500)
-  return json({ ok: true, ...(data as Record<string, number>) })
+  const r = replyFor(data as Counts)
+  return json(r.body, r.status)
 })

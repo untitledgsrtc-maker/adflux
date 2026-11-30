@@ -98,6 +98,34 @@ BEGIN
   IF d1 + d2 < whole - 0.12 OR d1 + d2 > whole OR d1 = 0 OR d2 = 0 THEN
     RAISE EXCEPTION 'midnight_split: whole %, d1 %, d2 %', whole, d1, d2; END IF;
 
+  -- I2: after a real ride, parking while the phone still says "vehicle" must add nothing
+  SELECT jsonb_agg(x) INTO jit FROM (
+    SELECT jsonb_build_object('t', t0 + (i*15) * interval '1 second', 'lat', lat0 + i*0.001, 'lng', lng0,
+             'acc', 8, 'speed', 7.4, 'provider','gps','motion','vehicle','mock',false) x FROM generate_series(0,4) i
+    UNION ALL
+    SELECT jsonb_build_object('t', t0 + interval '75 seconds' + (i*15) * interval '1 second',
+             'lat', lat0 + 0.004 + CASE WHEN i%2=0 THEN 0.0003 ELSE -0.0003 END, 'lng', lng0,
+             'acc', 8, 'speed', 0.5, 'provider','gps','motion','vehicle','mock',false) FROM generate_series(0,399) i) q;
+  r := km_v2_from_points(jit);
+  IF r NOT BETWEEN 0.40 AND 0.50 THEN RAISE EXCEPTION 'wobble_after_run_confirmed: got %', r; END IF;
+
+  -- I2: two hours of vehicle-labelled wobble, then one fix 120 m away: only that 120 m may count
+  SELECT jsonb_agg(x) INTO jit FROM (
+    SELECT jsonb_build_object('t', t0 + (i*15) * interval '1 second',
+             'lat', lat0 + CASE WHEN i%2=0 THEN 0.0003 ELSE -0.0003 END, 'lng', lng0,
+             'acc', 8, 'speed', 0.5, 'provider','gps','motion','vehicle','mock',false) x FROM generate_series(0,479) i
+    UNION ALL
+    SELECT jsonb_build_object('t', t0 + interval '7200 seconds', 'lat', lat0 + 0.0011, 'lng', lng0,
+             'acc', 8, 'speed', 5, 'provider','gps','motion','vehicle','mock',false)) q;
+  r := km_v2_from_points(jit);
+  IF r > 0.20 THEN RAISE EXCEPTION 'pending_wobble_not_paid_in_one_go: got %', r; END IF;
+
+  -- a slow winding ride (8 m steps would fail a per-pair minimum) still counts by net movement
+  SELECT km_v2_from_points(jsonb_agg(jsonb_build_object('t', t0 + (i*5) * interval '1 second',
+           'lat', lat0 + i*0.00007, 'lng', lng0, 'acc', 8, 'speed', 1.6,'provider','gps','motion','vehicle','mock',false)))
+    INTO r FROM generate_series(0,300) i;       -- 300 steps of 7.8 m = 2.33 km
+  IF r NOT BETWEEN 2.15 AND 2.34 THEN RAISE EXCEPTION 'slow_ride_counts_by_net_movement: got %', r; END IF;
+
   IF km_v2_from_points('[]') <> 0 OR km_v2_from_points(jsonb_build_array(drive->0)) <> 0 OR km_v2_from_points(NULL) <> 0 THEN
     RAISE EXCEPTION 'empty_and_single'; END IF;
 END $$;

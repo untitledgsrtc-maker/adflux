@@ -101,6 +101,20 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.work_sessions WHERE user_id = u AND work_date = '2020-03-09' AND check_in_at IS NOT NULL)
     THEN RAISE EXCEPTION 'reject_flows: session lost'; END IF;
 
+  -- I4: the person cannot rewrite their own site status (2020-03-09 was rejected above)
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  UPDATE public.work_sessions SET check_in_site_status = 'inside' WHERE user_id = u AND work_date = '2020-03-09';
+  EXECUTE 'RESET ROLE';
+  SELECT check_in_site_status INTO st FROM public.work_sessions WHERE user_id = u AND work_date = '2020-03-09';
+  IF st IS DISTINCT FROM 'rejected' THEN RAISE EXCEPTION 'self_cannot_overwrite_site_status: %', st; END IF;
+  -- ... and a user with no site cannot plant one on insert
+  DELETE FROM public.user_tracking_settings WHERE user_id = u;
+  INSERT INTO public.work_sessions (user_id, work_date, check_in_at, check_in_site_status)
+    VALUES (u, '2020-03-11', now(), 'approved') RETURNING check_in_site_status INTO st;
+  IF st IS NOT NULL THEN RAISE EXCEPTION 'unsited_cannot_plant_status: %', st; END IF;
+  INSERT INTO public.user_tracking_settings (user_id, checkin_site_id) VALUES (u, site);
+
   -- check-out (or any other update) of an existing session is never re-checked
   UPDATE public.work_sessions SET check_out_at = now(), check_out_gps_lat = far_lat, check_out_gps_lng = 73.1641,
          evening_report_submitted_at = now()

@@ -40,6 +40,14 @@ $function$;
 REVOKE ALL ON FUNCTION public.ingest_points_v2(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ingest_points_v2(uuid, jsonb) TO service_role;
 
+-- Native points may enter ONLY through this function (edge function, device token).
+-- A signed-in user posting straight to the table could label fake points "vehicle"
+-- and be paid for them. Restrictive = it narrows every other insert policy.
+DROP POLICY IF EXISTS gps_pings_no_client_native ON public.gps_pings;
+CREATE POLICY gps_pings_no_client_native ON public.gps_pings AS RESTRICTIVE
+  FOR INSERT TO authenticated
+  WITH CHECK (source IS DISTINCT FROM 'native_v2');
+
 NOTIFY pgrst, 'reload schema';
 
 -- VERIFY: function exists and is not callable by signed-in users.
