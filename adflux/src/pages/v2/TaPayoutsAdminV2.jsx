@@ -1002,6 +1002,15 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
                       <div style={{ fontSize: 12, color: 'var(--v2-ink-2)', marginTop: 2 }}>
                         {r.gps_pings_count || 0} GPS pings
                       </div>
+                      {/* Phase 725 - label only (new app days): 30+ min outside the person's home city */}
+                      {r.is_outstation && (
+                        <div style={{
+                          display: 'inline-block', marginTop: 4, padding: '2px 8px', borderRadius: 999,
+                          fontSize: 12, fontWeight: 600, color: 'var(--v2-amber)', border: '1px solid var(--v2-amber)',
+                        }}>
+                          Outstation{r.outstation_minutes ? ` · ${r.outstation_minutes} min away` : ''}
+                        </div>
+                      )}
                     </td>
                     <td data-label="KM" style={{ ...tdStyle, textAlign: 'right', fontFamily: 'inherit' }}>
                       {Number(r.km_traveled || 0).toFixed(1)}

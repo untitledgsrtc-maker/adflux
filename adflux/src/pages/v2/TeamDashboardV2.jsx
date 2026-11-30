@@ -34,6 +34,7 @@ import { formatCurrency } from '../../utils/formatters'
 // Phase 82 — date filter + per-rep follow-up/quote/payment KPIs.
 import { PeriodPicker } from '../../components/v2/PeriodPicker'
 import AdminPushModal from '../../components/v2/AdminPushModal'
+import PhoneHealthCard from '../../components/work/PhoneHealthCard'
 import { presetToday, thisMonth } from '../../utils/period'
 import { applyPendingOutcomeFilters, PENDING_CLOSED_STAGES, applyResolvedCallFilters, excludeResolvedSiblings } from '../../hooks/usePendingOutcomes'
 
@@ -1435,6 +1436,9 @@ export default function TeamDashboardV2() {
           </>)}
         </div>
       </div>
+
+      {/* Phase 725 - whose phone is set up wrong (new app only; hidden until one reports) */}
+      {isPrivileged && <PhoneHealthCard />}
 
       {/* Phase 70.2 (22 May 2026) — live admin map. Each rep with a
           ping today shows as a colored dot. Green = ping <5min, amber

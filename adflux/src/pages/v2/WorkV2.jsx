@@ -85,6 +85,8 @@ import PendingOutcomesCard from '../../components/leads/PendingOutcomesCard'
 import HandedOffCard from '../../components/leads/HandedOffCard'
 import NearbyLeadsCard from '../../components/work/NearbyLeadsCard'
 import useGpsLock from '../../hooks/useGpsLock'
+import OffsiteCheckinPrompt from '../../components/work/OffsiteCheckinPrompt'
+import { fenceErrorKind } from '../../utils/checkinFence'
 
 const TODAY = () => new Date().toISOString().slice(0, 10)
 
@@ -181,6 +183,7 @@ export default function WorkV2() {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [fenceMsg, setFenceMsg] = useState('')   // Phase 725: office check-in fence refusal text
   const [error, setError] = useState('')
   const [meetingModalOpen, setMeetingModalOpen] = useState(false)
   // Phase 35 PR 2.5 — modal mode: 'meeting' or 'lead'. Same form,
@@ -818,24 +821,30 @@ export default function WorkV2() {
     setTimeout(() => { doCheckIn() }, 100)
   }
 
-  async function doCheckIn() {
+  async function doCheckIn(gpsOverride) {
     if (isLate && !lateReason.trim()) {
       setError('Please add a reason — check-in is past 9:30 AM.')
       return
     }
     setBusy(true); setError('')
-    const gps = await captureGps()
+    // Phase 725: OffsiteCheckinPrompt retries with a fresh exact location; a button
+    // click passes an event here, so only a real {lat,lng} object is used.
+    const gps = (gpsOverride && typeof gpsOverride.lat === 'number') ? gpsOverride : await captureGps()
     const { error: err } = await supabase
       .from('work_sessions')
       .update({
         check_in_at: new Date().toISOString(),
         check_in_gps_lat: gps?.lat || null,
         check_in_gps_lng: gps?.lng || null,
+        check_in_gps_accuracy_m: gps?.accuracy ?? null,
         check_in_late_reason: isLate ? lateReason.trim() : null,
       })
       .eq('user_id', profile.id)
       .eq('work_date', TODAY())
     setBusy(false)
+    // Phase 725: office check-in fence (only people with an office site get this refusal)
+    if (err && fenceErrorKind(err.message)) { setFenceMsg(err.message); return }
+    setFenceMsg('')
     if (err) { setError(err.message); return }
     logGpsPing(profile.id, gps, 'checkin')
     load()
@@ -1317,6 +1326,14 @@ export default function WorkV2() {
           save, fires the stage-aware WhatsApp prompt unless they
           picked "Log a meeting now" (rare path; LogMeetingModal lives
           on lead detail). */}
+      {/* Phase 725 - office check-in fence: check location again, or send a reason */}
+      {fenceMsg && (
+        <OffsiteCheckinPrompt
+          message={fenceMsg}
+          onClose={() => setFenceMsg('')}
+          onRetry={(gps) => { setFenceMsg(''); doCheckIn(gps) }}
+        />
+      )}
       <PostCallOutcomeModal
         open={postCallOpen}
         lead={callLead}

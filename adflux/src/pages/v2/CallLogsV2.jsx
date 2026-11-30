@@ -20,6 +20,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import V2Hero from '../../components/v2/V2Hero'
+import RecordingPlayer from '../../components/calls/RecordingPlayer'
 
 export default function CallLogsV2() {
   const navigate = useNavigate()
@@ -66,7 +67,7 @@ export default function CallLogsV2() {
       const [callsRes, userRes] = await Promise.all([
         supabase
           .from('call_logs')
-          .select('id, call_at, direction, duration_seconds, outcome, client_phone, lead_id, notes, lead:lead_id(id, name)')
+          .select('id, call_at, direction, duration_seconds, outcome, client_phone, lead_id, notes, recording_url, lead:lead_id(id, name)')
           .eq('user_id', targetUserId)
           .gte('call_at', fromIso)
           .lte('call_at', toIso)
@@ -338,7 +339,11 @@ export default function CallLogsV2() {
                         <span style={{ color: 'var(--text-subtle)' }}>—</span>
                       )}
                     </Td>
-                    <Td>{formatDuration(r.duration_seconds)}</Td>
+                    <Td>
+                      {formatDuration(r.duration_seconds)}
+                      {/* Phase 725 - recording from the phone's own recorder; admin only */}
+                      {isPrivileged && r.recording_url && <RecordingPlayer path={r.recording_url} />}
+                    </Td>
                     <Td>{formatDateTime(r.call_at)}</Td>
                     <Td><DirectionPill direction={r.direction || 'outgoing'} /></Td>
                     <Td>
