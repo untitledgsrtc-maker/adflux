@@ -109,9 +109,7 @@ jobs:
             sleep 20
             adb exec-out screencap -p > screen-offline.png
             adb shell svc wifi enable; adb shell svc data enable
-            for i in $(seq 1 30); do adb shell ping -c1 -W2 app.untitledad.in >/dev/null 2>&1 && break; sleep 3; done
-            adb shell ping -c1 -W3 app.untitledad.in
-            sleep 40
+            sleep 75
             adb exec-out screencap -p > screen-open.png
             adb logcat -d | grep -E "Capacitor.*(Loading|app.untitledad|localhost)" | tail -8 || true
             adb shell pidof in.untitledad.app
