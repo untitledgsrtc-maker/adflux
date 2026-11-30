@@ -99,8 +99,8 @@ android {
         //         external-files-path Pictures/ (Capacitor capture file) +
         //         AndroidManifest <queries> IMAGE_CAPTURE. Regression from
         //         Phase 76.2.2 (92266b7). Native/config only; needs APK rebuild.
-        versionCode 96020
-        versionName "0.96.20"
+        versionCode 97000
+        versionName "0.97.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -131,19 +131,25 @@ android {
     //      ~/untitledad-release.jks -alias untitledad`) to Google
     //      Cloud Console → Credentials → Android key restrictions.
     //
-    // signingConfigs {
-    //     release {
-    //         def kp = new Properties()
-    //         def kpFile = rootProject.file('keystore.properties')
-    //         if (kpFile.exists()) {
-    //             kp.load(new FileInputStream(kpFile))
-    //             storeFile     file(kp['storeFile'])
-    //             storePassword kp['storePassword']
-    //             keyAlias      kp['keyAlias']
-    //             keyPassword   kp['keyPassword']
-    //         }
-    //     }
-    // }
+    // Phase 713 (30-11-2026) - ACTIVE. The release key is a PKCS12 file created by
+    // scripts/make-release-keystore.sh (kept in the owner's iCloud Untitled-Keys
+    // folder and as GitHub secrets - never in the repo). android/keystore.properties
+    // is written by the GitHub build (see android/github-workflow/android-apk.yml);
+    // without that file a local build is simply unsigned.
+    signingConfigs {
+        release {
+            def kp = new Properties()
+            def kpFile = rootProject.file('keystore.properties')
+            if (kpFile.exists()) {
+                kp.load(new FileInputStream(kpFile))
+                storeFile     file(kp['storeFile'])
+                storePassword kp['storePassword']
+                keyAlias      kp['keyAlias']
+                keyPassword   kp['keyPassword']
+                storeType     'pkcs12'
+            }
+        }
+    }
     buildTypes {
         release {
             // Phase 76.2.2 audit close (item 2.3) — minify deferred
@@ -152,7 +158,9 @@ android {
             // `true` won't strip Capacitor plugin classes.
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            // signingConfig signingConfigs.release  // uncomment with scaffold above
+            if (rootProject.file('keystore.properties').exists()) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
@@ -169,6 +177,10 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Phase 713 - tracking rebuild: Google's combined location + activity detection, background jobs
+    implementation 'com.google.android.gms:play-services-location:21.3.0'
+    implementation 'androidx.work:work-runtime:2.9.1'
+    testImplementation 'org.json:json:20240303'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

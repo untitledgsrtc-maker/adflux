@@ -53,7 +53,8 @@ APK_MIME="application/vnd.android.package-archive"
 PRUNE_DIRS="deck investor led email email-footers"
 MAX_LIVE_APK_MB=25            # a live-update APK bigger than this means the prune did not work
 # the debug key the reps' installed app was signed with (§74.1/§316) - a different key = phones refuse the update
-EXPECT_CERT="${EXPECT_CERT:-15d785ae92e7b2178b3a36da75d8c866044ee114877e0fc5f62ad4ca64d42fe6}"
+# Phase 713: new release key (the old debug key was lost with the old iMac).
+EXPECT_CERT="${EXPECT_CERT:-f3cdd41065aff15485cc898ed26ed6fd88c3a610e3faccd94a60a12b0b9143cc}"
 VERIFY_POLL_SECS="${VERIFY_POLL_SECS:-5}"
 TMP="${TMPDIR:-/tmp}"; TMP="${TMP%/}"
 BACKUP_DIR="${APK_BACKUP_DIR:-$HOME/apk-backups}"
