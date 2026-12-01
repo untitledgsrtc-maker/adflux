@@ -1,8 +1,8 @@
 // Phase 725 / 728 — play a call recording (admin, co_owner, sales head).
 // The audio sits in the private `call-recordings` bucket; the path is in
-// call_logs.recording_url. A short-lived signed link is made only when Play is
-// tapped, so nothing is fetched for rows nobody listens to.
-import { useState } from 'react'
+// call_logs.recording_url. The file is fetched only when Play is tapped, so nothing
+// is downloaded for rows nobody listens to.
+import { useEffect, useState } from 'react'
 import { Play, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { toastError } from '../v2/Toast'
@@ -10,15 +10,19 @@ import { toastError } from '../v2/Toast'
 export default function RecordingPlayer({ path }) {
   const [url, setUrl] = useState(null)
   const [busy, setBusy] = useState(false)
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])   // free the audio when the row goes away
   if (!path) return null
 
   async function load() {
     if (busy) return
     setBusy(true)
-    const { data, error } = await supabase.storage.from('call-recordings').createSignedUrl(path, 600)
+    // The site's security policy lets audio play only from the app itself or from memory
+    // (media-src 'self' blob:), so the file is downloaded first and played from memory.
+    // A direct storage link showed an empty 0:00 player (found on the first real recording).
+    const { data, error } = await supabase.storage.from('call-recordings').download(path)
     setBusy(false)
-    if (error || !data?.signedUrl) { toastError(error, 'Could not open the recording.'); return }
-    setUrl(data.signedUrl)
+    if (error || !data) { toastError(error, 'Could not open the recording.'); return }
+    setUrl(URL.createObjectURL(data))
   }
 
   if (url) {
