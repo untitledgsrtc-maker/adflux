@@ -70,12 +70,14 @@ export default function CallLogsV2() {
     setNotesById(Object.fromEntries((data || []).map(n => [n.call_id, n])))
   }
 
-  async function load() {
+  // Phase 757: a background refresh (quiet) keeps the list on screen, so the page does not
+  // flash "Loading..." and a recording being played is not cut off.
+  async function load({ quiet = false } = {}) {
     if (!targetUserId || !canViewTarget) {
       setLoading(false)
       return
     }
-    setLoading(true); setError('')
+    if (!quiet) { setLoading(true); setError('') }
     const fromIso = `${dateFrom}T00:00:00+05:30`
     const toIso   = `${dateTo}T23:59:59+05:30`
     try {
@@ -95,15 +97,17 @@ export default function CallLogsV2() {
       setTargetUser(userRes.data || null)
       loadNotes()
     } catch (e) {
+      if (quiet) return   // a failed background refresh keeps what is on screen
       setError(e?.message || 'Failed to load call logs')
       setRows([])
     } finally {
-      setLoading(false)
+      if (!quiet) setLoading(false)
     }
   }
 
   useEffect(() => { load() /* eslint-disable-next-line */ }, [targetUserId, dateFrom, dateTo])
-  useAutoRefresh(load)
+  // Phase 757: refresh only on THIS person's activity (it refreshed on every rep's punch, all day)
+  useAutoRefresh(() => load({ quiet: true }), { userId: targetUserId })
 
   const service = useMemo(() => {
     const done = Object.values(notesById).filter(n => n.status === 'done')
