@@ -37,7 +37,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
 import { supabase } from '../lib/supabase'
-import { hasNativeCollector } from './nativeCollector'
+import { nativeCanUpload } from './nativeCollector'
 
 const CallLogReader = registerPlugin('CallLogReader')
 // Phase 228 Part A — the native tracking plugin also exposes drainPendingCalls,
@@ -176,7 +176,7 @@ export async function startCallHistoryPoller(userId) {
   if (!Capacitor.isNativePlatform()) return
   if (!userId) return
   const seq = ++startSeq
-  if (await hasNativeCollector()) return   // Phase 723: the new app collects this itself
+  if (await nativeCanUpload(userId)) return   // Phase 723/734: the new app uploads calls itself, once it has its device key
   if (seq !== startSeq) return             // stopped (sign-out) while we were asking
   if (activeUserId === userId && pollTimer) return
 

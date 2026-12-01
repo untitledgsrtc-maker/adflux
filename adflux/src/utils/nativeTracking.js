@@ -86,10 +86,48 @@ export function setActiveProfile({ role, teamRole } = {}) {
   // permission prompts (motion detection, recorder audio files) are asked here once.
   hasNativeCollector().then((yes) => {
     if (!yes || !cachedRole) return
-    setNativeTrackingContext().catch(() => {})
-    setTimeout(() => { setNativeTrackingContext().catch(() => {}) }, 20000)
     Tracking.requestActivityRecognition?.().catch(() => {})
+    keepNativeCollectorAlive()
   }).catch(() => {})
+}
+
+// Phase 734 - first real phones (1 Dec 2026): people allow Location / Call logs AFTER the
+// app has opened, and the one start attempt at open had already been refused, so the
+// native collector never started and its settings report stayed out of date. So: every
+// 30 s for the first 10 minutes, and every time the app comes back to the front, hand the
+// device key over again (also asks the app for a fresh settings report), start the
+// location service for tracked roles if it is not running yet, and send what is queued.
+// Stops repeating once the app reports that tracking is on.
+let keepAliveTimer = null
+let keepAliveWired = false
+async function nativeCollectorTick() {
+  try {
+    await setNativeTrackingContext()
+    if (isFieldSales() || cachedRole === 'operation_executive') {
+      const info = await Tracking.getCollectorInfo?.()
+      if (!info?.trackingOn) await startNativeLocationTracking()
+      else if (keepAliveTimer) { clearInterval(keepAliveTimer); keepAliveTimer = null }
+    }
+    await Tracking.flushNow?.()
+  } catch (e) {
+    console.warn('[tracking] collector tick failed:', e?.message || e)
+  }
+}
+function keepNativeCollectorAlive() {
+  nativeCollectorTick()
+  if (!keepAliveTimer) {
+    let ticks = 0
+    keepAliveTimer = setInterval(() => {
+      if (++ticks >= 20) { clearInterval(keepAliveTimer); keepAliveTimer = null }
+      nativeCollectorTick()
+    }, 30000)
+  }
+  if (!keepAliveWired) {
+    keepAliveWired = true
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') nativeCollectorTick()
+    })
+  }
 }
 
 /**

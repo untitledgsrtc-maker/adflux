@@ -6,6 +6,7 @@
 // The answer cannot change while the app is running, so it is asked once.
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { shouldRunWebTracker } from './nativeCollectorRule'
+import { supabase } from '../lib/supabase'
 
 const Tracking = registerPlugin('UntitledTracking')
 let cached = null   // Promise<boolean>
@@ -30,4 +31,19 @@ export function hasNativeCollector() {
     }
   })()
   return cached
+}
+
+// Phase 734 — the native side can only upload once this phone has a registered device key
+// (push registration). Until then the website must keep saving calls itself, or a
+// telecaller who has not allowed notifications would lose every call. Both running at
+// once is safe: the server treats the second copy of a call as a duplicate.
+export async function nativeCanUpload(userId) {
+  if (!userId || !(await hasNativeCollector())) return false
+  try {
+    const { data } = await supabase.from('push_subscriptions')
+      .select('id').eq('user_id', userId).not('fcm_token', 'is', null).limit(1)
+    return !!data?.length
+  } catch (_) {
+    return false
+  }
 }
