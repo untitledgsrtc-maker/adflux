@@ -7,10 +7,17 @@ BEGIN
   SELECT id INTO u  FROM public.users WHERE role = 'sales' AND is_active ORDER BY created_at LIMIT 1;
   SELECT id INTO u2 FROM public.users WHERE role = 'sales' AND is_active ORDER BY created_at OFFSET 1 LIMIT 1;
   DELETE FROM public.device_health WHERE user_id IN (u, u2);
+  UPDATE public.users SET app_version_code = 96019 WHERE id IN (u, u2);   -- start as "old app" (rolled back)
 
   -- no record at all
   SELECT * INTO r FROM public.device_health_status WHERE user_id = u;
   IF r.status IS DISTINCT FROM 'no_app' THEN RAISE EXCEPTION 'no_row_is_no_app: %', r.status; END IF;
+
+  -- installed the new app (version reported) but no report ever arrived: notifications are off
+  UPDATE public.users SET app_version_code = 97000 WHERE id = u;
+  SELECT * INTO r FROM public.device_health_status WHERE user_id = u;
+  IF r.status IS DISTINCT FROM 'needs_fix' OR r.fix_text IS DISTINCT FROM 'Allow Notifications, then reopen the app'
+    THEN RAISE EXCEPTION 'installed_but_silent: % / %', r.status, r.fix_text; END IF;
 
   -- all good
   PERFORM public.record_device_health(u, jsonb_build_object('device_id','d1','app_version_code',97000,'collector_ver',1,
