@@ -41,8 +41,17 @@ XML
 adb push prefs.xml /data/local/tmp/prefs.xml
 APPUID=$(adb shell stat -c %u /data/data/$PKG | tr -d '\r')
 adb shell "mkdir -p /data/data/$PKG/shared_prefs && cp /data/local/tmp/prefs.xml /data/data/$PKG/shared_prefs/untitled_tracking.xml && chown -R $APPUID:$APPUID /data/data/$PKG/shared_prefs && chmod 660 /data/data/$PKG/shared_prefs/untitled_tracking.xml && restorecon -R /data/data/$PKG/shared_prefs"
-adb shell am start -W -n $PKG/.MainActivity; sleep 10
-adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -n $PKG/.track.BootReceiver; sleep 10
+# Start the collector the way a phone restart does. A test broadcast is only allowed to start
+# the location service while the app is on screen (a real restart has no such limit), and the
+# emulator sometimes kills the app while it settles, so: open, send, confirm, repeat if needed.
+SERVICE_UP=0
+for try in 1 2 3 4; do
+  adb shell am start -W -n $PKG/.MainActivity; sleep 12
+  adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -n $PKG/.track.BootReceiver; sleep 8
+  if adb shell dumpsys activity services $PKG | grep -q LocationTrackingService; then SERVICE_UP=1; break; fi
+  echo "location service not up yet (try $try)"
+done
+echo "SERVICE_UP=$SERVICE_UP"
 
 say "1. drive a short route"
 LAT=22.3000
@@ -74,7 +83,7 @@ adb logcat -d -s UntitledLocSvc:* UntitledTracking:* UntitledJobs:* UntitledBoot
 
 say "what the app sent"
 curl -s "$BASE/$RUN" > captures.json
-python3 - <<'PY' | tee result.txt
+SERVICE_UP=$SERVICE_UP python3 - <<'PY' | tee result.txt
 import json
 d = json.load(open('captures.json'))
 rows = d.get('rows') or []
@@ -87,7 +96,9 @@ gps_gaps = [g for h in health for g in (h.get('gps_gaps') or [])]
 net_gaps = [g for h in health for g in (h.get('net_gaps') or [])]
 call_rows = [c for b in calls for c in (b.get('calls') or [])]
 secs = lambda g: round((g[1] - g[0]) / 1000)
+import os
 checks = [
+  ('background location service started', os.environ.get('SERVICE_UP') == '1', 'service ' + ('running' if os.environ.get('SERVICE_UP') == '1' else 'NOT running')),
   ('uploads reached the test endpoint', len(rows) > 0, f'{len(rows)} uploads'),
   # the emulator's own location feed is slow and says "still", so the bar is low on purpose:
   # this proves the background service collects, queues and uploads; real phones send far more
