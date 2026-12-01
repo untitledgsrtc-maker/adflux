@@ -12,6 +12,7 @@ public class UploadWorker extends Worker {
 
     @NonNull @Override public Result doWork() {
         NetWatch.ensure(getApplicationContext());
+        GpsWatch.ensure(getApplicationContext());
         return Uploader.runBlocking(getApplicationContext(), true) ? Result.success() : Result.retry();
     }
 }

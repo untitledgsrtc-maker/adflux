@@ -175,6 +175,9 @@ async function handleBatch(token: string, body: any) {
     if (Array.isArray(body.health.net_gaps) && body.health.net_gaps.length) {
       try { await sb.rpc('record_net_gaps', { p_user_id: userId, p_gaps: body.health.net_gaps.slice(0, 50) }) } catch (_) { /* ignore */ }
     }
+    if (Array.isArray(body.health.gps_gaps) && body.health.gps_gaps.length) {   // Phase 748: Location-off periods
+      try { await sb.rpc('record_gps_gaps', { p_user_id: userId, p_gaps: body.health.gps_gaps.slice(0, 50) }) } catch (_) { /* ignore */ }
+    }
   }
 
   return json({

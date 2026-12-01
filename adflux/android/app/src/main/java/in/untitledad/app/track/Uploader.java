@@ -18,7 +18,7 @@ import in.untitledad.app.LocationTrackingService;
 public final class Uploader {
     private static final String TAG = "UntitledUploader";
     public static final String PREF_FILE = "untitled_tracking";
-    public static final int COLLECTOR_VER = 2;   // 2: internet-off periods recorded on the phone
+    public static final int COLLECTOR_VER = 3;   // 2: internet-off recorded on the phone; 3: Location-off too
     private static final long KEEP_MS = 14L * 24 * 3600 * 1000;      // server rejects older points
     private static final long HEALTH_EVERY_MS = 6L * 3600 * 1000;
     /** All queue writes and uploads run here, off the main thread, one at a time. */
@@ -62,6 +62,9 @@ public final class Uploader {
                 String gaps = healthDue ? prefs.getString("net_gaps", null) : null;
                 int gapsSent = NetGap.count(gaps);
                 if (gapsSent > 0) health.put("net_gaps", new org.json.JSONArray(gaps));
+                String gpsGaps = healthDue ? prefs.getString("gps_gaps", null) : null;
+                int gpsGapsSent = NetGap.count(gpsGaps);
+                if (gpsGapsSent > 0) health.put("gps_gaps", new org.json.JSONArray(gpsGaps));
                 HttpPost.Response resp = HttpPost.json(url, BatchBuilder.toJson(token, COLLECTOR_VER, pts, health));
                 UploadDecision.Result r = UploadDecision.parse(resp.body);
                 if (!r.ok) {
@@ -76,6 +79,7 @@ public final class Uploader {
                 SharedPreferences.Editor ed = prefs.edit().putLong("last_upload_ms", System.currentTimeMillis());
                 if (healthDue) { ed.putLong("last_health_ms", System.currentTimeMillis()).putBoolean("health_due", false); healthDue = false; }
                 if (gapsSent > 0) ed.putString("net_gaps", NetGap.dropFirst(prefs.getString("net_gaps", null), gapsSent));
+                if (gpsGapsSent > 0) ed.putString("gps_gaps", NetGap.dropFirst(prefs.getString("gps_gaps", null), gpsGapsSent));
                 ed.apply();
                 if (r.stop) {
                     // checked out for the day: stop collecting (works with the app fully closed)

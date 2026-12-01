@@ -40,6 +40,7 @@ import AppUpdateBanner from './AppUpdateBanner'
 import CallRecordingPrompt from './CallRecordingPrompt'
 import GpsSetupPrompt from './GpsSetupPrompt'
 import GpsOffReasonGate from '../work/GpsOffReasonGate'
+import AppLockGate from '../work/AppLockGate'
 import { ConfirmDialogViewport } from './ConfirmDialog'
 import IncentiveMiniPill from '../incentives/IncentiveMiniPill'
 import { ensurePushOnLogin } from '../../utils/pushNotifications'
@@ -1243,6 +1244,8 @@ export function V2AppShell() {
 
       {/* Phase 530 — one non-skippable "why was GPS off" popup for field sales (10+ min off). */}
       <GpsOffReasonGate enabled={profile?.role === 'sales' && profile?.team_role !== 'sales_manager'} />
+      {/* Phase 748 - whole-app lock after GPS or internet was off 3 times in a day; admin unlocks. */}
+      <AppLockGate enabled={profile?.role === 'sales' && profile?.team_role !== 'sales_manager'} />
 
       {/* Promise-based confirm dialog viewport. */}
       <ConfirmDialogViewport />

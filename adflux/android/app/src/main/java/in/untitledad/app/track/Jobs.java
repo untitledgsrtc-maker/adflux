@@ -29,6 +29,7 @@ public final class Jobs {
     /** 15-minute safety nets (the shortest Android allows): queue drain and call list. */
     public static void schedulePeriodic(Context ctx) {
         NetWatch.ensure(ctx);
+        GpsWatch.ensure(ctx);
         try {
             WorkManager wm = WorkManager.getInstance(ctx.getApplicationContext());
             wm.enqueueUniquePeriodicWork("upload-periodic", ExistingPeriodicWorkPolicy.UPDATE,

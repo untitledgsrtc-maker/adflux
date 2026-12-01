@@ -340,6 +340,8 @@ async function handleGpsStateChanged({ enabled, atMs }) {
     console.debug('[tracking] gps transition ignored — not field sales')
     return
   }
+  // Phase 748: from collector 3 the app records Location-off itself, in the background.
+  const nativeRecords = (await nativeCollectorVer()) >= 3
   const userId = await safeUserId()
   if (!userId) {
     console.warn('[tracking] no userId — queueing gps event')
@@ -347,6 +349,7 @@ async function handleGpsStateChanged({ enabled, atMs }) {
     return
   }
   if (!enabled) {
+    if (nativeRecords) return
     const inserted = await insertGpsOff(userId, atMs)
     if (inserted?.id) openGpsOffRowId = inserted.id
   } else {
