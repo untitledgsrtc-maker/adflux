@@ -46,6 +46,12 @@ BEGIN
   SELECT * INTO r FROM public.device_health_status WHERE user_id = u;
   IF r.fix_text IS DISTINCT FROM 'Allow Call logs' THEN RAISE EXCEPTION 'call_fix: %', r.fix_text; END IF;
 
+  -- notifications off comes first: without them nothing can be uploaded
+  PERFORM public.record_device_health(u, jsonb_build_object('device_id','d1','collector_ver',1,'location_perm','denied',
+    'battery_unrestricted',false,'gps_on',true,'call_log_perm',false,'notif_perm',false));
+  SELECT * INTO r FROM public.device_health_status WHERE user_id = u;
+  IF r.fix_text IS DISTINCT FROM 'Allow Notifications, then reopen the app' THEN RAISE EXCEPTION 'notifications_first: %', r.fix_text; END IF;
+
   -- a bad label never breaks the upload: it is stored as empty
   PERFORM public.record_device_health(u, jsonb_build_object('device_id','d1','collector_ver',1,'location_perm','sometimes',
     'recorder_files_found','maybe','queue_len','abc','battery_unrestricted','not-a-bool'));

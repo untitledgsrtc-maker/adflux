@@ -100,25 +100,42 @@ SELECT u.id AS user_id, u.name, u.role,
        d.device_id, d.brand, d.model, d.android_ver, d.app_version_code, d.collector_ver, d.reported_at,
        d.location_perm, d.battery_unrestricted, d.gps_on, d.call_log_perm, d.notif_perm, d.exact_alarm_perm,
        d.last_point_at, d.last_upload_at, d.queue_len, d.last_call_upload_at, d.recorder_files_found,
-       CASE WHEN d.user_id IS NULL THEN 'no_app'
+       -- Phase 738: installed (the phone reported version 97000+) but no report has ever
+       -- arrived = the phone has no upload key yet, which means notifications are not allowed.
+       CASE WHEN d.user_id IS NULL AND COALESCE(u.app_version_code, 0) >= 97000 THEN 'needs_fix'
+            WHEN d.user_id IS NULL THEN 'no_app'
             WHEN d.collector_ver IS NULL THEN 'old_app'
             WHEN f.fix_text IS NOT NULL THEN 'needs_fix'
             ELSE 'ok' END AS status,
-       CASE WHEN d.user_id IS NULL OR d.collector_ver IS NULL THEN NULL ELSE f.fix_text END AS fix_text
+       CASE WHEN d.user_id IS NULL AND COALESCE(u.app_version_code, 0) >= 97000 THEN 'Allow Notifications, then reopen the app'
+            WHEN d.user_id IS NULL OR d.collector_ver IS NULL THEN NULL ELSE f.fix_text END AS fix_text
   FROM public.users u
   LEFT JOIN LATERAL (SELECT * FROM public.device_health x WHERE x.user_id = u.id
                       ORDER BY x.reported_at DESC LIMIT 1) d ON true
+  CROSS JOIN LATERAL (SELECT (u.role = 'operation_executive'
+                              OR (u.role = 'sales' AND u.team_role IS DISTINCT FROM 'sales_manager')) AS tracked) tr
   LEFT JOIN LATERAL (
     SELECT CASE
-      WHEN d.location_perm IS DISTINCT FROM 'always'      THEN 'Set Location to Allow all the time'
-      WHEN d.battery_unrestricted IS DISTINCT FROM true   THEN 'Set Battery to Unrestricted'
-      WHEN d.gps_on = false                               THEN 'Turn Location on'
+      -- Phase 738: notifications first (without them the phone has no upload key, so nothing
+      -- it collects can be sent). Location and battery only matter for people who are
+      -- location-tracked; a telecaller is not asked for them.
+      WHEN d.notif_perm = false                           THEN 'Allow Notifications, then reopen the app'
+      WHEN tr.tracked AND d.location_perm IS DISTINCT FROM 'always'    THEN 'Set Location to Allow all the time'
+      WHEN tr.tracked AND d.battery_unrestricted IS DISTINCT FROM true THEN 'Set Battery to Unrestricted'
+      WHEN tr.tracked AND d.gps_on = false                THEN 'Turn Location on'
       WHEN d.call_log_perm = false                        THEN 'Allow Call logs'
-      WHEN EXISTS (SELECT 1 FROM public.work_sessions ws
+      -- Phase 738: judged from points that actually ARRIVED, not from the phone's own report
+      -- (that report is only refreshed now and then, so it raised false alarms), and only
+      -- for people who are location-tracked (field sales and operations, not telecallers
+      -- or the sales manager). A parked phone still sends a point every 5 minutes.
+      WHEN tr.tracked
+           AND EXISTS (SELECT 1 FROM public.work_sessions ws
                     WHERE ws.user_id = u.id AND ws.work_date = (now() AT TIME ZONE 'Asia/Kolkata')::date
-                      AND ws.check_in_at IS NOT NULL AND ws.check_out_at IS NULL)
-           AND (d.last_upload_at IS NULL OR d.last_upload_at < now() - interval '30 minutes')
-                                                          THEN 'App is not sending data'
+                      AND ws.check_in_at IS NOT NULL AND ws.check_out_at IS NULL
+                      AND ws.check_in_at < now() - interval '30 minutes')
+           AND NOT EXISTS (SELECT 1 FROM public.gps_pings g
+                    WHERE g.user_id = u.id AND g.source = 'native_v2' AND g.captured_at > now() - interval '30 minutes')
+                                                          THEN 'No location received in the last 30 minutes'
     END AS fix_text) f ON true
  WHERE u.is_active AND u.role IN ('sales','telecaller','operation_executive');
 GRANT SELECT ON public.device_health_status TO authenticated;
