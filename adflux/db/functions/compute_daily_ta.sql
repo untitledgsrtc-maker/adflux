@@ -120,40 +120,50 @@ DECLARE
   v_claim_hotel  numeric := 0;
   v_override_km  numeric;
   v_pts          jsonb;
+  v_first_native timestamptz;
 BEGIN
   PERFORM public._assert_self_or_admin(p_user_id);
 
-  -- Phase 705 (30-11-2026): rule chosen per user per day. A day that has points
-  -- from the native collector (source='native_v2') is measured ONLY from those
-  -- points by the single km rule (db/functions/km_v2_from_points.sql). Any other
-  -- day runs the original loop below, byte-identical.
+  -- Phase 705 / 735 (1 Dec 2026): two kinds of points can exist in one day.
+  --   * Old-app points are measured by the original loop below, unchanged. On a day with
+  --     NO new-app points both added conditions are no-ops, so old days are identical.
+  --   * New-app points (source='native_v2') are measured by the single km rule
+  --     (db/functions/km_v2_from_points.sql).
+  --   * Install day: old-app points count only BEFORE the first new-app point, so the
+  --     morning ridden on the old app is still paid and nothing is counted twice.
   v_pts := public.day_points_v2(p_user_id, p_date);
   IF jsonb_array_length(v_pts) > 0 THEN
-    v_total_km   := public.km_v2_from_points(v_pts);
-    v_ping_count := jsonb_array_length(v_pts);
-  ELSE
-    FOR v_ping IN
-      SELECT captured_at, lat, lng, accuracy_m
-        FROM public.gps_pings
-       WHERE user_id = p_user_id
-         AND captured_at >= (p_date::timestamp AT TIME ZONE 'Asia/Kolkata')        -- Phase 664: IST calendar day
-         AND captured_at <  ((p_date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
-         AND (accuracy_m IS NULL OR accuracy_m <= 50)
-       ORDER BY captured_at ASC
-    LOOP
-      v_ping_count := v_ping_count + 1;
-      IF v_prev_lat IS NOT NULL THEN
-        v_seg_km  := public.haversine_km(v_prev_lat, v_prev_lng, v_ping.lat, v_ping.lng);
-        v_seg_hrs := GREATEST(EXTRACT(EPOCH FROM (v_ping.captured_at - v_prev_ts)) / 3600.0, 0.0001);
-        v_seg_speed := v_seg_km / v_seg_hrs;
-        IF v_seg_km >= 0.010 AND v_seg_speed <= 120 THEN
-          v_total_km := v_total_km + v_seg_km;
-        END IF;
+    SELECT min((e->>'t')::timestamptz) INTO v_first_native FROM jsonb_array_elements(v_pts) e;
+  END IF;
+
+  FOR v_ping IN
+    SELECT captured_at, lat, lng, accuracy_m
+      FROM public.gps_pings
+     WHERE user_id = p_user_id
+       AND captured_at >= (p_date::timestamp AT TIME ZONE 'Asia/Kolkata')        -- Phase 664: IST calendar day
+       AND captured_at <  ((p_date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
+       AND (accuracy_m IS NULL OR accuracy_m <= 50)
+       AND source IS DISTINCT FROM 'native_v2'                              -- Phase 735
+       AND (v_first_native IS NULL OR captured_at < v_first_native)        -- Phase 735
+     ORDER BY captured_at ASC
+  LOOP
+    v_ping_count := v_ping_count + 1;
+    IF v_prev_lat IS NOT NULL THEN
+      v_seg_km  := public.haversine_km(v_prev_lat, v_prev_lng, v_ping.lat, v_ping.lng);
+      v_seg_hrs := GREATEST(EXTRACT(EPOCH FROM (v_ping.captured_at - v_prev_ts)) / 3600.0, 0.0001);
+      v_seg_speed := v_seg_km / v_seg_hrs;
+      IF v_seg_km >= 0.010 AND v_seg_speed <= 120 THEN
+        v_total_km := v_total_km + v_seg_km;
       END IF;
-      v_prev_lat := v_ping.lat;
-      v_prev_lng := v_ping.lng;
-      v_prev_ts  := v_ping.captured_at;
-    END LOOP;
+    END IF;
+    v_prev_lat := v_ping.lat;
+    v_prev_lng := v_ping.lng;
+    v_prev_ts  := v_ping.captured_at;
+  END LOOP;
+
+  IF jsonb_array_length(v_pts) > 0 THEN
+    v_total_km   := v_total_km + public.km_v2_from_points(v_pts);
+    v_ping_count := v_ping_count + jsonb_array_length(v_pts);
   END IF;
 
   -- Phase 178.1 (owner 23-06-2026) — hard 200 km/day ceiling on the GPS-computed

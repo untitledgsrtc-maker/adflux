@@ -11,7 +11,11 @@ BEGIN
   SELECT id INTO u FROM public.users WHERE role = 'sales' AND is_active ORDER BY created_at LIMIT 1;
   PERFORM set_config('app.score_for', u::text, true);
 
-  -- mixed day: a clean 1.11 km native drive + 300 wobbling old-app points
+  -- install day (Phase 735): a 1.11 km ride on the OLD app in the morning, then the new app is
+  -- installed and records a 1.11 km ride; old-app wobble AFTER the new app started is ignored.
+  INSERT INTO public.gps_pings (user_id, captured_at, lat, lng, accuracy_m, source)
+  SELECT u, (d_mixed::timestamp + time '08:00') AT TIME ZONE 'Asia/Kolkata' + (i*15) * interval '1 second', 22.1 + i*0.001, 73.16, 8, 'interval'
+    FROM generate_series(0,10) i;
   base := (d_mixed::timestamp + time '10:00') AT TIME ZONE 'Asia/Kolkata';
   INSERT INTO public.gps_pings (user_id, captured_at, lat, lng, accuracy_m, source, speed_mps, provider, motion, is_mock, client_id)
   SELECT u, base + (i*15) * interval '1 second', 22.3 + i*0.001, 73.16, 8, 'native_v2', 7.4, 'gps', 'vehicle', false, gen_random_uuid()
@@ -26,7 +30,7 @@ BEGIN
   PERFORM public.compute_daily_ta(u, d_mixed);
   EXECUTE 'RESET ROLE';
   SELECT km_traveled, gps_pings_count INTO r, n FROM public.daily_ta WHERE user_id = u AND ta_date = d_mixed;
-  IF r IS NULL OR r NOT BETWEEN 1.10 AND 1.12 OR n <> 11 THEN RAISE EXCEPTION 'mixed_day_uses_v2_only: km %, count %', r, n; END IF;
+  IF r IS NULL OR r NOT BETWEEN 2.20 AND 2.24 OR n <> 22 THEN RAISE EXCEPTION 'install_day_old_morning_plus_new_app: km %, count %', r, n; END IF;
 
   -- old-app day: same drive as plain interval points -> old rule still pays it
   base := (d_old::timestamp + time '10:00') AT TIME ZONE 'Asia/Kolkata';
