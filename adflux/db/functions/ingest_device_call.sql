@@ -15,7 +15,9 @@
 --   * voicemail / blocked / unknown type, or no number / time -> skipped.
 --   * rejected is stored as missed.
 --   * phone = last 10 digits.
---   * NEW: the same device_call_id at the same call time for this user -> duplicate.
+--   * NEW: a device_call_id already stored for this user -> duplicate. The app sends
+--     "<phone call id>-<call time ms>", so it stays unique after a new or reset phone,
+--     and it still matches a row stored at the earlier tap time (Phase 736).
 --   * non-outgoing: a row at the EXACT same user+phone+time that is not
 --     outgoing is the same ring; a 'missed' row is upgraded to incoming/
 --     connected when the phone later reports it answered.
@@ -78,7 +80,7 @@ BEGIN
   IF length(v_phone) >= 10 THEN v_phone := right(v_phone, 10); END IF;
   IF v_phone = '' THEN RETURN 'skipped'; END IF;
 
-  IF v_dev IS NOT NULL AND EXISTS (SELECT 1 FROM public.call_logs WHERE user_id = p_user_id AND device_call_id = v_dev AND call_at = v_at) THEN
+  IF v_dev IS NOT NULL AND EXISTS (SELECT 1 FROM public.call_logs WHERE user_id = p_user_id AND device_call_id = v_dev) THEN
     RETURN 'duplicate';
   END IF;
 

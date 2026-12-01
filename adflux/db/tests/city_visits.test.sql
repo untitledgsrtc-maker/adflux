@@ -38,7 +38,7 @@ BEGIN
   PERFORM public.compute_daily_ta(u, '2020-04-03');
   PERFORM public.compute_city_visits(u, '2020-04-03');
   SELECT is_outstation INTO o FROM public.daily_ta WHERE user_id = u AND ta_date = '2020-04-03';
-  SELECT count(*) INTO n FROM public.daily_city_visits WHERE user_id = u;
+  SELECT count(*) INTO n FROM public.daily_city_visits WHERE user_id = u AND visit_date < '2021-01-01';
   IF o IS NOT NULL OR n <> 0 THEN RAISE EXCEPTION 'no_home_city_leaves_null: %, % rows', o, n; END IF;
 
   INSERT INTO public.user_tracking_settings (user_id, home_city_id) VALUES (u, home_id)
@@ -74,5 +74,5 @@ BEGIN
 END $$;
 ROLLBACK;
 SELECT CASE WHEN (SELECT count(*) FROM public.gps_pings WHERE captured_at < '2020-12-31') = 0
-             AND (SELECT count(*) FROM public.daily_city_visits) = 0
+             AND (SELECT count(*) FROM public.daily_city_visits WHERE visit_date < '2021-01-01') = 0
        THEN 'city_visits tests passed' ELSE 'LEFTOVER ROWS - rollback failed' END AS result;

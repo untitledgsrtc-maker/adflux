@@ -59,10 +59,15 @@ BEGIN
   PERFORM 1 FROM public.call_logs WHERE user_id = u AND client_phone = lphone AND call_at < '2021-01-01' AND duration_seconds = 240;
   IF FOUND THEN RAISE EXCEPTION 'tap_does_not_take_other_calls_talk_time: lead row got 240 s'; END IF;
 
-  -- 5b. I6: a replacement phone restarts its call ids. Same id, different call time = a new call.
-  res := public.ingest_device_call(u, jsonb_build_object('number', '9000000007', 'type', 'outgoing', 'date_ms', t0 + 9 * 3600000, 'duration_s', 30, 'device_call_id', 'a1'));
-  PERFORM 1 FROM public.call_logs WHERE user_id = u AND client_phone = '9000000007';
-  IF res <> 'inserted' OR NOT FOUND THEN RAISE EXCEPTION 'device_id_reused_by_new_phone_is_new_call: %', res; END IF;
+  -- 5b. Phase 736: the same phone call sent again (the app retries after a failed upload). It was
+  --     matched to a tap by time only, so neither the number nor the stored time equals the
+  --     phone's. It must still be recognised by the phone's call id: no second row.
+  res := public.ingest_device_call(u, jsonb_build_object('number', unk2, 'type', 'outgoing', 'date_ms', ms, 'duration_s', 240, 'device_call_id', '55-' || ms));
+  res := public.ingest_device_call(u, jsonb_build_object('number', '9000000008', 'type', 'outgoing', 'date_ms', ms + 4 * 60000, 'duration_s', 50, 'device_call_id', '56-' || (ms + 4 * 60000)));
+  SELECT count(*) INTO n FROM public.call_logs WHERE user_id = u AND call_at BETWEEN '2020-05-04' AND '2020-05-05';
+  res := public.ingest_device_call(u, jsonb_build_object('number', '9000000008', 'type', 'outgoing', 'date_ms', ms + 4 * 60000, 'duration_s', 50, 'device_call_id', '56-' || (ms + 4 * 60000)));
+  IF res <> 'duplicate' OR n <> (SELECT count(*) FROM public.call_logs WHERE user_id = u AND call_at BETWEEN '2020-05-04' AND '2020-05-05')
+    THEN RAISE EXCEPTION 'replay_by_phone_call_id_is_duplicate: %', res; END IF;
 
   -- 6. missed call: ring seconds are not talk time
   ms := t0 + 3 * 3600000;

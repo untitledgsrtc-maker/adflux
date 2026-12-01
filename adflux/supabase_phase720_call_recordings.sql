@@ -30,7 +30,9 @@ AS $function$
     FROM public.call_logs c
    WHERE c.user_id = p_user_id
      AND c.device_call_id = p_device_call_id
-     AND c.call_at = timestamptz 'epoch' + p_date_ms * interval '1 millisecond'
+     -- Phase 736: matched by the phone's call id only (it already contains the phone's call
+     -- time). A call dialled from the app is stored at the TAP time, which is a little
+     -- earlier, so comparing times here made every app-dialled lead call "not wanted".
    LIMIT 1;
 $function$;
 

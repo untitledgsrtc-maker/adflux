@@ -27,6 +27,11 @@ BEGIN
   SELECT * INTO r FROM public.call_recording_target(u, 'r3', ms + 1200000);
   IF r.wanted IS DISTINCT FROM false THEN RAISE EXCEPTION 'very_short_call_not_wanted: %', to_jsonb(r); END IF;
 
+  -- Phase 736: a call dialled from the app is stored at the TAP time, a little before the
+  -- phone's own time for it. The recording must still be wanted (matched by the phone's call id).
+  SELECT * INTO r FROM public.call_recording_target(u, 'r1', ms + 41000);
+  IF r.call_id IS DISTINCT FROM cid OR r.wanted IS DISTINCT FROM true THEN RAISE EXCEPTION 'wanted_when_stored_time_differs: %', to_jsonb(r); END IF;
+
   -- unknown call, or another person's call id: nothing wanted
   IF EXISTS (SELECT 1 FROM public.call_recording_target(u, 'nope', ms) WHERE wanted) THEN RAISE EXCEPTION 'unknown_call_not_wanted'; END IF;
   IF EXISTS (SELECT 1 FROM public.call_recording_target(u2, 'r1', ms) WHERE wanted) THEN RAISE EXCEPTION 'other_users_call_not_wanted'; END IF;
