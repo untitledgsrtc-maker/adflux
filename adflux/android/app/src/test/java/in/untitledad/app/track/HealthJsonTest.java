@@ -21,7 +21,7 @@ public class HealthJsonTest {
         v.put("last_point_at", 1764568740000L);
         JSONObject o = HealthJson.build(v);
         for (String k : HealthJson.KEYS) assertTrue("missing " + k, o.has(k));
-        assertEquals(18, HealthJson.KEYS.length);
+        assertEquals(19, HealthJson.KEYS.length);
         assertTrue(o.getBoolean("battery_unrestricted"));
         assertEquals(4, o.getInt("queue_len"));
     }

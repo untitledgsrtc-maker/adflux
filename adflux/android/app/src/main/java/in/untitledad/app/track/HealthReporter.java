@@ -74,6 +74,8 @@ public final class HealthReporter {
             if (lastCalls > 0) v.put("last_call_upload_at", lastCalls);
             v.put("queue_len", PointStore.get(ctx).pendingCount());
             v.put("recorder_files_found", p.getString("recorder_files_found", "unknown"));
+            String diag = p.getString("rec_diag", "rec never ran") + " | " + p.getString("audio_dirs", "folders not read yet");
+            v.put("diag", diag.length() > 1500 ? diag.substring(0, 1500) : diag);
         } catch (Throwable ignored) {
             // a partial report is still useful; never let health break an upload
         }

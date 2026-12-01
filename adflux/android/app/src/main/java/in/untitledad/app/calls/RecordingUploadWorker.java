@@ -61,6 +61,7 @@ public class RecordingUploadWorker extends Worker {
             List<RecordingMatcher.Candidate> files = RecordingFinder.candidates(ctx, now - 24L * 3600 * 1000);
             JSONArray keep = new JSONArray();
             boolean retry = false;
+            int nNoFile = 0, nNotWanted = 0, nAskFail = 0, nPutFail = 0, nOk = 0, nTooBig = 0;
 
             for (int i = 0; i < pending.length(); i++) {
                 JSONObject c = pending.getJSONObject(i);
@@ -69,10 +70,11 @@ public class RecordingUploadWorker extends Worker {
                 String last10 = digits.length() >= 10 ? digits.substring(digits.length() - 10) : digits;
                 RecordingMatcher.Candidate f = RecordingMatcher.pick(files, dateMs, c.getLong("dur"), last10);
                 if (f == null) {
+                    nNoFile++;
                     if (now - dateMs < GIVE_UP_MS) keep.put(c);     // the recorder may still be saving
                     continue;
                 }
-                if (f.sizeBytes > MAX_BYTES) continue;
+                if (f.sizeBytes > MAX_BYTES) { nTooBig++; continue; }
                 int dot = f.name == null ? -1 : f.name.lastIndexOf('.');
                 String ext = dot >= 0 ? f.name.substring(dot + 1).toLowerCase() : "";
 
@@ -80,20 +82,25 @@ public class RecordingUploadWorker extends Worker {
                 ask.put("token", token); ask.put("device_call_id", c.getString("id")); ask.put("date_ms", dateMs); ask.put("ext", ext);
                 HttpPost.Response r1 = HttpPost.json(url, ask.toString());
                 JSONObject a1 = r1.body == null ? null : safe(r1.body);
-                if (a1 == null || !a1.optBoolean("ok", false)) { keep.put(c); retry = true; continue; }
-                if (!a1.optBoolean("wanted", false)) continue;       // personal call, or already stored
+                if (a1 == null || !a1.optBoolean("ok", false)) { nAskFail++; keep.put(c); retry = true; continue; }
+                if (!a1.optBoolean("wanted", false)) { nNotWanted++; continue; }       // personal call, or already stored
 
                 String uploadUrl = a1.isNull("upload_url") ? null : a1.optString("upload_url", null);
-                if (uploadUrl != null && !put(ctx, uploadUrl, Uri.parse(f.uri), ext)) { keep.put(c); retry = true; continue; }
+                if (uploadUrl != null && !put(ctx, uploadUrl, Uri.parse(f.uri), ext)) { nPutFail++; keep.put(c); retry = true; continue; }
 
                 JSONObject done = new JSONObject();
                 done.put("token", token); done.put("done", true);
                 done.put("call_id", a1.getString("call_id")); done.put("path", a1.getString("path"));
                 JSONObject a2 = safe(HttpPost.json(url, done.toString()).body);
-                if (a2 == null || !a2.optBoolean("ok", false)) { keep.put(c); retry = true; }
+                if (a2 == null || !a2.optBoolean("ok", false)) { nPutFail++; keep.put(c); retry = true; } else nOk++;
             }
-            p.edit().putString("rec_pending", keep.toString()).apply();
-            return retry ? Result.retry() : Result.success();
+            p.edit().putString("rec_pending", keep.toString())
+                    .putString("rec_diag", "rec run " + (now / 1000L) + " pending " + pending.length() + " files " + files.size()
+                            + " nofile " + nNoFile + " notwanted " + nNotWanted + " askfail " + nAskFail
+                            + " putfail " + nPutFail + " toobig " + nTooBig + " ok " + nOk + " kept " + keep.length())
+                    .putBoolean("health_due", true).apply();
+            // anything kept is tried again (a recorder that saves late, or a failed send); kept calls expire after 2 hours
+            return (retry || keep.length() > 0) ? Result.retry() : Result.success();
         } catch (Throwable t) {
             Log.w(TAG, "recording upload failed: " + t.getMessage());
             return Result.retry();

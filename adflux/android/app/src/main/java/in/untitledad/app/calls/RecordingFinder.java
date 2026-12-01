@@ -55,13 +55,22 @@ public final class RecordingFinder {
                             MediaStore.Audio.Media.DATE_MODIFIED, MediaStore.Audio.Media.SIZE, pathCol},
                     MediaStore.Audio.Media.DATE_MODIFIED + " > ?", new String[]{String.valueOf(weekAgoS)},
                     MediaStore.Audio.Media.DATE_MODIFIED + " DESC");
+            // Phase 749: what the phone really holds, for the office (which folders have audio
+            // from the last week, and the newest recorder files), so a missed folder is visible.
+            java.util.LinkedHashMap<String, Integer> dirs = new java.util.LinkedHashMap<>();
+            StringBuilder newest = new StringBuilder();
+            int shown = 0;
             if (c != null) {
                 while (c.moveToNext()) {
                     String name = c.getString(1);
                     String path = c.getString(4);
+                    String dir = path == null ? "?" : path;
+                    if (Build.VERSION.SDK_INT < 29 && dir.lastIndexOf('/') > 0) dir = dir.substring(0, dir.lastIndexOf('/'));
+                    if (dirs.containsKey(dir)) dirs.put(dir, dirs.get(dir) + 1); else if (dirs.size() < 12) dirs.put(dir, 1);
                     if (!looksLikeCallRecording(path) && !looksLikeCallRecording(name)) continue;
                     anyInWeek = true;
                     long modifiedMs = c.getLong(2) * 1000L;
+                    if (shown < 3) { newest.append(name).append('@').append(modifiedMs / 1000L).append("; "); shown++; }
                     if (modifiedMs < sinceMs) continue;
                     RecordingMatcher.Candidate cand = new RecordingMatcher.Candidate();
                     cand.name = name;
@@ -72,6 +81,8 @@ public final class RecordingFinder {
                 }
             }
             note(ctx, anyInWeek ? "yes" : "no");
+            ctx.getSharedPreferences(Uploader.PREF_FILE, Context.MODE_PRIVATE).edit()
+                    .putString("audio_dirs", "dirs " + dirs + " newest " + newest).apply();
         } catch (Throwable t) {
             note(ctx, "unknown");
         } finally {

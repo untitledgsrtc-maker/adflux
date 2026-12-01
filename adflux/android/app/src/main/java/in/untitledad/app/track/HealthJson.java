@@ -11,7 +11,7 @@ public final class HealthJson {
         "device_id", "app_version_code", "collector_ver", "brand", "model", "android_ver",
         "location_perm", "battery_unrestricted", "gps_on", "call_log_perm", "audio_read_perm",
         "notif_perm", "exact_alarm_perm", "last_point_at", "last_upload_at", "queue_len",
-        "last_call_upload_at", "recorder_files_found"
+        "last_call_upload_at", "recorder_files_found", "diag"
     };
     private HealthJson() {}
 
