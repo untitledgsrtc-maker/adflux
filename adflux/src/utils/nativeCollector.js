@@ -33,6 +33,17 @@ export function hasNativeCollector() {
   return cached
 }
 
+// Phase 746 - which collector the app shell has (0 = none / old app / browser).
+let verCached = null
+export function nativeCollectorVer() {
+  if (verCached) return verCached
+  verCached = (async () => {
+    if (!(await hasNativeCollector())) return 0
+    try { return Number((await Tracking.getCollectorInfo())?.collectorVer) || 0 } catch (_) { return 0 }
+  })()
+  return verCached
+}
+
 // Phase 734 — the native side can only upload once this phone has a registered device key
 // (push registration). Until then the website must keep saving calls itself, or a
 // telecaller who has not allowed notifications would lose every call. Both running at

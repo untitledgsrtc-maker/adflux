@@ -18,7 +18,7 @@ import in.untitledad.app.LocationTrackingService;
 public final class Uploader {
     private static final String TAG = "UntitledUploader";
     public static final String PREF_FILE = "untitled_tracking";
-    public static final int COLLECTOR_VER = 1;
+    public static final int COLLECTOR_VER = 2;   // 2: internet-off periods recorded on the phone
     private static final long KEEP_MS = 14L * 24 * 3600 * 1000;      // server rejects older points
     private static final long HEALTH_EVERY_MS = 6L * 3600 * 1000;
     /** All queue writes and uploads run here, off the main thread, one at a time. */
@@ -58,6 +58,10 @@ public final class Uploader {
                 List<TrackPoint> pts = store.oldestUnsent(BatchBuilder.MAX);
                 if (pts.isEmpty() && !healthDue) break;
                 JSONObject health = healthDue ? HealthReporter.build(ctx) : null;
+                // internet-off periods ride with the report; removed from the phone only once the server has them
+                String gaps = healthDue ? prefs.getString("net_gaps", null) : null;
+                int gapsSent = NetGap.count(gaps);
+                if (gapsSent > 0) health.put("net_gaps", new org.json.JSONArray(gaps));
                 HttpPost.Response resp = HttpPost.json(url, BatchBuilder.toJson(token, COLLECTOR_VER, pts, health));
                 UploadDecision.Result r = UploadDecision.parse(resp.body);
                 if (!r.ok) {
@@ -71,6 +75,7 @@ public final class Uploader {
                 store.markSent(ids);
                 SharedPreferences.Editor ed = prefs.edit().putLong("last_upload_ms", System.currentTimeMillis());
                 if (healthDue) { ed.putLong("last_health_ms", System.currentTimeMillis()).putBoolean("health_due", false); healthDue = false; }
+                if (gapsSent > 0) ed.putString("net_gaps", NetGap.dropFirst(prefs.getString("net_gaps", null), gapsSent));
                 ed.apply();
                 if (r.stop) {
                     // checked out for the day: stop collecting (works with the app fully closed)

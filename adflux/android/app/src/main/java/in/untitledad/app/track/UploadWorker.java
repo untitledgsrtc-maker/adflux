@@ -11,6 +11,7 @@ public class UploadWorker extends Worker {
     public UploadWorker(@NonNull Context ctx, @NonNull WorkerParameters params) { super(ctx, params); }
 
     @NonNull @Override public Result doWork() {
+        NetWatch.ensure(getApplicationContext());
         return Uploader.runBlocking(getApplicationContext(), true) ? Result.success() : Result.retry();
     }
 }

@@ -171,6 +171,10 @@ async function handleBatch(token: string, body: any) {
   // Phone health rides along; a health failure must never fail the upload.
   if (body.health && typeof body.health === 'object') {
     try { await sb.rpc('record_device_health', { p_user_id: userId, p_health: body.health }) } catch (_) { /* ignore */ }
+    // Phase 746: internet-off periods recorded on the phone ride with the report.
+    if (Array.isArray(body.health.net_gaps) && body.health.net_gaps.length) {
+      try { await sb.rpc('record_net_gaps', { p_user_id: userId, p_gaps: body.health.net_gaps.slice(0, 50) }) } catch (_) { /* ignore */ }
+    }
   }
 
   return json({

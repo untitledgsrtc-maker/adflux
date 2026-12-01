@@ -26,7 +26,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 import { supabase } from '../lib/supabase'
 import { rearmBackgroundGps, stopBackgroundGps } from './backgroundGps'
 import { createNetGapTracker } from './netGapTracker'
-import { hasNativeCollector } from './nativeCollector'
+import { hasNativeCollector, nativeCollectorVer } from './nativeCollector'
 
 const Tracking = registerPlugin('UntitledTracking')
 
@@ -369,7 +369,9 @@ async function handleGpsStateChanged({ enabled, atMs }) {
 async function handleNetworkStateChanged({ online, atMs }) {
   console.debug('[tracking] networkStateChanged online=' + online)
   try {
-    // Phase 745: the internet-off log runs on the new app too (Phase 723 had switched it off there).
+    // Phase 746: from collector 2 the app records internet-off itself, in the background.
+    // Older app shells keep this page-based version.
+    if ((await nativeCollectorVer()) >= 2) return
     await netGapTracker.onNetworkState(!!online, atMs)
   } catch (e) {
     console.warn('[tracking] network gap tracker failed:', e?.message || e)
