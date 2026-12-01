@@ -59,14 +59,9 @@ serve(async (req) => {
   if (!SB_URL || !SB_KEY) return json({ ok: false, error: 'server not configured' }, 500)
   const sb = createClient(SB_URL, SB_KEY)
 
-  const { data: subs, error: subErr } = await sb
-    .from('push_subscriptions')
-    .select('user_id')
-    .eq('fcm_token', token)
-    .order('last_seen_at', { ascending: false })
-    .limit(1)
+  // Phase 741: the app's own upload key first, then the old app's notification token.
+  const { data: userId, error: subErr } = await sb.rpc('user_for_device_token', { p_token: token })
   if (subErr) return json({ ok: false, error: subErr.message }, 500)
-  const userId = subs?.[0]?.user_id
   if (!userId) return json({ ok: false, error: 'unknown device' }, 401)
 
   if (!calls.length) return json({ ok: true, inserted: 0, patched: 0, duplicate: 0, skipped: 0, failed: 0 })

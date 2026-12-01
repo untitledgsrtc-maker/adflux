@@ -40,9 +40,8 @@ export function hasNativeCollector() {
 export async function nativeCanUpload(userId) {
   if (!userId || !(await hasNativeCollector())) return false
   try {
-    const { data } = await supabase.from('push_subscriptions')
-      .select('id').eq('user_id', userId).not('fcm_token', 'is', null).limit(1)
-    return !!data?.length
+    const { data } = await supabase.rpc('my_device_key')
+    return !!data
   } catch (_) {
     return false
   }

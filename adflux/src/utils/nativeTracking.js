@@ -209,21 +209,13 @@ async function setNativeTrackingContext() {
     if (!base) return
     const url = `${base}/functions/v1/ingest-gps`
 
-    let uid = cachedUserId
-    if (!uid) {
-      try { const { data } = await supabase.auth.getUser(); uid = data?.user?.id || null } catch { /* */ }
-    }
+    // Phase 741: the app's own upload key. Uploading must not depend on the
+    // notification token (missing after a reinstall on several phones).
     let token = null
-    if (uid) {
-      const { data } = await supabase
-        .from('push_subscriptions')
-        .select('fcm_token')
-        .eq('user_id', uid)
-        .not('fcm_token', 'is', null)
-        .order('last_seen_at', { ascending: false })
-        .limit(1)
-      token = data?.[0]?.fcm_token || null
-    }
+    try { const { data } = await supabase.rpc('my_device_key'); token = data || null } catch { /* */ }
+    // No key (offline, signed out): keep whatever the phone already has. Sending
+    // an empty one would wipe it and stop every upload.
+    if (!token) return
     await Tracking.setTrackingContext?.({ url, token })
     console.warn('[tracking] ingest context set (haveToken=' + !!token + ')')
   } catch (e) {
