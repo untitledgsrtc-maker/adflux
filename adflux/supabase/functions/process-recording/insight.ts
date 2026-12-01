@@ -43,15 +43,15 @@ export function parseInsight(reply: string): Insight | null {
 }
 
 /** File name + type for the transcription service, or null if it does not accept that kind of file. */
-export function audioType(path: string): { name: string; mime: string } | null {
+export function audioType(path: string): { name: string; mime: string; adts?: boolean } | null {
   const dot = path.lastIndexOf('.')
   const ext = dot >= 0 ? path.slice(dot + 1).toLowerCase() : ''
   const map: Record<string, string> = {
     m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg',
   }
-  // Phase 758: some phones (AI+) save raw AAC (.aac). The service does not list .aac, but it
-  // reads the audio itself, so it is sent under the .m4a name it accepts.
-  if (ext === 'aac') return { name: 'call.m4a', mime: 'audio/mp4' }
+  // Phase 758.1: some phones (AI+) save raw AAC (.aac). The service refuses raw AAC, so the
+  // audio is repacked into .m4a first (adts.ts, no re-encoding).
+  if (ext === 'aac') return { name: 'call.m4a', mime: 'audio/mp4', adts: true }
   return map[ext] ? { name: `call.${ext}`, mime: map[ext] } : null
 }
 

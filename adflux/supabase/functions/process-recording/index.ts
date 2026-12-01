@@ -21,6 +21,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.0'
 import { parseInsight, audioType, DAILY_CAP, SYSTEM_PROMPT } from './insight.ts'
+import { adtsToM4a } from './adts.ts'
 
 const SB_URL        = Deno.env.get('SUPABASE_URL') || ''
 const SB_KEY        = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -78,8 +79,14 @@ serve(async (req) => {
     const { data: file, error: dErr } = await sb.storage.from('call-recordings').download(job.path)
     if (dErr || !file) return await fail('Could not read the recording: ' + (dErr?.message || 'missing file'))
 
+    let audio: Blob = file
+    if (kind.adts) {
+      const m4a = adtsToM4a(new Uint8Array(await file.arrayBuffer()))
+      if (!m4a) return await fail('This recording file could not be read as AAC audio.')
+      audio = new Blob([m4a], { type: kind.mime })
+    }
     const fd = new FormData()
-    fd.append('file', new File([file], kind.name, { type: kind.mime }))
+    fd.append('file', new File([audio], kind.name, { type: kind.mime }))
     fd.append('model', 'whisper-1')
     fd.append('response_format', 'verbose_json')
     fd.append('prompt', 'Sales phone call in Gujarati, Hindi and English about advertising: LED screen, hoarding, quotation, rate, GST, campaign, Vadodara, Rajkot, Junagadh.')
