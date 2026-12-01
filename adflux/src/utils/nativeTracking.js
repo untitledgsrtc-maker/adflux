@@ -369,7 +369,7 @@ async function handleGpsStateChanged({ enabled, atMs }) {
 async function handleNetworkStateChanged({ online, atMs }) {
   console.debug('[tracking] networkStateChanged online=' + online)
   try {
-    if (await hasNativeCollector()) return   // Phase 723: the new app queues points offline; no web guess needed
+    // Phase 745: the internet-off log runs on the new app too (Phase 723 had switched it off there).
     await netGapTracker.onNetworkState(!!online, atMs)
   } catch (e) {
     console.warn('[tracking] network gap tracker failed:', e?.message || e)
