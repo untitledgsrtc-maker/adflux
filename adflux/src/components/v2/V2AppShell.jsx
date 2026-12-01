@@ -37,6 +37,7 @@ import ReminderBanner from '../work/ReminderBanner'
 import WindowsAgentBridge from '../work/WindowsAgentBridge'
 import { ToastViewport, pushToast } from './Toast'
 import AppUpdateBanner from './AppUpdateBanner'
+import CallRecordingPrompt from './CallRecordingPrompt'
 import GpsSetupPrompt from './GpsSetupPrompt'
 import GpsOffReasonGate from '../work/GpsOffReasonGate'
 import { ConfirmDialogViewport } from './ConfirmDialog'
@@ -1084,6 +1085,8 @@ export function V2AppShell() {
           {/* Phase 180 — in-app APK update banner. Native-only + dismissible;
               inert on web and until a newer app_version row is published. */}
           <AppUpdateBanner />
+          {/* Phase 744 - call recording reminder. Native-only, people who make calls. */}
+          <CallRecordingPrompt enabled={['sales', 'telecaller', 'agency'].includes(profile?.role)} />
           {/* Phase 180 — one-time GPS-capture setup prompt. Field-sales only,
               native-only, gated to APK >= 96014 (where the deep-links exist). */}
           <GpsSetupPrompt enabled={(profile?.role === 'sales' && profile?.team_role !== 'sales_manager') || profile?.role === 'operation_executive'} />
