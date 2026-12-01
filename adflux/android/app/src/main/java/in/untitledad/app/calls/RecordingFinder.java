@@ -33,11 +33,14 @@ public final class RecordingFinder {
         return ContextCompat.checkSelfPermission(ctx, perm) == PackageManager.PERMISSION_GRANTED;
     }
 
-    private static boolean looksLikeCallRecording(String path) {
+    static boolean looksLikeCallRecording(String path) {
         if (path == null) return false;
         String p = path.toLowerCase();
         for (String h : HINTS) if (p.contains(h)) return true;
-        return false;
+        // Phase 753: every brand spells its folder differently ("Music/call recording/" on an
+        // AI+ phone was missed by the list above). Any path that mentions both a call and a
+        // recording is the phone recorder's; the upload is still limited to lead and client calls.
+        return p.contains("call") && (p.contains("record") || p.contains("rec/") || p.contains("_rec"));
     }
 
     /** Recorder files changed within the last sinceMs, newest first. Also notes for the health report whether any exist. */
