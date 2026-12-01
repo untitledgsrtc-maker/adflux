@@ -24,7 +24,7 @@
 
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { supabase } from '../lib/supabase'
-import { rearmBackgroundGps } from './backgroundGps'
+import { rearmBackgroundGps, stopBackgroundGps } from './backgroundGps'
 import { createNetGapTracker } from './netGapTracker'
 import { hasNativeCollector } from './nativeCollector'
 
@@ -106,7 +106,14 @@ async function nativeCollectorTick() {
     if (isFieldSales() || cachedRole === 'operation_executive') {
       const info = await Tracking.getCollectorInfo?.()
       if (!info?.trackingOn) await startNativeLocationTracking()
-      else if (keepAliveTimer) { clearInterval(keepAliveTimer); keepAliveTimer = null }
+      else {
+        // Phase 739 (1 Dec 2026, seen on real phones): the website's own tracker was still
+        // running beside the app's (it had started before the app answered "I collect
+        // location myself"). Two collectors on one phone drain the battery and fill the map
+        // with old-style points. Once the app's tracking is confirmed on, stop the web one.
+        await stopBackgroundGps().catch(() => {})
+        if (keepAliveTimer) { clearInterval(keepAliveTimer); keepAliveTimer = null }
+      }
     }
     await Tracking.flushNow?.()
   } catch (e) {
