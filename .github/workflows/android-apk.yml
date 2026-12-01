@@ -70,15 +70,16 @@ jobs:
           name: test-report
           path: adflux/android/app/build/reports/tests
 
-  # Phase 729 - smoke test on an Android emulator: the signed app must install, open,
-  # survive a simulated phone restart, and schedule its background jobs, with no crash.
-  # It cannot log in (no test account), so this proves "does not crash", not "tracks".
-  # It starts with the network OFF (must show the app's own offline page), then turns the
-  # network ON (the page must open the live site by itself).
+  # Phase 752 - end-to-end check on an Android emulator. No login is possible there, so the
+  # app is pointed at a test-only endpoint and adflux/android/smoke/e2e.sh checks what the
+  # app really sent: background location points, a Location-off period, an internet-off
+  # period, a phone call, and the settings report with recorder diagnostics. No crash allowed.
   smoke:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: untitled-os-apk
@@ -94,40 +95,14 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: |
-            adb install -r app-release.apk
-            adb shell pm grant in.untitledad.app android.permission.ACCESS_FINE_LOCATION
-            adb shell pm grant in.untitledad.app android.permission.ACCESS_COARSE_LOCATION
-            adb shell pm grant in.untitledad.app android.permission.ACCESS_BACKGROUND_LOCATION
-            adb shell pm grant in.untitledad.app android.permission.READ_CALL_LOG
-            adb shell pm grant in.untitledad.app android.permission.READ_PHONE_STATE
-            adb shell pm grant in.untitledad.app android.permission.ACTIVITY_RECOGNITION
-            adb shell pm grant in.untitledad.app android.permission.POST_NOTIFICATIONS
-            adb shell svc wifi disable; adb shell svc data disable; sleep 4
-            adb logcat -c
-            adb shell am start -W -n in.untitledad.app/.MainActivity
-            sleep 20
-            adb exec-out screencap -p > screen-offline.png
-            adb shell svc wifi enable; adb shell svc data enable
-            sleep 75
-            adb exec-out screencap -p > screen-open.png
-            adb logcat -d | grep -E "Capacitor.*(Loading|app.untitledad|localhost)" | tail -8 || true
-            adb shell pidof in.untitledad.app
-            adb root && sleep 3
-            adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -n in.untitledad.app/.track.BootReceiver
-            sleep 15
-            adb shell pidof in.untitledad.app
-            adb shell dumpsys jobscheduler | grep -c "in.untitledad.app" | tee jobs.txt
-            adb logcat -d > logcat.txt
-            adb logcat -d -s UntitledLocSvc:* UntitledTracking:* UntitledJobs:* UntitledBoot:* UntitledCalls:* UntitledUploader:* UntitledMotion:* | tail -60
-            if grep -A3 "FATAL EXCEPTION" logcat.txt | grep -q "in.untitledad.app"; then echo "APP CRASHED"; grep -A25 "FATAL EXCEPTION" logcat.txt | head -80; exit 1; fi
-            test "$(cat jobs.txt)" -ge 1
-            echo "SMOKE OK"
+          script: bash adflux/android/smoke/e2e.sh app-release.apk https://kompjctmisnitjpbjalh.supabase.co/functions/v1/smoke-capture
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: smoke-evidence
           path: |
-            screen-offline.png
             screen-open.png
+            screen-end.png
             logcat.txt
+            captures.json
+            result.txt
