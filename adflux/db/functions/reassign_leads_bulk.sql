@@ -17,6 +17,7 @@ DECLARE
   v_caller_role  text;
   v_caller_name  text;
   v_caller_team  text;
+  v_head         boolean;   -- Phase 761: the sales head bulk-reassigns like admin
   v_today_count  int;
   v_today_ist    date := (now() AT TIME ZONE 'Asia/Kolkata')::date;
   v_total        int;
@@ -57,8 +58,14 @@ BEGIN
 
   v_total := array_length(p_lead_ids, 1);
 
-  -- Q3 — bulk cap 20 for non-admin.
-  IF v_caller_role NOT IN ('admin', 'co_owner') AND v_total > 20 THEN
+  -- Phase 761 (owner, 1 Dec 2026): the sales head gets admin-style bulk reassign (no 20 cap,
+  -- batched by the app, one summary push, follow-ups spread). Lane / stage / segment guards in
+  -- _reassign_lead_apply still decide which leads he may move.
+  v_head := COALESCE(v_caller_team = 'sales_manager', false)   -- COALESCE: a NULL team_role must not skip the cap
+            OR COALESCE((SELECT u.is_sales_head FROM public.users u WHERE u.id = v_caller), false);
+
+  -- Q3 — bulk cap 20 for non-admin (reps and telecallers).
+  IF v_caller_role NOT IN ('admin', 'co_owner') AND NOT v_head AND v_total > 20 THEN
     RAISE EXCEPTION 'bulk cap 20 reached (% requested)', v_total
       USING ERRCODE = '42501';
   END IF;
@@ -69,7 +76,7 @@ BEGIN
   -- Every reassign is still audited inside _apply.
   v_can_attempt := v_total;
   -- Phase 636: bulk mode is an admin / co_owner tool only (a rep's call is capped at 20 above).
-  IF v_caller_role NOT IN ('admin', 'co_owner') THEN v_bulk := false; END IF;
+  IF v_caller_role NOT IN ('admin', 'co_owner') AND NOT v_head THEN v_bulk := false; END IF;
   IF v_bulk THEN PERFORM set_config('app.bulk_reassign', 'on', true); END IF;   -- Phase 636: per-lead pushes off for this call only
 
   -- Iterate the leads. The first v_can_attempt entries hit

@@ -22394,3 +22394,7 @@ Found live: a rep added a lead on the lead form (Google pin set) and a minute la
 ## 760 · Lead page shows the lead's location (01-12-2026)
 
 Owner: "location is fetched when a lead is punched but the lead does not show it". `leads.lat/lng` (Google shop pin, `geocode_source`) was never shown on `LeadDetailV2`; meeting GPS only as tiny timeline coordinates. Added a read-only "Location" FieldCell after "Created": Google pin ("Shop on Google Maps" / "Approximate, from the address" for nominatim), else the first meeting / site visit GPS ("Where the meeting was logged"), opened with `openExternalUrl`. No query, write or state. Guardian PASS.
+
+## 761 · Sales head bulk-reassigns without the 20 cap (01-12-2026)
+
+Owner: the sales head hands out the leads he uploads and was stuck at 20 per move. `db/functions/reassign_leads_bulk.sql` (canonical; md5-checked equal to live before editing): `v_head` = team_role `sales_manager` OR `users.is_sales_head` -> no 20 cap and admin-style bulk mode (one summary push, follow-ups spread). Reps and telecallers keep the 20 cap. `COALESCE` on the team_role compare: a NULL team_role must not skip the cap (3VL foot-gun, caught before use). Ownership / lane / stage rules in `_reassign_lead_apply` unchanged: the head still moves only leads he may move (his own -> a rep). Test `db/tests/reassign_bulk_cap.test.sql`.
