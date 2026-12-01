@@ -43,6 +43,8 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import VoiceInput from '../voice/VoiceInput'
 import { toastError, pushToast } from '../v2/Toast'
+import MeetingLocationBlock from './MeetingLocationBlock'
+import { getFollowUpPin, checkMeetingLocation } from '../../utils/meetingLocation'
 
 const TYPE_META = {
   call:        { label: 'Call',        Icon: Phone,         showOutcome: true,  showDuration: true,
@@ -145,6 +147,8 @@ export default function LogActivityModal({ lead, type = 'call', focusFollowup = 
   const [saving, setSaving]         = useState(false)
   const [saved, setSaved]           = useState(false) // Phase 30G — for the morph animation
   const [error, setError]           = useState('')
+  const [locBlock, setLocBlock]     = useState(null)   // Phase 759: too far from the client's map pin
+  const [locPin, setLocPin]         = useState(null)
   const presets = useMemo(buildFollowUpPresets, [])
 
   // Phase 30G — auto-capture GPS silently on mount. Owner saw the
@@ -223,6 +227,37 @@ export default function LogActivityModal({ lead, type = 'call', focusFollowup = 
       return
     }
     setSaving(true)
+    // Phase 759 - the 100 m meeting rule (Phase 535) also applies here. A meeting or site visit
+    // on a lead with a Google map pin must be logged within 100 m of it (an approved request
+    // still allows it). This screen had no check: a rep could add the lead from the lead form
+    // and then log the meeting from anywhere. No pin = allowed, as on the other meeting screens.
+    if (type === 'meeting' || type === 'site_visit') {
+      let pin = null, chk = null
+      try {
+        pin = await getFollowUpPin(lead.id, lead.company || lead.name)
+        if (pin && gps) chk = await checkMeetingLocation({ userId: profile.id, pin, gps })
+      } catch {
+        setSaving(false)
+        setError('Could not check your location against the client. Check your internet and save again.')
+        return
+      }
+      if (pin) {
+        if (!gps) {
+          setSaving(false)
+          setError(gpsBusy
+            ? 'GPS is still finding your location. Wait a moment and save again.'
+            : 'This client has a map location, so the meeting needs your GPS. Turn on Location, tap Refresh and save again.')
+          return
+        }
+        if (!chk.allow) {
+          setSaving(false)
+          setLocPin(pin); setLocBlock(chk)
+          setError(`You are ${chk.distanceM} m from the client. A meeting must be logged within 100 m - see the message below.`)
+          return
+        }
+      }
+      setLocBlock(null)
+    }
     const row = {
       lead_id:          lead.id,
       activity_type:    type,
@@ -568,6 +603,16 @@ export default function LogActivityModal({ lead, type = 'call', focusFollowup = 
             >
               {error}
             </div>
+          )}
+          {locBlock && (
+            <MeetingLocationBlock
+              block={locBlock}
+              company={lead.company || lead.name}
+              leadId={lead.id}
+              userId={profile.id}
+              pin={locPin}
+              gps={gps}
+            />
           )}
         </div>
 
