@@ -327,6 +327,10 @@ function watchdogTick() {
  * keeps working unchanged.
  */
 async function writePing(userId, location) {
+  // Phase 750 (1 Dec 2026): on a phone with the new app this old tracker must never write.
+  // It was seen still writing beside the app's own collector (a start that slipped past the
+  // gate). Checked here, at the single place every point passes, so no start path matters.
+  if (await hasNativeCollector()) { stopBackgroundGps().catch(() => {}); return }
   // Defensive: cap accuracy to int; round lat/lng to 7 decimals
   // (matches column precision).
   const lat = Number(location.latitude).toFixed(7)
@@ -376,6 +380,7 @@ function queuePing(userId, location) {
 // first network error and keeps the remainder for the next successful fix.
 async function flushQueue(userId) {
   if (flushing) return
+  if (await hasNativeCollector()) return   // Phase 750: nothing old-style is sent from a phone with the new app
   const q = readQueue()
   if (q.length === 0) return
   flushing = true

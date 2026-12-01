@@ -87,6 +87,7 @@ import NearbyLeadsCard from '../../components/work/NearbyLeadsCard'
 import useGpsLock from '../../hooks/useGpsLock'
 import OffsiteCheckinPrompt from '../../components/work/OffsiteCheckinPrompt'
 import { fenceErrorKind } from '../../utils/checkinFence'
+import { hasNativeCollector } from '../../utils/nativeCollector'
 
 const TODAY = () => new Date().toISOString().slice(0, 10)
 
@@ -503,6 +504,7 @@ export default function WorkV2() {
 
     async function pingOnce(source = 'interval') {
       try {
+        if (await hasNativeCollector()) return   // Phase 750: the new app collects location itself
         const pos = await new Promise((resolve, reject) => {
           navigator.geolocation.getCurrentPosition(resolve, reject, {
             enableHighAccuracy: false, timeout: 10000, maximumAge: 60000,
