@@ -47,6 +47,7 @@ test('audio_types_the_transcriber_accepts', () => {
   assert.deepEqual(audioType('x.ogg'), { name: 'call.ogg', mime: 'audio/ogg' })
   assert.equal(audioType('x.amr'), null)
   assert.equal(audioType('x.3gp'), null)
+  assert.deepEqual(audioType('Music/call recording/2026-12-01_17.58.10.235.aac'), { name: 'call.m4a', mime: 'audio/mp4' })
   assert.equal(audioType('noext'), null)
 })
 

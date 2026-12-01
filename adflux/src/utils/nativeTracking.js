@@ -54,6 +54,12 @@ let foregroundProbeDone = false
 function isFieldSales() {
   return cachedRole === 'sales' && cachedTeamRole !== 'sales_manager'
 }
+// Phase 758: whose LOCATION the app collects. The sales head (team_role sales_manager) was
+// located by the old web tracker; once the old tracker stood aside for the app's own
+// collector he would have had none. GPS-off logging and the app lock stay field sales only.
+function isLocationTracked() {
+  return cachedRole === 'sales' || cachedRole === 'operation_executive'
+}
 
 /**
  * Phase 102.H.1 — populate role + team_role for the gate. Called
@@ -76,7 +82,7 @@ export function setActiveProfile({ role, teamRole } = {}) {
   // Phase 660 - operation executives are GPS-tracked for TA (Phase 230) but never got
   // the native service (1-3% shift coverage). Service only: GPS-off / net-off event
   // rows stay field-sales (those tables' RLS doesn't admit them).
-  if (isFieldSales() || cachedRole === 'operation_executive') {
+  if (isLocationTracked()) {
     startNativeLocationTracking().catch(() => {})
   }
   // Phase 724 - new app shell only (no-op on the old app and in browsers). EVERY role
@@ -103,7 +109,7 @@ let keepAliveWired = false
 async function nativeCollectorTick() {
   try {
     await setNativeTrackingContext()
-    if (isFieldSales() || cachedRole === 'operation_executive') {
+    if (isLocationTracked()) {
       const info = await Tracking.getCollectorInfo?.()
       if (!info?.trackingOn) await startNativeLocationTracking()
       else {

@@ -97,7 +97,7 @@ serve(async (req) => {
       headers: { 'x-api-key': ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: 'claude-haiku-5-5',
-        max_tokens: 700,
+        max_tokens: 2000,   // Phase 758: 700 cut off notes written in Gujarati script (about 1 in 3 failed)
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: `Call length: ${job.duration_seconds} seconds.\n\nTranscript:\n${transcript.slice(0, 12000)}` }],
       }),
@@ -105,8 +105,9 @@ serve(async (req) => {
     if (!cr.ok) return await fail('AI note failed: ' + (await cr.text()).slice(0, 300), transcript, language)
     const cj = await cr.json()
     const reply = Array.isArray(cj?.content) ? cj.content.map((b: any) => b?.text || '').join('') : ''
+    if (cj?.stop_reason === 'max_tokens') return await fail('The AI note was too long and was cut off.', transcript, language)
     const note = parseInsight(reply)
-    if (!note) return await fail('The AI reply could not be read.', transcript, language)
+    if (!note) return await fail('The AI reply could not be read: ' + reply.slice(0, 160), transcript, language)
 
     const { error: sErr } = await sb.rpc('save_call_insight', {
       p_call_id: callId, p_status: 'done', p_transcript: transcript, p_language: language, p_note: note, p_error: null,

@@ -49,6 +49,9 @@ export function audioType(path: string): { name: string; mime: string } | null {
   const map: Record<string, string> = {
     m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg',
   }
+  // Phase 758: some phones (AI+) save raw AAC (.aac). The service does not list .aac, but it
+  // reads the audio itself, so it is sent under the .m4a name it accepts.
+  if (ext === 'aac') return { name: 'call.m4a', mime: 'audio/mp4' }
   return map[ext] ? { name: `call.${ext}`, mime: map[ext] } : null
 }
 
