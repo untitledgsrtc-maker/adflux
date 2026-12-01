@@ -1996,6 +1996,22 @@ export default function TeamDashboardV2() {
                   >
                     View track →
                   </button>
+                  {/* Phase 740 - owner could not find a person's calls and recordings: no admin
+                      screen linked to the call log page. Same style as "View track". */}
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); navigate(`/admin/calls/${r.id}`) }}
+                    style={{
+                      background: 'transparent', border: 0,
+                      color: 'var(--accent, #FFE600)',
+                      fontSize: 12, fontWeight: 600,
+                      cursor: 'pointer', padding: '8px 4px', minHeight: 32,
+                      textDecoration: 'underline',
+                    }}
+                    title="Open this person's call log, recordings and AI notes"
+                  >
+                    Calls and recordings →
+                  </button>
                 </span>
               </div>
             </div>

@@ -1069,6 +1069,7 @@ export default function GpsTrackV2() {
           callBreakdown={callBreakdown}
           callRows={callRows}
           navigate={navigate}
+          userId={userId}
         />
       )}
     </div>
@@ -1193,7 +1194,7 @@ function CallHistorySection({ title, sub, rows, navigate, defaultOpen = false })
   )
 }
 
-function RepDaySections({ session, activities, voiceLogs, gpsOffEvents = [], networkOffEvents = [], stageLog = [], quoteDeletes = [], callBreakdown = { total: 0, missed: 0, noAnswer: 0, short: 0, qualified: 0, connectedQualified: 0 }, callRows = [], navigate }) {
+function RepDaySections({ session, activities, voiceLogs, gpsOffEvents = [], networkOffEvents = [], stageLog = [], quoteDeletes = [], callBreakdown = { total: 0, missed: 0, noAnswer: 0, short: 0, qualified: 0, connectedQualified: 0 }, callRows = [], navigate, userId }) {
   const counters = session?.daily_counters || {}
   const checkIn  = session?.check_in_at
   const checkOut = session?.check_out_at
@@ -1288,6 +1289,18 @@ function RepDaySections({ session, activities, voiceLogs, gpsOffEvents = [], net
         const unknownCalls = callRows.filter(c => !c.lead?.id)
         return (
           <>
+            {/* Phase 740 - recordings and AI notes live on the call log page */}
+            <button
+              type="button"
+              onClick={() => navigate(`/admin/calls/${userId}`)}
+              style={{
+                background: 'transparent', border: 0, color: 'var(--accent, #FFE600)',
+                fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '8px 4px', minHeight: 32,
+                textDecoration: 'underline', alignSelf: 'flex-start',
+              }}
+            >
+              Open call log with recordings →
+            </button>
             <CallHistorySection
               title={`Lead calls · ${leadCalls.length}`}
               sub="Tap to show calls tied to a saved lead"
