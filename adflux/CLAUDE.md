@@ -22390,3 +22390,7 @@ Owner remembered an old "3-4 times, app blocked, admin approval" rule; code, git
 ## 759 · 100 m meeting rule now also on Log activity (01-12-2026)
 
 Found live: a rep added a lead on the lead form (Google pin set) and a minute later logged "Meeting" from the lead page via `LogActivityModal`, 2.1 km from the shop and 62 m from his check-in spot. `LogActivityModal` never applied the Phase 535 rule. Now, for `meeting` and `site_visit` only: lead has a trusted pin (`getFollowUpPin`) -> GPS required (separate "still locating" text while `gpsBusy`) and `checkMeetingLocation` must allow, else no insert + `MeetingLocationBlock` (approval request, 12 h). Network failure during the check -> no save, retry message. Guardian: no P0/P1; both P2/P3 notes applied. Every screen that writes a counted meeting must apply this rule.
+
+## 760 · Lead page shows the lead's location (01-12-2026)
+
+Owner: "location is fetched when a lead is punched but the lead does not show it". `leads.lat/lng` (Google shop pin, `geocode_source`) was never shown on `LeadDetailV2`; meeting GPS only as tiny timeline coordinates. Added a read-only "Location" FieldCell after "Created": Google pin ("Shop on Google Maps" / "Approximate, from the address" for nominatim), else the first meeting / site visit GPS ("Where the meeting was logged"), opened with `openExternalUrl`. No query, write or state. Guardian PASS.

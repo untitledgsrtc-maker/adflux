@@ -1783,6 +1783,27 @@ export default function LeadDetailV2() {
               <FieldCell label="Created">
                 <span>{lead.created_at ? formatDate(lead.created_at) : '—'}</span>
               </FieldCell>
+              {/* Phase 760 - the lead's location. Shop pin from Google when the rep picked the shop;
+                  otherwise the GPS of the first meeting / site visit (activities are newest first). */}
+              <FieldCell label="Location">
+                {(() => {
+                  const pinned = lead.lat != null && lead.lng != null
+                  const met = pinned ? null : [...activities].reverse().find(a =>
+                    (a.activity_type === 'meeting' || a.activity_type === 'site_visit') && a.gps_lat != null && a.gps_lng != null)
+                  const lat = pinned ? lead.lat : met?.gps_lat
+                  const lng = pinned ? lead.lng : met?.gps_lng
+                  if (lat == null || lng == null) return <span>—</span>
+                  const label = !pinned ? 'Where the meeting was logged'
+                    : lead.geocode_source === 'google_place' ? 'Shop on Google Maps' : 'Approximate, from the address'
+                  return (
+                    <button type="button" title="Open in Google Maps"
+                      onClick={() => openExternalUrl(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`)}
+                      style={{ display: 'inline-flex', gap: 6, alignItems: 'center', minHeight: 36, background: 'none', border: 0, padding: 0, font: 'inherit', color: 'var(--v2-blue)', textDecoration: 'underline', cursor: 'pointer', textAlign: 'left' }}>
+                      <MapPin size={14} strokeWidth={1.6} /> {label}
+                    </button>
+                  )
+                })()}
+              </FieldCell>
               <div style={{ gridColumn: '1 / span 2', borderTop: '1px solid var(--border-soft, rgba(255,255,255,.06))', paddingTop: 10, marginTop: 4 }}>
                 <div style={{ fontSize: 12, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--text-subtle)', marginBottom: 4 }}>
                   Notes
