@@ -478,7 +478,11 @@ export default function GpsTrackV2() {
       //      mirrors the reference design owner showed.
       // Phase 169 — loose clean for the LINE only (fuller drive; owner: jitter
       // OK). The km headline still reads server daily_ta (strict) — untouched.
-      const cleaned = cleanTrack(pings, { accM: 200, speedKmh: 250 })
+      // Phase 762: the new app sends a point every 15-30 s, so its loose points (51-200 m, indoors)
+      // drew "star" spikes around the home / office. For the new app the line uses the same 50 m
+      // rule as the km (still a full line: about 3 in 4 points pass). Old-app days keep 200 m.
+      const nativeDay = pings.filter(p => p.source === 'native_v2').length > pings.length / 2
+      const cleaned = cleanTrack(pings, { accM: nativeDay ? 50 : 200, speedKmh: 250 })
       const stops   = detectStops(pings, { radiusM: 80, minMinutes: 10 })
 
       // Phase 70.3 (22 May 2026) — swap Leaflet+OSM tiles for Google
@@ -1048,7 +1052,7 @@ export default function GpsTrackV2() {
             <span><span style={{ color: '#10B981' }}>●</span> Check-in {stats.first ? new Date(stats.first).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
             <span><span style={{ color: '#EF4444' }}>●</span> Check-out {stats.last ? new Date(stats.last).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
             <span><span style={{ color: '#64748b' }}>●</span> Stop (parked ≥10 min)</span>
-            <span><span style={{ color: '#F59E0B' }}>●</span> Interval pings (every ~5 min while /work was open)</span>
+            <span><span style={{ color: '#F59E0B' }}>●</span> Location points (low-accuracy points are left out of the line)</span>
             <span style={{ fontWeight: 600, color: 'var(--text)' }}>Teardrop pin = meeting (colour = outcome)</span>
           </div>
         </>

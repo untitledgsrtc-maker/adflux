@@ -22398,3 +22398,7 @@ Owner: "location is fetched when a lead is punched but the lead does not show it
 ## 761 · Sales head bulk-reassigns without the 20 cap (01-12-2026)
 
 Owner: the sales head hands out the leads he uploads and was stuck at 20 per move. `db/functions/reassign_leads_bulk.sql` (canonical; md5-checked equal to live before editing): `v_head` = team_role `sales_manager` OR `users.is_sales_head` -> no 20 cap and admin-style bulk mode (one summary push, follow-ups spread). Reps and telecallers keep the 20 cap. `COALESCE` on the team_role compare: a NULL team_role must not skip the cap (3VL foot-gun, caught before use). Ownership / lane / stage rules in `_reassign_lead_apply` unchanged: the head still moves only leads he may move (his own -> a rep). Test `db/tests/reassign_bulk_cap.test.sql`.
+
+## 762 · Route line without the "star" spikes on new-app days (02-12-2026)
+
+`GpsTrackV2` drew the route with `cleanTrack({ accM: 200 })` (Phase 169, fuller line). The new app sends a point every 15-30 s, so 51-200 m indoor fixes drew star-shaped spokes around home / office (Salpesh 2 Dec: raw path 49.8 km, <=50 m points 31.0 km, paid km 7.67 by the net-movement rule). On days where most points are `native_v2` the line now uses 50 m (same as the km rule; `cleanTrack` still falls back to all points if over half would be dropped). Old-app days keep 200 m. Display only; km/TA untouched. Legend "Interval pings" -> "Location points".
