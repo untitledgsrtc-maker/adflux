@@ -8,6 +8,7 @@ import { Plus, Loader2, Check, X, AlertTriangle, Clock, Users, Repeat, Moon, Pen
 import '../../styles/work.css'
 import '../../styles/work-glass.css'
 import { supabase } from '../../lib/supabase'
+import { workRpc } from '../../utils/workFinish'
 import { useAuth } from '../../hooks/useAuth'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { istTodayISO } from '../../utils/istDate'
@@ -148,7 +149,7 @@ export default function TeamWorkV2() {
     if (latch.current) return false
     latch.current = true; setBusy(true)
     try {
-      const { error } = await supabase.rpc(name, args)
+      const { error } = await workRpc(name, args)
       if (error) throw error
       if (okMsg) toastSuccess(okMsg)
       await load(); return true

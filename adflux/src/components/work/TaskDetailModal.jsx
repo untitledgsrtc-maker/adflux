@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { X, Check, Loader2, Send, Play, Undo2, Trash2, UserMinus, Bell } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { workRpc } from '../../utils/workFinish'
 import { toastError, toastSuccess } from '../v2/Toast'
 import { confirmDialog } from '../v2/ConfirmDialog'
 import UserAvatar from '../common/UserAvatar'
@@ -61,7 +62,7 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
     latch.current = true; setBusy(true)
     try { await fn(); await load(); onChanged?.() } catch (e) { toastError(e, 'Could not save.') } finally { latch.current = false; setBusy(false) }
   }
-  const rpc = async (name, args) => { const { error } = await supabase.rpc(name, args); if (error) throw error }
+  const rpc = async (name, args) => { const { error } = await workRpc(name, args); if (error) throw error }
 
   const task = data?.task
   // Phase 418 - the creator (before anyone starts it and before its due date) or a head / admin can delete. The server decides and says why not.

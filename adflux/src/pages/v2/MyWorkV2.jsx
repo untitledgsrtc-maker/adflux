@@ -8,6 +8,7 @@ import { Capacitor } from '@capacitor/core'
 import { Play, Pause, Check, Plus, Send, Clock, Users, User, CalendarX, FileText, Moon, ChevronRight } from 'lucide-react'
 import '../../styles/work.css'
 import { supabase } from '../../lib/supabase'
+import { workRpc } from '../../utils/workFinish'
 import { useAuth } from '../../hooks/useAuth'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { istTodayISO } from '../../utils/istDate'
@@ -75,7 +76,7 @@ export default function MyWorkV2() {
       supabase.from('work_time_entries').select('*').eq('user_id', uid).is('ended_at', null).maybeSingle(),
       supabase.from('work_time_entries').select('*').eq('user_id', uid).gte('started_at', t0).order('started_at'),
       supabase.from('work_task_parts')
-        .select('id,task_id,assignee_id,label,due_date,due_time,created_at,status,started_at,finished_at,seconds,postponed_until,postponed_by_users,postponed_by_client,postpone_count,task:work_tasks(id,title,project_id,created_by,due_date,status,is_auto,is_urgent)')
+        .select('id,task_id,assignee_id,label,due_date,due_time,created_at,status,started_at,finished_at,finish_note,seconds,postponed_until,postponed_by_users,postponed_by_client,postpone_count,task:work_tasks(id,title,project_id,created_by,due_date,status,is_auto,is_urgent)')
         .eq('assignee_id', uid).or(`status.neq.finished,finished_at.gte.${dayStartISO(addDaysISO(today, -14))}`).limit(300),
       supabase.from('work_tasks')
         .select('id,title,project_id,due_date,status,created_at,parts:work_task_parts(id,assignee_id,label,status,due_date,reject_kind,reject_reason)')
@@ -149,7 +150,7 @@ export default function MyWorkV2() {
     if (latch.current) return false
     latch.current = true; setBusy(true)
     try {
-      const { error } = await supabase.rpc(name, args)
+      const { error } = await workRpc(name, args)
       if (error) throw error
       if (okMsg) toastSuccess(okMsg)
       await load()
@@ -186,7 +187,7 @@ export default function MyWorkV2() {
     id: p.id, taskId: p.task_id, finishedAt: p.finished_at, status: p.status, title: p.task?.title || 'Task', label: p.label,
     createdDay: p.created_at ? new Date(p.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : null,
     urgent: !!p.task?.is_urgent, client: projName(p.task?.project_id), due: p.due_date || p.task?.due_date, dueTime: p.due_time, assigneeId: p.assignee_id,
-    assigneeName: nameOf(p.assignee_id), assigneePhoto: photoOf(p.assignee_id), finishedDay: p.finished_at ? new Date(p.finished_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : null, partsTotal: 1, partsDone: 0, seconds: p.seconds, cost: null,
+    assigneeName: nameOf(p.assignee_id), assigneePhoto: photoOf(p.assignee_id), finishedDay: p.finished_at ? new Date(p.finished_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : null, partsTotal: 1, partsDone: 0, seconds: p.seconds, cost: null, finishNote: p.finish_note,
   })), [parts, projName, nameOf, photoOf])
 
   // Date filter. Default = Today: today's tasks + everything overdue + what was finished TODAY (yesterday's
@@ -330,7 +331,7 @@ export default function MyWorkV2() {
                 <div className="wk-stack">
                   {isOpsRole ? null : istHour() >= 19
                     ? <EveningCard hour={istHour()} entries={entries} items={items} secs={todaySecs} name={profile?.name}
-                        projName={projName} shared={shared} uid={uid} today={today} firstIn={firstIn} att={att} onShared={load} />
+                        projName={projName} shared={shared} uid={uid} today={today} firstIn={firstIn} att={att} onShared={load} isHr={profile?.role === 'hr'} />
                     : <TodayStrip secs={todaySecs} firstIn={firstIn} />}
                   {/* Phase 575 — evening coach: 3 named actions for the next working day (office staff; CoachActions skips other roles) */}
                   {!isOpsRole && istHour() >= 19 && <CoachActions userId={uid} role={profile?.role} />}
@@ -585,7 +586,7 @@ function StartForm({ projects, busy, entries, openCards, onStartCard, onResume, 
   )
 }
 
-function EveningCard({ hour, entries, items, secs, name, projName, shared, uid, today, firstIn, att, onShared }) {
+function EveningCard({ hour, entries, items, secs, name, projName, shared, uid, today, firstIn, att, onShared, isHr }) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const evening = hour >= 19
@@ -610,7 +611,37 @@ function EveningCard({ hour, entries, items, secs, name, projName, shared, uid, 
     const t = setInterval(pull, 60000)
     return () => { on = false; clearInterval(t) }
   }, [evening, uid, today])
+  // Phase 767: HR - hiring numbers from Recruit next to the time logged on hiring tasks, so hours without results show.
+  const [hire, setHire] = useState(null)
+  useEffect(() => {
+    if (!evening || !isHr || !uid) return undefined
+    let on = true
+    const t0 = dayStartISO(today)
+    const pull = () => Promise.all([
+      supabase.from('hr_candidates').select('id', { count: 'exact', head: true }).eq('created_by', uid).gte('created_at', t0),
+      supabase.from('hr_candidate_calls').select('duration_seconds').eq('called_by', uid).gte('call_at', t0),
+      supabase.from('hr_candidates').select('id', { count: 'exact', head: true }).eq('stage', 'interview').gte('updated_at', t0),
+      supabase.from('hr_offers').select('id', { count: 'exact', head: true }).eq('created_by', uid).gte('created_at', t0),
+      supabase.from('hr_candidates').select('id', { count: 'exact', head: true }).eq('stage', 'hired').gte('updated_at', t0),
+    ]).then(([a, c, i, o, h]) => {
+      if (!on) return
+      const calls = c.data || []
+      setHire({ added: a.count || 0, calls: calls.length, callMin: Math.round(calls.reduce((n, r) => n + (r.duration_seconds || 0), 0) / 60),
+        interview: i.count || 0, offers: o.count || 0, hired: h.count || 0 })
+    })
+    pull()
+    const t = setInterval(pull, 60000)
+    return () => { on = false; clearInterval(t) }
+  }, [evening, isHr, uid, today])
   if (!evening) return null
+  const hiringSecs = (() => {
+    const hp = new Set(items.filter((i) => /hiring|recruit|interview/i.test(i.title)).map((i) => i.id))
+    return (entries || []).filter((e) => e.status === 'approved' && hp.has(e.part_id))
+      .reduce((n, e) => n + Math.max(0, ((e.ended_at ? new Date(e.ended_at) : new Date()) - new Date(e.started_at)) / 1000 - (e.break_seconds || 0)), 0)
+  })()
+  const hireTotal = hire ? hire.added + hire.calls + hire.interview + hire.offers + hire.hired : 0
+  const hireWarn = !!hire && hiringSecs >= 3600 && hireTotal === 0
+  const proofs = items.filter((i) => i.status === 'finished' && i.finishedDay === today && i.finishNote)
   const osDay = os?.day?.score != null ? os.day : null
   const osMonth = os?.month?.score != null ? os.month : null
   const osTxt = (o) => `Tasks ${Math.round(o.task_pts)}/20 · Hours ${Math.round(o.hours_pts)}/50 · In by 10:15 ${Math.round(o.punct_pts)}/30`
@@ -682,6 +713,15 @@ function EveningCard({ hour, entries, items, secs, name, projName, shared, uid, 
         '',
         '📊 *BY CLIENT*',
         ...(proj.length ? proj.map(([pid, sec]) => `• ${projName(pid) || 'Other'}: ${fmtDur(sec)}`) : ['• -']),
+        ...(hire ? ['', '🧑‍💼 *HIRING (from Recruit)*',
+          `• Time on hiring tasks: ${fmtDur(hiringSecs)}`,
+          `• New candidates added: ${hire.added}`,
+          `• Candidate calls: ${hire.calls}${hire.calls ? ` (${hire.callMin} min)` : ''}`,
+          `• Moved to interview: ${hire.interview}`,
+          `• Offers sent: ${hire.offers}`,
+          `• Hired: ${hire.hired}`,
+          ...(hireWarn ? ['⚠️ Hiring time logged, but nothing entered in Recruit today'] : [])] : []),
+        ...(proofs.length ? ['', '📝 *WHAT I DID*', ...proofs.map((i) => `• ${i.title}: ${i.finishNote}`)] : []),
       ]
       if (note.trim()) lines.push('', `Note: ${note.trim()}`)
       const text = lines.join('\n')
@@ -717,6 +757,12 @@ function EveningCard({ hour, entries, items, secs, name, projName, shared, uid, 
             <div className="wk-sm" style={{ textAlign: 'right' }}>{osTxt(osDay)}</div>
             {osMonth && <div className="wk-row"><span className="wk-mu">Month so far</span><span className="wk-num">{Math.round(osMonth.score)} / 100</span></div>}
           </> : <div className="wk-row"><span className="wk-mu">Day score (estimate)</span><span className="wk-num">{dayScore == null ? '-' : `${dayScore}% · ${onTimeToday} of ${scored.length} on time`}</span></div>}
+          {hire && <>
+            <div className="wk-row" style={{ marginTop: 6 }}><span className="wk-mu">Time on hiring tasks</span><span className="wk-num">{fmtDur(hiringSecs)}</span></div>
+            <div className="wk-row"><span className="wk-mu">Candidates added · calls</span><span className="wk-num">{hire.added} · {hire.calls}</span></div>
+            <div className="wk-row"><span className="wk-mu">Interview · offers · hired</span><span className="wk-num">{hire.interview} · {hire.offers} · {hire.hired}</span></div>
+            {hireWarn && <div className="wk-sm" style={{ color: 'var(--warning)' }}>Hiring time logged, but nothing entered in Recruit today.</div>}
+          </>}
         </div>
         <div className="wk-field" style={{ margin: 0 }}><label htmlFor="ev-note">Note (optional)</label>
           <textarea id="ev-note" className="wk-input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Anything the team should know" /></div>
