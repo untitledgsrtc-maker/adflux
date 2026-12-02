@@ -23,6 +23,7 @@ import NewTaskModal from '../../components/work/NewTaskModal'
 import PostponeModal from '../../components/work/PostponeModal'
 import TaskDetailModal from '../../components/work/TaskDetailModal'
 import DateField from '../../components/work/DateField'
+import RepeatingTasksCard from '../../components/work/RepeatingTasksCard'
 
 const TABS = [['overview', 'Overview'], ['tasks', 'Tasks'], ['people', 'People'], ['clients', 'Clients'],
   ['timeline', 'Timeline'], ['calendar', 'Calendar'], ['hours', 'Hours & cost'], ['activity', 'Activity'], ['insights', 'Insights'], ['approvals', 'Approvals']]
@@ -94,7 +95,7 @@ export default function TeamWorkV2() {
       supabase.from('work_task_parts')
         .select('id,task_id,assignee_id,label,due_date,due_time,created_at,status,finished_at,seconds,postponed_until,postponed_by_users,postponed_by_client,postpone_count,task:work_tasks(id,title,project_id,created_by,due_date,template_id,created_at,is_auto,is_urgent)')
         .or(`status.neq.finished,finished_at.gte.${dayStartISO(addDaysISO(today, -7))}`).limit(600),
-      supabase.from('work_templates').select('id,title,project_id,assignee_id,repeat_kind,weekday,month_day,is_active,last_run_date').eq('is_active', true),
+      supabase.from('work_templates').select('id,title,project_id,assignee_id,repeat_kind,weekday,weekdays,month_day,due_time,start_date,end_date,max_runs,paused_at,created_by,govt_kind,govt_quote_id,source_quote_id,is_active,last_run_date').eq('is_active', true).order('created_at', { ascending: false }),
       supabase.rpc('work_hours_report', { p_from: from, p_to: to }),
       canCost ? supabase.rpc('work_cost_report', { p_from: from, p_to: to }) : Promise.resolve({ data: null }),
       canCost ? supabase.rpc('work_cost_report', { p_from: addDaysISO(today, -92), p_to: today }) : Promise.resolve({ data: null }),
@@ -306,6 +307,9 @@ export default function TeamWorkV2() {
                   </div>
                 )}
               </div>
+            </div>
+            <div>
+              <RepeatingTasksCard templates={templates} users={users} today={today} nameOf={nameOf} photoOf={photoOf} projName={projName} viewOnly={viewOnly} onChanged={load} />
             </div>
             </div>
             <div className="wk-c4" style={{ display: 'grid', gap: 24, alignContent: 'start', gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
