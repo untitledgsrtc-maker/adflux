@@ -28,7 +28,7 @@ import in.untitledad.app.track.Uploader;
 public class RecordingUploadWorker extends Worker {
     private static final String TAG = "UntitledRec";
     private static final long MAX_BYTES = 25L * 1024 * 1024;
-    private static final long GIVE_UP_MS = 2L * 3600 * 1000;     // recorder file never appeared
+    private static final long GIVE_UP_MS = 12L * 3600 * 1000;    // recorder file never appeared (Phase 763: 2 h -> 12 h)
 
     public RecordingUploadWorker(@NonNull Context ctx, @NonNull WorkerParameters params) { super(ctx, params); }
 
@@ -63,12 +63,20 @@ public class RecordingUploadWorker extends Worker {
             boolean retry = false;
             int nNoFile = 0, nNotWanted = 0, nAskFail = 0, nPutFail = 0, nOk = 0, nTooBig = 0;
 
-            for (int i = 0; i < pending.length(); i++) {
-                JSONObject c = pending.getJSONObject(i);
+            // Phase 763: a recording file is given to one call only, ever (kept across runs), and calls are
+            // matched oldest first so an earlier call cannot lose its file to a later one.
+            java.util.Set<String> used = new java.util.LinkedHashSet<>();
+            JSONArray usedArr = new JSONArray(p.getString("rec_used", "[]"));
+            for (int k = 0; k < usedArr.length(); k++) used.add(usedArr.getString(k));
+            List<JSONObject> calls = new java.util.ArrayList<>();
+            for (int i = 0; i < pending.length(); i++) calls.add(pending.getJSONObject(i));
+            java.util.Collections.sort(calls, (x, y) -> Long.compare(x.optLong("date_ms"), y.optLong("date_ms")));
+
+            for (JSONObject c : calls) {
                 long dateMs = c.getLong("date_ms");
                 String digits = c.optString("number", "").replaceAll("[^0-9]", "");
                 String last10 = digits.length() >= 10 ? digits.substring(digits.length() - 10) : digits;
-                RecordingMatcher.Candidate f = RecordingMatcher.pick(files, dateMs, c.getLong("dur"), last10);
+                RecordingMatcher.Candidate f = RecordingMatcher.pick(files, dateMs, c.getLong("dur"), last10, used, java.util.TimeZone.getDefault());
                 if (f == null) {
                     nNoFile++;
                     if (now - dateMs < GIVE_UP_MS) keep.put(c);     // the recorder may still be saving
@@ -83,6 +91,7 @@ public class RecordingUploadWorker extends Worker {
                 HttpPost.Response r1 = HttpPost.json(url, ask.toString());
                 JSONObject a1 = r1.body == null ? null : safe(r1.body);
                 if (a1 == null || !a1.optBoolean("ok", false)) { nAskFail++; keep.put(c); retry = true; continue; }
+                if (f.name != null) used.add(f.name);   // claimed by this call, wanted or not
                 if (!a1.optBoolean("wanted", false)) { nNotWanted++; continue; }       // personal call, or already stored
 
                 String uploadUrl = a1.isNull("upload_url") ? null : a1.optString("upload_url", null);
@@ -94,7 +103,10 @@ public class RecordingUploadWorker extends Worker {
                 JSONObject a2 = safe(HttpPost.json(url, done.toString()).body);
                 if (a2 == null || !a2.optBoolean("ok", false)) { nPutFail++; keep.put(c); retry = true; } else nOk++;
             }
-            p.edit().putString("rec_pending", keep.toString())
+            JSONArray usedOut = new JSONArray();
+            List<String> usedList = new java.util.ArrayList<>(used);
+            for (int k = Math.max(0, usedList.size() - 300); k < usedList.size(); k++) usedOut.put(usedList.get(k));
+            p.edit().putString("rec_pending", keep.toString()).putString("rec_used", usedOut.toString())
                     .putString("rec_diag", "rec run " + (now / 1000L) + " pending " + pending.length() + " files " + files.size()
                             + " nofile " + nNoFile + " notwanted " + nNotWanted + " askfail " + nAskFail
                             + " putfail " + nPutFail + " toobig " + nTooBig + " ok " + nOk + " kept " + keep.length())
