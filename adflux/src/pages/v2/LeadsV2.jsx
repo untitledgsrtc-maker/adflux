@@ -525,6 +525,7 @@ export default function LeadsV2() {
   // can "click filter then export all"). Fields chosen to match the
   // /leads table columns the rep already sees on screen.
   function exportSelectedCsv() {
+    if (!isAdmin) return   // Phase 769: lead export is admin only
     const idsToExport = selected.size > 0 ? selected : new Set(filtered.map(l => l.id))
     const rows = filtered.filter(l => idsToExport.has(l.id))
     if (rows.length === 0) {
@@ -905,8 +906,8 @@ export default function LeadsV2() {
           {/* Phase 268 — top Export button (admin/co_owner). Same handler as the
               one in the bottom pagination bar (Phase 62.8.1), surfaced up here so
               it's findable without scrolling past a long list. Exports selected
-              rows, else ALL currently-filtered rows. */}
-          {isPrivileged && (
+              rows, else ALL currently-filtered rows. Phase 769: admin only (owner, 03-12-2026). */}
+          {isAdmin && (
             <button
               className="lead-btn"
               onClick={exportSelectedCsv}
@@ -1604,8 +1605,9 @@ export default function LeadsV2() {
                     admin / co_owner only per owner directive. Sales /
                     telecaller / manager / agency reps should NOT be
                     able to bulk-extract the lead list. Pagination
-                    controls below remain visible to all roles. */}
-                {isPrivileged && (
+                    controls below remain visible to all roles.
+                    Phase 769: admin only (co_owner removed, owner 03-12-2026). */}
+                {isAdmin && (
                   <button
                     type="button"
                     className="lead-btn lead-btn-sm"
