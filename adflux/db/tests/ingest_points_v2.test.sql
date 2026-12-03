@@ -5,6 +5,9 @@ DO $$
 DECLARE u uuid; rows jsonb; a int; b int; n int;
 BEGIN
   SELECT id INTO u FROM public.users WHERE role = 'sales' AND is_active ORDER BY created_at LIMIT 1;
+  -- Phase 768: points are kept only inside the day's check-in .. check-out
+  INSERT INTO public.work_sessions (user_id, work_date, check_in_at, check_out_at)
+  VALUES (u, '2020-02-03', '2020-02-03 09:00+05:30', '2020-02-03 18:00+05:30');
   SELECT jsonb_agg(jsonb_build_object('client_id', gen_random_uuid(),
            'captured_at', timestamptz '2020-02-03 10:00+05:30' + (i*15) * interval '1 second',
            'lat', 22.3 + i*0.001, 'lng', 73.16, 'accuracy_m', 8, 'speed_mps', 7.4, 'bearing_deg', 0,
@@ -48,6 +51,18 @@ BEGIN
   EXECUTE 'RESET ROLE';
 
   IF public.ingest_points_v2(u, '[]'::jsonb) <> 0 THEN RAISE EXCEPTION 'empty_batch'; END IF;
+
+  -- Phase 768: before check-in, after check-out, and a day with no check-in are not stored
+  b := public.ingest_points_v2(u, jsonb_build_array(
+         (rows->0) || jsonb_build_object('client_id', gen_random_uuid(), 'captured_at', '2020-02-03 08:59+05:30'),
+         (rows->0) || jsonb_build_object('client_id', gen_random_uuid(), 'captured_at', '2020-02-03 18:01+05:30'),
+         (rows->0) || jsonb_build_object('client_id', gen_random_uuid(), 'captured_at', '2020-02-05 11:00+05:30')));
+  IF b <> 0 THEN RAISE EXCEPTION 'outside_shift_not_stored: %', b; END IF;
+  -- an open day (not checked out yet) keeps points after check-in
+  INSERT INTO public.work_sessions (user_id, work_date, check_in_at) VALUES (u, '2020-02-06', '2020-02-06 09:30+05:30');
+  b := public.ingest_points_v2(u, jsonb_build_array(
+         (rows->0) || jsonb_build_object('client_id', gen_random_uuid(), 'captured_at', '2020-02-06 21:00+05:30')));
+  IF b <> 1 THEN RAISE EXCEPTION 'open_day_kept: %', b; END IF;
 END $$;
 ROLLBACK;
 SELECT CASE WHEN (SELECT count(*) FROM public.gps_pings WHERE captured_at < '2020-03-01') = 0

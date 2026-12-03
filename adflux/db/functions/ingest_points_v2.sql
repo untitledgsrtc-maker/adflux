@@ -5,6 +5,9 @@
 -- token to a user and validated the rows (supabase/functions/ingest-gps/batch.ts).
 -- Replay-safe: a row that collides on (user_id, client_id) or on
 -- (user_id, captured_at) is skipped, never an error. Returns rows inserted.
+-- Phase 768 (03-12-2026): only points inside that day's check-in .. check-out are kept
+-- (work_sessions, IST work_date). Before check-in, after check-out and on a day with no
+-- check-in nothing is stored: location belongs to the working day (some phones sent all night).
 -- Tests: db/tests/ingest_points_v2.test.sql
 -- RUN ORDER: after supabase_phase703_tracking_v2_schema.sql.
 -- ============================================================================
@@ -30,6 +33,11 @@ BEGIN
          speed_mps numeric, bearing_deg numeric, provider text, motion text, is_mock boolean,
          battery_pct int, client_id uuid, collector_ver int)
    WHERE r.captured_at IS NOT NULL AND r.lat IS NOT NULL AND r.lng IS NOT NULL AND r.client_id IS NOT NULL
+     AND EXISTS (SELECT 1 FROM public.work_sessions s
+                  WHERE s.user_id = p_user_id
+                    AND s.work_date = (r.captured_at AT TIME ZONE 'Asia/Kolkata')::date
+                    AND s.check_in_at IS NOT NULL AND r.captured_at >= s.check_in_at
+                    AND (s.check_out_at IS NULL OR r.captured_at <= s.check_out_at))
    ORDER BY r.captured_at
   ON CONFLICT DO NOTHING;
   GET DIAGNOSTICS v_n = ROW_COUNT;

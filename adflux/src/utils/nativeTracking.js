@@ -27,6 +27,7 @@ import { supabase } from '../lib/supabase'
 import { rearmBackgroundGps, stopBackgroundGps } from './backgroundGps'
 import { createNetGapTracker } from './netGapTracker'
 import { hasNativeCollector, nativeCollectorVer } from './nativeCollector'
+import { istTodayISO } from './istDate'
 
 const Tracking = registerPlugin('UntitledTracking')
 
@@ -83,7 +84,7 @@ export function setActiveProfile({ role, teamRole } = {}) {
   // the native service (1-3% shift coverage). Service only: GPS-off / net-off event
   // rows stay field-sales (those tables' RLS doesn't admit them).
   if (isLocationTracked()) {
-    startNativeLocationTracking().catch(() => {})
+    syncLocationService().catch(() => {})
   }
   // Phase 724 - new app shell only (no-op on the old app and in browsers). EVERY role
   // needs the upload key handed to the app: the call list is uploaded natively for
@@ -111,7 +112,10 @@ async function nativeCollectorTick() {
     await setNativeTrackingContext()
     if (isLocationTracked()) {
       const info = await Tracking.getCollectorInfo?.()
-      if (!info?.trackingOn) await startNativeLocationTracking()
+      if (await dayEnded()) {
+        if (info?.trackingOn) await stopNativeLocationTracking()
+        if (keepAliveTimer) { clearInterval(keepAliveTimer); keepAliveTimer = null }
+      } else if (!info?.trackingOn) await startNativeLocationTracking()
       else {
         // Phase 739 (1 Dec 2026, seen on real phones): the website's own tracker was still
         // running beside the app's (it had started before the app answered "I collect
@@ -181,6 +185,23 @@ export async function probeGpsState() {
  * server yet — it just proves it survives app-close, visible in
  * logcat). No-op on web.
  */
+// Phase 768: location belongs to the working day. Nothing used to switch the phone's location
+// service off, so some phones collected all night. Before today's check-in it may run (a
+// check-in is never missed); the server keeps only points inside check-in..check-out
+// (ingest_points_v2). Once today's day is checked out, the service is switched off.
+async function dayEnded() {
+  if (!cachedUserId) return false
+  try {
+    const { data } = await supabase.from('work_sessions').select('check_out_at, auto_checked_out')
+      .eq('user_id', cachedUserId).eq('work_date', istTodayISO()).maybeSingle()
+    return !!(data?.check_out_at || data?.auto_checked_out)
+  } catch { return false }
+}
+async function syncLocationService() {
+  if (await dayEnded()) return stopNativeLocationTracking()
+  return startNativeLocationTracking()
+}
+
 export async function startNativeLocationTracking() {
   if (!Capacitor.isNativePlatform()) return
   try {

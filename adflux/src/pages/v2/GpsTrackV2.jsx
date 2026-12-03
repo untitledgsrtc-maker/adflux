@@ -684,7 +684,7 @@ export default function GpsTrackV2() {
         })
         const iw1 = new google.maps.InfoWindow({
           // Phase 89.5 — light text for dark InfoWindow chrome.
-          content: `<div style="font-family:'DM Sans','Inter',sans-serif;color:#f5f7fb;font-size:13px;"><b style="color:#10B981">Check-in</b><br/><span style="color:#cbd5e1">${new Date(first.captured_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span></div>`,
+          content: `<div style="font-family:'DM Sans','Inter',sans-serif;color:#f5f7fb;font-size:13px;"><b style="color:#10B981">First point</b><br/><span style="color:#cbd5e1">${new Date(first.captured_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span></div>`,
         })
         m1.addListener('click', () => iw1.open({ anchor: m1, map }))
       }
@@ -696,7 +696,7 @@ export default function GpsTrackV2() {
         })
         const iw2 = new google.maps.InfoWindow({
           // Phase 89.5 — light text for dark InfoWindow chrome.
-          content: `<div style="font-family:'DM Sans','Inter',sans-serif;color:#f5f7fb;font-size:13px;"><b style="color:#EF4444">Check-out</b><br/><span style="color:#cbd5e1">${new Date(last.captured_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span></div>`,
+          content: `<div style="font-family:'DM Sans','Inter',sans-serif;color:#f5f7fb;font-size:13px;"><b style="color:#EF4444">Last point</b><br/><span style="color:#cbd5e1">${new Date(last.captured_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span></div>`,
         })
         m2.addListener('click', () => iw2.open({ anchor: m2, map }))
       }
@@ -1049,8 +1049,9 @@ export default function GpsTrackV2() {
             display: 'flex', gap: 16, marginTop: 12, fontSize: 12,
             color: 'var(--text-muted)', flexWrap: 'wrap',
           }}>
-            <span><span style={{ color: '#10B981' }}>●</span> Check-in {stats.first ? new Date(stats.first).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
-            <span><span style={{ color: '#EF4444' }}>●</span> Check-out {stats.last ? new Date(stats.last).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
+            {/* Phase 768: the dots are the first / last location point; check-in / check-out are the real session times (they differed when a phone collected overnight) */}
+            <span><span style={{ color: '#10B981' }}>●</span> First point {stats.first ? new Date(stats.first).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'} · Check-in {session?.check_in_at ? new Date(session.check_in_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
+            <span><span style={{ color: '#EF4444' }}>●</span> Last point {stats.last ? new Date(stats.last).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'} · Check-out {session?.check_out_at ? new Date(session.check_out_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'open'}</span>
             <span><span style={{ color: '#64748b' }}>●</span> Stop (parked ≥10 min)</span>
             <span><span style={{ color: '#F59E0B' }}>●</span> Location points (low-accuracy points are left out of the line)</span>
             <span style={{ fontWeight: 600, color: 'var(--text)' }}>Teardrop pin = meeting (colour = outcome)</span>
