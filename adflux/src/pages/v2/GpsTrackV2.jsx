@@ -123,7 +123,7 @@ async function fetchAllPings(userId, start, end) {
   let from = 0
   for (;;) {
     const { data, error } = await supabase.from('gps_pings')
-      .select('id, captured_at, lat, lng, accuracy_m, source')
+      .select('id, captured_at, lat, lng, accuracy_m, source, speed_mps, provider, motion, is_mock')
       .eq('user_id', userId)
       .gte('captured_at', start)
       .lte('captured_at', end)
@@ -484,6 +484,19 @@ export default function GpsTrackV2() {
       const nativeDay = pings.filter(p => p.source === 'native_v2').length > pings.length / 2
       const cleaned = cleanTrack(pings, { accM: nativeDay ? 50 : 200, speedKmh: 250 })
       const stops   = detectStops(pings, { radiusM: 80, minMinutes: 10 })
+      // Phase 770: on new-app days the line shows ONLY the stretches the km rule counted as travel
+      // (km_v2_stretches, the same function that pays km). Indoor jumps of 200-300 m used to be
+      // joined along the roads and looked like a drive on a 0 km day. null = old-app day or the
+      // call failed -> the old drawing below.
+      let moving = null
+      if (nativeDay) {
+        const pts = pings.filter(p => p.source === 'native_v2').map(p => ({
+          t: p.captured_at, lat: p.lat, lng: p.lng, acc: p.accuracy_m, speed: p.speed_mps,
+          provider: p.provider, motion: p.motion, mock: p.is_mock,
+        }))
+        const { data: st, error: stErr } = await supabase.rpc('km_v2_stretches', { p_points: pts })
+        if (!stErr) moving = (st || []).filter(x => x.kind === 'moving')
+      }
 
       // Phase 70.3 (22 May 2026) — swap Leaflet+OSM tiles for Google
       // Maps JS API. Owner: "we paid for Google Maps API, use it".
@@ -548,6 +561,19 @@ export default function GpsTrackV2() {
           map,
         })
         map.fitBounds(bounds, 60)
+        if (moving) {
+          rawLine.setMap(null)
+          moving.forEach((st) => {
+            const a = new Date(st.start_at).getTime(), b = new Date(st.end_at).getTime()
+            const seg = cleaned.filter(p => { const t = new Date(p.captured_at).getTime(); return t >= a && t <= b })
+            if (seg.length >= 2) {
+              new google.maps.Polyline({
+                path: seg.map(p => ({ lat: Number(p.lat), lng: Number(p.lng) })),
+                strokeColor: '#FFE600', strokeOpacity: 1, strokeWeight: 5, map,
+              })
+            }
+          })
+        }
 
         // Phase 70.6 (22 May 2026) — owner reported "still direct line".
         // Real cause: 46 raw pings cluster at 2-3 spots (rep had GPS at
@@ -581,7 +607,7 @@ export default function GpsTrackV2() {
           .slice()
           .sort((a, b) => new Date(a.captured_at) - new Date(b.captured_at))
 
-        if (sortedRaw.length >= 2) {
+        if (!moving && sortedRaw.length >= 2) {   // Phase 770: road-guessing only for old-app days
           const origin = sortedRaw[0]
           const dest   = sortedRaw[sortedRaw.length - 1]
           const wayPts = (stops || [])
@@ -1053,7 +1079,7 @@ export default function GpsTrackV2() {
             <span><span style={{ color: '#10B981' }}>●</span> First point {stats.first ? new Date(stats.first).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'} · Check-in {session?.check_in_at ? new Date(session.check_in_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
             <span><span style={{ color: '#EF4444' }}>●</span> Last point {stats.last ? new Date(stats.last).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'} · Check-out {session?.check_out_at ? new Date(session.check_out_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'open'}</span>
             <span><span style={{ color: '#64748b' }}>●</span> Stop (parked ≥10 min)</span>
-            <span><span style={{ color: '#F59E0B' }}>●</span> Location points (low-accuracy points are left out of the line)</span>
+            <span><span style={{ color: '#FFE600' }}>━</span> Yellow line = travel counted in km (standing still or indoor jumps are not drawn)</span>
             <span style={{ fontWeight: 600, color: 'var(--text)' }}>Teardrop pin = meeting (colour = outcome)</span>
           </div>
         </>

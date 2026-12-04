@@ -22434,3 +22434,7 @@ Found: nothing ever called `stopNativeLocationTracking`, so once the app started
 ## 769 · Lead CSV export is admin only (03-12-2026)
 
 Owner directive: only admin may download leads in bulk. LeadsV2 top + bottom "Export CSV" buttons now render on `isAdmin` (was `isPrivileged` = admin + co_owner) and `exportSelectedCsv()` returns unless admin. Sales, telecaller, sales head and agency never had it. Every other isPrivileged use (upload, delete, reassign, filters) unchanged. sales-module-guardian PASS. CampaignsV2 export is campaign totals only (no names / phones), left as is. Limit: a technical user can still copy the rows RLS lets them see from the browser tools; RLS already limits each person to their own leads.
+
+## 770 · Day track line = only the travel the km rule counted (04-12-2026)
+
+Owner: a 0 km day showed a long yellow route. Cause: indoor GPS jumps of 200-330 m (speed 0, motion unknown) were joined and then road-routed by /api/directions, so it looked like a drive. GpsTrackV2 now (new-app days only, >50% native_v2 points) calls `km_v2_stretches` (same function that pays km; granted to authenticated) with the day's points and draws the yellow line ONLY inside `kind='moving'` stretches, no Directions road-guessing. A still day shows no line, only stops. Old-app days and an RPC failure keep the old drawing. Pings select gained speed_mps, provider, motion, is_mock. Legend: "Yellow line = travel counted in km". Checked: Salpesh 3 Dec = 2 stretches, 3.92 km = paid; 4 Dec = none. Display only, pay untouched.
