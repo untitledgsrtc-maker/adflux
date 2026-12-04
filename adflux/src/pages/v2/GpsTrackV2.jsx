@@ -202,6 +202,27 @@ export default function GpsTrackV2() {
   // ping / low-accuracy diagnostics, but no longer the headline number — it
   // diverged on weak-GPS days (rep saw 51 km, admin 33, payout 32.6).
   const [taKm, setTaKm] = useState(null)
+  // Phase 771.5: home area + cities visited + outstation, and the trips the km rule counted
+  const [area, setArea] = useState(null)
+  const [trips, setTrips] = useState(null)
+  useEffect(() => {
+    if (!userId) return undefined
+    let off = false
+    ;(async () => {
+      const [ts, vis, ta] = await Promise.all([
+        supabase.from('user_tracking_settings').select('home_city_id').eq('user_id', userId).maybeSingle(),
+        supabase.from('daily_city_visits').select('city_name, first_in, last_out, minutes').eq('user_id', userId).eq('visit_date', targetDate).order('first_in'),
+        supabase.from('daily_ta').select('is_outstation, outstation_minutes').eq('user_id', userId).eq('ta_date', targetDate).maybeSingle(),
+      ])
+      let home = null
+      if (ts.data?.home_city_id) {   // two queries, not an embed (embeds can come back null under RLS)
+        const { data: c } = await supabase.from('city_da_ceilings').select('city_name, center_lat, center_lng, radius_km').eq('id', ts.data.home_city_id).maybeSingle()
+        if (c) home = { name: c.city_name, lat: Number(c.center_lat), lng: Number(c.center_lng), radiusKm: Number(c.radius_km) }
+      }
+      if (!off) setArea({ home, visits: vis.data || [], outstation: ta.data || null })
+    })().catch(() => { /* area is extra info; the day still shows */ })
+    return () => { off = true }
+  }, [userId, targetDate])
   const mapRef     = useRef(null)
   const containerRef = useRef(null)
   // Phase 70.10 — view-mode toggle: all (route + stops + meetings),
@@ -573,6 +594,12 @@ export default function GpsTrackV2() {
           map,
         })
         map.fitBounds(bounds, 60)
+        if (area?.home) {   // Phase 771.5: the person's home area (outstation = outside it)
+          new google.maps.Circle({
+            map, center: { lat: area.home.lat, lng: area.home.lng }, radius: area.home.radiusKm * 1000,
+            strokeColor: '#60A5FA', strokeOpacity: 0.7, strokeWeight: 1.5, fillColor: '#60A5FA', fillOpacity: 0.06, clickable: false,
+          })
+        }
         if (moving) {
           // Phase 771: each counted stretch is drawn in three styles (trackLine.js): solid = road-snapped
           // dense points, dashed = probable road between far points (checked), grey dotted = no data.
@@ -591,6 +618,20 @@ export default function GpsTrackV2() {
             })
           }
           const ll = (p) => ({ lat: Number(p.lat), lng: Number(p.lng) })
+          setTrips(moving.map(st => ({ start: st.start_at, end: st.end_at, km: Number(st.km) })))
+          // numbered marker where each counted trip starts (tooltip: from - to, km)
+          moving.forEach((st, i) => {
+            const a = new Date(st.start_at).getTime()
+            const first = pings.find(p => new Date(p.captured_at).getTime() >= a)
+            if (!first) return
+            const t = (x) => new Date(x).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+            new google.maps.Marker({
+              position: { lat: Number(first.lat), lng: Number(first.lng) }, map, zIndex: 5,
+              icon: { path: google.maps.SymbolPath.CIRCLE, scale: 9, fillColor: '#FFE600', fillOpacity: 1, strokeColor: '#0f172a', strokeWeight: 2 },
+              label: { text: String(i + 1), color: '#0f172a', fontSize: '11px', fontWeight: '700' },
+              title: `Trip ${i + 1}: km counted from ${t(st.start_at)} to ${t(st.end_at)} · ${Number(st.km).toFixed(1)} km`,
+            })
+          })
           ;(async () => {   // in the background: pins, stops and meetings must not wait for road lookups
           for (const st of moving) {
             const a = new Date(st.start_at).getTime(), b = new Date(st.end_at).getTime()
@@ -923,7 +964,7 @@ export default function GpsTrackV2() {
     return () => {
       mapRef.current = null
     }
-  }, [loading, pings, activities, viewMode])
+  }, [loading, pings, activities, viewMode, area])
 
   if (!isPrivileged && !canViewTeam) {
     return (
@@ -1136,7 +1177,9 @@ export default function GpsTrackV2() {
             <span><span style={{ color: '#64748b' }}>●</span> Stop (parked ≥10 min)</span>
             <span><span style={{ color: '#FFE600' }}>━</span> Travel counted in km · <span style={{ color: '#FFE600' }}>┅</span> probable road (phone sent few points) · <span style={{ color: '#94a3b8' }}>┄</span> no data</span>
             <span style={{ fontWeight: 600, color: 'var(--text)' }}>Teardrop pin = meeting (colour = outcome)</span>
+            <span><span style={{ color: '#60A5FA' }}>◯</span> Home area</span>
           </div>
+          <AreaAndTrips area={area} trips={trips} />
         </>
       )}
 
@@ -1171,6 +1214,43 @@ export default function GpsTrackV2() {
 // numbers" (rows the rep dialled with no lead_id). In the unknown group
 // the number renders as a tap-to-call tel: link so the owner can reach
 // out / decide to add it as a lead.
+// Phase 771.5: where the km was counted (each trip: from - to, km) and the home area / outstation.
+function AreaAndTrips({ area, trips }) {
+  if (!area && !trips) return null
+  const t = (x) => new Date(x).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+  const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`)
+  const total = (trips || []).reduce((n, x) => n + x.km, 0)
+  const box = { marginTop: 12, padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 10, display: 'grid', gap: 8, fontSize: 13, color: 'var(--text-muted)' }
+  return (
+    <div style={box}>
+      {area && (
+        <div>
+          <b style={{ color: 'var(--text)' }}>Home area:</b>{' '}
+          {area.home ? `${area.home.name} (${area.home.radiusKm} km circle)` : 'not set'}
+          {area.outstation?.is_outstation != null && (
+            <> · <b style={{ color: area.outstation.is_outstation ? 'var(--warning)' : 'var(--text)' }}>
+              {area.outstation.is_outstation ? `Outstation ${dur(area.outstation.outstation_minutes || 0)}` : 'Stayed in home area'}
+            </b></>
+          )}
+          {area.visits.length > 0 && (
+            <div>Cities: {area.visits.map((v) => `${v.city_name} ${dur(v.minutes)} (${t(v.first_in)}-${t(v.last_out)})`).join(' · ')}</div>
+          )}
+        </div>
+      )}
+      {trips && (
+        <div>
+          <b style={{ color: 'var(--text)' }}>Km counted:</b>{' '}
+          {trips.length === 0 ? 'no travel counted (stayed in one area)' : <>
+            {trips.map((x, i) => <span key={i}>{i ? ' · ' : ''}Trip {i + 1} {t(x.start)}-{t(x.end)} {x.km.toFixed(1)} km</span>)}
+            {' '}= <b style={{ color: 'var(--text)' }}>{total.toFixed(1)} km</b>
+          </>}
+          <div>The numbered yellow dots on the map mark where each trip's km starts.</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function CallHistorySection({ title, sub, rows, navigate, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen)
   if (!rows || rows.length === 0) return null
