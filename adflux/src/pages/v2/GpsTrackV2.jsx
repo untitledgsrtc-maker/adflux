@@ -682,6 +682,10 @@ export default function GpsTrackV2() {
               }
             }
           }
+          // replay covers the whole day: from the first to the last accurate location (waits at stops)
+          const ends = pings.filter(p => Number(p.accuracy_m) <= 50 && !p.is_mock)
+            .map(p => ({ lat: Number(p.lat), lng: Number(p.lng), t: new Date(p.captured_at).getTime() }))
+          if (ends.length) tlPieces.push([ends[0]], [ends[ends.length - 1]])
           if (mapRef.current === map) setTimeline(joinTimeline(tlPieces))
           })().catch(() => { /* a failed lookup leaves that piece undrawn; km is unaffected */ })
         }

@@ -22460,3 +22460,11 @@ Drawn in the background (pins / stops do not wait), requests cached per page loa
 - 771.4: bridges tried up to 25 km / 45 min; `bridgeOk` (detour + drive time) still rejects impossible ones.
 - 771.5 (owner "show from where territory / km count"): blue circle = the person's home area (`user_tracking_settings.home_city_id` -> `city_da_ceilings` centre + radius, two queries); numbered yellow dots where each counted trip starts (tooltip: from-to, km); panel `AreaAndTrips` under the legend: home area, outstation (daily_ta.is_outstation / minutes), cities visited (daily_city_visits), and "Km counted: Trip 1 9:37-10:12 12.4 km ... = total". Trip km = km_v2_stretches = paid km on new-app days. Known gap: the team_rep_daytrack RPC path (sales head / accounts) does not return motion / speed / provider, so its stretches can be fewer; admin path is complete.
 - 771.1 published: app 0.97.5 (97005) in-app update, file `apk/untitled-os-0.97.5.apk` (sha256 starts b5140bbb), CI build + emulator e2e all PASS. Not mandatory.
+
+## 772 · Zomato-style day track: one clean road line, live bike, replay (04-12-2026)
+
+Owner: "not perfect line, I want Zomato kind of tracking" -> picked: one clean road line + moving bike icon + replay (kept the dark map). GpsTrackV2:
+- Line: every planned piece (trackLine.js, 771) drawn the same way - dark outline (9 px) under brand-yellow (5 px). Snapped runs and checked road routes are drawn; rejected bridges / no-data are NOT drawn (the line breaks there). Legend says so. No dashed / dotted styles any more.
+- Bike: Lucide "bike" in a yellow disc (`bikeIcon`, mirrored when heading west) at the last accurate point. Today only: realtime INSERT on gps_pings (filter user_id) glides it to each new point over 1.5 s (ease-out; jumps when prefers-reduced-motion) and extends the line for 15-30 s hops.
+- Replay: `ReplayBar` (Play / Pause, time slider, time label, "Back to live") moves the bike along the drawn line, whole day in ~30 s; timeline = `joinTimeline(timePath per piece + first / last point)` (waits at stops, jumps over no-data gaps instead of gliding across fields). Helpers tested in trackLine.test.js.
+Display only; km / pay untouched.
