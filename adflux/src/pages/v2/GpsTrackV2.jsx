@@ -596,11 +596,17 @@ export default function GpsTrackV2() {
             const a = new Date(st.start_at).getTime(), b = new Date(st.end_at).getTime()
             // every accurate point in the stretch (not `cleaned`: it thins points to >= 100 m apart,
             // which turned a healthy 15 s phone into "far apart" gaps)
-            const seg = pings
+            const good = pings
               .filter(p => p.source === 'native_v2' && Number(p.accuracy_m) <= 50 && !p.is_mock && p.provider !== 'network')
               .map(p => ({ lat: Number(p.lat), lng: Number(p.lng), t: new Date(p.captured_at).getTime() }))
-              .filter(p => p.t >= a && p.t <= b)
               .sort((x, y) => x.t - y.t)
+            const seg = good.filter(p => p.t >= a && p.t <= b)
+            // join the trip to the point just before it starts / after it ends (within 30 min), so the line
+            // meets where the person was; a slow-to-wake phone leaves that first leg as a far jump (bridge)
+            const before = good.filter(p => p.t < a).pop()
+            const after = good.find(p => p.t > b)
+            if (before && a - before.t <= 1800000) seg.unshift(before)
+            if (after && after.t - b <= 1800000) seg.push(after)
             for (const piece of planTrackLine(seg)) {
               if (piece.kind === 'near') {
                 for (let k = 0; k < piece.points.length - 1; k += 99) {
