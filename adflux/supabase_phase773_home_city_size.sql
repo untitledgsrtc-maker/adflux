@@ -21,3 +21,5 @@ SELECT 'Ahmedabad', 'A', 200, 3, 700, 23.0225, 72.5714, 12, false, true, 0
 UPDATE public.user_tracking_settings SET home_city_id = (SELECT id FROM public.city_da_ceilings WHERE city_name = 'Ahmedabad')
  WHERE user_id = '421693b4-e03e-41dc-aa41-2d1f0c151716';
 UPDATE public.users SET city = 'Ahmedabad' WHERE id = '421693b4-e03e-41dc-aa41-2d1f0c151716';
+-- Owner 04-12-2026: Ahmedabad hotel ceiling = Surat's (1100).
+UPDATE public.city_da_ceilings SET hotel_rate = (SELECT hotel_rate FROM public.city_da_ceilings WHERE city_name = 'Surat (City)') WHERE city_name = 'Ahmedabad';
