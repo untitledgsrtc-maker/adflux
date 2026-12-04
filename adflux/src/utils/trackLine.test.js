@@ -24,8 +24,8 @@ test('highway points 15 s / 400 m apart stay one near run', () => {
 })
 
 test('far or slow jumps are no data', () => {
-  assert.equal(planTrackLine([p(21, 70, 0), p(21.1, 70, 10)])[0].kind, 'nodata')     // ~11 km
-  assert.equal(planTrackLine([p(21, 70, 0), p(21.01, 70, 45)])[0].kind, 'nodata')    // 45 min
+  assert.equal(planTrackLine([p(21, 70, 0), p(21.3, 70, 30)])[0].kind, 'nodata')     // ~33 km
+  assert.equal(planTrackLine([p(21, 70, 0), p(21.01, 70, 50)])[0].kind, 'nodata')    // 50 min
 })
 
 test('bridgeOk rejects detours and impossible drive times', () => {

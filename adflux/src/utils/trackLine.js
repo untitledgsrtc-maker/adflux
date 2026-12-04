@@ -2,7 +2,7 @@
 // "Road route line for sparse GPS"). Pure, so it is tested in plain node.
 //   near    consecutive points < 300 m apart, or <= 45 s apart (a 15 s phone on a highway is
 //           300 m+ per point) up to 1.5 km -> snapped to the road, solid line
-//   bridge  a jump of 300 m .. 5 km within 30 min -> Google road route, dashed ("probable road"),
+//   bridge  a jump of 300 m .. 25 km within 45 min -> Google road route, dashed ("probable road"),
 //           kept only if bridgeOk(); otherwise drawn as nodata
 //   nodata  anything else -> grey dotted straight line ("no data")
 // Display only: paid km stays the server's km_v2 rule.
@@ -16,7 +16,7 @@ export function distM(a, b) {
 }
 
 // pts: [{ lat, lng, t (ms) }] sorted by time
-export function planTrackLine(pts, { nearM = 300, nearS = 45, nearMaxM = 1500, bridgeMaxM = 5000, bridgeMaxS = 1800 } = {}) {
+export function planTrackLine(pts, { nearM = 300, nearS = 45, nearMaxM = 1500, bridgeMaxM = 25000, bridgeMaxS = 2700 } = {}) {
   const pieces = []
   let run = pts.length ? [pts[0]] : []
   for (let i = 1; i < pts.length; i++) {
