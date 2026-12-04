@@ -22438,3 +22438,11 @@ Owner directive: only admin may download leads in bulk. LeadsV2 top + bottom "Ex
 ## 770 · Day track line = only the travel the km rule counted (04-12-2026)
 
 Owner: a 0 km day showed a long yellow route. Cause: indoor GPS jumps of 200-330 m (speed 0, motion unknown) were joined and then road-routed by /api/directions, so it looked like a drive. GpsTrackV2 now (new-app days only, >50% native_v2 points) calls `km_v2_stretches` (same function that pays km; granted to authenticated) with the day's points and draws the yellow line ONLY inside `kind='moving'` stretches, no Directions road-guessing. A still day shows no line, only stops. Old-app days and an RPC failure keep the old drawing. Pings select gained speed_mps, provider, motion, is_mock. Legend: "Yellow line = travel counted in km". Checked: Salpesh 3 Dec = 2 stretches, 3.92 km = paid; 4 Dec = none. Display only, pay untouched.
+
+## 771 · Day track line in three styles (04-12-2026)
+
+Research report `reports/Road route line for sparse GPS.md` (workspace root). Some phones (Vivo) send moving points 2-3 min / ~1 km apart, so phase 770's straight joins cut across fields. Now each counted stretch (km_v2_stretches, unchanged) is split by `src/utils/trackLine.js` (`planTrackLine`, tested in `trackLine.test.js`):
+- points < 300 m apart -> `/api/snap-to-roads` (interpolate, <=100 pts per call), SOLID yellow;
+- a 300 m-5 km jump within 30 min -> `/api/directions`, kept only if `bridgeOk` (road <= max(1.5x straight, straight + 1 km) and drivable in the elapsed time + 60 s), DASHED yellow "probable road";
+- else GREY DOTTED "no data".
+Drawn in the background (pins / stops do not wait), requests cached per page load (`trackFetch`). No storage table: lookups only when a day is opened, far inside Google's India free tiers at this team size; add a nightly stored line only if volume grows. Thresholds untuned: check on real days. Pay untouched.

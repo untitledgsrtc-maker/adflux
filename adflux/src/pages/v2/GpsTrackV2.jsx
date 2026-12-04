@@ -37,6 +37,7 @@ const CHECKIN_SPOT_M = 150
 // Phase 34Z.6 — haversine + summariseTrack live in src/utils/
 // gpsDistance.js so /work uses the same filter rules.
 import { summariseTrack, cleanTrack, detectStops, coverageHours, trackingHealth } from '../../utils/gpsDistance'
+import { planTrackLine, bridgeOk } from '../../utils/trackLine'
 
 // Phase 93.6 (25 May 2026) — "I'm here · auto-check-in" companion
 // rows are auto-stamped by LogMeetingModal whenever a rep saves a
@@ -135,6 +136,17 @@ async function fetchAllPings(userId, start, end) {
     from += PAGE
   }
   return { data: all, error: null }
+}
+
+// Phase 771: the same snap / route request is asked once per page load (re-renders, view toggles).
+const trackCache = new Map()
+function trackFetch(url, body) {
+  const key = url + (body ? JSON.stringify(body) : '')
+  if (!trackCache.has(key)) {
+    trackCache.set(key, fetch(url, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined)
+      .then(r => (r.ok ? r.json() : null)).catch(() => null))
+  }
+  return trackCache.get(key)
 }
 
 export default function GpsTrackV2() {
@@ -562,17 +574,50 @@ export default function GpsTrackV2() {
         })
         map.fitBounds(bounds, 60)
         if (moving) {
+          // Phase 771: each counted stretch is drawn in three styles (trackLine.js): solid = road-snapped
+          // dense points, dashed = probable road between far points (checked), grey dotted = no data.
           rawLine.setMap(null)
-          moving.forEach((st) => {
+          const geometryLib = google.maps.geometry
+          const draw = (path, style) => {
+            if (mapRef.current !== map || path.length < 2) return
+            const dot = { path: google.maps.SymbolPath.CIRCLE, scale: 2, strokeOpacity: 1, fillOpacity: 1 }
+            const dash = { path: 'M 0,-1 0,1', strokeOpacity: 1, scale: 3 }
+            new google.maps.Polyline({
+              path, map,
+              strokeColor: style === 'dotted' ? '#94a3b8' : '#FFE600',
+              strokeOpacity: style === 'solid' ? 1 : 0,
+              strokeWeight: 5,
+              icons: style === 'solid' ? [] : [{ icon: style === 'dashed' ? dash : dot, offset: '0', repeat: style === 'dashed' ? '14px' : '10px' }],
+            })
+          }
+          const ll = (p) => ({ lat: Number(p.lat), lng: Number(p.lng) })
+          ;(async () => {   // in the background: pins, stops and meetings must not wait for road lookups
+          for (const st of moving) {
             const a = new Date(st.start_at).getTime(), b = new Date(st.end_at).getTime()
-            const seg = cleaned.filter(p => { const t = new Date(p.captured_at).getTime(); return t >= a && t <= b })
-            if (seg.length >= 2) {
-              new google.maps.Polyline({
-                path: seg.map(p => ({ lat: Number(p.lat), lng: Number(p.lng) })),
-                strokeColor: '#FFE600', strokeOpacity: 1, strokeWeight: 5, map,
-              })
+            const seg = cleaned
+              .map(p => ({ lat: Number(p.lat), lng: Number(p.lng), t: new Date(p.captured_at).getTime() }))
+              .filter(p => p.t >= a && p.t <= b)
+            for (const piece of planTrackLine(seg)) {
+              if (piece.kind === 'near') {
+                for (let k = 0; k < piece.points.length - 1; k += 99) {
+                  const chunk = piece.points.slice(k, k + 100)
+                  const snapped = await trackFetch('/api/snap-to-roads', { path: chunk.map(p => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).join('|') })
+                  const sp = (snapped?.snappedPoints || []).map(x => ({ lat: x.location.latitude, lng: x.location.longitude }))
+                  draw(sp.length >= 2 ? sp : chunk.map(ll), 'solid')
+                }
+              } else if (piece.kind === 'bridge') {
+                const r = await trackFetch(`/api/directions?origin=${piece.a.lat.toFixed(6)},${piece.a.lng.toFixed(6)}&destination=${piece.b.lat.toFixed(6)},${piece.b.lng.toFixed(6)}&mode=driving`)
+                let path = null
+                if (r?.polyline && bridgeOk(piece.m, r.distance_m, r.duration_s, piece.secs)) {
+                  try { path = geometryLib.encoding.decodePath(r.polyline) } catch { path = null }
+                }
+                if (path) draw(path, 'dashed'); else draw([ll(piece.a), ll(piece.b)], 'dotted')
+              } else {
+                draw([ll(piece.a), ll(piece.b)], 'dotted')
+              }
             }
-          })
+          }
+          })().catch(() => { /* a failed lookup leaves that piece undrawn; km is unaffected */ })
         }
 
         // Phase 70.6 (22 May 2026) — owner reported "still direct line".
@@ -1079,7 +1124,7 @@ export default function GpsTrackV2() {
             <span><span style={{ color: '#10B981' }}>●</span> First point {stats.first ? new Date(stats.first).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'} · Check-in {session?.check_in_at ? new Date(session.check_in_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
             <span><span style={{ color: '#EF4444' }}>●</span> Last point {stats.last ? new Date(stats.last).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'} · Check-out {session?.check_out_at ? new Date(session.check_out_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'open'}</span>
             <span><span style={{ color: '#64748b' }}>●</span> Stop (parked ≥10 min)</span>
-            <span><span style={{ color: '#FFE600' }}>━</span> Yellow line = travel counted in km (standing still or indoor jumps are not drawn)</span>
+            <span><span style={{ color: '#FFE600' }}>━</span> Travel counted in km · <span style={{ color: '#FFE600' }}>┅</span> probable road (phone sent few points) · <span style={{ color: '#94a3b8' }}>┄</span> no data</span>
             <span style={{ fontWeight: 600, color: 'var(--text)' }}>Teardrop pin = meeting (colour = outcome)</span>
           </div>
         </>

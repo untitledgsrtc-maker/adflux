@@ -1,0 +1,32 @@
+// Run: node --test src/utils/trackLine.test.js
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { planTrackLine, bridgeOk, distM } from './trackLine.js'
+
+const p = (lat, lng, min) => ({ lat, lng, t: min * 60000 })
+
+test('dense points form one near run', () => {
+  const pts = [p(21, 70, 0), p(21.001, 70, 0.25), p(21.002, 70, 0.5)]   // ~110 m apart
+  const out = planTrackLine(pts)
+  assert.equal(out.length, 1)
+  assert.equal(out[0].kind, 'near')
+  assert.equal(out[0].points.length, 3)
+})
+
+test('1 km jump in 2 min is a bridge between near runs', () => {
+  const pts = [p(21, 70, 0), p(21.001, 70, 0.25), p(21.010, 70, 2.25), p(21.011, 70, 2.5)]
+  assert.deepEqual(planTrackLine(pts).map((x) => x.kind), ['near', 'bridge', 'near'])
+})
+
+test('far or slow jumps are no data', () => {
+  assert.equal(planTrackLine([p(21, 70, 0), p(21.1, 70, 10)])[0].kind, 'nodata')     // ~11 km
+  assert.equal(planTrackLine([p(21, 70, 0), p(21.01, 70, 45)])[0].kind, 'nodata')    // 45 min
+})
+
+test('bridgeOk rejects detours and impossible drive times', () => {
+  const s = distM({ lat: 21, lng: 70 }, { lat: 21.01, lng: 70 })   // ~1.1 km
+  assert.ok(bridgeOk(s, s * 1.3, 100, 120))
+  assert.ok(!bridgeOk(s, s * 3, 100, 120))        // long detour
+  assert.ok(!bridgeOk(s, s * 1.2, 600, 120))      // needs 10 min, only 2 passed
+  assert.ok(!bridgeOk(s, 0, 0, 120))              // no route
+})
