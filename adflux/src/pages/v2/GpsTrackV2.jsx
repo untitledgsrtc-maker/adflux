@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, MapPin, ChevronDown, ChevronUp } from 'lucide-react'
+import { ArrowLeft, MapPin, ChevronDown, ChevronUp, Play, Pause } from 'lucide-react'
 // Phase 32K (10 May 2026) — owner reported map STILL failed after
 // Phase 32A's CDN failover ("Map library failed to load: undefined").
 // Both unpkg and cdnjs were failing for him — likely network /
@@ -37,7 +37,7 @@ const CHECKIN_SPOT_M = 150
 // Phase 34Z.6 — haversine + summariseTrack live in src/utils/
 // gpsDistance.js so /work uses the same filter rules.
 import { summariseTrack, cleanTrack, detectStops, coverageHours, trackingHealth } from '../../utils/gpsDistance'
-import { planTrackLine, bridgeOk } from '../../utils/trackLine'
+import { planTrackLine, bridgeOk, timePath, positionAt, joinTimeline } from '../../utils/trackLine'
 
 // Phase 93.6 (25 May 2026) — "I'm here · auto-check-in" companion
 // rows are auto-stamped by LogMeetingModal whenever a rep saves a
@@ -138,6 +138,13 @@ async function fetchAllPings(userId, start, end) {
   return { data: all, error: null }
 }
 
+// Phase 772: Zomato-style bike marker (Lucide "bike" in a brand-yellow disc), mirrored when heading west.
+function bikeIcon(google, west) {
+  const flip = west ? 'translate(36,0) scale(-1,1)' : ''
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="#FFE600" stroke="#0f172a" stroke-width="2"/><g transform="${flip}"><g transform="translate(6,6)" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></g></g></svg>`
+  return { url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg), scaledSize: new google.maps.Size(36, 36), anchor: new google.maps.Point(18, 18) }
+}
+
 // Phase 771: the same snap / route request is asked once per page load (re-renders, view toggles).
 const trackCache = new Map()
 function trackFetch(url, body) {
@@ -224,6 +231,14 @@ export default function GpsTrackV2() {
     return () => { off = true }
   }, [userId, targetDate])
   const mapRef     = useRef(null)
+  // Phase 772: Zomato-style - one clean road line, a bike that moves live, and a replay of the day
+  const [mapGen, setMapGen] = useState(0)          // bumps when a new map is built
+  const [timeline, setTimeline] = useState([])     // [{lat,lng,t}] along the drawn line
+  const [replayT, setReplayT] = useState(null)     // null = live / not replaying
+  const [playing, setPlaying] = useState(false)
+  const bikeRef = useRef(null)
+  const replayTRef = useRef(null)
+  const liveRef = useRef(null)                     // last real point {lat,lng,t}
   const containerRef = useRef(null)
   // Phase 70.10 — view-mode toggle: all (route + stops + meetings),
   // route-only (no meeting pins), meetings-only (no route polyline +
@@ -568,6 +583,8 @@ export default function GpsTrackV2() {
         fullscreenControl: true,
       })
       mapRef.current = map
+      setMapGen(g => g + 1)
+      setTimeline([]); setReplayT(null); setPlaying(false); bikeRef.current = null
 
       const bounds = new google.maps.LatLngBounds()
 
@@ -601,21 +618,17 @@ export default function GpsTrackV2() {
           })
         }
         if (moving) {
-          // Phase 771: each counted stretch is drawn in three styles (trackLine.js): solid = road-snapped
-          // dense points, dashed = probable road between far points (checked), grey dotted = no data.
+          // Phase 771/772: each counted stretch is planned in trackLine.js and drawn Zomato-style: ONE clean road
+          // line (dark outline under a brand-yellow line). Dense points are road-snapped; far points get a checked
+          // road route; where the phone sent nothing usable the line simply breaks (no dashes or dots).
           rawLine.setMap(null)
           const geometryLib = google.maps.geometry
-          const draw = (path, style) => {
+          const tlPieces = []
+          const draw = (path, t0, t1) => {
             if (mapRef.current !== map || path.length < 2) return
-            const dot = { path: google.maps.SymbolPath.CIRCLE, scale: 2.5, strokeOpacity: 1, fillOpacity: 1 }
-            const dash = { path: 'M 0,-1 0,1', strokeOpacity: 1, scale: 3 }
-            new google.maps.Polyline({
-              path, map,
-              strokeColor: style === 'dotted' ? '#94a3b8' : '#FFE600',
-              strokeOpacity: style === 'solid' ? 1 : 0,
-              strokeWeight: 5,
-              icons: style === 'solid' ? [] : [{ icon: style === 'dashed' ? dash : dot, offset: '0', repeat: style === 'dashed' ? '14px' : '10px' }],
-            })
+            new google.maps.Polyline({ path, map, strokeColor: '#0f172a', strokeOpacity: 0.85, strokeWeight: 9, zIndex: 1 })
+            new google.maps.Polyline({ path, map, strokeColor: '#FFE600', strokeOpacity: 1, strokeWeight: 5, zIndex: 2 })
+            tlPieces.push(timePath(path.map(p => ({ lat: typeof p.lat === 'function' ? p.lat() : p.lat, lng: typeof p.lng === 'function' ? p.lng() : p.lng })), t0, t1))
           }
           const ll = (p) => ({ lat: Number(p.lat), lng: Number(p.lng) })
           setTrips(moving.map(st => ({ start: st.start_at, end: st.end_at, km: Number(st.km) })))
@@ -654,7 +667,7 @@ export default function GpsTrackV2() {
                   const chunk = piece.points.slice(k, k + 100)
                   const snapped = await trackFetch('/api/snap-to-roads', { path: chunk.map(p => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).join('|') })
                   const sp = (snapped?.snappedPoints || []).map(x => ({ lat: x.location.latitude, lng: x.location.longitude }))
-                  draw(sp.length >= 2 ? sp : chunk.map(ll), 'solid')
+                  draw(sp.length >= 2 ? sp : chunk.map(ll), chunk[0].t, chunk[chunk.length - 1].t)
                 }
               } else if (piece.kind === 'bridge') {
                 const r = await trackFetch(`/api/directions?origin=${piece.a.lat.toFixed(6)},${piece.a.lng.toFixed(6)}&destination=${piece.b.lat.toFixed(6)},${piece.b.lng.toFixed(6)}&mode=driving`)
@@ -662,12 +675,14 @@ export default function GpsTrackV2() {
                 if (r?.polyline && bridgeOk(piece.m, r.distance_m, r.duration_s, piece.secs)) {
                   try { path = geometryLib.encoding.decodePath(r.polyline) } catch { path = null }
                 }
-                if (path) draw(path, 'dashed'); else draw([ll(piece.a), ll(piece.b)], 'dotted')
+                if (path) draw(path, piece.a.t, piece.b.t)
+                else tlPieces.push([{ ...ll(piece.a), t: piece.a.t }], [{ ...ll(piece.b), t: piece.b.t }])   // replay jumps, no line
               } else {
-                draw([ll(piece.a), ll(piece.b)], 'dotted')
+                tlPieces.push([{ ...ll(piece.a), t: piece.a.t }], [{ ...ll(piece.b), t: piece.b.t }])
               }
             }
           }
+          if (mapRef.current === map) setTimeline(joinTimeline(tlPieces))
           })().catch(() => { /* a failed lookup leaves that piece undrawn; km is unaffected */ })
         }
 
@@ -966,6 +981,62 @@ export default function GpsTrackV2() {
     }
   }, [loading, pings, activities, viewMode, area])
 
+  // Phase 772: the bike. Live = last real location (today it glides to each new point as it arrives);
+  // during a replay it follows the drawn road line at the replay time.
+  const isToday = targetDate === istTodayISO()
+  replayTRef.current = replayT
+  useEffect(() => {
+    const good = pings.filter(p => Number(p.accuracy_m) <= 50 && !p.is_mock)
+    const last = good[good.length - 1]
+    liveRef.current = last ? { lat: Number(last.lat), lng: Number(last.lng), t: new Date(last.captured_at).getTime() } : null
+  }, [pings, mapGen])
+  useEffect(() => {
+    const map = mapRef.current, g = window.google
+    if (!map || !g?.maps) return
+    const pos = replayT != null ? positionAt(timeline, replayT) : liveRef.current
+    if (!pos) return
+    const ll = { lat: pos.lat, lng: pos.lng }
+    if (!bikeRef.current) {
+      bikeRef.current = new g.maps.Marker({ position: ll, map, zIndex: 20, icon: bikeIcon(g, false), title: 'Where the person is / was' })
+      return
+    }
+    const prev = bikeRef.current.getPosition()
+    if (prev && Math.abs(prev.lng() - ll.lng) > 1e-6) bikeRef.current.setIcon(bikeIcon(g, ll.lng < prev.lng()))
+    bikeRef.current.setPosition(ll)
+  }, [mapGen, replayT, timeline])
+  useEffect(() => {
+    if (!isToday || !userId) return undefined
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const ch = supabase.channel(`daytrack-${userId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'gps_pings', filter: `user_id=eq.${userId}` }, (payload) => {
+        const p = payload?.new
+        const map = mapRef.current, g = window.google
+        if (!p || Number(p.accuracy_m) > 50 || p.is_mock || !map || !g?.maps) return
+        const to = { lat: Number(p.lat), lng: Number(p.lng), t: new Date(p.captured_at).getTime() }
+        const from = liveRef.current
+        liveRef.current = to
+        // short hops from a phone sending every 15-30 s: extend the line right away (snapped on the next load)
+        if (from && to.t - from.t <= 120000 && Math.hypot(to.lat - from.lat, to.lng - from.lng) < 0.02) {
+          new g.maps.Polyline({ path: [from, to], map, strokeColor: '#0f172a', strokeOpacity: 0.85, strokeWeight: 9, zIndex: 1 })
+          new g.maps.Polyline({ path: [from, to], map, strokeColor: '#FFE600', strokeOpacity: 1, strokeWeight: 5, zIndex: 2 })
+        }
+        const bike = bikeRef.current
+        if (!bike || replayTRef.current != null) return
+        bike.setIcon(bikeIcon(g, from ? to.lng < from.lng : false))
+        if (reduce || !from) { bike.setPosition(to); return }
+        const start = performance.now()
+        const glide = (now) => {
+          const f = Math.min(1, (now - start) / 1500)
+          const e = 1 - (1 - f) ** 3   // ease out
+          bike.setPosition({ lat: from.lat + (to.lat - from.lat) * e, lng: from.lng + (to.lng - from.lng) * e })
+          if (f < 1 && replayTRef.current == null) requestAnimationFrame(glide)
+        }
+        requestAnimationFrame(glide)
+      })
+      .subscribe()
+    return () => { try { supabase.removeChannel(ch) } catch { /* ignore */ } }
+  }, [isToday, userId, mapGen])
+
   if (!isPrivileged && !canViewTeam) {
     return (
       <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -1167,6 +1238,7 @@ export default function GpsTrackV2() {
               border: '1px solid var(--border)',
             }}
           />
+          <ReplayBar timeline={timeline} t={replayT} setT={setReplayT} playing={playing} setPlaying={setPlaying} />
           <div style={{
             display: 'flex', gap: 16, marginTop: 12, fontSize: 12,
             color: 'var(--text-muted)', flexWrap: 'wrap',
@@ -1175,7 +1247,7 @@ export default function GpsTrackV2() {
             <span><span style={{ color: '#10B981' }}>●</span> First point {stats.first ? new Date(stats.first).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'} · Check-in {session?.check_in_at ? new Date(session.check_in_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
             <span><span style={{ color: '#EF4444' }}>●</span> Last point {stats.last ? new Date(stats.last).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'} · Check-out {session?.check_out_at ? new Date(session.check_out_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'open'}</span>
             <span><span style={{ color: '#64748b' }}>●</span> Stop (parked ≥10 min)</span>
-            <span><span style={{ color: '#FFE600' }}>━</span> Travel counted in km · <span style={{ color: '#FFE600' }}>┅</span> probable road (phone sent few points) · <span style={{ color: '#94a3b8' }}>┄</span> no data</span>
+            <span><span style={{ color: '#FFE600' }}>━</span> Travel counted in km (a break in the line = the phone sent no location there)</span>
             <span style={{ fontWeight: 600, color: 'var(--text)' }}>Teardrop pin = meeting (colour = outcome)</span>
             <span><span style={{ color: '#60A5FA' }}>◯</span> Home area</span>
           </div>
@@ -1214,6 +1286,54 @@ export default function GpsTrackV2() {
 // numbers" (rows the rep dialled with no lead_id). In the unknown group
 // the number renders as a tap-to-call tel: link so the owner can reach
 // out / decide to add it as a lead.
+// Phase 772: replay the day along the drawn road line (about 30 s for the whole day).
+function ReplayBar({ timeline, t, setT, playing, setPlaying }) {
+  const t0 = timeline[0]?.t, t1 = timeline[timeline.length - 1]?.t
+  useEffect(() => {
+    if (!playing || t0 == null) return undefined
+    let raf, prev = performance.now()
+    const step = (now) => {
+      const dt = now - prev; prev = now
+      setT((cur) => {
+        const next = (cur == null || cur >= t1 ? t0 : cur) + (t1 - t0) * dt / 30000
+        if (next >= t1) { setPlaying(false); return t1 }
+        return next
+      })
+      raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [playing, t0, t1, setT, setPlaying])
+  if (timeline.length < 2 || t1 - t0 < 60000) return null
+  const shown = t ?? t1
+  const fmt = (x) => new Date(x).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, flexWrap: 'wrap' }}>
+      <button
+        type="button"
+        onClick={() => { if (!playing && (t == null || t >= t1)) setT(t0); setPlaying(!playing) }}
+        aria-label={playing ? 'Pause replay' : 'Replay the day'}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '8px 16px', borderRadius: 10, border: 'none', cursor: 'pointer', background: 'var(--accent, #FFE600)', color: 'var(--accent-fg, #0f172a)', fontWeight: 700, fontSize: 13 }}
+      >
+        {playing ? <Pause size={16} strokeWidth={1.6} /> : <Play size={16} strokeWidth={1.6} />}
+        {playing ? 'Pause' : 'Replay day'}
+      </button>
+      <input
+        type="range" min={t0} max={t1} step={1000} value={shown}
+        onChange={(e) => { setPlaying(false); setT(Number(e.target.value)) }}
+        aria-label="Replay time"
+        style={{ flex: '1 1 200px', accentColor: 'var(--accent, #FFE600)', minHeight: 44 }}
+      />
+      <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, minWidth: 72 }}>{fmt(shown)}</span>
+      {t != null && !playing && (
+        <button type="button" onClick={() => setT(null)} style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 13 }}>
+          Back to live
+        </button>
+      )}
+    </div>
+  )
+}
+
 // Phase 771.5: where the km was counted (each trip: from - to, km) and the home area / outstation.
 function AreaAndTrips({ area, trips }) {
   if (!area && !trips) return null

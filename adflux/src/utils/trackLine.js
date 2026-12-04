@@ -57,3 +57,39 @@ export function slowTravelGaps(pts) {
   }
   return { slow, travel, throttled: slow >= 5 && slow >= 0.1 * travel }
 }
+
+// Phase 772 (Zomato-style replay): give every vertex of a drawn road path a time, spread by distance
+// between the piece's start time t0 and end time t1. path: [{ lat, lng }]
+export function timePath(path, t0, t1) {
+  const cum = [0]
+  for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + distM(path[i - 1], path[i]))
+  const total = cum[cum.length - 1] || 1
+  return path.map((p, i) => ({ lat: p.lat, lng: p.lng, t: t0 + (t1 - t0) * (cum[i] / total) }))
+}
+
+// Where was the person at time t? timeline: [{ lat, lng, t }] sorted by t. Before the first point -> first,
+// after the last -> last; between two points -> straight interpolation (the points sit on the road line).
+export function positionAt(timeline, t) {
+  if (!timeline.length) return null
+  if (t <= timeline[0].t) return timeline[0]
+  const last = timeline[timeline.length - 1]
+  if (t >= last.t) return last
+  let lo = 0, hi = timeline.length - 1
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (timeline[mid].t <= t) lo = mid; else hi = mid }
+  const a = timeline[lo], b = timeline[hi]
+  const f = b.t === a.t ? 1 : (t - a.t) / (b.t - a.t)
+  return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f, t }
+}
+
+// Join pieces into one timeline in time order. Between pieces (a stop, or a gap with no location)
+// the person waits at the last point and appears at the next one: no gliding across fields.
+export function joinTimeline(pieces) {
+  const out = []
+  for (const piece of [...pieces].sort((x, y) => x[0].t - y[0].t)) {
+    if (!piece.length) continue
+    const prev = out[out.length - 1]
+    if (prev && piece[0].t > prev.t) out.push({ lat: prev.lat, lng: prev.lng, t: piece[0].t - 1 })
+    for (const p of piece) if (!out.length || p.t >= out[out.length - 1].t) out.push(p)
+  }
+  return out
+}

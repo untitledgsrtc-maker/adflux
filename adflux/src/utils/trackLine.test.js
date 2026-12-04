@@ -51,3 +51,22 @@ test('slowTravelGaps flags a phone that sends sparse points while travelling', (
   // inaccurate points are ignored
   assert.equal(slowTravelGaps([q(21, 0, 'vehicle', 300), q(21.009, 2.5, 'vehicle', 300)]).travel, 0)
 })
+
+import { timePath, positionAt, joinTimeline } from './trackLine.js'
+test('timePath spreads time by distance and positionAt interpolates', () => {
+  const tp = timePath([{ lat: 21, lng: 70 }, { lat: 21.001, lng: 70 }, { lat: 21.003, lng: 70 }], 0, 3000)
+  assert.equal(tp[0].t, 0); assert.equal(tp[2].t, 3000)
+  assert.ok(Math.abs(tp[1].t - 1000) < 5)          // 1/3 of the distance -> 1/3 of the time
+  const mid = positionAt(tp, 2000)
+  assert.ok(Math.abs(mid.lat - 21.002) < 1e-6)
+  assert.equal(positionAt(tp, -5).lat, 21); assert.equal(positionAt(tp, 99999).lat, 21.003)
+  assert.equal(positionAt([], 0), null)
+})
+
+test('joinTimeline holds at the last point during a stop, then appears at the next trip', () => {
+  const a = [{ lat: 21, lng: 70, t: 0 }, { lat: 21.01, lng: 70, t: 100 }]
+  const b = [{ lat: 21.05, lng: 70, t: 1000 }, { lat: 21.06, lng: 70, t: 1100 }]
+  const tl = joinTimeline([b, a])
+  assert.equal(positionAt(tl, 500).lat, 21.01)        // waiting at the end of trip 1, not gliding
+  assert.equal(positionAt(tl, 1050).lat, 21.055)
+})
