@@ -38,6 +38,7 @@ import WindowsAgentBridge from '../work/WindowsAgentBridge'
 import { ToastViewport, pushToast } from './Toast'
 import AppUpdateBanner from './AppUpdateBanner'
 import CallRecordingPrompt from './CallRecordingPrompt'
+import SlowTrackingPrompt from './SlowTrackingPrompt'
 import GpsSetupPrompt from './GpsSetupPrompt'
 import GpsOffReasonGate from '../work/GpsOffReasonGate'
 import AppLockGate from '../work/AppLockGate'
@@ -1088,6 +1089,8 @@ export function V2AppShell() {
           <AppUpdateBanner />
           {/* Phase 744 - call recording reminder. Native-only, people who make calls. */}
           <CallRecordingPrompt enabled={['sales', 'telecaller', 'agency'].includes(profile?.role)} />
+          {/* Phase 771: location-tracked roles only (same set as nativeTracking isLocationTracked) */}
+          <SlowTrackingPrompt enabled={['sales', 'operation_executive'].includes(profile?.role)} />
           {/* Phase 180 — one-time GPS-capture setup prompt. Field-sales only,
               native-only, gated to APK >= 96014 (where the deep-links exist). */}
           <GpsSetupPrompt enabled={(profile?.role === 'sales' && profile?.team_role !== 'sales_manager') || profile?.role === 'operation_executive'} />

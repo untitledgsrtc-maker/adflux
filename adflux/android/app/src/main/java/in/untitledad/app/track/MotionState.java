@@ -27,6 +27,18 @@ public final class MotionState {
         return 30000L;   // walking or unknown
     }
 
+    /**
+     * Phase 771: some phones (Vivo) send fixes with no speed and keep the motion label "still"
+     * at 37 km/h, so sampling stayed at 5 min while driving. Speed for SAMPLING ONLY (never stored,
+     * never paid): the phone's own speed, or else distance / time between two accurate fixes
+     * (both <= 50 m, moved >= 50 m). Indoor jumps of 200-300 m over minutes stay slow.
+     */
+    public static Float samplingSpeed(Float phoneSpeedMps, float movedM, long dtMs, boolean bothAccurate) {
+        if (phoneSpeedMps != null) return phoneSpeedMps;
+        if (!bothAccurate || dtMs <= 0 || movedM < 50f) return null;
+        return movedM / (dtMs / 1000f);
+    }
+
     public static String current(Context ctx) {
         return ctx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getString(KEY, "unknown");
     }

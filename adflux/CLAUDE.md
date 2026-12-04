@@ -22446,3 +22446,9 @@ Research report `reports/Road route line for sparse GPS.md` (workspace root). So
 - a 300 m-5 km jump within 30 min -> `/api/directions`, kept only if `bridgeOk` (road <= max(1.5x straight, straight + 1 km) and drivable in the elapsed time + 60 s), DASHED yellow "probable road";
 - else GREY DOTTED "no data".
 Drawn in the background (pins / stops do not wait), requests cached per page load (`trackFetch`). No storage table: lookups only when a day is opened, far inside Google's India free tiers at this team size; add a nightly stored line only if volume grows. Thresholds untuned: check on real days. Pay untouched.
+
+## 771.1 · Faster sampling when the phone gives no speed + "slow tracking" card (04-12-2026, APK 0.97.5)
+
+- Android `MotionState.samplingSpeed` (tested in MotionStateTest): when a fix has no speed (Vivo), speed for SAMPLING ONLY = distance / time between two accurate fixes (<= 50 m, moved >= 50 m). LocationTrackingService keeps `lastFix` and uses it to pick 15 s vs 5 min, so a stale "still" label no longer keeps a driving phone on 5-minute fixes. Never stored, never paid. versionCode 97005 / 0.97.5.
+- `slowTravelGaps` (trackLine.js, tested): throttled = >= 5 travelling gaps of 60 s-15 min AND >= 10% of travelling pairs (3-4 Dec data: Vivo 12%, one Realme 16%, healthy phones 1-4%).
+- `src/components/v2/SlowTrackingPrompt.jsx` (mounted in V2AppShell after CallRecordingPrompt, roles sales + operation_executive, native only): when today's own points look throttled, shows brand-specific settings (Vivo / Oppo-Realme-OnePlus / Xiaomi / Samsung / other) + "Battery: allow unrestricted" button; X hides it for the day. Web part works on the installed app now (live update); the sampling fix needs 0.97.5. Guardian PASS.

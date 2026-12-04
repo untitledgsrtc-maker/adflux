@@ -160,6 +160,8 @@ public class LocationTrackingService extends Service {
         }
     }
 
+    private Location lastFix;   // Phase 771: previous fix, for speed-from-distance sampling
+
     private void onFix(final Location loc) {
         try {
             final String motion = MotionState.current(this);
@@ -185,8 +187,14 @@ public class LocationTrackingService extends Service {
                     } catch (Throwable t) { Log.w(TAG, "queue write failed: " + t.getMessage()); }
                 }
             });
-            // sample faster while moving, slower while still
-            long wanted = MotionState.intervalMs(motion, loc.hasSpeed() ? loc.getSpeed() : null);
+            // sample faster while moving, slower while still (Phase 771: speed from distance when the phone gives none)
+            Location prev = lastFix;
+            lastFix = loc;
+            boolean bothAccurate = prev != null && loc.hasAccuracy() && prev.hasAccuracy()
+                    && loc.getAccuracy() <= 50f && prev.getAccuracy() <= 50f;
+            Float speed = MotionState.samplingSpeed(loc.hasSpeed() ? loc.getSpeed() : null,
+                    prev == null ? 0f : loc.distanceTo(prev), prev == null ? 0L : loc.getTime() - prev.getTime(), bothAccurate);
+            long wanted = MotionState.intervalMs(motion, speed);
             if (wanted != currentIntervalMs) requestUpdates(wanted);
         } catch (Throwable t) {
             Log.w(TAG, "onFix failed: " + t.getMessage());

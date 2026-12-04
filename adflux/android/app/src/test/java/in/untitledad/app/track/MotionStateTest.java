@@ -35,4 +35,20 @@ public class MotionStateTest {
         assertEquals(30000L, MotionState.intervalMs("unknown", null));
         assertEquals(30000L, MotionState.intervalMs(null, null));
     }
+
+    @Test public void sampling_speed_from_distance_when_phone_gives_none() {
+        // 1 km in 150 s with no speed (Vivo in a car): 6.7 m/s -> fast sampling even if labelled still
+        Float v = MotionState.samplingSpeed(null, 1000f, 150000L, true);
+        assertEquals(6.67f, v, 0.01f);
+        assertEquals(15000L, MotionState.intervalMs("still", v));
+        // town driving 80 m in 15 s keeps it fast
+        assertEquals(15000L, MotionState.intervalMs("still", MotionState.samplingSpeed(null, 80f, 15000L, true)));
+    }
+
+    @Test public void sampling_speed_ignores_indoor_jumps_and_bad_fixes() {
+        assertNull(MotionState.samplingSpeed(null, 300f, 150000L, false));          // a fix worse than 50 m
+        assertEquals(300000L, MotionState.intervalMs("still", MotionState.samplingSpeed(null, 250f, 300000L, true)));  // 250 m in 5 min
+        assertNull(MotionState.samplingSpeed(null, 30f, 15000L, true));            // wobble
+        assertEquals(3f, MotionState.samplingSpeed(3f, 0f, 0L, false), 0f);       // phone speed wins
+    }
 }

@@ -30,3 +30,19 @@ test('bridgeOk rejects detours and impossible drive times', () => {
   assert.ok(!bridgeOk(s, s * 1.2, 600, 120))      // needs 10 min, only 2 passed
   assert.ok(!bridgeOk(s, 0, 0, 120))              // no route
 })
+
+import { slowTravelGaps } from './trackLine.js'
+test('slowTravelGaps flags a phone that sends sparse points while travelling', () => {
+  const q = (lat, min, motion, acc = 20) => ({ lat, lng: 70, t: min * 60000, acc, motion })
+  // Vivo-like: ~1 km every 2.5 min in a vehicle, 6 times -> throttled
+  const vivo = Array.from({ length: 7 }, (_, i) => q(21 + i * 0.009, i * 2.5, 'vehicle'))
+  assert.deepEqual(slowTravelGaps(vivo), { slow: 6, travel: 6, throttled: true })
+  // healthy phone: every 15 s, with 2 tunnel gaps among 40 travel pairs -> not throttled
+  const ok = Array.from({ length: 41 }, (_, i) => q(21 + i * 0.0005, i * 0.25 + (i > 20 ? 3 : 0) + (i > 30 ? 3 : 0), 'vehicle'))
+  const r = slowTravelGaps(ok)
+  assert.equal(r.slow, 2); assert.equal(r.throttled, false)
+  // standing still with 5-min points and an indoor 250 m jump -> nothing
+  assert.equal(slowTravelGaps([q(21, 0, 'still'), q(21.00225, 5, 'still'), q(21, 10, 'still')]).travel, 0)
+  // inaccurate points are ignored
+  assert.equal(slowTravelGaps([q(21, 0, 'vehicle', 300), q(21.009, 2.5, 'vehicle', 300)]).travel, 0)
+})

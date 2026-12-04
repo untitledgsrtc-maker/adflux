@@ -37,3 +37,22 @@ export function planTrackLine(pts, { nearM = 300, bridgeMaxM = 5000, bridgeMaxS 
 export function bridgeOk(straightM, routeM, routeS, secs) {
   return routeM > 0 && routeM <= Math.max(1.5 * straightM, straightM + 1000) && routeS <= secs + 60
 }
+
+// Phase 771: is this phone slowing location down while the person travels? A healthy phone sends a
+// point every 15 s while travelling. Among consecutive accurate points (<= 50 m) where the person is
+// travelling (motion vehicle/bicycle, or >= 8 km/h between them), count the pairs 60 s - 15 min apart.
+// Throttled = >= 5 such gaps AND >= 10% of travelling pairs (real data 3-4 Dec 2026: Vivo 12%,
+// one Realme 16%; healthy phones 1-4%, tunnels / weak signal cause a few on every phone).
+// pts: [{ lat, lng, t (ms), acc, motion }] sorted by time
+export function slowTravelGaps(pts) {
+  let slow = 0, travel = 0
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i]
+    if (!(a.acc <= 50 && b.acc <= 50)) continue
+    const secs = Math.max((b.t - a.t) / 1000, 1)
+    if (!(['vehicle', 'bicycle'].includes(b.motion) || distM(a, b) / secs * 3.6 >= 8)) continue
+    travel++
+    if (secs >= 60 && secs <= 900) slow++
+  }
+  return { slow, travel, throttled: slow >= 5 && slow >= 0.1 * travel }
+}
