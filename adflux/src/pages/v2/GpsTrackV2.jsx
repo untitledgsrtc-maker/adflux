@@ -580,7 +580,7 @@ export default function GpsTrackV2() {
           const geometryLib = google.maps.geometry
           const draw = (path, style) => {
             if (mapRef.current !== map || path.length < 2) return
-            const dot = { path: google.maps.SymbolPath.CIRCLE, scale: 2, strokeOpacity: 1, fillOpacity: 1 }
+            const dot = { path: google.maps.SymbolPath.CIRCLE, scale: 2.5, strokeOpacity: 1, fillOpacity: 1 }
             const dash = { path: 'M 0,-1 0,1', strokeOpacity: 1, scale: 3 }
             new google.maps.Polyline({
               path, map,
@@ -594,9 +594,13 @@ export default function GpsTrackV2() {
           ;(async () => {   // in the background: pins, stops and meetings must not wait for road lookups
           for (const st of moving) {
             const a = new Date(st.start_at).getTime(), b = new Date(st.end_at).getTime()
-            const seg = cleaned
+            // every accurate point in the stretch (not `cleaned`: it thins points to >= 100 m apart,
+            // which turned a healthy 15 s phone into "far apart" gaps)
+            const seg = pings
+              .filter(p => p.source === 'native_v2' && Number(p.accuracy_m) <= 50 && !p.is_mock && p.provider !== 'network')
               .map(p => ({ lat: Number(p.lat), lng: Number(p.lng), t: new Date(p.captured_at).getTime() }))
               .filter(p => p.t >= a && p.t <= b)
+              .sort((x, y) => x.t - y.t)
             for (const piece of planTrackLine(seg)) {
               if (piece.kind === 'near') {
                 for (let k = 0; k < piece.points.length - 1; k += 99) {

@@ -1,6 +1,7 @@
 // Phase 771 - how to draw one counted travel stretch on the day track (research report
 // "Road route line for sparse GPS"). Pure, so it is tested in plain node.
-//   near    consecutive points < 300 m apart -> snapped to the road, solid line
+//   near    consecutive points < 300 m apart, or <= 45 s apart (a 15 s phone on a highway is
+//           300 m+ per point) up to 1.5 km -> snapped to the road, solid line
 //   bridge  a jump of 300 m .. 5 km within 30 min -> Google road route, dashed ("probable road"),
 //           kept only if bridgeOk(); otherwise drawn as nodata
 //   nodata  anything else -> grey dotted straight line ("no data")
@@ -15,15 +16,15 @@ export function distM(a, b) {
 }
 
 // pts: [{ lat, lng, t (ms) }] sorted by time
-export function planTrackLine(pts, { nearM = 300, bridgeMaxM = 5000, bridgeMaxS = 1800 } = {}) {
+export function planTrackLine(pts, { nearM = 300, nearS = 45, nearMaxM = 1500, bridgeMaxM = 5000, bridgeMaxS = 1800 } = {}) {
   const pieces = []
   let run = pts.length ? [pts[0]] : []
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i]
     const m = distM(a, b)
-    if (m < nearM) { run.push(b); continue }
-    if (run.length >= 2) pieces.push({ kind: 'near', points: run })
     const secs = (b.t - a.t) / 1000
+    if (m < nearM || (secs <= nearS && m <= nearMaxM)) { run.push(b); continue }
+    if (run.length >= 2) pieces.push({ kind: 'near', points: run })
     pieces.push({ kind: m <= bridgeMaxM && secs <= bridgeMaxS ? 'bridge' : 'nodata', a, b, m, secs })
     run = [b]
   }

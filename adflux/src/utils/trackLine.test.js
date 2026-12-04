@@ -18,6 +18,11 @@ test('1 km jump in 2 min is a bridge between near runs', () => {
   assert.deepEqual(planTrackLine(pts).map((x) => x.kind), ['near', 'bridge', 'near'])
 })
 
+test('highway points 15 s / 400 m apart stay one near run', () => {
+  const pts = [p(21, 70, 0), p(21.0036, 70, 0.25), p(21.0072, 70, 0.5)]   // ~400 m per 15 s (96 km/h)
+  assert.deepEqual(planTrackLine(pts).map((x) => x.kind), ['near'])
+})
+
 test('far or slow jumps are no data', () => {
   assert.equal(planTrackLine([p(21, 70, 0), p(21.1, 70, 10)])[0].kind, 'nodata')     // ~11 km
   assert.equal(planTrackLine([p(21, 70, 0), p(21.01, 70, 45)])[0].kind, 'nodata')    // 45 min
