@@ -21,13 +21,13 @@
 // All four sourced via Supabase reads — no new RPC.
 
 import { useEffect, useState } from 'react'
-import { Loader2, Wallet } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { formatCurrency } from '../../utils/formatters'
 import { calculateIncentive } from '../../utils/incentiveCalc'
 import { useIncentive } from '../../hooks/useIncentive'
-import { istCurrentMonthYM } from '../../utils/istDate'
+import { istCurrentMonthYM, istCurrentMonthLabel } from '../../utils/istDate'
 
 // Phase 163 (Issue 2) — anchor the month to IST, not the device clock.
 // The old `new Date().toISOString().slice(0,10)` resolved the previous
@@ -53,6 +53,7 @@ export default function TotalPayableCard() {
     taAuto: 0, taDaApproved: 0, taDaPending: 0,
     pendingCount: 0,
   })
+  const [payouts, setPayouts] = useState([])   // Phase 778: salary payments received
 
   useEffect(() => {
     let cancelled = false
@@ -73,7 +74,7 @@ export default function TotalPayableCard() {
       // Phase 163 (Issue 2) — IST month, not device-local (see helpers above).
       const [year, month] = istCurrentMonthYM().split('-').map(Number)
 
-      const [salaryRes, tdaRes, msdRes] = await Promise.all([
+      const [salaryRes, tdaRes, msdRes, payRes] = await Promise.all([
         supabase.rpc('compute_monthly_salary', {
           p_user_id: profile.id,
           p_year: year,
@@ -89,6 +90,12 @@ export default function TotalPayableCard() {
         supabase.from('monthly_sales_data')
           .select('new_client_revenue, renewal_revenue')
           .eq('staff_id', profile.id).eq('month_year', mk).maybeSingle(),
+        // Phase 778: own salary payments (Phase 37 RLS: rep reads own rows)
+        supabase.from('salary_payouts')
+          .select('month_year, amount_paid, is_full_payment')
+          .eq('user_id', profile.id)
+          .order('month_year', { ascending: false })
+          .limit(24),
       ])
       if (cancelled) return
 
@@ -138,6 +145,14 @@ export default function TotalPayableCard() {
       const taDaPending = pendingRows
         .reduce((s, r) => s + Number(r.claim_amount || 0) + Number(r.claim_km || 0) * 3, 0)
 
+      // Phase 778: one line per month (a month can have several part-payments)
+      const byMonth = new Map()
+      for (const p of payRes.data || []) {
+        const m = byMonth.get(p.month_year) || { month_year: p.month_year, paid: 0, full: false }
+        m.paid += Number(p.amount_paid || 0); m.full = m.full || !!p.is_full_payment
+        byMonth.set(p.month_year, m)
+      }
+      setPayouts([...byMonth.values()].slice(0, 6))
       setData({
         base, variable, variableCap,
         incentive, incentiveProposed,
@@ -172,65 +187,68 @@ export default function TotalPayableCard() {
 
   // Phase 36.12 — grand total = NET from RPC (already deducts
   // unpaid leave). No client-side recompute.
+  // Phase 778 (BRAND_GUIDELINES.md): net leads the card in Space Grotesk; the page's own hero keeps the one yellow.
   const grand = data.netPayable
+  const monthName = (ym) => {
+    const [y, m] = ym.split('-').map(Number)
+    return new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+  }
 
   return (
-    <div style={cardStyle}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-        <Wallet size={16} style={{ color: 'var(--accent)' }} />
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '.14em', textTransform: 'uppercase' }}>
-          Total Payable This Month
+    <div style={{ marginTop: 14 }}>
+      <div style={cardStyle}>
+        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '.14em', textTransform: 'uppercase' }}>
+          My pay · {istCurrentMonthLabel()} so far
         </div>
+        <div style={{ fontSize: 30, fontWeight: 700, fontFamily: 'var(--v2-display, "Space Grotesk", system-ui, sans-serif)', marginTop: 4 }}>
+          {formatCurrency(grand)}
+        </div>
+        <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 8 }}>Net pay if the month ended today</div>
+        <Row label="Base salary (70%)"            value={data.base} />
+        <Row label="Variable salary (30%)"        value={data.variable} sub={data.variableCap > 0 ? `up to ${formatCurrency(data.variableCap)} by score` : null} />
+        {/* Phase 54 F1: RPC incentive = paid-out portion; forecast shown as the sub-line. */}
+        <Row
+          label="Incentive"
+          value={data.incentive}
+          sub={data.incentiveProposed > 0 && data.incentiveProposed > data.incentive
+            ? `Expected ${formatCurrency(data.incentiveProposed)} once sales close`
+            : null}
+          muted={data.incentive === 0 && data.incentiveProposed === 0 ? 'Not earned yet this month' : null}
+        />
+        <Row label="Travel (TA / DA)" value={data.taDaTotal} muted={data.pendingCount > 0 ? `${data.pendingCount} claim${data.pendingCount === 1 ? '' : 's'} waiting · ${formatCurrency(data.taDaPending)} not added yet` : null} />
+        {data.unpaidDeduction > 0 && (
+          <Row
+            label="Leave cut"
+            value={-data.unpaidDeduction}
+            sub={`${data.leaveUnpaid} day${data.leaveUnpaid === 1 ? '' : 's'} · salary ÷ ${data.unpaidDivisor || 26}${data.lateHalf > 0 ? ` · incl. ${data.lateHalf} for check-in after 11:30` : ''}`}
+            negative
+          />
+        )}
       </div>
 
-      <Row label="Base salary (70%)"            value={data.base} />
-      <Row label={`Variable salary (30%)`}      value={data.variable} sub={data.variableCap > 0 ? `cap ${formatCurrency(data.variableCap)}` : null} />
-      {/* Phase 54 F1 — label clarified. RPC value is
-          SUM(incentive_payouts.amount_paid) for the month — i.e.
-          incentive ALREADY paid out by admin, not the forecast.
-          The "Proposed" line on MyPerformance shows the forecast.
-          Two numbers on one page was confusing; this is the
-          minimum-risk fix until owner refactors the section. */}
-      <Row
-        label="Incentive already paid"
-        value={data.incentive}
-        sub={data.incentiveProposed > 0 && data.incentiveProposed > data.incentive
-          ? `Proposed: ${formatCurrency(data.incentiveProposed)} once pipeline closes`
-          : null}
-        muted={data.incentive === 0 && data.incentiveProposed === 0
-          ? 'No final payment yet'
-          : null}
-      />
-      <Row label="TA / DA — approved + GPS"     value={data.taDaTotal} muted={data.pendingCount > 0 ? `${data.pendingCount} pending · ${formatCurrency(data.taDaPending)} not added` : null} />
-      {/* Phase 36.12 — unpaid leave deduction line. Negative number
-          shown in danger red so the rep sees what's being cut. */}
-      {data.unpaidDeduction > 0 && (
-        <Row
-          label="Unpaid-leave deduction"
-          value={-data.unpaidDeduction}
-          sub={`${data.leaveUnpaid} day${data.leaveUnpaid === 1 ? '' : 's'} · salary ÷ ${data.unpaidDivisor || 26}${data.lateHalf > 0 ? ` · incl. ${data.lateHalf} for check-in after 11:30` : ''}`}
-          negative
-        />
+      {payouts.length > 0 && (
+        <div style={cardStyle}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '.14em', textTransform: 'uppercase', marginBottom: 6 }}>
+            Payments received
+          </div>
+          {payouts.map(p => (
+            <div key={p.month_year} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px dashed var(--border)', fontSize: 14 }}>
+              <span>{monthName(p.month_year)}</span>
+              <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center' }}>
+                <b style={{ fontFamily: 'var(--v2-display, "Space Grotesk", sans-serif)' }}>{formatCurrency(p.paid)}</b>
+                <span style={{
+                  fontSize: 12, fontWeight: 600, padding: '2px 10px', borderRadius: 999,
+                  background: p.full ? 'var(--success-soft, rgba(16,185,129,.12))' : 'var(--warning-soft, rgba(245,158,11,.12))',
+                  color: p.full ? 'var(--success, #10B981)' : 'var(--warning, #F59E0B)',
+                }}>{p.full ? 'Paid' : 'Part paid'}</span>
+              </span>
+            </div>
+          ))}
+        </div>
       )}
 
-      <div style={{
-        marginTop: 14, padding: '14px 16px', borderRadius: 12,
-        background: 'var(--accent, #FFE600)', color: 'var(--accent-fg, #0f172a)',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        fontWeight: 700,
-      }}>
-        <span style={{ fontSize: 13 }}>Grand total payable</span>
-        <span style={{ fontSize: 22, fontFamily: 'var(--v2-display, "Space Grotesk", system-ui, sans-serif)', fontWeight: 700 }}>
-          {formatCurrency(grand)}
-        </span>
-      </div>
-
       <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 10, lineHeight: 1.6 }}>
-        Approx — base + variable use the live score. "Incentive already paid"
-        is what admin has paid out so far this month (proposed/forecast
-        appears separately on the Active Campaigns card). TA is the GPS
-        distance × city rate plus any admin-approved manual claims. Pending
-        claims appear in the line above but don't add until admin approves.
+        An estimate: base and variable use today's score. Travel is GPS km × your city rate plus approved claims; claims waiting are added once approved.
       </div>
     </div>
   )
@@ -241,7 +259,7 @@ const cardStyle = {
   border: '1px solid var(--v2-line, var(--border))',
   borderRadius: 14,
   padding: 16,
-  marginTop: 14,
+  marginTop: 10,
 }
 
 function Row({ label, value, sub, muted, negative }) {
