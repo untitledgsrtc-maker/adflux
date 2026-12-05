@@ -723,7 +723,7 @@ export function V2AppShell() {
   // Phase 652/653 - pending counts on nav links: Approvals = payments + quote prices waiting,
   // People = leaves + TA/DA claims waiting (same counts as the dashboard action queue),
   // re-read on every page change so it drops after approving. Admin/co_owner only
-  // (the only navs with /pending-approvals); two head-only counts, no rows.
+  // (the only navs with /pending-approvals); head-only counts, no rows (Phase 783 adds open app locks).
   const [navBadges, setNavBadges] = useState({})
   useEffect(() => {
     if (!isPrivileged) return
@@ -733,9 +733,11 @@ export function V2AppShell() {
       supabase.from('quote_price_approvals').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
       supabase.from('leaves').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
       supabase.from('ta_da_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-    ]).then(([p, q, l, t]) => {
+      // Phase 783 - locked apps (Phase 748) wait on Pending Approvals too; they were missing from the badge.
+      supabase.from('app_locks').select('id', { count: 'exact', head: true }).is('unlocked_at', null),
+    ]).then(([p, q, l, t, k]) => {
       if (alive) setNavBadges({
-        '/pending-approvals': (p.count || 0) + (q.count || 0),
+        '/pending-approvals': (p.count || 0) + (q.count || 0) + (k.count || 0),
         '/people': (l.count || 0) + (t.count || 0),
       })
     })
