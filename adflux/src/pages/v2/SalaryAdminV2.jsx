@@ -56,6 +56,7 @@ const ROLE_LABELS = {
   hr:                  'HR',
   accounts:            'Accounts',
   office_staff:        'Office staff',
+  office_admin:        'Office admin',
   staff:               'Staff',
   admin:               'Admin',
   co_owner:            'Co-owner',
