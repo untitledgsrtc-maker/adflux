@@ -10,6 +10,7 @@ import { UserPlus, Search } from 'lucide-react'
 import { useTeam } from '../../hooks/useTeam'
 import { useIncentive } from '../../hooks/useIncentive'
 import { TeamList } from '../../components/team/TeamList'
+import { TeamTable } from '../../components/team/TeamTable'
 import { TeamMemberModal } from '../../components/team/TeamMemberModal'
 import { useAuthStore } from '../../store/authStore'
 import '../../styles/team.css'
@@ -26,6 +27,8 @@ const FILTERS = [
 // inside PeopleV2 (which renders the shared "People" head once).
 export default function TeamV2({ embedded = false }) {
   const { members, loading, fetchMembers, deactivateMember, reactivateMember } = useTeam()
+  // Phase 781: People -> Team = TeamTable (design board 1); 'Left the company' keeps the cards
+  const [people, setPeople] = useState('active')
   const { settings, fetchSettings } = useIncentive()
   const [filter,  setFilter]   = useState('active')
   const [search,  setSearch]   = useState('')
@@ -78,6 +81,32 @@ export default function TeamV2({ embedded = false }) {
         </div>
       )}
 
+      {embedded ? (<>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+          <div className="v2d-search v2d-search--inline" style={{ flex: '1 1 280px', maxWidth: 420 }}>
+            <Search size={14} />
+            <input placeholder="Search name, email or city" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search people" />
+          </div>
+          <select value={people} onChange={e => setPeople(e.target.value)} aria-label="Show"
+            style={{ minHeight: 44, padding: '0 14px', borderRadius: 10, background: 'var(--surface-2, #334155)', color: 'var(--text, #f1f5f9)', border: '1px solid var(--border-strong, #475569)', fontSize: 14, fontFamily: 'inherit', cursor: 'pointer' }}>
+            <option value="active">Working now · {stats.active}</option>
+            <option value="inactive">Left the company · {stats.total - stats.active}</option>
+          </select>
+        </div>
+        {loading ? (
+          <div className="v2d-loading"><div className="v2d-spinner" />Loading team…</div>
+        ) : loadErr ? (
+          <div className="v2d-team-body" style={{ textAlign: 'center', padding: 24, color: 'var(--danger, #EF4444)' }}>
+            {loadErr} <button type="button" onClick={load} style={{ marginLeft: 6, background: 'none', border: 'none', color: 'var(--blue, #3B82F6)', cursor: 'pointer', textDecoration: 'underline', font: 'inherit' }}>Retry</button>
+          </div>
+        ) : people === 'active' ? (
+          <TeamTable members={members} search={search} onDeactivate={deactivateMember} onChanged={fetchMembers} />
+        ) : (
+          <div className="v2d-team-body">
+            <TeamList members={visible} settings={settings} filter="inactive" onDeactivate={deactivateMember} onReactivate={reactivateMember} />
+          </div>
+        )}
+      </>) : (<>
       <div className="v2d-hr-stats">
         <div className="v2d-panel v2d-stat">
           <div className="v2d-stat-l">Total members</div>
@@ -133,6 +162,8 @@ export default function TeamV2({ embedded = false }) {
           />
         </div>
       )}
+
+      </>)}
 
       {addOpen && (
         <TeamMemberModal
