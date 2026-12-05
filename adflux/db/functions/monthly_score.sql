@@ -25,7 +25,7 @@
 --      (avg forced 100); avg < 50 → 0; avg > 75 → full cap (Phase 270 Rule 3);
 --      50–75 → (avg/100) × cap.
 --    • avg + working_days from daily_performance WHERE is_excluded = false.
---    • monthly_salary from staff_incentive_profiles; business from monthly_sales_data.
+--    • monthly_salary = salary_for_month() (Phase 780: salary_history row for the month, else the profile); business from monthly_sales_data.
 --    • Phase 414 - role 'staff' (work team): variable = tasks finished on time (work_ontime_stats): >=85% full, <60% zero, linear between, <3 counted tasks -> full.
 --    • _assert_self_or_admin(p_user_id) gate. STABLE SECURITY DEFINER + pg_temp.
 --
@@ -81,9 +81,7 @@ BEGIN
      AND dp.work_date < (p_month_start + INTERVAL '1 month')
      AND dp.is_excluded = false;
 
-  SELECT COALESCE(sip.monthly_salary, 0) INTO v_salary
-    FROM staff_incentive_profiles sip
-   WHERE sip.user_id = p_user_id;
+  v_salary := public.salary_for_month(p_user_id, p_month_start);  -- Phase 780: salary in force for the month
 
   -- Phase 184 Rule 1 inputs: role + this month's business (new-client + renewal
   -- revenue). A sales/telecaller whose business >= 3x salary earns the FULL 30%

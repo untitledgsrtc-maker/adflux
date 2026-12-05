@@ -158,6 +158,120 @@ function SectionCard({ title, sub, action, children }) {
   )
 }
 
+// Phase 780: in-card edit forms (BRAND_GUIDELINES.md section 11).
+const fieldStyle = {
+  width: '100%', minHeight: 44, background: 'var(--v2-bg-0, var(--bg))', color: 'var(--v2-ink-0, var(--text))',
+  border: '1px solid var(--v2-line, var(--border-strong))', borderRadius: 10, padding: '0 12px', fontSize: 14, fontFamily: 'inherit',
+}
+function FormField({ label, help, children }) {
+  return (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600, minWidth: 0 }}>
+      <span>{label}</span>{children}
+      {help && <small style={{ fontWeight: 400, color: 'var(--v2-ink-2, var(--text-muted))', fontSize: 12 }}>{help}</small>}
+    </label>
+  )
+}
+function FormButtons({ saving, onCancel, onSave, label }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+      <button type="button" onClick={onCancel} disabled={saving} style={{ minHeight: 44, padding: '0 16px', borderRadius: 10, background: 'transparent', color: 'var(--v2-ink-0, var(--text))', border: '1px solid var(--v2-line, var(--border))', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>Cancel</button>
+      <button type="button" onClick={onSave} disabled={saving} style={{ minHeight: 44, padding: '0 16px', borderRadius: 10, background: 'var(--v2-yellow, #FFE600)', color: 'var(--accent-fg, #0f172a)', border: 'none', fontWeight: 700, cursor: saving ? 'wait' : 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        {saving && <Loader2 size={14} className="spin" />}{label}
+      </button>
+    </div>
+  )
+}
+
+// Admin / co-owner everyday details. Role, email and login stay in the full form
+// (TeamMemberModal) because those have their own rules.
+function ProfileInlineForm({ user, onCancel, onSaved, onMore }) {
+  const scoped = ['sales', 'telecaller'].includes(user.role)
+  const [designation, setDesignation] = useState(user.designation || '')
+  const [city, setCity] = useState(user.city || '')
+  const [seg, setSeg] = useState(user.segment_access || 'PRIVATE')
+  const [saving, setSaving] = useState(false)
+  async function save() {
+    const wanted = { designation: designation.trim() || null, city: city.trim() || null }
+    if (scoped) wanted.segment_access = seg
+    const changes = {}
+    for (const [k, v] of Object.entries(wanted)) if ((user[k] ?? null) !== (v ?? null)) changes[k] = v
+    if (!Object.keys(changes).length) { onCancel(); return }
+    setSaving(true)
+    const { error } = await supabase.from('users').update(changes).eq('id', user.id)
+    setSaving(false)
+    if (error) { toastError(error, 'Could not save the profile.'); return }
+    toastSuccess('Profile saved.')
+    onSaved()
+  }
+  return (
+    <div>
+      <div className="rp-form">
+        <FormField label="Designation"><input style={fieldStyle} value={designation} onChange={e => setDesignation(e.target.value)} placeholder="e.g. Sales Executive" /></FormField>
+        <FormField label="City" help="Travel pay uses the home area set in Team Live"><input style={fieldStyle} value={city} onChange={e => setCity(e.target.value)} /></FormField>
+        {scoped && (
+          <FormField label="Works on">
+            <select style={fieldStyle} value={seg} onChange={e => setSeg(e.target.value)}>
+              <option value="PRIVATE">Private quotes</option>
+              <option value="GOVERNMENT">Government work</option>
+              <option value="ALL">All work</option>
+            </select>
+          </FormField>
+        )}
+      </div>
+      <button type="button" onClick={onMore} style={{ marginTop: 12, background: 'none', border: 'none', color: 'var(--v2-yellow, #FFE600)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, padding: 0, minHeight: 32 }}>
+        Role, phone numbers and more details
+      </button>
+      <FormButtons saving={saving} onCancel={onCancel} onSave={save} label="Save profile" />
+    </div>
+  )
+}
+
+// Change salary from a month (Phase 780 set_salary_from_month). Months already paid are
+// not offered; the database refuses them too.
+function SalaryInlineForm({ userId, current, lastPaidYm, onCancel, onSaved }) {
+  const nowYm = istCurrentMonthYM()
+  const months = []
+  {
+    const [y0, m0] = nowYm.split('-').map(Number)
+    for (let i = -2; i <= 3; i++) {
+      const d = new Date(y0, m0 - 1 + i, 1)
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+      if (!lastPaidYm || ym > lastPaidYm) months.push({ ym, label: d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) + (ym === nowYm ? ' (this month)' : '') })
+    }
+  }
+  const [amount, setAmount] = useState(current ? String(current) : '')
+  const [month, setMonth] = useState(months.find(m => m.ym > nowYm)?.ym || months[months.length - 1]?.ym || nowYm)
+  const [note, setNote] = useState('')
+  const [saving, setSaving] = useState(false)
+  async function save() {
+    const n = Number(String(amount).replace(/,/g, ''))
+    if (!Number.isFinite(n) || n < 0) { toastError(new Error('Invalid amount'), 'Enter the monthly salary in rupees.'); return }
+    setSaving(true)
+    const { error } = await supabase.rpc('set_salary_from_month', { p_user_id: userId, p_month: `${month}-01`, p_salary: n, p_note: note || null })
+    setSaving(false)
+    if (error) { toastError(error, error.message || 'Could not change the salary.'); return }
+    toastSuccess(`Salary set to ${fmtINR(n)} from ${months.find(m => m.ym === month)?.label.replace(' (this month)', '')}.`)
+    onSaved()
+  }
+  return (
+    <div>
+      <div className="rp-form">
+        <FormField label="Monthly salary (₹)"><input style={fieldStyle} inputMode="numeric" value={amount} onChange={e => setAmount(e.target.value)} /></FormField>
+        <FormField label="Starts from" help={lastPaidYm ? `Paid up to ${lastPaidYm}; earlier months can't change` : 'Earlier months keep the old salary'}>
+          <select style={fieldStyle} value={month} onChange={e => setMonth(e.target.value)}>
+            {months.map(m => <option key={m.ym} value={m.ym}>{m.label}</option>)}
+          </select>
+        </FormField>
+        <FormField label="Note (optional)"><input style={fieldStyle} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. Yearly raise" /></FormField>
+      </div>
+      <div style={{ fontSize: 13, color: 'var(--warning, #F59E0B)', marginTop: 12 }}>
+        Months before the one you pick, and every paid month, keep their numbers.
+      </div>
+      <FormButtons saving={saving} onCancel={onCancel} onSave={save} label="Save salary" />
+    </div>
+  )
+}
+
 // Phase 779: score as % of target per month (BRAND_GUIDELINES.md section 15).
 // Grey = normal, red = below 50%, yellow = current month; 100% and 75% reference lines.
 function ScoreColumns({ history }) {
@@ -299,7 +413,7 @@ function RepPerformanceCard({ userId }) {
 // ─── KPI targets edit modal ────────────────────────────────────────
 // Small in-line modal to flip the rep's daily_targets row. Admin /
 // co_owner only. UPSERT pattern — creates if missing.
-function EditTargetsModal({ userId, kind, current, fallbackMeetings, onClose, onSaved }) {
+function EditTargetsModal({ userId, kind, current, fallbackMeetings, onClose, onSaved, inline = false }) {
   const isTC = kind === 'telecaller'
   const [minCalls, setMinCalls]               = useState(isTC ? (current?.min_calls || 50) : (current ? (current.min_calls ?? 0) : 0))
   const [minConnect, setMinConnect]           = useState(current?.min_connect_pct ?? 30)
@@ -362,21 +476,22 @@ function EditTargetsModal({ userId, kind, current, fallbackMeetings, onClose, on
     onClose?.()
   }
 
+  // Phase 780: inline = the same form inside the Daily targets card (no overlay)
   return (
-    <div onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose?.() }}
-         style={{
+    <div onClick={(e) => { if (!inline && e.target === e.currentTarget && !saving) onClose?.() }}
+         style={inline ? undefined : {
            position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)',
            display: 'flex', alignItems: 'center', justifyContent: 'center',
            zIndex: 9000, padding: 16,
          }}>
-      <div style={{
+      <div style={inline ? undefined : {
         background: 'var(--v2-bg-1, var(--surface))',
         border: '1px solid var(--v2-line, var(--border))',
         borderRadius: 14, padding: 20, width: '100%', maxWidth: 420,
       }}>
-        <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 14 }}>
+        {!inline && <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 14 }}>
           Edit KPI targets
-        </div>
+        </div>}
         {(isTC ? [
           ['Min calls / day (scored)', minCalls,   setMinCalls],
           ['Min connect %',            minConnect, setMinConnect],
@@ -547,27 +662,30 @@ export default function RepProfileV2() {
   const [params, setParams] = useSearchParams()
   // Phase 779: Overview extras (score history, pay setup, home area). Extra info only:
   // each read fails quietly and its card hides, the page never breaks on it.
-  const [extras, setExtras] = useState({ history: [], sip: null, home: null })
+  const [extras, setExtras] = useState({ history: [], sip: null, home: null, salaryHist: [] })
+  const [editing, setEditing] = useState(null)   // Phase 780: 'profile' | 'targets' | 'salary'
+  const [extrasKey, setExtrasKey] = useState(0)
   useEffect(() => {
     if (!userId || !canViewPage) return
     let off = false
     ;(async () => {
-      const [hist, sip, ts] = await Promise.all([
+      const [hist, sip, ts, sh] = await Promise.all([
         isHR ? Promise.resolve({ data: [] }) : supabase.rpc('score_history', { p_user_id: userId, p_months_back: 6 }),
         supabase.from('staff_incentive_profiles')
           .select('join_date, monthly_salary, sales_multiplier, new_client_rate, renewal_rate, flat_bonus')
           .eq('user_id', userId).maybeSingle(),
         supabase.from('user_tracking_settings').select('home_city_id').eq('user_id', userId).maybeSingle(),
+        isHR ? Promise.resolve({ data: [] }) : supabase.from('salary_history').select('monthly_salary, effective_from, note').eq('user_id', userId).order('effective_from', { ascending: false }),
       ])
       let home = null
       if (ts.data?.home_city_id) {   // two queries, not an embed (embeds can come back null under RLS)
         const { data: c } = await supabase.from('city_da_ceilings').select('city_name, radius_km').eq('id', ts.data.home_city_id).maybeSingle()
         if (c) home = c
       }
-      if (!off) setExtras({ history: hist.data || [], sip: sip.data || null, home })
+      if (!off) setExtras({ history: hist.data || [], sip: sip.data || null, home, salaryHist: sh.data || [] })
     })().catch(() => {})
     return () => { off = true }
-  }, [userId, canViewPage, isHR])
+  }, [userId, canViewPage, isHR, extrasKey])
 
   // Role gate
   useEffect(() => {
@@ -908,6 +1026,13 @@ export default function RepProfileV2() {
   const scoreNow   = extras.history.length ? extras.history[extras.history.length - 1] : null
   const scorePct   = scoreNow && Number(scoreNow.working_days || 0) > 0 ? Math.round(Number(scoreNow.avg_score_pct) || 0) : null
   const salaryNum  = safeNum(extras.sip?.monthly_salary)
+  const lastPaidYm = salaryPayouts.reduce((mx, p) => (p.month_year > mx ? p.month_year : mx), '') || null
+  const nowYmStr   = istCurrentMonthYM()
+  const salaryTimeline = extras.salaryHist.map(h => {
+    const ym = String(h.effective_from).slice(0, 7)
+    const lbl = h.effective_from <= '2000-01-01' ? 'Before' : new Date(h.effective_from + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+    return { ...h, label: ym > nowYmStr ? `From ${lbl} (upcoming)` : (h.effective_from <= '2000-01-01' ? 'Earlier salary' : `From ${lbl}`) }
+  })
   const profileTabs = [
     { k: 'overview', label: 'Overview' },
     ...(!isHR && isSalesLike ? [{ k: 'performance', label: 'Performance' }] : []),
@@ -936,6 +1061,7 @@ export default function RepProfileV2() {
         .rp-kv span{font-size:12px;color:var(--v2-ink-2,var(--text-muted))}
         .rp-kv b{font-weight:500;font-size:14px;overflow-wrap:anywhere}
         .rp-kv b.n{font-family:var(--v2-display,var(--font-display));font-weight:600}
+        .rp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px 16px}
         @keyframes rpGrow{from{transform:scaleY(0)}to{transform:none}}
         @media (prefers-reduced-motion:reduce){.v2d-rep-profile *{animation:none!important}}
       `}</style>
@@ -1021,7 +1147,11 @@ export default function RepProfileV2() {
 
       {tab === 'overview' && (<div className="rp-grid">
       <SectionCard title="Profile"
-        action={!isHR && <button onClick={() => setEditProfileOpen(true)} style={btnSmall}><Edit3 size={14} strokeWidth={1.6} /> Edit</button>}>
+        action={!isHR && <button onClick={() => setEditing(editing === 'profile' ? null : 'profile')} style={btnSmall}>{editing === 'profile' ? 'Cancel' : <><Edit3 size={14} strokeWidth={1.6} /> Edit</>}</button>}>
+        {editing === 'profile' ? (
+          <ProfileInlineForm user={user} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); loadAll() }}
+            onMore={() => { setEditing(null); setEditProfileOpen(true) }} />
+        ) : (
         <div className="rp-kv">
           {[
             ['Email', user.email || '—'],
@@ -1034,6 +1164,7 @@ export default function RepProfileV2() {
             ['Status', user.is_active ? 'Active' : 'Left the company'],
           ].map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}
         </div>
+        )}
       </SectionCard>
       {user.role === 'staff' && <WorkProfileV2 embedded userId={user.id} />}
       {/* Sales KPI sections do not apply to Work staff / ops / HR / accounts */}
@@ -1045,16 +1176,20 @@ export default function RepProfileV2() {
           ? `Effective from ${new Date(targets.effective_from).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
           : 'No targets row — using defaults. Set explicit targets.'}
         action={(tKind === 'sales' || tKind === 'telecaller') &&
-          <button onClick={() => setEditTargetsOpen(true)} style={{
+          <button onClick={() => setEditing(editing === 'targets' ? null : 'targets')} style={{
             background: 'transparent', border: '1px solid var(--v2-line, var(--border))',
             color: 'var(--v2-ink-1, var(--text))', borderRadius: 10,
             padding: '8px 12px', cursor: 'pointer', display: 'inline-flex',
             alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: 13,
           }}>
-            <Settings size={13} /> Edit targets
+            {editing === 'targets' ? 'Cancel' : <><Settings size={13} /> Edit targets</>}
           </button>
         }
       >
+        {editing === 'targets' ? (
+          <EditTargetsModal inline userId={user.id} kind={tKind} fallbackMeetings={Number(user.daily_targets?.meetings) || 5}
+            current={targets} onClose={() => setEditing(null)} onSaved={loadAll} />
+        ) : (<>
         <div style={{
           display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
           gap: 12,
@@ -1076,6 +1211,7 @@ export default function RepProfileV2() {
             Score = {tKind === 'telecaller' ? 'calls' : 'meetings'} done ÷ the daily target, averaged over working days. Sundays, holidays and approved leave are skipped.
           </div>
         )}
+        </>)}
       </SectionCard>
 
       {!isHR && extras.history.length > 0 && (
@@ -1084,8 +1220,13 @@ export default function RepProfileV2() {
         </SectionCard>
       )}
 
-      {!isHR && extras.sip && salaryNum > 0 && (
-        <SectionCard title="Pay setup" sub="Changes are made in People → Settings → Incentives">
+      {!isHR && extras.sip && user.role !== 'agency' && (
+        <SectionCard title="Pay setup" sub="Incentive rates are changed in People → Settings → Incentives"
+          action={profile?.role === 'admin' && <button onClick={() => setEditing(editing === 'salary' ? null : 'salary')} style={btnSmall}>{editing === 'salary' ? 'Cancel' : <><Edit3 size={14} strokeWidth={1.6} /> Change salary</>}</button>}>
+          {editing === 'salary' ? (
+            <SalaryInlineForm userId={user.id} current={salaryNum} lastPaidYm={lastPaidYm}
+              onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); setExtrasKey(k => k + 1); loadAll() }} />
+          ) : (<>
           <div className="rp-kv">
             {[
               ['Monthly salary', fmtINR(salaryNum)],
@@ -1099,6 +1240,18 @@ export default function RepProfileV2() {
               ['Leave cut per day', `${fmtINR(Math.round(salaryNum / 26))} (salary ÷ 26)`],
             ].map(([k, v]) => <div key={k}><span>{k}</span><b className="n">{v}</b></div>)}
           </div>
+          {salaryTimeline.length > 0 && (
+            <div style={{ marginTop: 14, borderTop: '1px solid var(--v2-line, var(--border))', paddingTop: 10 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--v2-ink-2, var(--text-muted))', marginBottom: 4 }}>Salary history</div>
+              {salaryTimeline.map(h => (
+                <div key={h.effective_from} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '6px 0', fontSize: 14 }}>
+                  <span>{h.label}{h.note && h.note !== 'Salary before history started' ? <span style={{ color: 'var(--v2-ink-2, var(--text-muted))' }}> · {h.note}</span> : null}</span>
+                  <b style={{ fontFamily: 'var(--v2-display, var(--font-display))' }}>{fmtINR(h.monthly_salary)}</b>
+                </div>
+              ))}
+            </div>
+          )}
+          </>)}
         </SectionCard>
       )}
 
