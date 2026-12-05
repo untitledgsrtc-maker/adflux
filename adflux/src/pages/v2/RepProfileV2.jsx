@@ -34,7 +34,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, Edit3, Mail, Shield,
+  ArrowLeft, Edit3, Shield,
   Wallet, Gift, Coins, Calendar,
   AlertCircle, ChevronRight, Settings, Loader2,
   CheckCircle2, Clock, MapPin,
@@ -135,14 +135,14 @@ function SectionCard({ title, sub, action, children }) {
       background: 'var(--v2-bg-1, var(--surface))',
       border: '1px solid var(--v2-line, var(--border))',
       borderRadius: 14, padding: 0, overflow: 'hidden',
-      marginBottom: 16,
+      marginBottom: 16, minWidth: 0,
     }}>
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '14px 18px', borderBottom: '1px solid var(--v2-line, var(--border))',
       }}>
         <div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--v2-ink-0, var(--text))' }}>
+          <div style={{ fontSize: 16, fontWeight: 600, fontFamily: 'var(--v2-display, var(--font-display))', color: 'var(--v2-ink-0, var(--text))' }}>
             {title}
           </div>
           {sub && (
@@ -154,6 +154,45 @@ function SectionCard({ title, sub, action, children }) {
         {action}
       </div>
       <div style={{ padding: 18 }}>{children}</div>
+    </div>
+  )
+}
+
+// Phase 779: score as % of target per month (BRAND_GUIDELINES.md section 15).
+// Grey = normal, red = below 50%, yellow = current month; 100% and 75% reference lines.
+function ScoreColumns({ history }) {
+  const H = 150
+  const y = p => H - Math.min(120, Math.max(0, p)) / 120 * H
+  return (
+    <div style={{ position: 'relative', paddingLeft: 40 }}>
+      {[100, 75, 50].map(l => (
+        <div key={l} style={{ position: 'absolute', left: 40, right: 0, top: y(l), borderTop: l === 75 ? '1px dashed rgba(203,213,225,.55)' : l === 100 ? '1px solid rgba(203,213,225,.55)' : '1px solid rgba(148,163,184,.14)' }}>
+          <span style={{ position: 'absolute', left: -40, top: -8, fontSize: 12, color: 'var(--v2-ink-2, var(--text-muted))' }}>{l}%</span>
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', height: H, borderBottom: '1px solid var(--v2-line, #475569)' }}>
+        {history.map((m, i) => {
+          const none = Number(m.working_days || 0) === 0
+          const p = none ? 0 : Math.round(Number(m.avg_score_pct) || 0)
+          const cur = i === history.length - 1
+          const bg = none ? 'var(--v2-bg-2, #334155)' : cur ? 'var(--v2-yellow, #FFE600)' : p < 50 ? 'var(--danger, #EF4444)' : '#64748b'
+          return (
+            <div key={m.month_start || i} title={none ? `${m.month_label}: no working days` : `${m.month_label}: ${p}%`}
+              style={{ flex: 1, height: none ? 6 : H - y(p), background: bg, borderRadius: '8px 8px 0 0', display: 'flex', justifyContent: 'center', paddingTop: 6,
+                color: cur ? 'var(--accent-fg, #0f172a)' : '#f8fafc', fontFamily: 'var(--v2-display, var(--font-display))', fontSize: 13, fontWeight: 700,
+                transformOrigin: 'bottom', animation: 'rpGrow 600ms cubic-bezier(.2,.8,.2,1) both', animationDelay: `${i * 50}ms` }}>
+              {none ? '' : `${p}%`}
+            </div>
+          )
+        })}
+      </div>
+      <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
+        {history.map((m, i) => (
+          <div key={m.month_start || i} style={{ flex: 1, textAlign: 'center', fontSize: 12, color: i === history.length - 1 ? 'var(--v2-ink-0, var(--text))' : 'var(--v2-ink-2, var(--text-muted))', fontWeight: i === history.length - 1 ? 600 : 400 }}>
+            {m.month_label}{i === history.length - 1 ? ' so far' : ''}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -506,6 +545,29 @@ export default function RepProfileV2() {
   const [salaryPayoutOpen, setSalaryPayoutOpen] = useState(false)
   // Phase 777: sections grouped into tabs (Overview, Performance, Pay, Leave, Claims); ?tab= deep link
   const [params, setParams] = useSearchParams()
+  // Phase 779: Overview extras (score history, pay setup, home area). Extra info only:
+  // each read fails quietly and its card hides, the page never breaks on it.
+  const [extras, setExtras] = useState({ history: [], sip: null, home: null })
+  useEffect(() => {
+    if (!userId || !canViewPage) return
+    let off = false
+    ;(async () => {
+      const [hist, sip, ts] = await Promise.all([
+        isHR ? Promise.resolve({ data: [] }) : supabase.rpc('score_history', { p_user_id: userId, p_months_back: 6 }),
+        supabase.from('staff_incentive_profiles')
+          .select('join_date, monthly_salary, sales_multiplier, new_client_rate, renewal_rate, flat_bonus')
+          .eq('user_id', userId).maybeSingle(),
+        supabase.from('user_tracking_settings').select('home_city_id').eq('user_id', userId).maybeSingle(),
+      ])
+      let home = null
+      if (ts.data?.home_city_id) {   // two queries, not an embed (embeds can come back null under RLS)
+        const { data: c } = await supabase.from('city_da_ceilings').select('city_name, radius_km').eq('id', ts.data.home_city_id).maybeSingle()
+        if (c) home = c
+      }
+      if (!off) setExtras({ history: hist.data || [], sip: sip.data || null, home })
+    })().catch(() => {})
+    return () => { off = true }
+  }, [userId, canViewPage, isHR])
 
   // Role gate
   useEffect(() => {
@@ -600,7 +662,7 @@ export default function RepProfileV2() {
         // hr_acceptance_note + joined acceptor name for the HR
         // sign-off section.
         supabase.from('users')
-          .select('id, name, email, role, team_role, daily_targets, manager_id, segment_access, city, is_active, profile_image_url, manager:manager_id(id, name), hr_accepted_at, hr_accepted_by, hr_acceptance_note, hr_accepter:hr_accepted_by(id, name)')
+          .select('id, name, email, role, team_role, daily_targets, manager_id, segment_access, city, designation, is_active, profile_image_url, manager:manager_id(id, name), hr_accepted_at, hr_accepted_by, hr_acceptance_note, hr_accepter:hr_accepted_by(id, name)')
           .eq('id', userId)
           .maybeSingle(),
         supabase.from('daily_targets')
@@ -838,6 +900,14 @@ export default function RepProfileV2() {
   const qualTargetWeek   = targets?.min_qualified_weekly ?? 5
   const meetingsTarget   = user.role === 'telecaller' ? 0 : (targets?.min_meetings || Number(user.daily_targets?.meetings) || 5)
   const isSalesLike      = !WORK_ONLY_ROLES.includes(user.role) && user.role !== 'agency'
+  const ROLE_LABEL = { sales: 'Sales', telecaller: 'Telecaller', agency: 'Agency', admin: 'Admin', co_owner: 'Co-owner', hr: 'HR', accounts: 'Accounts', staff: 'Office staff', office_staff: 'Office staff', operation_executive: 'Operations', operation_head: 'Operations head' }
+  const roleLabel  = ROLE_LABEL[user.role] || user.role
+  const worksOn    = user.segment_access === 'PRIVATE' ? 'Private quotes' : user.segment_access === 'GOVERNMENT' ? 'Government work' : 'All work'
+  const joined     = extras.sip?.join_date ? new Date(extras.sip.join_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : null
+  const homeArea   = extras.home ? `${extras.home.city_name}${extras.home.radius_km ? ` · ${extras.home.radius_km} km` : ''}` : (user.city || null)
+  const scoreNow   = extras.history.length ? extras.history[extras.history.length - 1] : null
+  const scorePct   = scoreNow && Number(scoreNow.working_days || 0) > 0 ? Math.round(Number(scoreNow.avg_score_pct) || 0) : null
+  const salaryNum  = safeNum(extras.sip?.monthly_salary)
   const profileTabs = [
     { k: 'overview', label: 'Overview' },
     ...(!isHR && isSalesLike ? [{ k: 'performance', label: 'Performance' }] : []),
@@ -846,6 +916,11 @@ export default function RepProfileV2() {
     { k: 'claims', label: 'Claims', count: taSummary.pending },
   ]
   const tab = profileTabs.some(t => t.k === params.get('tab')) ? params.get('tab') : 'overview'
+  const btnSmall = {
+    background: 'transparent', border: '1px solid var(--v2-line, var(--border))', color: 'var(--v2-ink-0, var(--text))',
+    borderRadius: 10, padding: '0 12px', minHeight: 36, cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
+    gap: 6, fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
+  }
   const btnGhost = {
     background: 'transparent', border: '1px solid var(--v2-line, var(--border))', color: 'var(--v2-ink-0, var(--text))',
     borderRadius: 10, padding: '0 14px', minHeight: 44, cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
@@ -854,6 +929,16 @@ export default function RepProfileV2() {
 
   return (
     <div className="v2d-rep-profile" style={{ maxWidth: 1100, margin: '0 auto' }}>
+      <style>{`
+        .rp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:0 16px;align-items:start}
+        .rp-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+        .rp-kv div{display:flex;flex-direction:column;min-width:0}
+        .rp-kv span{font-size:12px;color:var(--v2-ink-2,var(--text-muted))}
+        .rp-kv b{font-weight:500;font-size:14px;overflow-wrap:anywhere}
+        .rp-kv b.n{font-family:var(--v2-display,var(--font-display));font-weight:600}
+        @keyframes rpGrow{from{transform:scaleY(0)}to{transform:none}}
+        @media (prefers-reduced-motion:reduce){.v2d-rep-profile *{animation:none!important}}
+      `}</style>
 
       {/* ─── Header (Phase 777, BRAND_GUIDELINES.md) ─────────────── */}
       <Link to={isHR ? '/team' : '/people'} style={{ color: 'var(--text-muted)', fontSize: 13, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
@@ -866,11 +951,11 @@ export default function RepProfileV2() {
         <div style={{ flex: '1 1 240px', minWidth: 0 }}>
           <h1 className="v2d-page-title" style={{ margin: 0 }}>{user.name || '—'}</h1>
           <div className="v2d-page-sub">{[
-            user.role,
-            user.team_role && user.team_role !== user.role ? user.team_role : null,
-            user.segment_access && user.segment_access !== 'ALL' ? user.segment_access : null,
+            user.designation || roleLabel,
+            user.team_role === 'sales_manager' ? 'Sales head' : null,
             user.manager?.name ? `reports to ${user.manager.name}` : null,
-            user.city,
+            homeArea,
+            joined ? `joined ${joined}` : null,
           ].filter(Boolean).join(' · ')}</div>
         </div>
         <span style={{
@@ -887,11 +972,20 @@ export default function RepProfileV2() {
         <V2Hero eyebrow="Leave this year" value={`${leavesSummary.used} days`} label={`${leavesSummary.paid} paid · ${leavesSummary.unpaid} unpaid`} accent
           footerStats={[{ label: 'leave waiting', value: String(leavesSummary.pending) }, { label: 'claims waiting', value: String(taSummary.pending) }]} />
       ) : (
-        <V2Hero eyebrow={`Net pay · ${monthLabel} so far`} value={salary ? fmtINR(salary.netPayable) : '—'} label="If the month ended today" accent
-          footerStats={[
-            ...(isSalesLike ? [{ label: 'meetings this month', value: meetingsTarget ? String(kpi.meetingsMonth) : '—' }, { label: 'calls this month', value: String(kpi.callsMonth) }, { label: 'won this month', value: fmtINR(kpi.pipelineMonth) }] : []),
-            { label: 'claims waiting', value: String(taSummary.pending) },
-          ]} />
+        isSalesLike && tKind !== 'none' ? (
+          <V2Hero eyebrow={`Score · ${monthLabel}`} value={scorePct == null ? '—' : `${scorePct}%`}
+            label={scoreNow ? `${scoreNow.working_days || 0} working days counted · full variable pay from 75%` : 'Score this month'} accent
+            percent={scorePct ?? undefined}
+            footerStats={[
+              { label: tKind === 'telecaller' ? 'calls this month' : 'meetings this month', value: tKind === 'telecaller' ? String(kpi.callsMonth) : String(kpi.meetingsMonth) },
+              { label: 'won this month', value: fmtINR(kpi.pipelineMonth) },
+              { label: 'net pay so far', value: salary ? fmtINR(salary.netPayable) : '—' },
+              { label: 'claims waiting', value: String(taSummary.pending) },
+            ]} />
+        ) : (
+          <V2Hero eyebrow={`Net pay · ${monthLabel} so far`} value={salary ? fmtINR(salary.netPayable) : '—'} label="If the month ended today" accent
+            footerStats={[{ label: 'claims waiting', value: String(taSummary.pending) }, { label: 'leave this year', value: `${leavesSummary.used} days` }]} />
+        )
       )}
 
       <div role="tablist" style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--v2-line, #334155)', margin: '14px 0 18px', overflowX: 'auto' }}>
@@ -914,20 +1008,6 @@ export default function RepProfileV2() {
         })}
       </div>
 
-      {tab === 'overview' && (<>
-      {user.email && (
-        <SectionCard title="Contact">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
-            <Mail size={16} strokeWidth={1.6} style={{ color: 'var(--text-muted)' }} /> {user.email}
-          </div>
-        </SectionCard>
-      )}
-      {/* ─── 1a. Performance & pay (Phase 163, Issue 5) ───────────── */}
-      {/* Agency = commission-only partner; the score/salary math does
-          not apply, so the card is skipped for them. */}
-      {/* Phase 674: HR cannot read pay or scores - the box showed 0 everywhere plus a technical error */}
-      </>)}
-
       {tab === 'performance' && (<>
       {!isHR && user.role !== 'agency' && !WORK_ONLY_ROLES.includes(user.role) && <RepPerformanceCard userId={user.id} />}
       {!isHR && user.role !== 'agency' && !WORK_ONLY_ROLES.includes(user.role) && (
@@ -939,8 +1019,90 @@ export default function RepProfileV2() {
       )}
       </>)}
 
-      {tab === 'overview' && (<>
+      {tab === 'overview' && (<div className="rp-grid">
+      <SectionCard title="Profile"
+        action={!isHR && <button onClick={() => setEditProfileOpen(true)} style={btnSmall}><Edit3 size={14} strokeWidth={1.6} /> Edit</button>}>
+        <div className="rp-kv">
+          {[
+            ['Email', user.email || '—'],
+            ['Login role', roleLabel],
+            ['Designation', user.designation || '—'],
+            ['Reports to', user.manager?.name || '—'],
+            ['Works on', worksOn],
+            ['Home area', homeArea || '—'],
+            ['Joined', joined || '—'],
+            ['Status', user.is_active ? 'Active' : 'Left the company'],
+          ].map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}
+        </div>
+      </SectionCard>
       {user.role === 'staff' && <WorkProfileV2 embedded userId={user.id} />}
+      {/* Sales KPI sections do not apply to Work staff / ops / HR / accounts */}
+      {!WORK_ONLY_ROLES.includes(user.role) && (<>
+      {/* ─── 2. KPI targets ────────────────────────────────────────── */}
+      <SectionCard
+        title="KPI targets"
+        sub={targets?.effective_from
+          ? `Effective from ${new Date(targets.effective_from).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
+          : 'No targets row — using defaults. Set explicit targets.'}
+        action={(tKind === 'sales' || tKind === 'telecaller') &&
+          <button onClick={() => setEditTargetsOpen(true)} style={{
+            background: 'transparent', border: '1px solid var(--v2-line, var(--border))',
+            color: 'var(--v2-ink-1, var(--text))', borderRadius: 10,
+            padding: '8px 12px', cursor: 'pointer', display: 'inline-flex',
+            alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: 13,
+          }}>
+            <Settings size={13} /> Edit targets
+          </button>
+        }
+      >
+        <div style={{
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+          gap: 12,
+        }}>
+          {tKind === 'telecaller' && (<>
+            <Tile label="Min calls / day (scored)" value={callsTargetDay} />
+            <Tile label="Min connect %"        value={`${targets?.min_connect_pct ?? 30}%`} />
+            <Tile label="Min qualified / week" value={qualTargetWeek} />
+          </>)}
+          {tKind === 'sales' && (<>
+            <Tile label="Min meetings / day (scored)" value={meetingsTarget} />
+            <Tile label="Calls / day (guide only)" value={targets?.min_calls || '—'} />
+          </>)}
+          {tKind === 'team' && <Tile label="Score" value="Team average" sub="No personal target" />}
+          {tKind === 'none' && <Tile label="Score" value="Not scored" sub="No daily target for this role" />}
+        </div>
+        {(tKind === 'sales' || tKind === 'telecaller') && (
+          <div style={{ fontSize: 13, color: 'var(--v2-ink-2, var(--text-muted))', marginTop: 12 }}>
+            Score = {tKind === 'telecaller' ? 'calls' : 'meetings'} done ÷ the daily target, averaged over working days. Sundays, holidays and approved leave are skipped.
+          </div>
+        )}
+      </SectionCard>
+
+      {!isHR && extras.history.length > 0 && (
+        <SectionCard title="Score, last 6 months" sub="% of target · full variable pay from 75%">
+          <ScoreColumns history={extras.history} />
+        </SectionCard>
+      )}
+
+      {!isHR && extras.sip && salaryNum > 0 && (
+        <SectionCard title="Pay setup" sub="Changes are made in People → Settings → Incentives">
+          <div className="rp-kv">
+            {[
+              ['Monthly salary', fmtINR(salaryNum)],
+              ['Split', '70% base · 30% variable'],
+              ...(isSalesLike ? [
+                ['Sales target', `${fmtINR(salaryNum * safeNum(extras.sip.sales_multiplier, 5))} (${safeNum(extras.sip.sales_multiplier, 5)} × salary)`],
+                ['Incentive starts after', `${fmtINR(salaryNum * 2)} (2 × salary)`],
+                ['Incentive rates', `${Math.round(safeNum(extras.sip.new_client_rate, 0.05) * 100)}% new · ${Math.round(safeNum(extras.sip.renewal_rate, 0.02) * 100)}% renewal`],
+                ['Bonus above target', fmtINR(safeNum(extras.sip.flat_bonus, 10000))],
+              ] : []),
+              ['Leave cut per day', `${fmtINR(Math.round(salaryNum / 26))} (salary ÷ 26)`],
+            ].map(([k, v]) => <div key={k}><span>{k}</span><b className="n">{v}</b></div>)}
+          </div>
+        </SectionCard>
+      )}
+
+      </>)}
       <OfferSection userId={user.id} />
 
       {/* ─── 1b. HR Acceptance (Phase 87.5b) ──────────────────────── */}
@@ -1026,45 +1188,17 @@ export default function RepProfileV2() {
         )}
       </SectionCard>
 
-      {/* Sales KPI sections do not apply to Work staff / ops / HR / accounts */}
-      {!WORK_ONLY_ROLES.includes(user.role) && (<>
-      {/* ─── 2. KPI targets ────────────────────────────────────────── */}
-      <SectionCard
-        title="KPI targets"
-        sub={targets?.effective_from
-          ? `Effective from ${new Date(targets.effective_from).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
-          : 'No targets row — using defaults. Set explicit targets.'}
-        action={(tKind === 'sales' || tKind === 'telecaller') &&
-          <button onClick={() => setEditTargetsOpen(true)} style={{
-            background: 'transparent', border: '1px solid var(--v2-line, var(--border))',
-            color: 'var(--v2-ink-1, var(--text))', borderRadius: 10,
-            padding: '8px 12px', cursor: 'pointer', display: 'inline-flex',
-            alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: 13,
-          }}>
-            <Settings size={13} /> Edit targets
-          </button>
-        }
-      >
-        <div style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-          gap: 12,
-        }}>
-          {tKind === 'telecaller' && (<>
-            <Tile label="Min calls / day (scored)" value={callsTargetDay} />
-            <Tile label="Min connect %"        value={`${targets?.min_connect_pct ?? 30}%`} />
-            <Tile label="Min qualified / week" value={qualTargetWeek} />
-          </>)}
-          {tKind === 'sales' && (<>
-            <Tile label="Min meetings / day (scored)" value={meetingsTarget} />
-            <Tile label="Calls / day (guide only)" value={targets?.min_calls || '—'} />
-          </>)}
-          {tKind === 'team' && <Tile label="Score" value="Team average" sub="No personal target" />}
-          {tKind === 'none' && <Tile label="Score" value="Not scored" sub="No daily target for this role" />}
+      <SectionCard title="Leave and claims">
+        <div className="rp-kv">
+          {[
+            ['Leave this year', `${leavesSummary.used} days · ${leavesSummary.unpaid} unpaid`],
+            ['Leave waiting', String(leavesSummary.pending)],
+            ['Claims waiting', String(taSummary.pending)],
+            ['Claims approved this month', fmtINR(taSummary.approvedMonth)],
+          ].map(([k, v]) => <div key={k}><span>{k}</span><b className="n">{v}</b></div>)}
         </div>
       </SectionCard>
-
-      </>)}
-      </>)}
+      </div>)}
 
       {tab === 'performance' && !WORK_ONLY_ROLES.includes(user.role) && (<>
       {/* Phase 669 - sales actuals read tables HR cannot see, so they showed 0 */}
