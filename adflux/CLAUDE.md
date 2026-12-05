@@ -22547,3 +22547,7 @@ Owner decisions 5 Dec: (1) accounts reads check-ins -> `supabase_phase789_accoun
 ## 790 · HR can edit a candidate's details (05-12-2026)
 
 HRCandidatesV2 card gets an "Edit" button that opens the existing AddForm in edit mode (`editing` prop): name, phone, email, role applied, source, notes -> one `hr_candidates` update (RLS hr_candidates_hr_all: admin/co_owner/hr). Resume stays on the card's Replace button (file field hidden in edit). "Note" button no longer looks greyed out (normal button style). Frontend only.
+
+## 791 · Nirav's morning greeting (05-12-2026)
+
+Everyone else's "Good morning" registers; Nirav's did not. His greetings came from personal 9904047837 until 25 Nov; 26 Nov - 2 Dec he sent from company 8490023686 while that number was not on his profile, so the webhook treated him as a customer (conversation + junk lead "untitled advertising" c2590eaa, stage Lost). His profile now has whatsapp_number 8490023686 + signature_mobile 9904047837 (both map to him in the webhook rep fork), so either number works from now. Deleted the customer-inbox conversation c9703fc3 (12 msgs; backups `_bak_wa_conv_p791`, `_bak_wa_msgs_p791`, drop after 30 days). KEPT the lead: Rima logged 2 calls on it on 26 Nov (November not paid yet) and deleting would cascade those calls out of her score. Lead is Lost, in no queue. Owner to have Nirav send "Good morning" to 98982 73686 and confirm.
