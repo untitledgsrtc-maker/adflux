@@ -45,7 +45,7 @@ const TABS = [
 ]
 const SUBS = {
   approvals: [{ k: 'waiting', label: 'Waiting', Comp: WaitingQueue }, { k: 'leave', label: 'Leave', Comp: LeavesAdminV2 }, { k: 'ta', label: 'Travel and expense', Comp: TaPayoutsAdminV2 }, { k: 'done', label: 'Done this month', Comp: DoneQueue }],
-  settings:  [{ k: 'incentives', label: 'Incentives', Comp: IncentivesV2 }, { k: 'assign', label: 'Reporting lines', Comp: TeamManagerAssignV2 }],
+  settings:  [{ k: 'incentives', label: 'Incentives', Comp: IncentivesV2 }, { k: 'assign', label: 'Reporting lines', Comp: TeamManagerAssignV2, privOnly: true }],
 }
 const SINGLE = { team: TeamV2, pay: SalaryAdminV2, profit: EmployeeProfitV2 }
 // Old tab keys -> [new tab, sub]
@@ -67,7 +67,8 @@ export default function PeopleV2() {
   const [mappedTab, mappedSub] = LEGACY[rawTab] || [rawTab]
   const visibleTabs = useMemo(() => TABS.filter(t => !t.payrollOnly || isPayroll), [isPayroll])
   const active = visibleTabs.find(t => t.key === mappedTab) || visibleTabs[0]
-  const subs = SUBS[active.key]
+  // Reporting lines is admin / co-owner only (TeamManagerAssignV2 bounces anyone else)
+  const subs = SUBS[active.key]?.filter(o => !o.privOnly || ['admin', 'co_owner'].includes(profile?.role))
   const sub = subs ? (subs.find(s => s.k === (params.get('sub') || mappedSub)) || subs[0]) : null
 
   const go = (tab, subKey) => {
