@@ -1,5 +1,8 @@
 # UNTITLED OS — UI DESIGN SYSTEM
 
+> **Superseded for brand rules (05-12-2026):** the permanent brand guideline is `BRAND_GUIDELINES.md`. Where this file disagrees with it, follow `BRAND_GUIDELINES.md`; `src/styles/tokens.css` still wins on exact code values.
+
+
 **Source of truth:** `Adflux Dashboard _standalone_-6d69f50d.html` in user uploads (mockup the owner approved).
 **Status:** mandatory reference. Every new screen follows these tokens. Owner is "very UI oriented" — broken UI is unacceptable.
 
