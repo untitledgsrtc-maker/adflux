@@ -48,6 +48,14 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
     const e = t.error || p.error || s.error || c.error || l.error
     if (e || !t.data) { setErr(e?.message || 'Task not found.'); return }
     setData({ task: t.data, parts: p.data || [], steps: s.data || [], comments: c.data || [], log: l.data || [] })
+    // Phase 786: auto tasks end with the quote ref, e.g. "(UA-2026-0617)" or "(UA/AUTO/2026-27/0289)".
+    // work_tasks.source_quote_id is not readable by the app role, so find the quote by its number
+    // (viewer's own access; no read = no button). Best effort, never blocks the task.
+    const ref = (t.data.title || '').match(/\((UA[-/][A-Z0-9/-]+)\)\s*$/)?.[1]
+    if (ref) {
+      supabase.from('quotes').select('id,quote_number,segment').eq('quote_number', ref).limit(1)
+        .then(({ data: q }) => setSrcQuote(q?.[0] || null), () => setSrcQuote(null))
+    } else setSrcQuote(null)
     try {   // latest nudge per person's part (best effort, read only)
       const { data: nd } = await supabase.from('work_task_nudges').select('part_id,created_at,sent_by').eq('task_id', taskId).order('created_at', { ascending: false }).limit(50)
       const m = {}; (nd || []).forEach((r) => { if (!m[r.part_id]) m[r.part_id] = { at: r.created_at, by: r.sent_by } })
