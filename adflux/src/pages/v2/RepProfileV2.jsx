@@ -490,7 +490,7 @@ function EditTargetsModal({ userId, kind, current, fallbackMeetings, onClose, on
         borderRadius: 14, padding: 20, width: '100%', maxWidth: 420,
       }}>
         {!inline && <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 14 }}>
-          Edit KPI targets
+          Edit daily targets
         </div>}
         {(isTC ? [
           ['Min calls / day (scored)', minCalls,   setMinCalls],
@@ -1171,10 +1171,10 @@ export default function RepProfileV2() {
       {!WORK_ONLY_ROLES.includes(user.role) && (<>
       {/* ─── 2. KPI targets ────────────────────────────────────────── */}
       <SectionCard
-        title="KPI targets"
+        title="Daily targets"
         sub={targets?.effective_from
           ? `Effective from ${new Date(targets.effective_from).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
-          : 'No targets row — using defaults. Set explicit targets.'}
+          : "Using the standard targets. Tap Edit targets to set this person's own."}
         action={(tKind === 'sales' || tKind === 'telecaller') &&
           <button onClick={() => setEditing(editing === 'targets' ? null : 'targets')} style={{
             background: 'transparent', border: '1px solid var(--v2-line, var(--border))',
