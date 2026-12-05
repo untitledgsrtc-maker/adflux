@@ -22519,3 +22519,7 @@ SalaryAdminV2 embedded (People -> Monthly pay) renders `PayTable`: month switch,
 
 V2AppShell admin badge for /pending-approvals now adds open `app_locks`. Nirav was locked 16:46 IST (3 internet-offs); the lock row and the admin push (200, 6 devices) both worked, but nothing on screen pointed at it.
 FOUND, NOT FIXED: `gps_off_events` has NO rows after 21-11-2026 (native_receiver last 31-10, foreground_probe last 21-11), while network_off_events keep arriving. Most sales phones run collector_ver 3 (has GpsWatch) and ingest-gps v13 (deployed 1 Dec) forwards gps_gaps, yet nothing lands. So GPS-off never shows in the timeline and never counts toward the app lock. Next: one real phone test (switch Location off 3+ min with app open, then on) and read that phone's device_health / prefs; do not run db/tests/app_lock.test.sql on live (it pushes the admin).
+
+## 784 · Vercel skip-build rule compares with the last deploy, not the last commit (05-12-2026)
+
+The 782/783 push was skipped by Vercel ("Canceled by Ignored Build Step"): `ignoreCommand` diffed only `HEAD^..HEAD`, and the last commit was docs-only, so the two code commits under it never deployed. Now `git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD ...` (Vercel sets the last deployed SHA). An unknown/shallow SHA makes git error -> non-zero -> build (safe side). Rule of thumb until verified: a push whose LAST commit is docs-only may still skip if the env var is missing; check the Vercel status on the pushed SHA.
