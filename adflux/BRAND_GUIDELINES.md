@@ -31,6 +31,24 @@ Every printed or sent document belongs to exactly one company.
 
 - **Never mix the two companies.** No Government name, GSTIN or bank details on a Private document, or the other way round.
 - **Never type company details from memory.** In the app they come from the `companies` record; on paper, use the letterhead file as it is.
+**Company details** (copied from the `companies` record on 5 Dec 2026; the record stays the source, so update it there first):
+
+| | Untitled Advertising | Untitled Adflux Pvt. Ltd. |
+|---|---|---|
+| Legal name | Untitled Advertising | Untitled Adflux Private Limited |
+| Short name | Untitled Advertising | Untitled Adflux Pvt. Ltd. |
+| Gujarati name | અનટાઇટલ્ડ એડવર્ટાઇઝિંગ | (not set) |
+| Address | 203, Sidcup Tower, Beside Marble Arch, Racecourse, Vadodara, Gujarat | same |
+| PIN | 390016 in the record (letterhead says 390 007) | 390007 |
+| Phone | 94282 73686 · 94091 52255 (letterhead) | 94282 73686 · 94091 52255 · office 0265-2343686 (letterhead) |
+| Email | untitledadvertising@gmail.com | untitledadflux@gmail.com |
+| Website | untitledad.in | untitledad.in (letterhead; not set in the record) |
+| GSTIN | 24CNXPS9413D1ZI | 24AADCU7213R1ZX |
+| PAN | CNXPS9413D | AADCU7213R |
+| Bank | Axis Bank, Vadodara | HDFC Bank, Karelibaug |
+
+Bank account numbers, IFSC and UPI are printed only on quotes and invoices, straight from the record. They don't belong in decks, social posts or this guide.
+
 - In speech and on social media, the short name is **Untitled**. Capitals (UNTITLED) belong to the logo only, never to running text.
 
 ## 03 · Logo
