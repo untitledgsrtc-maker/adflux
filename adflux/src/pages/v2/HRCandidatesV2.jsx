@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Users, Plus, Phone, FileText, Upload, Star, Trash2, UserPlus, Send, X,
-  ClipboardList, Loader2, Search, Sparkles, Pencil,
+  ClipboardList, Loader2, Search, Sparkles, Pencil, Check,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -211,6 +211,7 @@ export default function HRCandidatesV2() {
 // ─── candidate card ──────────────────────────────────────────────────────────
 function CandidateCard({ r, calls, offerStatus, onPatch, onDelete, onCall, onSendOffer, onConvert, onReload }) {
   const [rejectOpen, setRejectOpen] = useState(false)   // Phase 774: rejecting needs a reason
+  const [editOpen, setEditOpen] = useState(false)       // Phase 790: HR edits name / phone / email / role / source / notes
   const [busy, setBusy] = useState(false)
   const fileRef = useRef(null)
   const meta = STAGE_META[r.stage] || STAGES[0]
@@ -267,13 +268,16 @@ function CandidateCard({ r, calls, offerStatus, onPatch, onDelete, onCall, onSen
           <button onClick={() => dialPhone(r.phone)} style={actBtn}><Phone size={14} /> Call</button>
         )}
         {r.phone && (
-          <button onClick={onCall} style={{ ...actBtn, borderColor: 'transparent', color: 'var(--text-subtle)' }} title="Add a note about a call">
+          <button onClick={onCall} style={actBtn} title="Add a note about a call">
             <FileText size={14} /> Note
           </button>
         )}
         {r.resume_path
           ? <button onClick={viewResume} style={actBtn}><FileText size={14} /> Resume</button>
           : null}
+        <button onClick={() => setEditOpen(true)} style={actBtn} aria-label={`Edit details of ${r.name}`}>
+          <Pencil size={14} aria-hidden="true" /> Edit
+        </button>
         <button onClick={() => fileRef.current?.click()} disabled={busy} style={actBtn}>
           {busy ? <Loader2 size={14} className="spin" /> : <Upload size={14} />} {r.resume_path ? 'Replace' : 'Resume'}
         </button>
@@ -313,6 +317,11 @@ function CandidateCard({ r, calls, offerStatus, onPatch, onDelete, onCall, onSen
         </div>
       )}
       {r.notes && <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--text-muted)', whiteSpace: 'pre-wrap' }}>{r.notes}</div>}
+      {editOpen && (
+        <div style={{ marginTop: 12 }}>
+          <AddForm editing={r} onClose={() => setEditOpen(false)} onAdded={() => { setEditOpen(false); onReload?.() }} />
+        </div>
+      )}
       {rejectOpen && (
         <RejectReasonModal candidate={r} onClose={() => setRejectOpen(false)}
           onSave={async (reason) => {
@@ -376,8 +385,11 @@ function Rating({ value, onSet }) {
 }
 
 // ─── add candidate ───────────────────────────────────────────────────────────
-function AddForm({ profile, onClose, onAdded }) {
-  const [f, setF] = useState({ name: '', phone: '', email: '', role_applied: '', source: '', notes: '' })
+// `editing` = an existing candidate: same form, saves an update (resume stays on the card's Replace button).
+function AddForm({ profile, onClose, onAdded, editing }) {
+  const [f, setF] = useState(() => editing
+    ? { name: editing.name || '', phone: editing.phone || '', email: editing.email || '', role_applied: editing.role_applied || '', source: editing.source || '', notes: editing.notes || '' }
+    : { name: '', phone: '', email: '', role_applied: '', source: '', notes: '' })
   const [file, setFile] = useState(null)
   const [saving, setSaving] = useState(false)
   const [parsing, setParsing] = useState(false)
@@ -429,6 +441,17 @@ function AddForm({ profile, onClose, onAdded }) {
     if (!f.name.trim()) { toastError(null, 'Name is required.'); return }
     if (file && file.size > 10 * 1024 * 1024) { toastError(null, 'Resume too large — 10 MB max.'); return }
     savingRef.current = true; setSaving(true)
+    if (editing) {
+      const { error: upErr } = await supabase.from('hr_candidates').update({
+        name: f.name.trim(), phone: f.phone.trim() || null, email: f.email.trim() || null,
+        role_applied: f.role_applied.trim() || null, source: f.source.trim() || null, notes: f.notes.trim() || null,
+      }).eq('id', editing.id)
+      setSaving(false); savingRef.current = false
+      if (upErr) { toastError(upErr, 'Could not save changes.'); return }
+      toastSuccess('Candidate updated.')
+      onAdded()
+      return
+    }
     const { data, error } = await supabase.from('hr_candidates').insert({
       name: f.name.trim(), phone: f.phone.trim() || null, email: f.email.trim() || null,
       role_applied: f.role_applied.trim() || null, source: f.source.trim() || null,
@@ -450,7 +473,7 @@ function AddForm({ profile, onClose, onAdded }) {
   return (
     <div style={{ ...card, marginBottom: 16, border: '1px solid var(--accent-soft, rgba(255,230,0,0.25))' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <strong style={{ color: 'var(--text)' }}>New candidate</strong>
+        <strong style={{ color: 'var(--text)' }}>{editing ? `Edit · ${editing.name}` : 'New candidate'}</strong>
         <X size={18} onClick={onClose} style={{ cursor: 'pointer', color: 'var(--text-subtle)' }} />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
@@ -462,18 +485,18 @@ function AddForm({ profile, onClose, onAdded }) {
           <datalist id="role-opts">{ROLE_SUGGESTIONS.map(r => <option key={r} value={r} />)}</datalist>
         </Field>
         <Field label="Source"><input value={f.source} onChange={e => set('source', e.target.value)} style={inp} placeholder="Referral / Naukri / Walk-in" /></Field>
-        <Field label="Resume / screenshot (PDF or image)">
+        {!editing && <Field label="Resume / screenshot (PDF or image)">
           <input type="file" accept=".pdf,.doc,.docx,image/*" onChange={e => setFile(e.target.files?.[0] || null)} style={{ ...inp, padding: 6 }} />
           {file && (file.type === 'application/pdf' || file.type.startsWith('image/')) && (
             <button type="button" onClick={parseFile} disabled={parsing} style={{ ...actBtn, marginTop: 6, borderColor: 'var(--accent, #FFE600)' }}>
               {parsing ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />} Auto-fill from file
             </button>
           )}
-        </Field>
+        </Field>}
       </div>
       <Field label="Notes"><textarea value={f.notes} onChange={e => set('notes', e.target.value)} style={{ ...inp, minHeight: 60, resize: 'vertical' }} /></Field>
       <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-        <button onClick={save} disabled={saving} style={primaryBtn}>{saving ? <Loader2 size={16} className="spin" /> : <Plus size={16} />} Save candidate</button>
+        <button onClick={save} disabled={saving} style={primaryBtn}>{saving ? <Loader2 size={16} className="spin" /> : editing ? <Check size={16} /> : <Plus size={16} />} {editing ? 'Save changes' : 'Save candidate'}</button>
         <button onClick={onClose} style={ghostBtn}>Cancel</button>
       </div>
     </div>
