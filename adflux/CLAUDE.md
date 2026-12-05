@@ -22472,3 +22472,7 @@ Display only; km / pay untouched.
 ## 773 · Home area = the city itself (04-12-2026)
 
 Owner: "fence Bhavnagar only, not check-in; same way all person". `supabase_phase773_home_city_size.sql` (APPLIED): home-city circles were regions (20-25 km); now city-sized: Vadodara 10, Gandhinagar 8, Bhavnagar 7, Jamnagar 7, Junagadh 6, Veraval 5 km. Affects the outstation label (>= 30 min outside the home circle) and which city a day is placed in; km pay unaffected (all cities 3/km). Owner chose "city only for everyone" knowing that people based outside the city (Mayur near Moraj ~13 km from Veraval, Gohil ~10 km from Vadodara centre) will often show outstation - judged at claim approval. Kirti's base is AHMEDABAD (owner): Ahmedabad added to city_da_ceilings (A, 12 km, bike 3, DA 200, hotel 1100 = Surat, owner-confirmed), set as her home city and users.city. Past approved days unchanged.
+
+## 774 · Rejecting a candidate needs a reason, shown and editable (05-12-2026)
+
+`supabase_phase774_candidate_reject_reason.sql` (APPLIED): hr_candidates + reject_reason / rejected_at / rejected_by; BEFORE trigger `hr_candidate_reject_guard` refuses a move INTO 'rejected' without a reason (>= 3 chars) and stamps when / who. Old rejected rows untouched. HRCandidatesV2: choosing Rejected opens `RejectReasonModal` (quick picks + required text); a rejected card shows "Why rejected: ... · date" with Edit (same box). Call log outcome 'rejected' requires Notes and saves them as the reason. Test `db/tests/candidate_reject.test.sql`.

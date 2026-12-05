@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Users, Plus, Phone, FileText, Upload, Star, Trash2, UserPlus, Send, X,
-  ClipboardList, Loader2, Search, Sparkles,
+  ClipboardList, Loader2, Search, Sparkles, Pencil,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -210,6 +210,7 @@ export default function HRCandidatesV2() {
 
 // ─── candidate card ──────────────────────────────────────────────────────────
 function CandidateCard({ r, calls, offerStatus, onPatch, onDelete, onCall, onSendOffer, onConvert, onReload }) {
+  const [rejectOpen, setRejectOpen] = useState(false)   // Phase 774: rejecting needs a reason
   const [busy, setBusy] = useState(false)
   const fileRef = useRef(null)
   const meta = STAGE_META[r.stage] || STAGES[0]
@@ -255,7 +256,7 @@ function CandidateCard({ r, calls, offerStatus, onPatch, onDelete, onCall, onSen
         </div>
 
         {/* stage select */}
-        <select value={r.stage} onChange={e => onPatch(r.id, { stage: e.target.value })} style={sel}>
+        <select value={r.stage} onChange={e => (e.target.value === 'rejected' ? setRejectOpen(true) : onPatch(r.id, { stage: e.target.value }))} style={sel} aria-label={`Stage for ${r.name}`}>
           {STAGES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
       </div>
@@ -299,7 +300,66 @@ function CandidateCard({ r, calls, offerStatus, onPatch, onDelete, onCall, onSen
         </button>
       </div>
 
+      {r.stage === 'rejected' && (
+        <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, border: '1px solid color-mix(in srgb, var(--danger, #EF4444) 40%, transparent)', background: 'color-mix(in srgb, var(--danger, #EF4444) 8%, transparent)', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+          <div style={{ flex: 1, fontSize: 13, color: 'var(--text, #f1f5f9)', whiteSpace: 'pre-wrap' }}>
+            <b style={{ color: 'var(--danger, #EF4444)' }}>Why rejected: </b>
+            {r.reject_reason || <span style={{ color: 'var(--text-muted)' }}>no reason written</span>}
+            {r.rejected_at && <span style={{ color: 'var(--text-muted)', fontSize: 12 }}> · {fmtDate(r.rejected_at)}</span>}
+          </div>
+          <button onClick={() => setRejectOpen(true)} style={{ ...actBtn, padding: '6px 10px' }} aria-label={`Edit why ${r.name} was rejected`}>
+            <Pencil size={14} aria-hidden="true" /> Edit
+          </button>
+        </div>
+      )}
       {r.notes && <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--text-muted)', whiteSpace: 'pre-wrap' }}>{r.notes}</div>}
+      {rejectOpen && (
+        <RejectReasonModal candidate={r} onClose={() => setRejectOpen(false)}
+          onSave={async (reason) => {
+            const ok = await onPatch(r.id, r.stage === 'rejected' ? { reject_reason: reason } : { stage: 'rejected', reject_reason: reason })
+            if (ok) { setRejectOpen(false); onReload?.() }
+          }} />
+      )}
+    </div>
+  )
+}
+
+// Phase 774: a candidate is rejected only with a reason; the same box edits it later.
+const REJECT_PICKS = ['Salary expectation too high', 'Not reachable / no answer', 'Did not come for interview', 'Not suitable for the role', 'Took another job']
+function RejectReasonModal({ candidate, onClose, onSave }) {
+  const [reason, setReason] = useState(candidate.reject_reason || '')
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const ok = reason.trim().length >= 3
+  const editing = candidate.stage === 'rejected'
+  async function save() {
+    if (!ok || savingRef.current) return
+    savingRef.current = true; setSaving(true)
+    await onSave(reason.trim())
+    savingRef.current = false; setSaving(false)
+  }
+  return (
+    <div style={overlay} onClick={onClose}>
+      <div style={{ ...card, width: 'min(480px, 92vw)' }} onClick={e => e.stopPropagation()} role="dialog" aria-label="Why rejected">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <strong style={{ color: 'var(--text)' }}>{editing ? 'Edit reason' : 'Reject'} · {candidate.name}</strong>
+          <button onClick={onClose} aria-label="Close" style={{ background: 'transparent', border: 'none', color: 'var(--text-subtle)', cursor: 'pointer', padding: 6 }}><X size={18} /></button>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+          {REJECT_PICKS.map(t => (
+            <button key={t} type="button" onClick={() => setReason(t)} style={{ ...actBtn, background: reason === t ? 'var(--accent-soft, rgba(255,230,0,.14))' : 'transparent', color: reason === t ? 'var(--accent)' : 'var(--text-muted)' }}>{t}</button>
+          ))}
+        </div>
+        <Field label="Why is this candidate rejected? *">
+          <textarea autoFocus value={reason} onChange={e => setReason(e.target.value)} style={{ ...inp, minHeight: 80, resize: 'vertical' }} placeholder="Write the reason (needed)" />
+        </Field>
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+          <button onClick={save} disabled={!ok || saving} style={{ ...primaryBtn, opacity: ok ? 1 : 0.5, cursor: ok ? 'pointer' : 'not-allowed' }}>
+            {saving ? <Loader2 size={16} className="spin" /> : null} {editing ? 'Save reason' : 'Reject'}
+          </button>
+          <button onClick={onClose} style={ghostBtn}>Cancel</button>
+        </div>
+      </div>
     </div>
   )
 }
@@ -429,6 +489,7 @@ function CallLogModal({ candidate, profile, onClose, onLogged }) {
 
   async function save() {
     if (savingRef.current || saving) return
+    if (outcome === 'rejected' && notes.trim().length < 3) { toastError(null, 'Write why the candidate is rejected in Notes.'); return }
     savingRef.current = true; setSaving(true)
     const row = { candidate_id: candidate.id, called_by: profile?.id || null, outcome, notes: notes.trim() || null }
     let { error } = await supabase.from('hr_candidate_calls').insert({ ...row, source: 'manual' })
@@ -440,7 +501,7 @@ function CallLogModal({ candidate, profile, onClose, onLogged }) {
     if (error) { setSaving(false); savingRef.current = false; toastError(error, 'Could not log call.'); return }
     // convenience: shortlisted/rejected outcome nudges the candidate stage
     if (outcome === 'shortlisted' && candidate.stage === 'applied') await supabase.from('hr_candidates').update({ stage: 'shortlisted' }).eq('id', candidate.id)
-    if (outcome === 'rejected') await supabase.from('hr_candidates').update({ stage: 'rejected' }).eq('id', candidate.id)
+    if (outcome === 'rejected') await supabase.from('hr_candidates').update({ stage: 'rejected', reject_reason: notes.trim() }).eq('id', candidate.id)
     setSaving(false); savingRef.current = false
     toastSuccess('Call logged.')
     onLogged()
