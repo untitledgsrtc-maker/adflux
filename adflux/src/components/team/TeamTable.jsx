@@ -190,6 +190,7 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
       )}
 
       <style>{`
+        .tt{container-type:inline-size}
         .tt-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
         .tt-seg{display:inline-flex;background:var(--v2-bg-0,#0b1222);border:1px solid var(--v2-line,#334155);border-radius:10px;padding:3px}
         .tt-seg button{min-height:38px;padding:0 14px;border-radius:8px;border:0;background:transparent;color:var(--v2-ink-2,#94a3b8);font:500 13px var(--font-sans,inherit);cursor:pointer;transition:background 120ms,color 120ms}
@@ -229,7 +230,7 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
         .tt-foot{font-size:13px;color:var(--v2-ink-2,#94a3b8);margin-top:10px}
         @keyframes ttRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
         @media (prefers-reduced-motion:reduce){.tt-go{animation:none}}
-        @media (max-width:900px){
+        @container (max-width:760px){
           .tt-h{display:none}
           .tt-row{grid-template-columns:1fr auto;gap:6px 12px;padding:12px 14px}
           .tt-row>span:nth-child(2),.tt-row>span:nth-child(5){display:none}

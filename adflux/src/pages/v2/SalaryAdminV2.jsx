@@ -130,7 +130,7 @@ export default function SalaryAdminV2({ embedded = false }) {
       const d = new Date(y, m, 0)
       return d.toISOString().slice(0, 10)
     })()
-    const [usersRes, polRes, payRes, taRes, lvWait, taWait] = await Promise.all([
+    const [usersRes, polRes, payRes, taRes, lvWait, taWait, dayWait] = await Promise.all([
       supabase.from('users')
         .select('id, name, role, profile_image_url')
         // Batch B3 (2026-10-05) — everyone EXCEPT agency (owner decision): adds
@@ -158,8 +158,9 @@ export default function SalaryAdminV2({ embedded = false }) {
         .lte('claim_date', monthEnd),
       supabase.from('leaves').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
       supabase.from('ta_da_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabase.from('daily_ta').select('id', { count: 'exact', head: true }).eq('status', 'pending').gt('total_amount', 0),
     ])
-    setWaiting((lvWait.count || 0) + (taWait.count || 0))
+    setWaiting((lvWait.count || 0) + (taWait.count || 0) + (dayWait.count || 0))
     if (usersRes.error) { setErr(usersRes.error.message); setLoading(false); return }
     setPolicy(polRes.data?.[0] || null)
 
@@ -786,6 +787,9 @@ function PayTable({ loading, rows, filteredRows, totals, paidMap, month, waiting
         .pt-go:hover{background:var(--v2-bg-2,rgba(51,65,85,.45))}
         .pt-go:focus-visible{outline:2px solid var(--v2-ink-0,#f1f5f9);outline-offset:-2px}
         .pt-t{background:var(--v2-bg-2,#273449);font-weight:700;border-bottom:0}
+        .pt-row>span:first-child{position:sticky;left:0;z-index:1;align-self:stretch;display:flex;align-items:center;background:var(--v2-bg-1,#1e293b);box-shadow:-18px 0 0 var(--v2-bg-1,#1e293b)}
+        .pt-t>span:first-child{background:var(--v2-bg-2,#273449);box-shadow:-18px 0 0 var(--v2-bg-2,#273449)}
+        .pt-go:hover>span:first-child{background:var(--v2-bg-2,#273449);box-shadow:-18px 0 0 var(--v2-bg-2,#273449)}
         .pt-who{display:flex;gap:12px;align-items:center;min-width:0}.pt-who b{display:block;font-weight:600}.pt-who em{font-style:normal;font-size:13px;color:var(--v2-ink-2,#94a3b8)}
         .pt-num{font-family:var(--v2-display,var(--font-display));font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
         .pt-row .r{text-align:right;justify-self:end}

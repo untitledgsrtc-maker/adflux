@@ -80,20 +80,22 @@ export default function PeopleV2() {
 
   // Hero + badge numbers. Cheap counts; the pay total is one batch RPC and
   // only for payroll roles (co-owner never sees org-wide pay, section 153).
-  const [s, setS] = useState({ people: null, inToday: null, leaves: null, ta: null, score: null, net: null })
+  const [s, setS] = useState({ people: null, inToday: null, leaves: null, ta: null, days: null, score: null, net: null })
   useEffect(() => {
     if (!isAdmin) return
     let cancelled = false
     ;(async () => {
       const today = istTodayISO()
       const monthStart = today.slice(0, 8) + '01'
-      const [peopleRes, inRes, leavesRes, taRes, scoreRes] = await Promise.all([
+      const [peopleRes, inRes, leavesRes, taRes, scoreRes, daysRes] = await Promise.all([
         supabase.from('users').select('id', { count: 'exact', head: true }).neq('role', 'agency').eq('is_active', true),
         supabase.from('work_sessions').select('user_id', { count: 'exact', head: true }).eq('work_date', today).not('check_in_at', 'is', null),
         supabase.from('leaves').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
         supabase.from('ta_da_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
         supabase.from('daily_performance').select('score_pct').gte('work_date', monthStart).lte('work_date', today)
           .eq('is_excluded', false).not('score_pct', 'is', null),
+        // Phase 788: travel days waiting for a check (same as the Travel page, empty days left out)
+        supabase.from('daily_ta').select('id', { count: 'exact', head: true }).eq('status', 'pending').gt('total_amount', 0),
       ])
       if (cancelled) return
       const scores = (scoreRes.data || []).map(r => Number(r.score_pct)).filter(Number.isFinite)
@@ -103,6 +105,7 @@ export default function PeopleV2() {
         inToday: inRes.count ?? null,
         leaves: leavesRes.count ?? null,
         ta: taRes.count ?? null,
+        days: daysRes.count ?? null,
         score: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
       }))
       if (isPayroll) {
@@ -122,7 +125,7 @@ export default function PeopleV2() {
 
   if (!isAdmin) return null
 
-  const pending = (s.leaves ?? 0) + (s.ta ?? 0)
+  const pending = (s.leaves ?? 0) + (s.ta ?? 0) + (s.days ?? 0)
   const dash = v => (v == null ? '—' : v)
   const footerStats = [
     { label: 'checked in today', value: s.inToday == null ? '—' : `${s.inToday} / ${dash(s.people)}` },
@@ -133,7 +136,7 @@ export default function PeopleV2() {
     team: s.people != null ? { text: String(s.people) } : null,
     approvals: pending > 0 ? { text: String(pending), red: true } : null,
   }
-  const subCount = { waiting: s.leaves == null ? null : pending, leave: s.leaves, ta: s.ta }
+  const subCount = { waiting: s.leaves == null ? null : pending, leave: s.leaves, ta: s.ta == null ? null : (s.ta + (s.days ?? 0)) }
 
   const Active = sub ? sub.Comp : SINGLE[active.key]
 

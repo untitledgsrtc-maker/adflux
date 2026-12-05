@@ -9,6 +9,7 @@
 // (Phase 184: every approved leave deducts), claim = the claimed amount.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Check, X, Loader2, Inbox, AlertTriangle } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -48,6 +49,7 @@ function groupLeaves(rows) {
 
 export default function ApprovalsQueue({ mode = 'waiting' }) {
   const profile = useAuthStore(s => s.profile)
+  const navigate = useNavigate()
   const [rows, setRows] = useState(null)        // null = loading
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(null)        // row key being acted on
@@ -60,15 +62,19 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
     const waiting = mode === 'waiting'
     const lq = supabase.from('leaves').select('id, user_id, leave_date, leave_type, reason, status, is_half_day, is_paid_request, admin_note, created_at')
     const tq = supabase.from('ta_da_requests').select('id, user_id, claim_date, kind, claim_km, claim_amount, city, reason, status, admin_note, decided_at, created_at')
-    const [lr, tr, pol] = await Promise.all([
+    // Daily travel days (bike km + DA) waiting for a check. Empty days are left out, like the Travel page.
+    const dq = supabase.from('daily_ta').select('id, user_id, ta_date, km_traveled, total_amount, status, approved_at')
+    const [lr, tr, pol, dr] = await Promise.all([
       (waiting ? lq.eq('status', 'pending') : lq.in('status', ['approved', 'rejected']).gte('leave_date', mStart).lte('leave_date', mEnd))
         .order('leave_date', { ascending: true }).limit(500),
       (waiting ? tq.eq('status', 'pending') : tq.in('status', ['approved', 'rejected']).gte('decided_at', `${mStart}T00:00:00+05:30`))
         .order('created_at', { ascending: true }).limit(200),
       supabase.from('salary_policy').select('unpaid_divisor, unpaid_divisor_new, unpaid_divisor_from').order('effective_from', { ascending: false }).limit(1),
+      (waiting ? dq.eq('status', 'pending') : dq.eq('status', 'approved').gte('approved_at', `${mStart}T00:00:00+05:30`))
+        .gt('total_amount', 0).order('ta_date', { ascending: true }).limit(1000),
     ])
-    if (lr.error || tr.error) { setErr('Could not load approvals. ' + (lr.error || tr.error).message); setRows([]); return }
-    const ids = [...new Set([...(lr.data || []), ...(tr.data || [])].map(r => r.user_id))]
+    if (lr.error || tr.error || dr.error) { setErr('Could not load approvals. ' + (lr.error || tr.error || dr.error).message); setRows([]); return }
+    const ids = [...new Set([...(lr.data || []), ...(tr.data || []), ...(dr.data || [])].map(r => r.user_id))]
     const [us, sip] = ids.length ? await Promise.all([
       supabase.from('users').select('id, name, role, profile_image_url').in('id', ids),
       supabase.from('staff_incentive_profiles').select('user_id, monthly_salary').in('user_id', ids),
@@ -86,7 +92,7 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
       out.push({
         key: 'l' + g.ids[0], type: 'leave', ids: g.ids, user: user[g.user_id], user_id: g.user_id, status: g.status,
         what: `Leave · ${days === 1 ? '1 day' : days === 0.5 ? 'half day' : days + ' days'}`,
-        detail: [dateRange(g.dates), LEAVE_TYPE[g.leave_type] || g.leave_type, g.reason].filter(Boolean).join(' · '),
+        detail: [dateRange(g.dates), LEAVE_TYPE[g.leave_type] || g.leave_type, g.leave_type === 'unpaid_absent' ? null : g.reason].filter(Boolean).join(' · '),
         effect: cut == null ? { text: 'Pay cut', tone: 'neg', title: 'No salary set for this person' } : { text: '−' + inr(cut), tone: 'neg', title: `Salary ÷ ${divisor(g.dates[0].slice(0, 7))} × ${days} day(s)` },
         dates: g.dates, note: g.admin_note, sort: g.dates[0],
       })
@@ -104,6 +110,20 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
         effect, note: r.admin_note, sort: r.claim_date,
       })
     }
+    const days = new Map()
+    for (const d of dr.data || []) { if (!days.has(d.user_id)) days.set(d.user_id, []); days.get(d.user_id).push(d) }
+    for (const [uid, list] of days) {
+      const u = user[uid]
+      const amt = list.reduce((a, d) => a + Number(d.total_amount || 0), 0)
+      const km = list.reduce((a, d) => a + Number(d.km_traveled || 0), 0)
+      out.push({
+        key: 'd' + uid, type: 'days', ids: list.map(d => d.id), user: u, user_id: uid, status: 'approved',
+        what: `Travel days · ${list.length} ${list.length === 1 ? 'day' : 'days'}`,
+        detail: `${dateRange(list.map(d => d.ta_date))} · ${Math.round(km)} km on GPS`,
+        effect: OPS.includes(u?.role) ? { text: 'Paid by hand', tone: 'muted', title: 'Operations travel is not paid through salary' } : { text: '+' + inr(amt), tone: 'pos', title: 'Bike km + DA for these days. Waiting days are already counted in pay; only rejected days are dropped.' },
+        sort: list[0].ta_date,
+      })
+    }
     out.sort((a, b) => (a.sort < b.sort ? -1 : 1))
     setRows(out)
   }, [mode])
@@ -114,7 +134,9 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
     if (busy) return
     setBusy(r.key)
     let error
-    if (r.type === 'leave') {
+    if (r.type === 'days') {   // same write as "Approve all pending" on the Travel page
+      ({ error } = await supabase.from('daily_ta').update({ status: 'approved', approved_by: profile?.id, approved_at: new Date().toISOString() }).in('id', r.ids))
+    } else if (r.type === 'leave') {
       ({ error } = await supabase.from('leaves').update({ status: 'approved' }).in('id', r.ids))
       if (!error && SCORED.includes(r.user?.role)) {
         for (const d of r.dates) { try { await supabase.rpc('compute_daily_score', { p_user_id: r.user_id, p_date: d }) } catch (_) { /* trigger also recomputes */ } }
@@ -149,7 +171,7 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
   const waiting = mode === 'waiting'
   const title = waiting ? 'Waiting for you' : 'Decided this month'
   const sub = waiting ? 'Effect on pay shown on every row · Reject always asks for a reason' : 'Leave by leave date, claims by decision date'
-  const counts = useMemo(() => rows ? { leave: rows.filter(r => r.type === 'leave').length, claim: rows.filter(r => r.type === 'claim').length } : null, [rows])
+  const counts = useMemo(() => rows ? { leave: rows.filter(r => r.type === 'leave').length, claim: rows.filter(r => r.type !== 'leave').length } : null, [rows])
 
   return (
     <div className="aq">
@@ -182,7 +204,9 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
                       <button type="button" className="aq-ok" disabled={!!busy} onClick={() => approve(r)}>
                         {busy === r.key ? <Loader2 size={14} strokeWidth={1.6} className="aq-spin" /> : <Check size={14} strokeWidth={1.6} />} Approve
                       </button>
-                      <button type="button" className="aq-no" disabled={!!busy} onClick={() => setRejecting(r)}>Reject</button>
+                      {r.type === 'days'
+                        ? <button type="button" className="aq-no" onClick={() => navigate('/people?tab=approvals&sub=ta')}>Check days</button>
+                        : <button type="button" className="aq-no" disabled={!!busy} onClick={() => setRejecting(r)}>Reject</button>}
                     </>
                   ) : (
                     <span className={`aq-chip ${r.status === 'approved' ? 's' : 'd'}`}>{r.status === 'approved' ? 'Approved' : 'Rejected'}</span>
@@ -200,6 +224,7 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
       {rejecting && <RejectBox row={rejecting} onClose={() => setRejecting(null)} onReject={async note => { if (await reject(rejecting, note)) setRejecting(null) }} busy={busy === rejecting.key} />}
 
       <style>{`
+        .aq{container-type:inline-size}
         .aq-card{background:var(--v2-bg-1,var(--surface));border:1px solid var(--v2-line,var(--border));border-radius:14px;overflow:hidden}
         .aq-ch{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding:16px 18px;border-bottom:1px solid var(--v2-line,#334155)}
         .aq-ch h2{margin:0;font:600 16px var(--v2-display,var(--font-display))}.aq-ch span{font-size:13px;color:var(--v2-ink-2,#94a3b8)}
@@ -230,7 +255,7 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
         .aq-spin{animation:spin 1s linear infinite}
         @keyframes aqRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
         @media (prefers-reduced-motion:reduce){.aq-go{animation:none}}
-        @media (max-width:900px){
+        @container (max-width:760px){
           .aq-h{display:none}
           .aq-row{grid-template-columns:1fr auto;gap:6px 12px;padding:12px 14px}
           .aq-row>.aq-muted{grid-column:1/-1;order:3}
