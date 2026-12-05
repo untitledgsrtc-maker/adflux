@@ -1,7 +1,8 @@
 // Phase 365 - one task: parts, checklist, comments, task log, due date. Opens from the board
 // and from "Asked by me". Everything it writes goes through the work_* functions.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { X, Check, Loader2, Send, Play, Undo2, Trash2, UserMinus, Bell } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { X, Check, Loader2, Send, Play, Undo2, Trash2, UserMinus, Bell, FileText } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { workRpc } from '../../utils/workFinish'
 import { toastError, toastSuccess } from '../v2/Toast'
@@ -32,11 +33,13 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
   const [rej, setRej] = useState(null)   // { part, kind }
   const [nudges, setNudges] = useState({})   // Phase 484: part id -> { at, by } of the latest nudge
   const latch = useRef(false)
+  const navigate = useNavigate()
+  const [srcQuote, setSrcQuote] = useState(null)   // Phase 786: the quote / proposal an auto task came from
 
   const load = useCallback(async () => {
     setErr('')
     const [t, p, s, c, l] = await Promise.all([
-      supabase.from('work_tasks').select('id,title,project_id,note,created_by,due_date,status,template_id,finished_at,created_at,is_urgent').eq('id', taskId).maybeSingle(),
+      supabase.from('work_tasks').select('id,title,project_id,note,created_by,due_date,status,template_id,finished_at,created_at,is_urgent,source_quote_id').eq('id', taskId).maybeSingle(),
       supabase.from('work_task_parts').select('id,task_id,assignee_id,label,due_date,due_time,status,started_at,finished_at,finish_note,seconds,created_at,postponed_until,postponed_by_users,postponed_by_client,postpone_count,reject_kind,reject_reason,rejected_by,rejected_at').eq('task_id', taskId).order('created_at'),
       supabase.from('work_task_steps').select('*').eq('task_id', taskId).order('position'),
       supabase.from('work_task_comments').select('*').eq('task_id', taskId).order('created_at'),
@@ -45,6 +48,10 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
     const e = t.error || p.error || s.error || c.error || l.error
     if (e || !t.data) { setErr(e?.message || 'Task not found.'); return }
     setData({ task: t.data, parts: p.data || [], steps: s.data || [], comments: c.data || [], log: l.data || [] })
+    if (t.data.source_quote_id) {   // only shown when this person may read the quote (RLS); otherwise no button
+      supabase.from('quotes').select('id,quote_number,segment').eq('id', t.data.source_quote_id).maybeSingle()
+        .then(({ data: q }) => setSrcQuote(q || null), () => setSrcQuote(null))
+    } else setSrcQuote(null)
     try {   // latest nudge per person's part (best effort, read only)
       const { data: nd } = await supabase.from('work_task_nudges').select('part_id,created_at,sent_by').eq('task_id', taskId).order('created_at', { ascending: false }).limit(50)
       const m = {}; (nd || []).forEach((r) => { if (!m[r.part_id]) m[r.part_id] = { at: r.created_at, by: r.sent_by } })
@@ -88,6 +95,12 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
           <div>
             <div className="wk-sm">{task ? (projectName(task.project_id) || 'No client') : ''}</div>
             <div className="wk-title" style={{ fontSize: 22 }}>{task?.title || 'Task'}</div>
+            {srcQuote && (
+              <button className="wk-btn o sm" style={{ marginTop: 10 }}
+                onClick={() => { onClose?.(); navigate(srcQuote.segment === 'GOVERNMENT' ? `/proposal/${srcQuote.id}` : `/quotes/${srcQuote.id}`) }}>
+                <FileText size={16} aria-hidden="true" /> Open {srcQuote.segment === 'GOVERNMENT' ? 'proposal' : 'quote'} {srcQuote.quote_number || ''}
+              </button>
+            )}
           </div>
           <span className="wk-grp" style={{ gap: 8 }}>
             {task && (isHead || task.created_by === uid) && (
