@@ -313,6 +313,7 @@ const MOBILE_NAV_OFFICE_ADMIN = [
 const ACCOUNTS_NAV = [
   { to: '/people',            label: 'Payroll',        icon: Wallet },
   { to: '/finance',           label: 'Finance',        icon: IndianRupee },
+  { to: '/pending-approvals', label: 'Approvals',      icon: CheckSquare },  // Phase 789 - accounts approves rep payments (decide_payment)
   { to: '/my-work',           label: 'My Work',        icon: Briefcase },   // Phase 417 - every role that can be given a Work task can open it
   { to: '/work-profile',      label: 'My profile',     icon: UserCircle2 },   // Phase 452 - hours, calendar and tasks page for people with no Work-staff menu
 ]

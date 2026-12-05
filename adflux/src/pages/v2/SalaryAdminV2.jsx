@@ -26,6 +26,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { SalaryPayoutModal } from '../../components/incentives/SalaryPayoutModal'
 import UserAvatar from '../../components/common/UserAvatar'
+import { prevMonthStart } from '../../components/people/ApprovalsQueue'
 
 function fmtINR(n) {
   if (n == null || isNaN(n)) return '—'
@@ -158,7 +159,7 @@ export default function SalaryAdminV2({ embedded = false }) {
         .lte('claim_date', monthEnd),
       supabase.from('leaves').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
       supabase.from('ta_da_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-      supabase.from('daily_ta').select('id', { count: 'exact', head: true }).eq('status', 'pending').gt('total_amount', 0),
+      supabase.from('daily_ta').select('id', { count: 'exact', head: true }).eq('status', 'pending').gt('total_amount', 0).gte('ta_date', prevMonthStart()),
     ])
     setWaiting((lvWait.count || 0) + (taWait.count || 0) + (dayWait.count || 0))
     if (usersRes.error) { setErr(usersRes.error.message); setLoading(false); return }

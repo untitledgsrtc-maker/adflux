@@ -31,6 +31,12 @@ function dateRange(dates) {
   const [ad, am] = a.split(' '), [bd, bm] = b.split(' ')
   return am === bm ? `${ad}–${bd} ${bm}` : `${a} – ${b}`
 }
+// Travel days older than last month are already paid; only this month and last month wait for a check.
+export function prevMonthStart() {
+  const [y, m] = istCurrentMonthYM().split('-').map(Number)
+  const d = new Date(y, m - 2, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+}
 function monthBounds(ym) {
   const [y, m] = ym.split('-').map(Number)
   return [`${ym}-01`, `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`]
@@ -70,7 +76,7 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
       (waiting ? tq.eq('status', 'pending') : tq.in('status', ['approved', 'rejected']).gte('decided_at', `${mStart}T00:00:00+05:30`))
         .order('created_at', { ascending: true }).limit(200),
       supabase.from('salary_policy').select('unpaid_divisor, unpaid_divisor_new, unpaid_divisor_from').order('effective_from', { ascending: false }).limit(1),
-      (waiting ? dq.eq('status', 'pending') : dq.eq('status', 'approved').gte('approved_at', `${mStart}T00:00:00+05:30`))
+      (waiting ? dq.eq('status', 'pending').gte('ta_date', prevMonthStart()) : dq.eq('status', 'approved').gte('approved_at', `${mStart}T00:00:00+05:30`))
         .gt('total_amount', 0).order('ta_date', { ascending: true }).limit(1000),
     ])
     if (lr.error || tr.error || dr.error) { setErr('Could not load approvals. ' + (lr.error || tr.error || dr.error).message); setRows([]); return }

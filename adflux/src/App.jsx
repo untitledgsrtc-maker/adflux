@@ -235,6 +235,15 @@ function RequireApprovals({ children }) {
   return children
 }
 
+/* Phase 789 (05-12-2026) - accounts approves rep payments (owner decision).
+   Admin / co-owner as before; accounts decides through decide_payment(). */
+function RequirePaymentApprovals({ children }) {
+  const { isPrivileged, profile, loading } = useAuth()
+  if (loading) return <LoadingScreen />
+  if (!isPrivileged && profile?.role !== 'accounts') return <Navigate to="/quotes" replace />
+  return children
+}
+
 /* Phase 360 (2026-10-13) - quote price approvals. Admin decides in
    /pending-approvals; a Sales Head (is_sales_head) decides here. A DEDICATED
    guard, not a RequireApprovals widen: co_owner / accounts / hr have no right
@@ -601,7 +610,7 @@ export default function App() {
           <Route path="/gsrtc-stations"            element={<RequirePrivileged><GsrtcStationsV2 /></RequirePrivileged>} />
           <Route path="/team"                      element={<RequireBackOffice><TeamV2 /></RequireBackOffice>} />
           <Route path="/incentives"                element={<RequireAccountsOrPrivileged><IncentivesV2 /></RequireAccountsOrPrivileged>} />
-          <Route path="/pending-approvals"         element={<RequirePrivileged><PendingApprovalsV2 /></RequirePrivileged>} />
+          <Route path="/pending-approvals"         element={<RequirePaymentApprovals><PendingApprovalsV2 /></RequirePaymentApprovals>} />
           <Route path="/quote-approvals"           element={<RequireQuoteApprovals><QuoteApprovalsV2 /></RequireQuoteApprovals>} />
           {/* Phase 109 — HR login. These 3 routes admit role='hr' as well
               as admin/co_owner via RequireHROrPrivileged. Every OTHER

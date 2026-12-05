@@ -28,7 +28,7 @@ import LeavesAdminV2     from './LeavesAdminV2'
 import TaPayoutsAdminV2  from './TaPayoutsAdminV2'
 import TeamManagerAssignV2 from './TeamManagerAssignV2'
 import EmployeeProfitV2 from './EmployeeProfitV2'
-import ApprovalsQueue from '../../components/people/ApprovalsQueue'
+import ApprovalsQueue, { prevMonthStart } from '../../components/people/ApprovalsQueue'
 
 // Phase 785 - Approvals: one Waiting list (design) + Done this month; full Leave / Travel pages stay as their own views.
 const WaitingQueue = () => <ApprovalsQueue mode="waiting" />
@@ -40,7 +40,7 @@ const TABS = [
   { key: 'team',      label: 'Team',          icon: Users },
   { key: 'pay',       label: 'Monthly pay',   icon: Wallet },
   { key: 'approvals', label: 'Approvals',     icon: CheckCircle2 },
-  { key: 'profit',    label: 'Profitability', icon: TrendingUp, payrollOnly: true },
+  { key: 'profit',    label: 'Profitability', icon: TrendingUp, adminOnly: true },   // Phase 789 - owner: accounts sees revenue, not profit
   { key: 'settings',  label: 'Settings',      icon: SettingsIcon },
 ]
 const SUBS = {
@@ -65,7 +65,7 @@ export default function PeopleV2() {
   // Phase 93.29: router state first, query string fallback (APK-safe).
   const rawTab = location.state?.tab || params.get('tab') || 'team'
   const [mappedTab, mappedSub] = LEGACY[rawTab] || [rawTab]
-  const visibleTabs = useMemo(() => TABS.filter(t => !t.payrollOnly || isPayroll), [isPayroll])
+  const visibleTabs = useMemo(() => TABS.filter(t => (!t.payrollOnly || isPayroll) && (!t.adminOnly || profile?.role === 'admin')), [isPayroll, profile?.role])
   const active = visibleTabs.find(t => t.key === mappedTab) || visibleTabs[0]
   // Reporting lines is admin / co-owner only (TeamManagerAssignV2 bounces anyone else)
   const subs = SUBS[active.key]?.filter(o => !o.privOnly || ['admin', 'co_owner'].includes(profile?.role))
@@ -95,7 +95,7 @@ export default function PeopleV2() {
         supabase.from('daily_performance').select('score_pct').gte('work_date', monthStart).lte('work_date', today)
           .eq('is_excluded', false).not('score_pct', 'is', null),
         // Phase 788: travel days waiting for a check (same as the Travel page, empty days left out)
-        supabase.from('daily_ta').select('id', { count: 'exact', head: true }).eq('status', 'pending').gt('total_amount', 0),
+        supabase.from('daily_ta').select('id', { count: 'exact', head: true }).eq('status', 'pending').gt('total_amount', 0).gte('ta_date', prevMonthStart()),
       ])
       if (cancelled) return
       const scores = (scoreRes.data || []).map(r => Number(r.score_pct)).filter(Number.isFinite)

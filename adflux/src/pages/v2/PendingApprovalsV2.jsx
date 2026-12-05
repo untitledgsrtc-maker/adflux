@@ -43,6 +43,7 @@ const monthLabel = (k) => { const [y, m] = k.split('-'); return `${MONTHS[Number
 
 export default function PendingApprovalsV2() {
   const profile = useAuthStore(s => s.profile)
+  const isAccounts = profile?.role === 'accounts'   // Phase 789 - decides through decide_payment (no direct write rights)
   const navigate = useNavigate()
   const [rows, setRows]       = useState([])
   const [approved, setApproved] = useState([])   // month-wise approved history (owner 2026-09-01)
@@ -117,6 +118,13 @@ export default function PendingApprovalsV2() {
     if (!ok) return
 
     setActingId(row.id)
+    if (isAccounts) {
+      const { error } = await supabase.rpc('decide_payment', { p_payment_id: row.id, p_approve: true, p_reason: null })
+      setActingId(null)
+      if (error) toastError(error, 'Approve failed: ' + error.message)
+      else load()
+      return
+    }
     const { error: updateErr } = await supabase
       .from('payments')
       .update({
@@ -159,7 +167,9 @@ export default function PendingApprovalsV2() {
       return
     }
     setActingId(rejectingRow.id)
-    const { error: err } = await supabase
+    const { error: err } = isAccounts
+      ? await supabase.rpc('decide_payment', { p_payment_id: rejectingRow.id, p_approve: false, p_reason: reason })
+      : await supabase
       .from('payments')
       .update({
         approval_status:   'rejected',
@@ -175,6 +185,7 @@ export default function PendingApprovalsV2() {
       return
     }
     closeReject()
+    if (isAccounts) load()
   }
 
   // Group approved payments by their payment_date month, newest month first.
@@ -207,11 +218,14 @@ export default function PendingApprovalsV2() {
         </button>
       </div>
 
+      {/* Phase 789 - accounts decides payments only; the other queues are admin work */}
+      {!isAccounts && <>
       <QuotePriceApprovals hideWhenEmpty />
       <AppLockApprovals />
       <GpsOffReasonApprovals />
       <OffsiteCheckinApprovals />
       <MeetingLocationRequests />
+      </>}
       {!loading && (
         <V2Hero
           eyebrow="Waiting for your approval"
