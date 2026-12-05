@@ -89,7 +89,7 @@ export default function TeamV2({ embedded = false }) {
           </div>
           <select value={people} onChange={e => setPeople(e.target.value)} aria-label="Show"
             style={{ minHeight: 44, padding: '0 14px', borderRadius: 10, background: 'var(--surface-2, #334155)', color: 'var(--text, #f1f5f9)', border: '1px solid var(--border-strong, #475569)', fontSize: 14, fontFamily: 'inherit', cursor: 'pointer' }}>
-            <option value="active">Working now · {stats.active}</option>
+            <option value="active">Working now · {members.filter(m => m.is_active && m.role !== 'agency').length}</option>
             <option value="inactive">Left the company · {stats.total - stats.active}</option>
           </select>
         </div>

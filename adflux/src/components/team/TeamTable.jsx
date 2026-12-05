@@ -75,7 +75,7 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase()
     return members
-      .filter(m => m.is_active)
+      .filter(m => m.is_active && m.role !== 'agency')   // agency = partners, same count as the People header
       .filter(m => group === 'all' || ROLE_GROUP(m.role) === group)
       .filter(m => !q || m.name?.toLowerCase().includes(q) || m.email?.toLowerCase().includes(q) || m.city?.toLowerCase().includes(q))
       .map(m => ({ m, today: todayOf(m) }))
@@ -84,8 +84,9 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [members, search, group, onlyNotIn, live])
 
-  const activeCount = members.filter(m => m.is_active).length
-  const notInCount = members.filter(m => m.is_active && todayOf(m).notIn).length
+  const staff = members.filter(m => m.is_active && m.role !== 'agency')
+  const activeCount = staff.length
+  const notInCount = staff.filter(m => todayOf(m).notIn).length
   const totals = useMemo(() => {
     const scored = rows.map(r => live.score[r.m.id]).filter(v => v != null)
     return {
