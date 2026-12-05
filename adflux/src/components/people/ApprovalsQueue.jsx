@@ -19,7 +19,7 @@ import { istCurrentMonthYM } from '../../utils/istDate'
 const SCORED = ['sales', 'telecaller']
 const OPS = ['operation_executive', 'operation_head']   // Phase 535: their travel is paid by hand, never in salary
 const KIND = { ta_override: 'Km correction', da_night: 'DA night', hotel: 'Hotel night', other: 'Expense' }
-const LEAVE_TYPE = { sick: 'Sick', personal: 'Personal', vacation: 'Vacation', bereavement: 'Bereavement', other: 'Other' }
+const LEAVE_TYPE = { sick: 'Sick', personal: 'Personal', vacation: 'Vacation', bereavement: 'Bereavement', other: 'Other', unpaid_absent: 'Absent, no check-in' }
 
 const inr = n => '₹' + new Intl.NumberFormat('en-IN').format(Math.round(Math.abs(Number(n) || 0)))
 const day = iso => new Date(iso + 'T00:00:00+05:30').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
