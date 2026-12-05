@@ -32,12 +32,12 @@
 // /dashboard.
 
 import { useEffect, useMemo, useState } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, Edit3, Mail, Shield,
   Wallet, Gift, Coins, Calendar,
   AlertCircle, ChevronRight, Settings, Loader2,
-  CheckCircle2, Clock,
+  CheckCircle2, Clock, MapPin,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
@@ -50,6 +50,7 @@ import DailyScoresCard from '../../components/incentives/DailyScoresCard'
 import { SalaryPayoutModal } from '../../components/incentives/SalaryPayoutModal'
 // HR D1 (§290): IncentivePayoutModal retired — incentive is earned inside net (Sept+).
 import WorkProfileV2 from './WorkProfileV2'
+import V2Hero from '../../components/v2/V2Hero'
 import { istCurrentMonthYM, istCurrentMonthLabel, istTodayISO } from '../../utils/istDate'
 
 // Roles whose pages are Work/ops/HR/accounts, not sales: sales KPI + incentive sections are hidden for them.
@@ -503,6 +504,8 @@ export default function RepProfileV2() {
   const [editProfileOpen, setEditProfileOpen]   = useState(false)
   const [editTargetsOpen, setEditTargetsOpen]   = useState(false)
   const [salaryPayoutOpen, setSalaryPayoutOpen] = useState(false)
+  // Phase 777: sections grouped into tabs (Overview, Performance, Pay, Leave, Claims); ?tab= deep link
+  const [params, setParams] = useSearchParams()
 
   // Role gate
   useEffect(() => {
@@ -834,67 +837,98 @@ export default function RepProfileV2() {
   const callsTargetDay   = targets?.min_calls            || (user.role === 'telecaller' ? 50 : 20)
   const qualTargetWeek   = targets?.min_qualified_weekly ?? 5
   const meetingsTarget   = user.role === 'telecaller' ? 0 : (targets?.min_meetings || Number(user.daily_targets?.meetings) || 5)
+  const isSalesLike      = !WORK_ONLY_ROLES.includes(user.role) && user.role !== 'agency'
+  const profileTabs = [
+    { k: 'overview', label: 'Overview' },
+    ...(!isHR && isSalesLike ? [{ k: 'performance', label: 'Performance' }] : []),
+    ...(!isHR ? [{ k: 'pay', label: 'Pay' }] : []),
+    { k: 'leave', label: 'Leave', count: leavesSummary.pending },
+    { k: 'claims', label: 'Claims', count: taSummary.pending },
+  ]
+  const tab = profileTabs.some(t => t.k === params.get('tab')) ? params.get('tab') : 'overview'
+  const btnGhost = {
+    background: 'transparent', border: '1px solid var(--v2-line, var(--border))', color: 'var(--v2-ink-0, var(--text))',
+    borderRadius: 10, padding: '0 14px', minHeight: 44, cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
+    gap: 8, fontFamily: 'inherit', fontSize: 14, fontWeight: 600, textDecoration: 'none',
+  }
 
   return (
     <div className="v2d-rep-profile" style={{ maxWidth: 1100, margin: '0 auto' }}>
 
-      {/* ─── 1. Header ─────────────────────────────────────────────── */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14,
-        color: 'var(--text-muted)', fontSize: 12.5,
-      }}>
-        <Link to={isHR ? '/team' : '/people'} style={{ color: 'inherit', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-          <ArrowLeft size={14} /> {isHR ? 'Back to Team' : 'Back to People'}
-        </Link>
-        <span style={{ opacity: .4 }}>·</span>
-        <Link to={`/admin/gps/${user.id}`} style={{ color: 'var(--v2-yellow, #FFE600)', textDecoration: 'none' }}>
-          Today's track →
-        </Link>
+      {/* ─── Header (Phase 777, BRAND_GUIDELINES.md) ─────────────── */}
+      <Link to={isHR ? '/team' : '/people'} style={{ color: 'var(--text-muted)', fontSize: 13, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+        <ArrowLeft size={14} strokeWidth={1.6} /> {isHR ? 'Team' : 'People'}
+      </Link>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 14 }}>
+        {user.profile_image_url
+          ? <img src={user.profile_image_url} alt="" style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover' }} />
+          : <span style={{ width: 56, height: 56, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--v2-yellow-soft, rgba(255,230,0,.14))', color: 'var(--v2-yellow, #FFE600)', fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 20 }}>{(user.name || '?').slice(0, 2).toUpperCase()}</span>}
+        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+          <h1 className="v2d-page-title" style={{ margin: 0 }}>{user.name || '—'}</h1>
+          <div className="v2d-page-sub">{[
+            user.role,
+            user.team_role && user.team_role !== user.role ? user.team_role : null,
+            user.segment_access && user.segment_access !== 'ALL' ? user.segment_access : null,
+            user.manager?.name ? `reports to ${user.manager.name}` : null,
+            user.city,
+          ].filter(Boolean).join(' · ')}</div>
+        </div>
+        <span style={{
+          display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600,
+          background: user.is_active ? 'var(--success-soft, rgba(16,185,129,.12))' : 'var(--danger-soft, rgba(239,68,68,.12))',
+          color: user.is_active ? 'var(--success, #10B981)' : 'var(--danger, #EF4444)',
+        }}><Shield size={14} strokeWidth={1.6} /> {user.is_active ? 'Active' : 'Inactive'}</span>
+        <Link to={`/admin/gps/${user.id}`} style={btnGhost}><MapPin size={16} strokeWidth={1.6} /> Today's route</Link>
+        {!isHR &&   /* Phase 674: HR cannot save staff records (admin edits them) */
+          <button onClick={() => setEditProfileOpen(true)} style={btnGhost}><Edit3 size={16} strokeWidth={1.6} /> Edit profile</button>}
       </div>
 
-      <SectionCard
-        title={user.name || '—'}
-        sub={[
-          user.role,
-          user.team_role && user.team_role !== user.role ? user.team_role : null,
-          user.segment_access && user.segment_access !== 'ALL' ? user.segment_access : null,
-          user.manager?.name ? `reports to ${user.manager.name}` : null,
-          user.city,
-        ].filter(Boolean).join(' · ')}
-        action={!isHR &&   /* Phase 674: HR cannot save staff records (admin edits them) */
-          <button onClick={() => setEditProfileOpen(true)} style={{
-            background: 'transparent', border: '1px solid var(--v2-line, var(--border))',
-            color: 'var(--v2-ink-1, var(--text))', borderRadius: 10,
-            padding: '8px 12px', cursor: 'pointer', display: 'inline-flex',
-            alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: 13,
-          }}>
-            <Edit3 size={13} /> Edit profile
-          </button>
-        }
-      >
-        <div style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-          gap: 10,
-        }}>
-          {user.email && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-              <Mail size={14} strokeWidth={1.6} style={{ color: 'var(--text-muted)' }} />
-              {user.email}
-            </div>
-          )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-            <Shield size={14} strokeWidth={1.6} style={{
-              color: user.is_active ? 'var(--success)' : 'var(--danger)',
-            }} />
-            {user.is_active ? 'Active' : 'Inactive'}
-          </div>
-        </div>
-      </SectionCard>
+      {isHR ? (
+        <V2Hero eyebrow="Leave this year" value={`${leavesSummary.used} days`} label={`${leavesSummary.paid} paid · ${leavesSummary.unpaid} unpaid`} accent
+          footerStats={[{ label: 'leave waiting', value: String(leavesSummary.pending) }, { label: 'claims waiting', value: String(taSummary.pending) }]} />
+      ) : (
+        <V2Hero eyebrow={`Net pay · ${monthLabel} so far`} value={salary ? fmtINR(salary.netPayable) : '—'} label="If the month ended today" accent
+          footerStats={[
+            ...(isSalesLike ? [{ label: 'meetings this month', value: meetingsTarget ? String(kpi.meetingsMonth) : '—' }, { label: 'calls this month', value: String(kpi.callsMonth) }, { label: 'won this month', value: fmtINR(kpi.pipelineMonth) }] : []),
+            { label: 'claims waiting', value: String(taSummary.pending) },
+          ]} />
+      )}
 
+      <div role="tablist" style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--v2-line, #334155)', margin: '14px 0 18px', overflowX: 'auto' }}>
+        {profileTabs.map(t => {
+          const on = t.k === tab
+          return (
+            <button key={t.k} role="tab" aria-selected={on} onClick={() => setParams({ tab: t.k }, { replace: true })}
+              onMouseEnter={e => { if (!on) e.currentTarget.style.color = 'var(--v2-ink-0, #f1f5f9)' }}
+              onMouseLeave={e => { if (!on) e.currentTarget.style.color = 'var(--v2-ink-2, #94a3b8)' }}
+              style={{
+                background: 'transparent', border: 'none', padding: '12px 16px', minHeight: 44, fontSize: 14, fontWeight: 600,
+                fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 8,
+                color: on ? 'var(--v2-ink-0, #f1f5f9)' : 'var(--v2-ink-2, #94a3b8)',
+                borderBottom: `2px solid ${on ? 'var(--v2-yellow, #FFE600)' : 'transparent'}`, transition: 'color 120ms ease',
+              }}>
+              {t.label}
+              {t.count > 0 && <span style={{ fontFamily: 'var(--font-display)', fontSize: 12, padding: '1px 8px', borderRadius: 999, background: 'var(--danger-soft, rgba(239,68,68,.14))', color: 'var(--danger, #EF4444)' }}>{t.count}</span>}
+            </button>
+          )
+        })}
+      </div>
+
+      {tab === 'overview' && (<>
+      {user.email && (
+        <SectionCard title="Contact">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
+            <Mail size={16} strokeWidth={1.6} style={{ color: 'var(--text-muted)' }} /> {user.email}
+          </div>
+        </SectionCard>
+      )}
       {/* ─── 1a. Performance & pay (Phase 163, Issue 5) ───────────── */}
       {/* Agency = commission-only partner; the score/salary math does
           not apply, so the card is skipped for them. */}
       {/* Phase 674: HR cannot read pay or scores - the box showed 0 everywhere plus a technical error */}
+      </>)}
+
+      {tab === 'performance' && (<>
       {!isHR && user.role !== 'agency' && !WORK_ONLY_ROLES.includes(user.role) && <RepPerformanceCard userId={user.id} />}
       {!isHR && user.role !== 'agency' && !WORK_ONLY_ROLES.includes(user.role) && (
         <>
@@ -903,10 +937,11 @@ export default function RepProfileV2() {
           <DailyScoresCard userId={user.id} role={user.role} teamRole={user.team_role} />
         </>
       )}
-      {/* Work staff: Work score + check-in attendance + tasks, same as Team Work -> member page */}
+      </>)}
+
+      {tab === 'overview' && (<>
       {user.role === 'staff' && <WorkProfileV2 embedded userId={user.id} />}
       <OfferSection userId={user.id} />
-      <ClaimsSection userId={user.id} />
 
       {/* ─── 1b. HR Acceptance (Phase 87.5b) ──────────────────────── */}
       <SectionCard
@@ -1028,6 +1063,10 @@ export default function RepProfileV2() {
         </div>
       </SectionCard>
 
+      </>)}
+      </>)}
+
+      {tab === 'performance' && !WORK_ONLY_ROLES.includes(user.role) && (<>
       {/* Phase 669 - sales actuals read tables HR cannot see, so they showed 0 */}
       {!isHR && (<>
       {/* ─── 3. KPI actuals ────────────────────────────────────────── */}
@@ -1090,7 +1129,7 @@ export default function RepProfileV2() {
 
       </>)}
 
-      {!isHR && (<>
+      {tab === 'pay' && !isHR && (<>
       {/* ─── 4. Salary ────────────────────────────────────────────── */}
       <SectionCard
         title={`Salary · ${monthLabel}`}
@@ -1145,7 +1184,6 @@ export default function RepProfileV2() {
           </div>
         )}
       </SectionCard>
-      </>)}
 
       {/* Phase 669 - HR cannot see pay or sales figures (they showed as errors / zeros) */}
       {!isHR && (<>
@@ -1182,13 +1220,15 @@ export default function RepProfileV2() {
 
       </>)}
       </>)}
+      </>)}
 
+      {tab === 'claims' && (<>
       {/* ─── 6. TA / DA ───────────────────────────────────────────── */}
       <SectionCard
         title="TA / DA"
         sub={`Pending claims: ${taSummary.pending} · Approved this month: ${fmtINR(taSummary.approvedMonth)}`}
         action={
-          <Link to={isHR ? '/admin/ta-payouts' : '/people?tab=ta'} style={{
+          <Link to={isHR ? '/admin/ta-payouts' : '/people?tab=approvals&sub=ta'} style={{
             background: 'transparent', border: '1px solid var(--v2-line, var(--border))',
             color: 'var(--v2-ink-1, var(--text))', borderRadius: 10,
             padding: '8px 12px', cursor: 'pointer', display: 'inline-flex',
@@ -1207,13 +1247,16 @@ export default function RepProfileV2() {
           <Tile label="Approved this month" value={fmtINR(taSummary.approvedMonth)} />
         </div>
       </SectionCard>
+      <ClaimsSection userId={user.id} />
+      </>)}
 
+      {tab === 'leave' && (<>
       {/* ─── 7. Leaves ────────────────────────────────────────────── */}
       <SectionCard
         title="Leaves"
         sub={`${leavesSummary.used} days used this year · ${leavesSummary.paid} paid · ${leavesSummary.unpaid} unpaid · ${leavesSummary.pending} pending`}
         action={
-          <Link to={isHR ? '/admin/leaves' : '/people?tab=leaves'} style={{
+          <Link to={isHR ? '/admin/leaves' : '/people?tab=approvals&sub=leave'} style={{
             background: 'transparent', border: '1px solid var(--v2-line, var(--border))',
             color: 'var(--v2-ink-1, var(--text))', borderRadius: 10,
             padding: '8px 12px', cursor: 'pointer', display: 'inline-flex',
@@ -1235,6 +1278,7 @@ export default function RepProfileV2() {
                 tone={leavesSummary.pending > 0 ? 'warn' : ''} />
         </div>
       </SectionCard>
+      </>)}
 
       {/* ─── Edit modals ──────────────────────────────────────────── */}
       {editProfileOpen && (
