@@ -28,6 +28,11 @@ import LeavesAdminV2     from './LeavesAdminV2'
 import TaPayoutsAdminV2  from './TaPayoutsAdminV2'
 import TeamManagerAssignV2 from './TeamManagerAssignV2'
 import EmployeeProfitV2 from './EmployeeProfitV2'
+import ApprovalsQueue from '../../components/people/ApprovalsQueue'
+
+// Phase 785 - Approvals: one Waiting list (design) + Done this month; full Leave / Travel pages stay as their own views.
+const WaitingQueue = () => <ApprovalsQueue mode="waiting" />
+const DoneQueue = () => <ApprovalsQueue mode="done" />
 
 const PAYROLL = ['admin', 'accounts']
 
@@ -39,7 +44,7 @@ const TABS = [
   { key: 'settings',  label: 'Settings',      icon: SettingsIcon },
 ]
 const SUBS = {
-  approvals: [{ k: 'leave', label: 'Leave', Comp: LeavesAdminV2 }, { k: 'ta', label: 'Travel and expense', Comp: TaPayoutsAdminV2 }],
+  approvals: [{ k: 'waiting', label: 'Waiting', Comp: WaitingQueue }, { k: 'leave', label: 'Leave', Comp: LeavesAdminV2 }, { k: 'ta', label: 'Travel and expense', Comp: TaPayoutsAdminV2 }, { k: 'done', label: 'Done this month', Comp: DoneQueue }],
   settings:  [{ k: 'incentives', label: 'Incentives', Comp: IncentivesV2 }, { k: 'assign', label: 'Reporting lines', Comp: TeamManagerAssignV2 }],
 }
 const SINGLE = { team: TeamV2, pay: SalaryAdminV2, profit: EmployeeProfitV2 }
@@ -127,7 +132,7 @@ export default function PeopleV2() {
     team: s.people != null ? { text: String(s.people) } : null,
     approvals: pending > 0 ? { text: String(pending), red: true } : null,
   }
-  const subCount = { leave: s.leaves, ta: s.ta }
+  const subCount = { waiting: s.leaves == null ? null : pending, leave: s.leaves, ta: s.ta }
 
   const Active = sub ? sub.Comp : SINGLE[active.key]
 
