@@ -65,6 +65,8 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
   }, [])
 
   const todayOf = (m) => {
+    // Owner (5 Dec 2026): the admin does not check in, so leave them out of Today and the count.
+    if (m.role === 'admin') return { tone: 'none', text: '', notIn: false }
     if (live.leave.has(m.id)) return { tone: 'w', text: 'On leave today', notIn: false }
     const s = live.sessions[m.id]
     if (s?.check_out_at) return { tone: 'm', text: `Checked out ${fmtTime(s.check_out_at)}`, notIn: false }
@@ -148,7 +150,7 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
                 <span><b>{m.name}</b><em>{m.designation || ROLE_LABEL[m.role] || m.role}</em></span>
               </span>
               <span className="tt-muted"><MapPin size={14} strokeWidth={1.6} /> {m.city || '—'}</span>
-              <span><span className={`tt-pill ${today.tone}`}>{today.text}</span></span>
+              <span>{today.tone === 'none' ? <span style={{ color: 'var(--text-muted)' }}>—</span> : <span className={`tt-pill ${today.tone}`}>{today.text}</span>}</span>
               <span>{sc == null ? <span className="tt-dash">—</span> : (
                 <span className="tt-score"><span className="tt-bar"><i className={sc < 50 ? 'low' : ''} style={{ width: `${Math.min(100, sc)}%` }} /></span><b className={sc < 50 ? 'low' : ''}>{sc}%</b></span>
               )}</span>

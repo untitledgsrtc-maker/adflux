@@ -21,10 +21,11 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Download, Loader2, AlertTriangle, Wallet, IndianRupee } from 'lucide-react'
+import { Download, Loader2, AlertTriangle, Wallet, IndianRupee, ChevronLeft, ChevronRight } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { SalaryPayoutModal } from '../../components/incentives/SalaryPayoutModal'
+import UserAvatar from '../../components/common/UserAvatar'
 
 function fmtINR(n) {
   if (n == null || isNaN(n)) return '—'
@@ -34,6 +35,15 @@ function fmtINR(n) {
 // Phase 47.9 — IST current month YYYY-MM via shared util.
 import { istCurrentMonthYM } from '../../utils/istDate'
 function currentMonthYM() { return istCurrentMonthYM() }
+function shiftMonth(ym, d) {
+  const [y, m] = ym.split('-').map(Number)
+  const t = new Date(y, m - 1 + d, 1)
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`
+}
+function monthLabel(ym) {
+  const [y, m] = ym.split('-').map(Number)
+  return new Date(y, m - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' })
+}
 
 // Batch B3 (2026-10-05) — the Salary sheet lists EVERYONE ACTIVE EXCEPT AGENCY
 // (owner decision). Plain labels for the Role dropdown + the name-cell sub-line.
@@ -102,6 +112,7 @@ export default function SalaryAdminV2({ embedded = false }) {
   // Phase 38.2 — mockup filter row (embedded mode only).
   const [roleFilter, setRoleFilter] = useState('all')
   const [searchQ, setSearchQ]       = useState('')
+  const [waiting, setWaiting]       = useState(0) // pending leave + travel approvals (Monthly pay note)
 
   async function load(opts) {
     // A silent reload (tab came back) keeps the table on screen instead of flashing the spinner.
@@ -118,9 +129,9 @@ export default function SalaryAdminV2({ embedded = false }) {
       const d = new Date(y, m, 0)
       return d.toISOString().slice(0, 10)
     })()
-    const [usersRes, polRes, payRes, taRes] = await Promise.all([
+    const [usersRes, polRes, payRes, taRes, lvWait, taWait] = await Promise.all([
       supabase.from('users')
-        .select('id, name, role')
+        .select('id, name, role, profile_image_url')
         // Batch B3 (2026-10-05) — everyone EXCEPT agency (owner decision): adds
         // operation_executive / operation_head / hr / accounts / office_staff /
         // staff. Agency stays out (commission-only, Phase 101.A2). LOCKSTEP with
@@ -144,7 +155,10 @@ export default function SalaryAdminV2({ embedded = false }) {
         .eq('status', 'approved')
         .gte('claim_date', monthStart)
         .lte('claim_date', monthEnd),
+      supabase.from('leaves').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabase.from('ta_da_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     ])
+    setWaiting((lvWait.count || 0) + (taWait.count || 0))
     if (usersRes.error) { setErr(usersRes.error.message); setLoading(false); return }
     setPolicy(polRes.data?.[0] || null)
 
@@ -298,59 +312,22 @@ export default function SalaryAdminV2({ embedded = false }) {
   return (
     <div className="v2d-salary" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {embedded ? (
-        // Phase 38.2 — mockup-matching filter row. Month + Role +
-        // Search on the left; Export + Bulk Full-Pay on the right.
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
-          <div style={filtColStyle}>
-            <label style={labelStyle}>Month</label>
-            <input
-              type="month"
-              value={month}
-              onChange={e => setMonth(e.target.value)}
-              style={inputStyle}
-            />
+        // Phase 782 — design toolbar: month switch, draft chip, pay sheet, filters.
+        <div className="pt-bar">
+          <div className="pt-month" role="group" aria-label="Month">
+            <button type="button" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft size={16} strokeWidth={1.6} /></button>
+            <b>{monthLabel(month)}</b>
+            <button type="button" aria-label="Next month" disabled={month >= currentMonthYM()} onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight size={16} strokeWidth={1.6} /></button>
           </div>
-          <div style={filtColStyle}>
-            <label style={labelStyle}>Role</label>
-            <select
-              value={roleFilter}
-              onChange={e => setRoleFilter(e.target.value)}
-              style={{ ...inputStyle, minWidth: 160 }}
-            >
-              <option value="all">All roles</option>
-              {/* Batch B3 — every role on the sheet (agency is not listed, so no
-                  Agency option). Labels come from ROLE_LABELS. */}
-              {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </div>
-          <div style={filtColStyle}>
-            <label style={labelStyle}>Search name</label>
-            <input
-              type="text"
-              value={searchQ}
-              onChange={e => setSearchQ(e.target.value)}
-              placeholder="Name…"
-              style={{ ...inputStyle, minWidth: 160 }}
-            />
-          </div>
+          {month === currentMonthYM() && <span className="pt-chip w">Draft · numbers can still change</span>}
+          <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} aria-label="Role" className="pt-in">
+            <option value="all">All roles</option>
+            {Object.entries(ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <input type="search" value={searchQ} onChange={e => setSearchQ(e.target.value)} placeholder="Search name" aria-label="Search name" className="pt-in" />
           <div style={{ flex: 1 }} />
-          <button
-            type="button"
-            onClick={exportCSV}
-            disabled={loading || filteredRows.length === 0}
-            style={ghostBtnStyle}
-          >
-            <Download size={14} /> Export CSV
-          </button>
-          <button
-            type="button"
-            disabled
-            title="Coming next sprint — pays remaining balance for every rep below in one click."
-            style={{ ...ctaBtnStyle, opacity: 0.45, cursor: 'not-allowed' }}
-          >
-            <Wallet size={14} /> Bulk full-pay
+          <button type="button" className="pt-btn" onClick={exportCSV} disabled={loading || filteredRows.length === 0}>
+            <Download size={16} strokeWidth={1.6} /> Pay sheet
           </button>
         </div>
       ) : (
@@ -389,7 +366,7 @@ export default function SalaryAdminV2({ embedded = false }) {
       {/* Phase 38 — 4 summary cards. Matches owner-approved
           people_module_mockup.html. Reuses totals + paidMap already
           computed; no extra query. */}
-      {!loading && rows.length > 0 && (() => {
+      {!embedded && !loading && rows.length > 0 && (() => {
         const totalPaid = Object.values(paidMap).reduce((s, v) => s + Number(v.paid || 0), 0)
         const pending = Math.max(0, totals.net - totalPaid)
         const repsNotFull = rows.filter(r => {
@@ -463,6 +440,15 @@ export default function SalaryAdminV2({ embedded = false }) {
         />
       )}
 
+      {embedded ? (
+        <PayTable
+          loading={loading} rows={rows} filteredRows={filteredRows} totals={totals}
+          paidMap={paidMap} month={month} waiting={waiting}
+          onOpen={id => navigate(`/people/${id}`)}
+          onApprovals={() => navigate('/people?tab=approvals')}
+          onPay={r => setPayoutTarget({ user_id: r.user.id, name: r.user.name, computed: Number(r.net_payable || 0) })}
+        />
+      ) : (
       <div className="v2d-panel" style={{ overflow: 'hidden', padding: 0 }}>
         {loading ? (
           <div style={{ padding: 40, textAlign: 'center', color: 'var(--v2-ink-2)' }}>
@@ -696,6 +682,123 @@ export default function SalaryAdminV2({ embedded = false }) {
           </div>
         )}
       </div>
+      )}
+    </div>
+  )
+}
+
+// Phase 782 — Monthly pay table (People → Monthly pay). Display only: every
+// number comes from compute_monthly_salaries + salary_payouts, nothing is recalculated.
+function PayTable({ loading, rows, filteredRows, totals, paidMap, month, waiting, onOpen, onApprovals, onPay }) {
+  if (loading) return (
+    <div className="pt-card pt-empty"><Loader2 size={18} strokeWidth={1.6} style={{ animation: 'spin 1s linear infinite' }} /> Working out pay for {monthLabel(month)}…</div>
+  )
+  if (rows.length === 0) return <div className="pt-card pt-empty"><Wallet size={22} strokeWidth={1.6} /> No people to pay this month.</div>
+  const money = (v, missing) => (missing ? <span className="pt-dash">—</span> : fmtINR(v))
+  return (
+    <div>
+      {waiting > 0 && (
+        <div className="pt-note" role="status">
+          <AlertTriangle size={16} strokeWidth={1.6} />
+          <span>{waiting} {waiting === 1 ? 'approval is' : 'approvals are'} waiting. Approve or reject them before paying {monthLabel(month).split(' ')[0]}.</span>
+          <button type="button" onClick={onApprovals}>Open approvals</button>
+        </div>
+      )}
+      <div className="pt-card">
+        <div className="pt-scroll">
+          <div className="pt-row pt-h">
+            <span>Person</span><span className="r">Salary</span><span className="r">Base 70%</span><span className="r">Variable</span>
+            <span className="r">Incentive</span><span className="r">Travel</span><span className="r">Leave cut</span><span className="r">Net pay</span><span>Status</span>
+          </div>
+          {filteredRows.length === 0 && <div className="pt-empty">No one matches this role or name.</div>}
+          {filteredRows.map((r, i) => {
+            const f = rowFlags(r)
+            const pm = paidMap[r.user.id] || { paid: 0, hasFull: false }
+            const net = Number(r.net_payable || 0)
+            const st = f.missing ? null : pm.hasFull ? ['s', 'Paid'] : pm.paid > 0 ? ['w', `Part paid · ${fmtINR(pm.paid)}`] : net > 0 ? ['w', 'To pay'] : ['m', 'Nothing due']
+            return (
+              <div key={r.user.id} className="pt-row pt-go" style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
+                role="link" tabIndex={0} onClick={() => onOpen(r.user.id)}
+                onKeyDown={e => { if (e.key === 'Enter') onOpen(r.user.id) }}>
+                <span className="pt-who">
+                  <UserAvatar name={r.user.name} url={r.user.profile_image_url} style={{ width: 36, height: 36, borderRadius: '50%', flex: 'none' }} />
+                  <span><b>{r.user.name}</b><em>{roleLabel(r.user.role)}{f.noSalary ? ' · no salary set' : ''}{f.unmeasured ? ' · no measured days' : ''}</em></span>
+                </span>
+                <span className="r pt-num">{money(r.monthly_salary, f.missing)}</span>
+                <span className="r pt-num">{money(r.base, f.missing)}</span>
+                <span className="r pt-num">{money(r.variable, f.missing)}</span>
+                <span className="r pt-num">{money(r.incentive, f.missing)}</span>
+                <span className="r pt-num">{money(r.ta_da, f.missing)}</span>
+                <span className="r pt-num">{f.missing || !(r.unpaid_deduction > 0) ? <span className="pt-dash">—</span> : <span className="pt-neg">−{fmtINR(r.unpaid_deduction)}</span>}</span>
+                <span className="r pt-num pt-net">{money(r.net_payable, f.missing)}</span>
+                <span className="pt-st" onClick={e => e.stopPropagation()}>
+                  {st ? <span className={`pt-chip ${st[0]}`}>{st[1]}</span> : <span className="pt-dash">Not worked out</span>}
+                  {!f.missing && (
+                    <button type="button" className="pt-pay" onClick={() => onPay(r)} aria-label={`Record payment for ${r.user.name}`}>
+                      <IndianRupee size={14} strokeWidth={1.6} /> {pm.hasFull ? 'View' : 'Pay'}
+                    </button>
+                  )}
+                </span>
+              </div>
+            )
+          })}
+          {filteredRows.length > 0 && (
+            <div className="pt-row pt-t">
+              <span>{filteredRows.length === rows.length ? `${rows.length} people` : `${filteredRows.length} shown of ${rows.length}`}</span>
+              <span className="r pt-num">{fmtINR(totals.totalSalary)}</span>
+              <span className="r pt-num">{fmtINR(totals.base)}</span>
+              <span className="r pt-num">{fmtINR(totals.variable)}</span>
+              <span className="r pt-num">{fmtINR(totals.incentive)}</span>
+              <span className="r pt-num">{fmtINR(totals.ta_da)}</span>
+              <span className="r pt-num">{totals.deduction > 0 ? <span className="pt-neg">−{fmtINR(totals.deduction)}</span> : '—'}</span>
+              <span className="r pt-num pt-net">{fmtINR(totals.net)}</span>
+              <span />
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="pt-foot">Net pay = salary after score + incentive + travel − leave cut. Tap a person to open their pay page. Pay records a payment.</div>
+      <style>{`
+        .pt-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+        .pt-month{display:inline-flex;align-items:center;gap:4px;background:var(--v2-bg-0,#0b1222);border:1px solid var(--v2-line,#334155);border-radius:10px;padding:3px}
+        .pt-month b{font:600 14px var(--v2-display,var(--font-display));min-width:130px;text-align:center}
+        .pt-month button{width:38px;height:38px;border-radius:8px;border:0;background:transparent;color:var(--v2-ink-1,#cbd5e1);display:grid;place-items:center;cursor:pointer}
+        .pt-month button:hover:not(:disabled){background:var(--v2-bg-2,#334155);color:var(--v2-ink-0,#f1f5f9)}
+        .pt-month button:disabled{opacity:.35;cursor:not-allowed}
+        .pt-in{height:44px;padding:0 12px;background:var(--v2-bg-2,#334155);border:1px solid var(--v2-line,#334155);border-radius:10px;color:var(--v2-ink-0,#f1f5f9);font:500 13px var(--font-sans,inherit);min-width:150px}
+        .pt-btn{height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--v2-line,#475569);background:transparent;color:var(--v2-ink-0,#f1f5f9);font:600 13px var(--font-sans,inherit);display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+        .pt-btn:hover:not(:disabled){background:var(--v2-bg-2,#334155)}.pt-btn:disabled{opacity:.45;cursor:not-allowed}
+        .pt-month button:focus-visible,.pt-btn:focus-visible,.pt-pay:focus-visible,.pt-note button:focus-visible,.pt-in:focus-visible{outline:2px solid var(--v2-ink-0,#f1f5f9);outline-offset:2px}
+        .pt-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font:600 12px var(--font-sans,inherit);white-space:nowrap}
+        .pt-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+        .pt-chip.s{background:var(--success-soft,rgba(16,185,129,.12));color:var(--success,#10B981)}
+        .pt-chip.w{background:var(--warning-soft,rgba(245,158,11,.12));color:var(--warning,#F59E0B)}
+        .pt-chip.m{background:var(--v2-bg-2,#334155);color:var(--v2-ink-1,#cbd5e1)}
+        .pt-note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;margin-bottom:12px;border-radius:10px;background:var(--warning-soft,rgba(245,158,11,.12));border:1px solid rgba(245,158,11,.3);color:var(--warning,#F59E0B);font-size:13px}
+        .pt-note span{flex:1;min-width:200px}
+        .pt-note button{min-height:36px;padding:0 12px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font:600 13px var(--font-sans,inherit);cursor:pointer}
+        .pt-card{background:var(--v2-bg-1,var(--surface));border:1px solid var(--v2-line,var(--border));border-radius:14px;overflow:hidden}
+        .pt-scroll{overflow-x:auto}
+        .pt-row{display:grid;grid-template-columns:minmax(200px,2fr) repeat(7,minmax(92px,1fr)) minmax(190px,1.6fr);gap:12px;align-items:center;padding:0 18px;min-height:60px;min-width:1180px;border-bottom:1px solid rgba(255,255,255,.06)}
+        .pt-h{min-height:44px;font:600 12px var(--font-sans,inherit);letter-spacing:.08em;text-transform:uppercase;color:var(--v2-ink-2,#94a3b8);border-bottom:1px solid var(--v2-line,#334155)}
+        .pt-go{cursor:pointer;transition:background 120ms;animation:ptRise 200ms cubic-bezier(.2,.8,.2,1) both}
+        .pt-go:hover{background:var(--v2-bg-2,rgba(51,65,85,.45))}
+        .pt-go:focus-visible{outline:2px solid var(--v2-ink-0,#f1f5f9);outline-offset:-2px}
+        .pt-t{background:var(--v2-bg-2,#273449);font-weight:700;border-bottom:0}
+        .pt-who{display:flex;gap:12px;align-items:center;min-width:0}.pt-who b{display:block;font-weight:600}.pt-who em{font-style:normal;font-size:13px;color:var(--v2-ink-2,#94a3b8)}
+        .pt-num{font-family:var(--v2-display,var(--font-display));font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+        .pt-row .r{text-align:right;justify-self:end}
+        .pt-net{font-weight:700;color:var(--v2-ink-0,#f1f5f9)}
+        .pt-neg{color:var(--danger,#EF4444)}.pt-dash{color:var(--v2-ink-2,#64748b)}
+        .pt-st{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+        .pt-pay{min-height:32px;padding:0 10px;border-radius:10px;border:1px solid var(--v2-line,#475569);background:transparent;color:var(--v2-ink-0,#f1f5f9);font:600 12px var(--font-sans,inherit);display:inline-flex;gap:4px;align-items:center;cursor:pointer}
+        .pt-pay:hover{background:var(--v2-bg-2,#334155)}
+        .pt-empty{padding:28px;text-align:center;color:var(--v2-ink-2,#94a3b8);display:flex;gap:8px;justify-content:center;align-items:center}
+        .pt-foot{font-size:13px;color:var(--v2-ink-2,#94a3b8);margin-top:10px}
+        @keyframes ptRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+        @media (prefers-reduced-motion:reduce){.pt-go{animation:none}}
+        @media (max-width:720px){.pt-in{flex:1;min-width:0}}
+      `}</style>
     </div>
   )
 }
