@@ -613,7 +613,7 @@ export default function GpsTrackV2() {
         path.forEach(pt => bounds.extend(pt))
         rawLine = new google.maps.Polyline({
           path,
-          strokeColor:    '#FFE600',
+          strokeColor:    '#cbd5e1',
           strokeOpacity:  0.45,
           strokeWeight:   3,
           map,
@@ -635,7 +635,7 @@ export default function GpsTrackV2() {
           const draw = (path, t0, t1) => {
             if (mapRef.current !== map || path.length < 2) return
             new google.maps.Polyline({ path, map, strokeColor: '#0f172a', strokeOpacity: 0.85, strokeWeight: 9, zIndex: 1 })
-            new google.maps.Polyline({ path, map, strokeColor: '#FFE600', strokeOpacity: 1, strokeWeight: 5, zIndex: 2 })
+            new google.maps.Polyline({ path, map, strokeColor: '#cbd5e1', strokeOpacity: 1, strokeWeight: 5, zIndex: 2 })
             tlPieces.push(timePath(path.map(p => ({ lat: typeof p.lat === 'function' ? p.lat() : p.lat, lng: typeof p.lng === 'function' ? p.lng() : p.lng })), t0, t1))
           }
           const ll = (p) => ({ lat: Number(p.lat), lng: Number(p.lng) })
@@ -648,7 +648,7 @@ export default function GpsTrackV2() {
             const t = (x) => new Date(x).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
             new google.maps.Marker({
               position: { lat: Number(first.lat), lng: Number(first.lng) }, map, zIndex: 5,
-              icon: { path: google.maps.SymbolPath.CIRCLE, scale: 9, fillColor: '#FFE600', fillOpacity: 1, strokeColor: '#0f172a', strokeWeight: 2 },
+              icon: { path: google.maps.SymbolPath.CIRCLE, scale: 9, fillColor: '#f1f5f9', fillOpacity: 1, strokeColor: '#0f172a', strokeWeight: 2 },
               label: { text: String(i + 1), color: '#0f172a', fontSize: '11px', fontWeight: '700' },
               title: `Trip ${i + 1}: km counted from ${t(st.start_at)} to ${t(st.end_at)} · ${Number(st.km).toFixed(1)} km`,
             })
@@ -774,7 +774,7 @@ export default function GpsTrackV2() {
               if (!decoded || decoded.length < 2) return
               new google.maps.Polyline({
                 path: decoded,
-                strokeColor:   '#FFE600',
+                strokeColor:   '#cbd5e1',
                 strokeOpacity: 1,
                 strokeWeight:  6,
                 map: mapRef.current,
@@ -1030,7 +1030,7 @@ export default function GpsTrackV2() {
         // short hops from a phone sending every 15-30 s: extend the line right away (snapped on the next load)
         if (from && to.t - from.t <= 120000 && Math.hypot(to.lat - from.lat, to.lng - from.lng) < 0.02) {
           new g.maps.Polyline({ path: [from, to], map, strokeColor: '#0f172a', strokeOpacity: 0.85, strokeWeight: 9, zIndex: 1 })
-          new g.maps.Polyline({ path: [from, to], map, strokeColor: '#FFE600', strokeOpacity: 1, strokeWeight: 5, zIndex: 2 })
+          new g.maps.Polyline({ path: [from, to], map, strokeColor: '#cbd5e1', strokeOpacity: 1, strokeWeight: 5, zIndex: 2 })
         }
         const bike = bikeRef.current
         if (!bike || replayTRef.current != null) return
@@ -1387,7 +1387,7 @@ function AreaAndTrips({ area, trips }) {
             {trips.map((x, i) => <span key={i}>{i ? ' · ' : ''}Trip {i + 1} {t(x.start)}-{t(x.end)} {x.km.toFixed(1)} km</span>)}
             {' '}= <b style={{ color: 'var(--text)' }}>{total.toFixed(1)} km</b>
           </>}
-          <div>The numbered yellow dots on the map mark where each trip's km starts.</div>
+          <div>The numbered white dots on the map mark where each trip's km starts.</div>
         </div>
       )}
     </div>
@@ -1605,7 +1605,7 @@ function RepDaySections({ part = 'all', session, activities, voiceLogs, gpsOffEv
               type="button"
               onClick={() => navigate(`/admin/calls/${userId}`)}
               style={{
-                background: 'transparent', border: 0, color: 'var(--accent, #FFE600)',
+                background: 'transparent', border: 0, color: 'var(--v2-ink-0, #f1f5f9)',
                 fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '8px 4px', minHeight: 32,
                 textDecoration: 'underline', alignSelf: 'flex-start',
               }}
@@ -1826,6 +1826,7 @@ function RepDayStat({ label, value, tone }) {
   )
 }
 
+// Phase 798.1: route line light grey (#cbd5e1) and trip dots white so the page keeps one yellow (Next stop); bike marker stays yellow.
 // Phase 798 - styles for the redesigned page (BRAND_GUIDELINES.md tokens, radius 6/10/14/999, motion 120/200 ms).
 const GT_CSS = `
   .gt{padding:16px 24px 32px;max-width:1280px;margin:0 auto}
@@ -1872,7 +1873,7 @@ const GT_CSS = `
   .gt-legend span{display:inline-flex;gap:6px;align-items:center}
   .gt-legend .sw{width:10px;height:10px;border-radius:999px;display:inline-block}
   .gt-legend .sw.ring{background:transparent;border:2px solid var(--blue,#3B82F6)}
-  .gt-legend .ln{width:20px;height:4px;border-radius:999px;background:var(--v2-yellow,#FFE600);display:inline-block}
+  .gt-legend .ln{width:20px;height:4px;border-radius:999px;background:var(--v2-ink-1,#cbd5e1);display:inline-block}
   .gt-list{max-height:calc(56vh + 180px);overflow:auto}
   .gt-ev{width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;padding:12px 16px;border:0;border-bottom:1px solid var(--v2-line,#334155);background:transparent;color:var(--v2-ink-0,#f1f5f9);text-align:left;font:inherit;animation:gtRise 200ms cubic-bezier(.2,.8,.2,1) both}
   button.gt-ev,.gt-ev.go{cursor:pointer;transition:background 120ms}
