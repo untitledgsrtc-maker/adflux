@@ -62,8 +62,9 @@ export default function MyPayView() {
   const threshold = salary * 2   // incentive starts after 2 x salary (utils/incentiveCalc.js)
   const seller = SELLERS.includes(profile?.role)
   const showProgress = profile?.role === 'sales' && d.salesLoaded
-  const status = (ym) => {
+  const status = (ym, net) => {
     const p = d.pay[ym] || { paid: 0, full: false }
+    if (!(Number(net) > 0) && !p.paid) return ['m', 'Nothing due']
     if (p.full) return ['s', 'Paid']
     if (p.paid > 0) return ['w', `Part paid · ${inr(p.paid)}`]
     return ['w', 'To pay']
@@ -105,7 +106,7 @@ export default function MyPayView() {
       <div className="mp-card">
         <div className="mp-eyb">Past months</div>
         {d.months.slice(1).filter(m => !d.joinYm || m.ym >= d.joinYm).map(m => {
-          const st = status(m.ym)
+          const st = status(m.ym, m.net_payable)
           return (
             <div key={m.ym} className="mp-row">
               <span>{monthName(m.ym)}</span>
@@ -140,6 +141,7 @@ const CSS = `
   .mp-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font:600 12px var(--font-sans,inherit);white-space:nowrap}
   .mp-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
   .mp-chip.s{background:var(--success-soft,rgba(16,185,129,.12));color:var(--success,#10B981)}
+  .mp-chip.m{background:var(--v2-bg-2,#334155);color:var(--v2-ink-1,#cbd5e1)}
   .mp-chip.w{background:var(--warning-soft,rgba(245,158,11,.12));color:var(--warning,#F59E0B)}
   .mp-empty{align-items:center;flex-direction:row;justify-content:center;color:var(--v2-ink-2,#94a3b8);padding:24px}
   .mp-err{padding:12px 14px;border-radius:10px;background:var(--danger-soft,rgba(239,68,68,.12));color:var(--danger,#EF4444);font-size:13px}
