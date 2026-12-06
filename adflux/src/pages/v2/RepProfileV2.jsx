@@ -31,13 +31,12 @@
 // Role gate: admin / co_owner only. Reps hitting this URL bounce to
 // /dashboard.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, Edit3, Shield,
-  Wallet, Gift, Coins, Calendar,
-  AlertCircle, ChevronRight, Settings, Loader2,
-  CheckCircle2, Clock, MapPin,
+  AlertCircle, Settings, Loader2,
+  CheckCircle2, MapPin,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
@@ -45,12 +44,11 @@ import { useAuthStore } from '../../store/authStore'
 import { pushToast, toastError, toastSuccess } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { TeamMemberModal } from '../../components/team/TeamMemberModal'
-import PerformanceScoreCard from '../../components/incentives/PerformanceScoreCard'
-import DailyScoresCard from '../../components/incentives/DailyScoresCard'
 import { SalaryPayoutModal } from '../../components/incentives/SalaryPayoutModal'
 // HR D1 (§290): IncentivePayoutModal retired — incentive is earned inside net (Sept+).
 import WorkProfileV2 from './WorkProfileV2'
 import V2Hero from '../../components/v2/V2Hero'
+import { PersonPerformance, PersonPay, PersonLeave, PersonClaims, PhoneTrackingCard } from '../../components/people/PersonTabs'
 import { istCurrentMonthYM, istCurrentMonthLabel, istTodayISO } from '../../utils/istDate'
 
 // Roles whose pages are Work/ops/HR/accounts, not sales: sales KPI + incentive sections are hidden for them.
@@ -319,97 +317,6 @@ function ScoreColumns({ history }) {
 // construction. Both RPCs are SECURITY DEFINER gated on self-or-admin,
 // so admin/HR can read any user; monthly_sales_data has an admin SELECT
 // policy. Month anchored to IST (same fix as the rep cards, Issue 2).
-function RepPerformanceCard({ userId }) {
-  const [loading, setLoading] = useState(true)
-  const [d, setD] = useState(null)
-
-  useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      if (!userId) return
-      setLoading(true)
-      const ym = istCurrentMonthYM()
-      const [y, m] = ym.split('-').map(Number)
-      const [scoreRes, salRes, msdRes] = await Promise.all([
-        supabase.rpc('monthly_score', { p_user_id: userId, p_month_start: `${ym}-01` }),
-        supabase.rpc('compute_monthly_salary', { p_user_id: userId, p_year: y, p_month: m }),
-        supabase.from('monthly_sales_data')
-          .select('new_client_revenue, renewal_revenue')
-          .eq('staff_id', userId).eq('month_year', ym).maybeSingle(),
-      ])
-      if (cancelled) return
-      const score = scoreRes.data || {}
-      const sal = salRes.data || {}
-      const msd = msdRes.data || {}
-      setD({
-        scorePct:    safeNum(score.avg_score_pct),
-        workingDays: safeNum(score.working_days),
-        base:        safeNum(sal.base),
-        variable:    safeNum(sal.variable),
-        incentive:   safeNum(sal.incentive),
-        taDa:        safeNum(sal.ta_da),
-        unpaidCut:   safeNum(sal.unpaid_deduction),
-        net:         safeNum(sal.net_payable),
-        revenue:     safeNum(msd.new_client_revenue) + safeNum(msd.renewal_revenue),
-      })
-      setLoading(false)
-    })()
-    return () => { cancelled = true }
-  }, [userId])
-
-  const tiles = d ? [
-    { label: 'Score',          value: fmtPct(d.scorePct), sub: `${d.workingDays} working days`, accent: true },
-    { label: 'Base (70%)',     value: fmtINR(d.base) },
-    { label: 'Variable (30%)', value: fmtINR(d.variable) },
-    { label: 'Incentive',      value: fmtINR(d.incentive) },
-    { label: 'TA / DA',        value: fmtINR(d.taDa) },
-    { label: 'Revenue',        value: fmtINR(d.revenue) },
-  ] : []
-
-  return (
-    <SectionCard
-      title="Performance & pay"
-      sub={`This month (${istCurrentMonthLabel()}) — same figures the rep sees on My Performance`}
-    >
-      {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--v2-ink-2, var(--text-muted))', fontSize: 13 }}>
-          <Loader2 size={16} className="spin" /> Loading…
-        </div>
-      ) : !d ? (
-        <div style={{ color: 'var(--v2-ink-2, var(--text-muted))', fontSize: 13 }}>No data for this month yet.</div>
-      ) : (
-        <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
-            {tiles.map(t => (
-              <div key={t.label} style={{
-                background: 'var(--v2-bg-2, var(--surface-2))',
-                border: '1px solid var(--v2-line, var(--border))',
-                borderRadius: 12, padding: '12px 14px',
-              }}>
-                <div style={{ fontSize: 12, color: 'var(--v2-ink-2, var(--text-muted))', marginBottom: 4 }}>{t.label}</div>
-                <div style={{
-                  fontSize: 18, fontWeight: 700,
-                  color: t.accent ? 'var(--v2-yellow, #FFE600)' : 'var(--v2-ink-0, var(--text))',
-                }}>{t.value}</div>
-                {t.sub && <div style={{ fontSize: 12, color: 'var(--v2-ink-2, var(--text-muted))', marginTop: 2 }}>{t.sub}</div>}
-              </div>
-            ))}
-          </div>
-          <div style={{
-            marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--v2-line, var(--border))',
-            display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8,
-          }}>
-            <span style={{ fontSize: 13, color: 'var(--v2-ink-2, var(--text-muted))' }}>
-              Projected net payable{d.unpaidCut > 0 ? ` (after ${fmtINR(d.unpaidCut)} unpaid-leave cut)` : ''}
-            </span>
-            <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--v2-ink-0, var(--text))' }}>{fmtINR(d.net)}</span>
-          </div>
-        </>
-      )}
-    </SectionCard>
-  )
-}
-
 // ─── KPI targets edit modal ────────────────────────────────────────
 // Small in-line modal to flip the rep's daily_targets row. Admin /
 // co_owner only. UPSERT pattern — creates if missing.
@@ -553,69 +460,19 @@ function EditTargetsModal({ userId, kind, current, fallbackMeetings, onClose, on
 
 // ─── Main page ──────────────────────────────────────────────────────
 // Offer & appointment: what the person signed for (same data as their /my-offer page).
-function OfferSection({ userId }) {
+// Phase 796 - one line in "Leave, claims and papers": the latest offer letter for this person.
+function OfferLine({ userId }) {
   const [offer, setOffer] = useState(undefined)
   useEffect(() => {
     let live = true
-    supabase.from('hr_offers')
-      .select('position, territory, place, joining_date, fixed_salary_monthly, incentive_sales_multiplier, incentive_new_client_rate, incentive_renewal_rate, incentive_flat_bonus, status')
+    supabase.from('hr_offers').select('position, status, fixed_salary_monthly, joining_date')
       .eq('converted_user_id', userId).order('created_at', { ascending: false }).limit(1)
       .then(({ data }) => { if (live) setOffer((data && data[0]) || null) })
     return () => { live = false }
   }, [userId])
-  if (offer === undefined) return null
-  if (offer === null) return <SectionCard title="Offer & appointment" sub="No offer letter on file for this person." />
-  const money = (n) => (n == null ? '-' : fmtINR(n))
-  return (
-    <SectionCard title="Offer & appointment" sub={`${offer.position || '-'} · ${offer.status || ''}`}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
-        <Tile label="Fixed salary / month" value={money(offer.fixed_salary_monthly)} />
-        <Tile label="Joining date" value={offer.joining_date || '-'} />
-        <Tile label="Territory" value={offer.territory || '-'} />
-        <Tile label="Place" value={offer.place || '-'} />
-        <Tile label="New client rate" value={offer.incentive_new_client_rate != null ? `${offer.incentive_new_client_rate}%` : '-'} />
-        <Tile label="Renewal rate" value={offer.incentive_renewal_rate != null ? `${offer.incentive_renewal_rate}%` : '-'} />
-        <Tile label="Flat bonus above target" value={money(offer.incentive_flat_bonus)} />
-        <Tile label="Target multiplier" value={offer.incentive_sales_multiplier != null ? `${offer.incentive_sales_multiplier}x` : '-'} />
-      </div>
-    </SectionCard>
-  )
-}
-
-// Claims list: every travel / expense claim the person raised (read-only; approvals stay in People -> TA Claims).
-function ClaimsSection({ userId }) {
-  const [rows, setRows] = useState(undefined)
-  useEffect(() => {
-    let live = true
-    supabase.from('ta_da_requests')
-      .select('id, claim_date, kind, claim_km, claim_amount, city, reason, status, admin_note')
-      .eq('user_id', userId).order('claim_date', { ascending: false }).limit(30)
-      .then(({ data, error }) => { if (live) setRows(error ? [] : (data || [])) })
-    return () => { live = false }
-  }, [userId])
-  if (rows === undefined) return null
-  const tone = (st) => (st === 'approved' ? 'var(--success)' : st === 'rejected' ? 'var(--danger)' : 'var(--warning)')
-  const kindLabel = { ta_override: 'Travel', da_night: 'Daily allowance', hotel: 'Hotel', other: 'Other' }
-  return (
-    <SectionCard title="Claims" sub={rows.length ? `Last ${rows.length} travel and expense claims` : 'No claims raised yet.'}>
-      {rows.length > 0 && (
-        <div style={{ display: 'grid', gap: 8 }}>
-          {rows.map((r) => (
-            <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 10 }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>{kindLabel[r.kind] || r.kind} · {r.claim_date}{r.city ? ` · ${r.city}` : ''}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{r.reason || ''}{r.admin_note ? ` — ${r.admin_note}` : ''}</div>
-              </div>
-              <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                <div className="tabular-nums" style={{ fontWeight: 600 }}>{r.claim_amount != null ? fmtINR(r.claim_amount) : r.claim_km != null ? `${r.claim_km} km` : '-'}</div>
-                <div style={{ fontSize: 12, color: tone(r.status), textTransform: 'capitalize' }}>{r.status}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </SectionCard>
-  )
+  if (offer === undefined) return <b>…</b>
+  if (!offer) return <b style={{ color: 'var(--v2-ink-2, var(--text-muted))', fontWeight: 500 }}>No offer letter on file</b>
+  return <b>{[offer.position, offer.status, offer.fixed_salary_monthly ? fmtINR(offer.fixed_salary_monthly) + ' / month' : null].filter(Boolean).join(' · ')}</b>
 }
 
 export default function RepProfileV2() {
@@ -975,14 +832,6 @@ export default function RepProfileV2() {
   }, [userId, canViewPage])
 
   // Derived month-paid totals from payout history
-  const monthPaidIncentive = useMemo(() =>
-    incentivePayouts.filter(p => p.month_year === monthYm)
-                    .reduce((s, p) => s + safeNum(p.amount_paid), 0),
-    [incentivePayouts, monthYm])
-  const monthPaidSalary = useMemo(() =>
-    salaryPayouts.filter(p => p.month_year === monthYm)
-                 .reduce((s, p) => s + safeNum(p.amount_paid), 0),
-    [salaryPayouts, monthYm])
 
   // Phase 87.5b — widened from `!isAdmin` to `!canViewPage` so HR
   // doesn't get a blank null render.
@@ -1134,16 +983,8 @@ export default function RepProfileV2() {
         })}
       </div>
 
-      {tab === 'performance' && (<>
-      {!isHR && user.role !== 'agency' && !WORK_ONLY_ROLES.includes(user.role) && <RepPerformanceCard userId={user.id} />}
-      {!isHR && user.role !== 'agency' && !WORK_ONLY_ROLES.includes(user.role) && (
-        <>
-          {/* Same score view the person sees on /my-performance */}
-          <PerformanceScoreCard userId={user.id} role={user.role} teamRole={user.team_role} />
-          <DailyScoresCard userId={user.id} role={user.role} teamRole={user.team_role} />
-        </>
-      )}
-      </>)}
+      {/* Phase 796 - design: 4 tiles + daily log (replaces the old score / pay / KPI cards) */}
+      {tab === 'performance' && !isHR && user.role !== 'agency' && !WORK_ONLY_ROLES.includes(user.role) && <PersonPerformance user={user} />}
 
       {tab === 'overview' && (<div className="rp-grid">
       <SectionCard title="Profile"
@@ -1237,7 +1078,7 @@ export default function RepProfileV2() {
                 ['Incentive rates', `${Math.round(safeNum(extras.sip.new_client_rate, 0.05) * 100)}% new · ${Math.round(safeNum(extras.sip.renewal_rate, 0.02) * 100)}% renewal`],
                 ['Bonus above target', fmtINR(safeNum(extras.sip.flat_bonus, 10000))],
               ] : []),
-              ['Leave cut per day', `${fmtINR(Math.round(salaryNum / 26))} (salary ÷ 26)`],
+              ['Leave cut per day', `${fmtINR(Math.round(salaryNum / safeNum(salary?.unpaid_divisor, 30)))} (salary ÷ ${safeNum(salary?.unpaid_divisor, 30)})`],
             ].map(([k, v]) => <div key={k}><span>{k}</span><b className="n">{v}</b></div>)}
           </div>
           {salaryTimeline.length > 0 && (
@@ -1256,14 +1097,9 @@ export default function RepProfileV2() {
       )}
 
       </>)}
-      <OfferSection userId={user.id} />
-
-      {/* ─── 1b. HR Acceptance (Phase 87.5b) ──────────────────────── */}
-      <SectionCard
-        title="HR acceptance"
-        sub={user.hr_accepted_at
-          ? `Signed off on ${new Date(user.hr_accepted_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}${user.hr_accepter?.name ? ` by ${user.hr_accepter.name}` : ''}`
-          : 'Not yet signed off by HR — informational only, does not block the rep’s workflow.'}
+      {isSalesLike && !isHR && <PhoneTrackingCard userId={user.id} />}
+      {/* Phase 796 - design: one card for leave, claims, offer letter and HR sign-off */}
+      <SectionCard title="Leave, claims and papers"
         action={
           user.hr_accepted_at
             ? (canUnaccept ? (
@@ -1304,23 +1140,17 @@ export default function RepProfileV2() {
               ) : null)
         }
       >
-        <div style={{
-          display: 'inline-flex', alignItems: 'center', gap: 8,
-          padding: '8px 14px',
-          borderRadius: 999,
-          fontSize: 12, fontWeight: 600,
-          background: user.hr_accepted_at
-            ? 'var(--success-soft, rgba(16,185,129,0.12))'
-            : 'var(--warning-soft, rgba(245,158,11,0.12))',
-          color: user.hr_accepted_at
-            ? 'var(--success, #10B981)'
-            : 'var(--warning, #F59E0B)',
-          border: `1px solid ${user.hr_accepted_at ? 'var(--success, #10B981)' : 'var(--warning, #F59E0B)'}`,
-        }}>
-          {user.hr_accepted_at
-            ? <CheckCircle2 size={14} strokeWidth={1.8} />
-            : <Clock size={14} strokeWidth={1.8} />}
-          {user.hr_accepted_at ? 'Accepted by HR' : 'Pending HR acceptance'}
+        <div className="rp-kv">
+          {[
+            ['Leave this year (Apr–Mar)', `${leavesSummary.used} days · ${leavesSummary.pending} waiting`],
+            ['Claims this month', `${fmtINR(taSummary.approvedMonth)} approved · ${taSummary.pending} waiting`],
+          ].map(([k, v]) => <div key={k}><span>{k}</span><b className="n">{v}</b></div>)}
+          <div><span>Offer letter</span><OfferLine userId={user.id} /></div>
+          <div><span>HR sign-off</span><b style={{ color: user.hr_accepted_at ? 'var(--success, #10B981)' : 'var(--warning, #F59E0B)' }}>
+            {user.hr_accepted_at
+              ? `${user.hr_accepter?.name || 'HR'} · ${new Date(user.hr_accepted_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`
+              : 'Waiting for HR'}
+          </b></div>
         </div>
         {user.hr_acceptance_note && (
           <div style={{
@@ -1340,232 +1170,17 @@ export default function RepProfileV2() {
           </div>
         )}
       </SectionCard>
-
-      <SectionCard title="Leave and claims">
-        <div className="rp-kv">
-          {[
-            ['Leave this year', `${leavesSummary.used} days · ${leavesSummary.unpaid} unpaid`],
-            ['Leave waiting', String(leavesSummary.pending)],
-            ['Claims waiting', String(taSummary.pending)],
-            ['Claims approved this month', fmtINR(taSummary.approvedMonth)],
-          ].map(([k, v]) => <div key={k}><span>{k}</span><b className="n">{v}</b></div>)}
-        </div>
-      </SectionCard>
       </div>)}
 
-      {tab === 'performance' && !WORK_ONLY_ROLES.includes(user.role) && (<>
-      {/* Phase 669 - sales actuals read tables HR cannot see, so they showed 0 */}
-      {!isHR && (<>
-      {/* ─── 3. KPI actuals ────────────────────────────────────────── */}
-      <SectionCard title="Today / week / month" sub={`Calls counted = duration ≥ 10 sec · ${monthLabel}`}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {/* TODAY row */}
-          <div>
-            <div style={{
-              fontSize: 12, color: 'var(--text-muted)', letterSpacing: '.12em',
-              textTransform: 'uppercase', fontWeight: 700, marginBottom: 6,
-            }}>Today</div>
-            <div style={{
-              display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-              gap: 10,
-            }}>
-              <Tile label="Calls" value={`${kpi.callsToday}/${callsTargetDay}`}
-                    tone={kpi.callsToday >= callsTargetDay ? 'success' : kpi.callsToday > 0 ? 'warn' : 'danger'} />
-              {user.role !== 'telecaller' && (
-                <Tile label="Meetings" value={`${kpi.meetingsToday}/${meetingsTarget || 0}`}
-                      tone={kpi.meetingsToday >= meetingsTarget ? 'success' : kpi.meetingsToday > 0 ? 'warn' : ''} />
-              )}
-            </div>
-          </div>
-          {/* WEEK row */}
-          <div>
-            <div style={{
-              fontSize: 12, color: 'var(--text-muted)', letterSpacing: '.12em',
-              textTransform: 'uppercase', fontWeight: 700, marginBottom: 6,
-            }}>This week</div>
-            <div style={{
-              display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-              gap: 10,
-            }}>
-              <Tile label="Calls" value={kpi.callsWeek} />
-              <Tile label="Qualified (week)" value={kpi.qualifiedWeek || '—'} sub={`target ${qualTargetWeek}`} />
-            </div>
-          </div>
-          {/* MONTH row */}
-          <div>
-            <div style={{
-              fontSize: 12, color: 'var(--text-muted)', letterSpacing: '.12em',
-              textTransform: 'uppercase', fontWeight: 700, marginBottom: 6,
-            }}>This month ({monthLabel})</div>
-            <div style={{
-              display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-              gap: 10,
-            }}>
-              <Tile label="Calls" value={kpi.callsMonth} />
-              <Tile label="Meetings" value={kpi.meetingsMonth} />
-              <Tile label="Leads created" value={kpi.newLeadsMonth} />
-              <Tile label="Open leads" value={kpi.leadsAssigned} />
-              <Tile label="Won deals" value={kpi.wonMonth} />
-              <Tile label="Pipeline" value={fmtINR(kpi.pipelineMonth)}
-                    tone={kpi.pipelineMonth > 0 ? 'success' : ''} />
-            </div>
-          </div>
-        </div>
-      </SectionCard>
-      </>)}
+      {/* Phase 796 - design: salary card + this month + month by month (same numbers as Monthly pay) */}
+      {tab === 'pay' && !isHR && user.role !== 'agency' && (
+        <PersonPay user={user} onPay={() => setSalaryPayoutOpen(true)}
+          onChangeSalary={profile?.role === 'admin' ? () => { setParams({ tab: 'overview' }, { replace: true }); setEditing('salary') } : null} />
+      )}
 
-      </>)}
+      {tab === 'claims' && <PersonClaims user={user} />}
 
-      {tab === 'pay' && !isHR && (<>
-      {/* ─── 4. Salary ────────────────────────────────────────────── */}
-      <SectionCard
-        title={`Salary · ${monthLabel}`}
-        sub={salary
-          ? `Net payable ${fmtINR(salary.netPayable)} · already paid ${fmtINR(monthPaidSalary)}`
-          : 'Salary RPC unavailable.'}
-        action={
-          <button onClick={() => setSalaryPayoutOpen(true)} style={{
-            background: 'var(--v2-yellow, #FFE600)', color: 'var(--accent-fg, #0f172a)',
-            border: 'none', borderRadius: 10, padding: '8px 14px',
-            cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6,
-            fontFamily: 'inherit', fontSize: 13, fontWeight: 700,
-          }}>
-            <Wallet size={13} /> Pay salary
-          </button>
-        }
-      >
-        {salary && (
-          <div style={{
-            display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-            gap: 12,
-          }}>
-            <Tile label="Base"        value={fmtINR(salary.base)} />
-            <Tile label="Incentive"   value={fmtINR(salary.incentive)} />
-            <Tile label="TA / DA"     value={fmtINR(salary.taTotal || salary.ta_total || 0)} />
-            <Tile label="Deductions"  value={fmtINR(salary.deductions || 0)}
-                  tone={(salary.deductions || 0) > 0 ? 'danger' : ''} />
-            <Tile label="Net payable" value={fmtINR(salary.netPayable)} tone="success" />
-            <Tile label="Already paid" value={fmtINR(monthPaidSalary)} />
-            <Tile label="Pending"     value={fmtINR(safeNum(salary.netPayable) - monthPaidSalary)}
-                  tone={salary.netPayable - monthPaidSalary > 0 ? 'warn' : 'success'} />
-          </div>
-        )}
-        {salaryPayouts.length > 0 && (
-          <div style={{ marginTop: 18 }}>
-            <div style={{
-              fontSize: 12, color: 'var(--text-muted)', letterSpacing: '.12em',
-              textTransform: 'uppercase', fontWeight: 700, marginBottom: 8,
-            }}>Last 12 salary payouts</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {salaryPayouts.map(p => (
-                <div key={p.id} style={{
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  padding: '8px 12px', background: 'var(--v2-bg-2, var(--surface-2))',
-                  borderRadius: 10, fontSize: 13,
-                }}>
-                  <span>{p.month_year} · {p.paid_date}</span>
-                  <span style={{ fontWeight: 700 }}>{fmtINR(p.amount_paid)}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </SectionCard>
-
-      {/* Phase 669 - HR cannot see pay or sales figures (they showed as errors / zeros) */}
-      {!isHR && (<>
-      {!WORK_ONLY_ROLES.includes(user.role) && (<>
-      {/* ─── 5. Incentive ─────────────────────────────────────────── */}
-      {/* HR D1 (§290): "Pay incentive" button removed — incentive is now EARNED
-          inside net_payable (Sept 2026+), paid via the Salary payout. This section
-          is a read-only legacy log of pre-cutover incentive_payouts. */}
-      <SectionCard
-        title={`Incentive · ${monthLabel}`}
-        sub={monthPaidIncentive > 0
-          ? `Paid this month: ${fmtINR(monthPaidIncentive)}`
-          : 'Now included in the salary payout (earned)'}
-      >
-        {incentivePayouts.length === 0 ? (
-          <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-            No incentive payouts yet.
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {incentivePayouts.map(p => (
-              <div key={p.id} style={{
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                padding: '8px 12px', background: 'var(--v2-bg-2, var(--surface-2))',
-                borderRadius: 10, fontSize: 13,
-              }}>
-                <span>{p.month_year} · {p.paid_date}</span>
-                <span style={{ fontWeight: 700 }}>{fmtINR(p.amount_paid)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </SectionCard>
-
-      </>)}
-      </>)}
-      </>)}
-
-      {tab === 'claims' && (<>
-      {/* ─── 6. TA / DA ───────────────────────────────────────────── */}
-      <SectionCard
-        title="TA / DA"
-        sub={`Pending claims: ${taSummary.pending} · Approved this month: ${fmtINR(taSummary.approvedMonth)}`}
-        action={
-          <Link to={isHR ? '/admin/ta-payouts' : '/people?tab=approvals&sub=ta'} style={{
-            background: 'transparent', border: '1px solid var(--v2-line, var(--border))',
-            color: 'var(--v2-ink-1, var(--text))', borderRadius: 10,
-            padding: '8px 12px', cursor: 'pointer', display: 'inline-flex',
-            alignItems: 'center', gap: 6, fontSize: 13, textDecoration: 'none',
-          }}>
-            <Coins size={13} /> Review claims <ChevronRight size={13} />
-          </Link>
-        }
-      >
-        <div style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-          gap: 12,
-        }}>
-          <Tile label="Pending claims" value={taSummary.pending}
-                tone={taSummary.pending > 0 ? 'warn' : ''} />
-          <Tile label="Approved this month" value={fmtINR(taSummary.approvedMonth)} />
-        </div>
-      </SectionCard>
-      <ClaimsSection userId={user.id} />
-      </>)}
-
-      {tab === 'leave' && (<>
-      {/* ─── 7. Leaves ────────────────────────────────────────────── */}
-      <SectionCard
-        title="Leaves"
-        sub={`${leavesSummary.used} days used this year · ${leavesSummary.paid} paid · ${leavesSummary.unpaid} unpaid · ${leavesSummary.pending} pending`}
-        action={
-          <Link to={isHR ? '/admin/leaves' : '/people?tab=approvals&sub=leave'} style={{
-            background: 'transparent', border: '1px solid var(--v2-line, var(--border))',
-            color: 'var(--v2-ink-1, var(--text))', borderRadius: 10,
-            padding: '8px 12px', cursor: 'pointer', display: 'inline-flex',
-            alignItems: 'center', gap: 6, fontSize: 13, textDecoration: 'none',
-          }}>
-            <Calendar size={13} /> Manage leaves <ChevronRight size={13} />
-          </Link>
-        }
-      >
-        <div style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-          gap: 12,
-        }}>
-          <Tile label="Used (year)"   value={leavesSummary.used} />
-          <Tile label="Paid"          value={leavesSummary.paid} />
-          <Tile label="Unpaid"        value={leavesSummary.unpaid}
-                tone={leavesSummary.unpaid > 0 ? 'danger' : ''} />
-          <Tile label="Pending"       value={leavesSummary.pending}
-                tone={leavesSummary.pending > 0 ? 'warn' : ''} />
-        </div>
-      </SectionCard>
-      </>)}
+      {tab === 'leave' && <PersonLeave user={user} salary={isHR ? 0 : salaryNum} divisor={safeNum(salary?.unpaid_divisor, 30)} />}
 
       {/* ─── Edit modals ──────────────────────────────────────────── */}
       {editProfileOpen && (
