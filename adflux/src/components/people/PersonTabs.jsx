@@ -300,7 +300,7 @@ export function PhoneTrackingCard({ userId }) {
   const issues = r ? [r.app_version_code < d.latest, r.location_perm !== 'always', r.battery_unrestricted === false, r.gps_on === false].filter(Boolean).length : 1
   const ago = ts => { if (!ts) return 'never'; const m = Math.round((Date.now() - new Date(ts)) / 60000); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago` }
   return (
-    <Card title="Phone and tracking" action={<span className={`pp-chip ${issues ? 'w' : 's'}`}>{issues ? 'Needs a fix' : 'All good'}</span>}>
+    <><style>{CSS}</style><Card title="Phone and tracking" action={<span className={`pp-chip ${issues ? 'w' : 's'}`}>{issues ? 'Needs a fix' : 'All good'}</span>}>
       {!r ? <div className="pp-sub">The tracking app has not reported from this person's phone yet.</div> : (
         <div className="pp-list">
           <div className="pp-li"><span>App version</span><span>{ver(r.app_version_code)}{r.app_version_code < d.latest && <em className="w"> · update to {ver(d.latest)}</em>}</span></div>
@@ -309,7 +309,7 @@ export function PhoneTrackingCard({ userId }) {
           <div className="pp-li"><span>Last location</span><span>{ago(r.last_point_at)}{r.brand ? ` · ${r.brand} ${r.model || ''}` : ''}</span></div>
         </div>
       )}
-    </Card>
+    </Card></>
   )
 }
 

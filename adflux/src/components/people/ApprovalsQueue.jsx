@@ -88,18 +88,20 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
     const user = Object.fromEntries((us.data || []).map(u => [u.id, u]))
     const salary = Object.fromEntries((sip.data || []).map(s => [s.user_id, Number(s.monthly_salary) || 0]))
     const p = pol.data?.[0]
-    const divisor = (ym2) => (p?.unpaid_divisor_from && p?.unpaid_divisor_new && ym2 >= p.unpaid_divisor_from ? p.unpaid_divisor_new : (p?.unpaid_divisor || 26))
+    // same rule as _compute_monthly_salary_base: sales + telecaller stay on ÷ 26 (Phase 477); others ÷ new divisor from its month
+    const divisor = (ym2, role) => (['sales', 'telecaller'].includes(role) ? 26 : p?.unpaid_divisor_from && p?.unpaid_divisor_new && ym2 >= p.unpaid_divisor_from ? p.unpaid_divisor_new : (p?.unpaid_divisor || 26))
 
     const out = []
     for (const g of groupLeaves(lr.data || [])) {
       const days = g.dates.length * (g.is_half_day ? 0.5 : 1)
       const sal = salary[g.user_id]
-      const cut = sal > 0 ? Math.round(sal / divisor(g.dates[0].slice(0, 7)) * days) : null
+      const dv = divisor(g.dates[0].slice(0, 7), user[g.user_id]?.role)
+      const cut = sal > 0 ? Math.round(sal / dv * days) : null
       out.push({
         key: 'l' + g.ids[0], type: 'leave', ids: g.ids, user: user[g.user_id], user_id: g.user_id, status: g.status,
         what: `Leave · ${days === 1 ? '1 day' : days === 0.5 ? 'half day' : days + ' days'}`,
         detail: [dateRange(g.dates), LEAVE_TYPE[g.leave_type] || g.leave_type, g.leave_type === 'unpaid_absent' ? null : g.reason].filter(Boolean).join(' · '),
-        effect: cut == null ? { text: 'Pay cut', tone: 'neg', title: 'No salary set for this person' } : { text: '−' + inr(cut), tone: 'neg', title: `Salary ÷ ${divisor(g.dates[0].slice(0, 7))} × ${days} day(s)` },
+        effect: cut == null ? { text: 'Pay cut', tone: 'neg', title: 'No salary set for this person' } : { text: '−' + inr(cut), tone: 'neg', title: `Salary ÷ ${dv} × ${days} day(s)` },
         dates: g.dates, note: g.admin_note, sort: g.dates[0],
       })
     }

@@ -61,7 +61,7 @@ export default function SettingsOverview() {
     <div className="so">
       <div className="so-grid">
         <Card title="Pay split and score"
-          rows={[['Base (always paid)', '70%'], ['Variable (by score)', '30%'], ['No variable below', '50% score'], ['Full variable from', '75% score'], ['Leave cut per day', `salary ÷ ${d.divisor}`]]}
+          rows={[['Base (always paid)', '70%'], ['Variable (by score)', '30%'], ['No variable below', '50% score'], ['Full variable from', '75% score'], ['Leave cut per day', `salary ÷ ${d.divisor}`], ['Sales and telecaller', 'salary ÷ 26']]}
           foot="Fixed in the pay engine. A change needs your sign-off, starts from a month you pick, and never moves months already paid." />
         <Card title="Incentive"
           action={<button type="button" className="so-btn" onClick={() => navigate('/people?tab=settings&sub=incentives')}><Pencil size={14} strokeWidth={1.6} /> Edit</button>}
