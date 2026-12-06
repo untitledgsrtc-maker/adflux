@@ -29,6 +29,7 @@ import TaPayoutsAdminV2  from './TaPayoutsAdminV2'
 import TeamManagerAssignV2 from './TeamManagerAssignV2'
 import EmployeeProfitV2 from './EmployeeProfitV2'
 import ApprovalsQueue, { prevMonthStart } from '../../components/people/ApprovalsQueue'
+import SettingsOverview from '../../components/people/SettingsOverview'
 
 // Phase 785 - Approvals: one Waiting list (design) + Done this month; full Leave / Travel pages stay as their own views.
 const WaitingQueue = () => <ApprovalsQueue mode="waiting" />
@@ -45,7 +46,7 @@ const TABS = [
 ]
 const SUBS = {
   approvals: [{ k: 'waiting', label: 'Waiting', Comp: WaitingQueue }, { k: 'leave', label: 'Leave', Comp: LeavesAdminV2 }, { k: 'ta', label: 'Travel and expense', Comp: TaPayoutsAdminV2 }, { k: 'done', label: 'Done this month', Comp: DoneQueue }],
-  settings:  [{ k: 'incentives', label: 'Incentives', Comp: IncentivesV2 }, { k: 'assign', label: 'Reporting lines', Comp: TeamManagerAssignV2, privOnly: true }],
+  settings:  [{ k: 'overview', label: 'Overview', Comp: SettingsOverview }, { k: 'incentives', label: 'Incentives', Comp: IncentivesV2 }, { k: 'assign', label: 'Reporting lines', Comp: TeamManagerAssignV2, privOnly: true }],
 }
 const SINGLE = { team: TeamV2, pay: SalaryAdminV2, profit: EmployeeProfitV2 }
 // Old tab keys -> [new tab, sub]
