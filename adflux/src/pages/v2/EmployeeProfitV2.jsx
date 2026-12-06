@@ -49,7 +49,7 @@ export default function EmployeeProfitV2() {
   const [data, setData]   = useState(null)             // { all, private, government }
   const [err, setErr]     = useState('')
   const [busy, setBusy]   = useState(false)
-  const sel = null                                     // trend chart = everyone in the view
+  const [sel, setSel] = useState(null)                 // person shown in the trend chart (null = everyone)
   const [series, setSeries] = useState(null)           // monthly rows for `sel`
   const [serr, setSerr]   = useState('')
 
@@ -134,6 +134,10 @@ export default function EmployeeProfitV2() {
     return <div style={{ padding: 30, textAlign: 'center', color: 'var(--text-muted)' }}>This tab is for admin and accounts only.</div>
   }
 
+  function pick(id) {
+    setSel(id)
+    requestAnimationFrame(() => document.getElementById('ep-trend')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
   const ratioRows = (earning || []).map(r => ({ ...r, x: r.cost > 0 ? r.income / r.cost : null }))
     .sort((a, b) => (b.x ?? -1) - (a.x ?? -1))
   const supportCost = support.reduce((a, r) => a + r.cost, 0)
@@ -184,8 +188,9 @@ export default function EmployeeProfitV2() {
               {ratioRows.map((r, i) => {
                 const cls = r.x == null ? '' : r.x >= 3 ? 'g' : r.x < 1.5 ? 'low' : ''
                 return (
-                  <div key={r.id} className="ep-row ep-go" style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }} role="link" tabIndex={0}
-                    onClick={() => navigate(`/people/${r.id}`)} onKeyDown={e => { if (e.key === 'Enter') navigate(`/people/${r.id}`) }}>
+                  <div key={r.id} className={`ep-row ep-go${sel === r.id ? ' on' : ''}`} style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }} role="button" tabIndex={0}
+                    aria-pressed={sel === r.id} title="Show this person's month-by-month chart"
+                    onClick={() => pick(r.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(r.id) } }}>
                     <span className="ep-who">
                       <UserAvatar name={r.name} url={pics[r.id]} style={{ width: 32, height: 32, borderRadius: '50%', flex: 'none' }} />
                       <span><b>{r.name}</b><em>{roleLabel(r.role)}{r.income > 0 && r.cost === 0 ? ' · no salary on file' : ''}</em></span>
@@ -198,7 +203,8 @@ export default function EmployeeProfitV2() {
                         <b className={cls === 'low' ? 'low' : ''}>{r.x.toFixed(1)}×</b>
                       </>}
                     </span>
-                    <ChevronRight size={16} strokeWidth={1.6} className="ep-arr" />
+                    <button type="button" className="ep-open" aria-label={`Open ${r.name}'s page`} title="Open their page"
+                      onClick={e => { e.stopPropagation(); navigate(`/people/${r.id}`) }}><ChevronRight size={16} strokeWidth={1.6} /></button>
                   </div>
                 )
               })}
@@ -222,7 +228,7 @@ export default function EmployeeProfitV2() {
             <div className="ep-muted" style={{ fontSize: 13 }}>Not split by segment: {formatCurrency(unsplit)} of pay (support staff and people with no quotes yet). It is counted under All.</div>
           )}
 
-          <PersonPanel people={people} sel={sel} seg={seg} series={series} err={serr} highlightYM={mode === 'month' ? month : null} />
+          <div id="ep-trend"><PersonPanel people={people} sel={sel} onSel={setSel} seg={seg} series={series} err={serr} highlightYM={mode === 'month' ? month : null} /></div>
 
           <div className="ep-muted" style={{ fontSize: 13, lineHeight: 1.6 }}>
             Cost = salary + incentive + travel, after leave cuts. Sales = approved payments on quotes the person created, by the date the payment was approved, without GST.
@@ -253,7 +259,7 @@ export default function EmployeeProfitV2() {
         .ep-row{display:grid;grid-template-columns:minmax(180px,1.6fr) minmax(110px,1.2fr) minmax(120px,1.2fr) minmax(200px,2fr) 40px;gap:14px;align-items:center;padding:0 18px;min-height:60px;min-width:700px;border-bottom:1px solid rgba(255,255,255,.06)}
         .ep-h{min-height:44px;font:600 12px var(--font-sans,inherit);letter-spacing:.08em;text-transform:uppercase;color:var(--v2-ink-2,#94a3b8)}
         .ep-go{cursor:pointer;transition:background 120ms;animation:epRise 200ms cubic-bezier(.2,.8,.2,1) both}
-        .ep-go:hover{background:var(--v2-bg-2,rgba(51,65,85,.45))}.ep-go:hover .ep-arr{color:var(--v2-yellow,#FFE600)}
+        .ep-go:hover{background:var(--v2-bg-2,rgba(51,65,85,.45))}
         .ep-go:focus-visible{outline:2px solid var(--v2-ink-0,#f1f5f9);outline-offset:-2px}
         .ep-t{background:var(--v2-bg-2,#273449);font-weight:700;border-bottom:0}
         .ep-who{display:flex;gap:12px;align-items:center;min-width:0}.ep-who b{display:block;font-weight:600}.ep-who em{font-style:normal;font-size:13px;color:var(--v2-ink-2,#94a3b8)}
@@ -264,7 +270,10 @@ export default function EmployeeProfitV2() {
         .ep-bar-t i{display:block;height:100%;border-radius:999px;background:var(--v2-ink-2,#94a3b8)}
         .ep-bar-t i.g{background:var(--success,#10B981)}.ep-bar-t i.low{background:var(--danger,#EF4444)}
         .ep-sc b{font:700 14px var(--v2-display,var(--font-display));min-width:44px}.ep-sc b.low{color:var(--danger,#EF4444)}
-        .ep-arr{color:var(--v2-ink-2,#64748b);transition:color 120ms}
+        .ep-go.on{background:var(--v2-bg-2,#273449);box-shadow:inset 3px 0 0 var(--v2-yellow,#FFE600)}
+        .ep-open{width:36px;height:36px;border-radius:10px;border:0;background:transparent;color:var(--v2-ink-2,#64748b);display:grid;place-items:center;cursor:pointer;justify-self:end;transition:background 120ms,color 120ms}
+        .ep-open:hover{background:var(--v2-bg-2,#334155);color:var(--v2-yellow,#FFE600)}
+        .ep-open:focus-visible{outline:2px solid var(--v2-ink-0,#f1f5f9);outline-offset:2px}
         .ep-empty{padding:28px;text-align:center;color:var(--v2-ink-2,#94a3b8)}
         @keyframes epRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
         @media (prefers-reduced-motion:reduce){.ep-go{animation:none}}
@@ -296,7 +305,7 @@ const compact = (v) => {
   return `${sgn}${Math.round(a)}`
 }
 
-function PersonPanel({ people, sel, seg, series, err, highlightYM }) {
+function PersonPanel({ people, sel, onSel, seg, series, err, highlightYM }) {
   const isAll = !sel
   const person = people.find(p => p.id === sel)
   return (
@@ -305,9 +314,20 @@ function PersonPanel({ people, sel, seg, series, err, highlightYM }) {
         <div style={{ flex: '1 1 200px' }}>
           <div style={{ fontWeight: 700, fontSize: 14 }}>Trend{isAll ? ' - everyone in this view' : person ? ` - ${person.name}` : ''}{seg === 'private' ? ' - Private' : seg === 'government' ? ' - Government' : ''}</div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-            Month by month, from the month they joined: what they cost vs what they brought in
+            Month by month, from the month they joined: what they cost vs what they brought in. Tap a person in the table above, or pick here.
           </div>
         </div>
+        <select value={sel || ''} onChange={e => onSel(e.target.value || null)} aria-label="Person for the chart"
+          style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 10, padding: '0 10px', height: 44, fontFamily: 'inherit', fontSize: 13, maxWidth: 240 }}>
+          <option value="">Everyone</option>
+          {people.map(pp => <option key={pp.id} value={pp.id}>{pp.name}</option>)}
+        </select>
+        {sel && (
+          <button type="button" onClick={() => onSel(null)}
+            style={{ height: 44, padding: '0 14px', borderRadius: 10, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            Back to everyone
+          </button>
+        )}
       </div>
 
       {err ? (
