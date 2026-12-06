@@ -17,7 +17,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, MapPin, ChevronDown, ChevronUp, Play, Pause } from 'lucide-react'
+import { ArrowLeft, MapPin, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Play, Pause, Users, LogIn, LogOut, LocateOff, WifiOff, Trash2, ArrowRightLeft, Phone, MessageCircle, StickyNote, Radio } from 'lucide-react'
+import V2Hero from '../../components/v2/V2Hero'
 // Phase 32K (10 May 2026) — owner reported map STILL failed after
 // Phase 32A's CDN failover ("Map library failed to load: undefined").
 // Both unpkg and cdnjs were failing for him — likely network /
@@ -245,6 +246,12 @@ export default function GpsTrackV2() {
   // no GPS stop pins, just blue meeting pins so admin counts where
   // rep met clients today).
   const [viewMode, setViewMode] = useState('all')
+  // Phase 798 - redesign: stops for Next / Previous, right card view, date picker
+  const [dayStops, setDayStops] = useState([])
+  const [stepIdx, setStepIdx] = useState(0)
+  const [rightView, setRightView] = useState('act')
+  const [dateOpen, setDateOpen] = useState(false)
+  const [recentDays, setRecentDays] = useState([])
 
   // Fetch the rep + their pings + their day-activity for the date.
   useEffect(() => {
@@ -532,6 +539,7 @@ export default function GpsTrackV2() {
       const nativeDay = pings.filter(p => p.source === 'native_v2').length > pings.length / 2
       const cleaned = cleanTrack(pings, { accM: nativeDay ? 50 : 200, speedKmh: 250 })
       const stops   = detectStops(pings, { radiusM: 80, minMinutes: 10 })
+      setDayStops(stops)   // Phase 798: same stops as the map pins drive Next / Previous
       // Phase 770: on new-app days the line shows ONLY the stretches the km rule counted as travel
       // (km_v2_stretches, the same function that pays km). Indoor jumps of 200-300 m used to be
       // joined along the roads and looked like a drive on a 0 km day. null = old-app day or the
@@ -584,7 +592,7 @@ export default function GpsTrackV2() {
       })
       mapRef.current = map
       setMapGen(g => g + 1)
-      setTimeline([]); setReplayT(null); setPlaying(false); bikeRef.current = null
+      setTimeline([]); setReplayT(null); setPlaying(false); bikeRef.current = null; setStepIdx(0)
 
       const bounds = new google.maps.LatLngBounds()
 
@@ -1041,6 +1049,59 @@ export default function GpsTrackV2() {
     return () => { try { supabase.removeChannel(ch) } catch { /* ignore */ } }
   }, [isToday, userId, mapGen])
 
+  // Phase 798 - date picker: the 7 days up to the shown day, with that day's km and meetings.
+  useEffect(() => {
+    if (!userId) return undefined
+    let off = false
+    const end = new Date(targetDate + 'T00:00:00Z')
+    const days = Array.from({ length: 7 }, (_, k) => new Date(end.getTime() - k * 86400000).toISOString().slice(0, 10))
+    Promise.all([
+      supabase.from('daily_ta').select('ta_date, km_traveled').eq('user_id', userId).gte('ta_date', days[6]).lte('ta_date', days[0]),
+      supabase.from('daily_performance').select('work_date, meetings_done, is_excluded, excluded_reason').eq('user_id', userId).gte('work_date', days[6]).lte('work_date', days[0]),
+    ]).then(([ta, dp]) => {
+      if (off) return
+      const km = Object.fromEntries((ta.data || []).map(r => [r.ta_date, Number(r.km_traveled) || 0]))
+      const pf = Object.fromEntries((dp.data || []).map(r => [r.work_date, r]))
+      setRecentDays(days.map(d => ({ d, km: km[d], meet: pf[d]?.meetings_done, off: pf[d]?.is_excluded ? (pf[d].excluded_reason || 'Off') : null })))
+    })
+    return () => { off = true }
+  }, [userId, targetDate])
+  useEffect(() => {
+    if (!dateOpen) return undefined
+    const close = () => setDateOpen(false)
+    const esc = (e) => { if (e.key === 'Escape') close() }
+    document.addEventListener('click', close); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', esc) }
+  }, [dateOpen])
+
+  // Phase 798 - Next / Previous steps: check-in, every stop of 10 min or more (the map's grey stops), check-out.
+  const steps = useMemo(() => {
+    const good = pings.filter(p => Number(p.accuracy_m) <= 50 && !p.is_mock)
+    const first = good[0], last = good[good.length - 1]
+    const meetingsIn = (a, b) => activities.filter(x => (x.activity_type === 'meeting' || x.activity_type === 'site_visit')
+      && !isAutoCheckinRow(x) && !isScheduledMeetingRow(x)
+      && new Date(x.created_at).getTime() >= a - 5 * 60000 && new Date(x.created_at).getTime() <= b + 5 * 60000)
+    const out = []
+    if (session?.check_in_at && first) out.push({ kind: 'in', t: new Date(session.check_in_at).getTime(), end: null, lat: Number(first.lat), lng: Number(first.lng), title: 'Checked in' })
+    for (const st of dayStops) {
+      const a = new Date(st.started_at).getTime(), b = new Date(st.ended_at).getTime()
+      const m = meetingsIn(a, b)
+      out.push({ kind: 'stop', t: a, end: b, lat: st.lat, lng: st.lng, minutes: st.minutes, meetings: m,
+        title: m.length ? `${m.length} meeting${m.length === 1 ? '' : 's'}` : 'Stop' })
+    }
+    if (session?.check_out_at && last) out.push({ kind: 'out', t: new Date(session.check_out_at).getTime(), end: null, lat: Number(last.lat), lng: Number(last.lng), title: 'Checked out' })
+    return out.sort((x, y) => x.t - y.t)
+  }, [pings, dayStops, session, activities])
+  function goStep(i) {
+    const st = steps[i]
+    if (!st) return
+    setPlaying(false)
+    setStepIdx(i)
+    const t0 = timeline[0]?.t, t1 = timeline[timeline.length - 1]?.t
+    if (t0 != null) setReplayT(Math.min(t1, Math.max(t0, st.t)))
+    try { mapRef.current?.panTo({ lat: st.lat, lng: st.lng }) } catch { /* map not ready */ }
+  }
+
   if (!isPrivileged && !canViewTeam) {
     return (
       <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -1049,170 +1110,109 @@ export default function GpsTrackV2() {
     )
   }
 
-  return (
-    <div className="lead-root" style={{ padding: 16 }}>
-      <button
-        onClick={() => navigate(-1)}
-        style={{
-          display: 'inline-flex', alignItems: 'center', gap: 6,
-          background: 'none', border: 'none', color: 'var(--text-muted)',
-          fontSize: 12, marginBottom: 12, cursor: 'pointer',
-        }}
-      >
-        <ArrowLeft size={12} /> Back
-      </button>
+  const fmtT = (x) => (x ? new Date(x).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : null)
+  const dayLabel = (d) => new Date(d + 'T00:00:00+05:30').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
+  const shiftDay = (d, k) => new Date(new Date(d + 'T00:00:00Z').getTime() + k * 86400000).toISOString().slice(0, 10)
+  const todayISO = istTodayISO()
+  const goDay = (d) => { setDateOpen(false); if (d && d !== targetDate) navigate(`/admin/gps/${userId}/${d}`) }
+  const cur = steps[stepIdx]
+  const durTxt = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`)
+  const stepSub = (st) => st ? [fmtT(st.t) + (st.end ? ` – ${fmtT(st.end)}` : ''), st.title, st.minutes ? durTxt(st.minutes) : null].filter(Boolean).join(' · ') : ''
 
-      <div style={{
-        display: 'grid', gridTemplateColumns: '1fr auto', gap: 16,
-        alignItems: 'flex-start', marginBottom: 16,
-      }}>
+  return (
+    <div className="lead-root gt">
+      {/* Phase 798 - page redesign (BRAND_GUIDELINES.md): teal hero, Next / Previous stop, one
+          Activity | Stops card, calls below. Map drawing, km rules, replay and every query unchanged. */}
+      <button type="button" className="gt-crumb" onClick={() => navigate(-1)}><ArrowLeft size={14} strokeWidth={1.6} /> Back</button>
+      <div className="gt-head">
         <div>
-          <div style={{ fontSize: 12, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--text-subtle)' }}>
-            Rep day track
-          </div>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 600 }}>
-            {user?.name || '—'}
-            <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-muted)', marginLeft: 8 }}>
-              {user?.team_role || user?.role || ''}
-              {user?.city ? ` · ${user.city}` : ''}
-            </span>
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 10 }}>
-            {formatDate(targetDate)}
-            {/* Phase 90.2 — date picker. Owner: "when we enter in
-                traking of person not showing date filter inside".
-                Lets admin scroll back through past days without
-                touching the URL. Capped at 90 days back to keep
-                queries fast. */}
-            <input
-              type="date"
-              value={targetDate}
-              max={new Date().toISOString().slice(0, 10)}
-              min={new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)}
-              onChange={(e) => {
-                const next = e.target.value
-                if (next) navigate(`/admin/gps/${userId}/${next}`)
-              }}
-              style={{
-                background: 'var(--surface)', color: 'var(--text)',
-                border: '1px solid var(--border)', borderRadius: 8,
-                padding: '4px 8px', fontSize: 12, fontFamily: 'inherit',
-                colorScheme: 'dark',
-              }}
-            />
-          </div>
+          <h1>{user?.name || '—'}</h1>
+          <div className="gt-sub">{[user?.team_role || user?.role, user?.city, 'Rep day track'].filter(Boolean).join(' · ')}</div>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 12, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--text-subtle)' }}>
-            Distance
-          </div>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 600, color: 'var(--accent, #FFE600)' }}>
-            {displayKm} <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>km</span>
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
-            {stats.pings} pings
-            {stats.pings !== stats.usablePings && ` · ${stats.pings - stats.usablePings} low-accuracy dropped`}
-          </div>
-          {/* Phase 34I — show raw vs filtered so owner can audit
-              drift. Hidden unless they diverge by 10%+. */}
-          {stats.kmRaw && Math.abs(Number(stats.kmRaw) - Number(stats.km)) > Number(stats.km) * 0.1 && (
-            <div style={{ fontSize: 12, color: 'var(--text-subtle)', marginTop: 2 }}>
-              raw {stats.kmRaw} km · {stats.droppedSegs} drift/spike segments dropped
-              {stats.capped ? ' · capped at 600 km' : ''}
+        <div className="gt-right">
+          <div className="gt-day" role="group" aria-label="Day">
+            <button type="button" className="gt-ib" aria-label="Previous day" onClick={() => goDay(shiftDay(targetDate, -1))}><ChevronLeft size={16} strokeWidth={1.6} /></button>
+            <div className="gt-dwrap" onClick={(e) => e.stopPropagation()}>
+              <button type="button" className="gt-dbtn" aria-haspopup="dialog" aria-expanded={dateOpen} onClick={() => setDateOpen(o => !o)}>
+                {dayLabel(targetDate)} <ChevronDown size={14} strokeWidth={1.6} />
+              </button>
+              {dateOpen && (
+                <div className="gt-dpop" role="dialog" aria-label="Choose a day">
+                  <div className="gt-eyb">Last 7 days</div>
+                  {recentDays.map(r => (
+                    <button key={r.d} type="button" className={`gt-drow${r.off ? ' off' : ''}`} aria-current={r.d === targetDate ? 'date' : undefined} onClick={() => goDay(r.d)}>
+                      <b>{dayLabel(r.d)}</b>
+                      <span>{r.off ? `${r.off} · off` : r.km != null ? `${r.km.toFixed(1)} km` : '—'}</span>
+                      <span>{r.off || r.meet == null ? '' : `${r.meet} meetings`}</span>
+                    </button>
+                  ))}
+                  <label className="gt-dpick">Pick a date
+                    <input type="date" value={targetDate} max={todayISO}
+                      min={new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)}
+                      onChange={(e) => goDay(e.target.value)} />
+                  </label>
+                </div>
+              )}
             </div>
-          )}
-          {/* Phase 179 — GPS coverage. A low % means the phone stopped sending GPS
-              during the shift (dark windows) — the km is low because tracking was
-              off, not because the rep didn't move. Display-only; never feeds km. */}
-          {coverage.shiftH > 0.15 && (
-            <div style={{
-              fontSize: 12, marginTop: 4, fontWeight: 600,
-              color: coverage.pct >= 80 ? 'var(--success)'
-                : coverage.pct >= 50 ? 'var(--warning)' : 'var(--danger)',
-            }}>
-              GPS tracked {coverage.trackedH.toFixed(1)}h of {coverage.shiftH.toFixed(1)}h shift ({coverage.pct}%)
-              {coverage.pct < 60 ? ' — km undercounts while GPS is off' : ''}
-            </div>
-          )}
-          {/* Phase 540 — tracking health: why coverage is low, in plain words. */}
-          {health && (
-            <div style={{
-              fontSize: 12, marginTop: 2, fontWeight: 600,
-              color: health.ok ? 'var(--success)' : 'var(--warning)',
-            }}>
-              Tracking health: {health.ok ? 'good, started on time and no long gaps' : health.issues.join(' · ')}
-            </div>
+            <button type="button" className="gt-ib" aria-label="Next day" disabled={targetDate >= todayISO} onClick={() => goDay(shiftDay(targetDate, 1))}><ChevronRight size={16} strokeWidth={1.6} /></button>
+          </div>
+          {targetDate !== todayISO && (
+            <button type="button" className="gt-btn" onClick={() => goDay(todayISO)}><Radio size={16} strokeWidth={1.6} /> Today</button>
           )}
         </div>
       </div>
 
-      {error && (
-        <div style={{
-          background: 'var(--danger-soft)', border: '1px solid var(--danger)',
-          color: 'var(--danger)', borderRadius: 8, padding: '10px 14px',
-          fontSize: 13, marginBottom: 12,
-        }}>
-          ⚠ {error}
+      <V2Hero
+        eyebrow={`Day · ${fmtT(session?.check_in_at) || '—'} to ${fmtT(session?.check_out_at) || (session?.check_in_at ? 'still working' : '—')}`}
+        value={`${displayKm} km`}
+        label={[
+          coverage.shiftH > 0.15 ? `Location tracked ${coverage.trackedH.toFixed(1)} of ${coverage.shiftH.toFixed(1)} h (${coverage.pct}%)` : null,
+          health ? (health.ok ? 'tracking healthy' : health.issues.join(' · ')) : null,
+        ].filter(Boolean).join(' · ') || `${stats.pings} location points`}
+        accent
+        footerStats={[
+          { label: 'meetings', value: String(uniqueMeetingCount(activities, true)) },   // same count as the map pins (Phase 84.3)
+          { label: 'new leads', value: String(session?.daily_counters?.new_leads || 0) },
+          { label: 'lead calls / all calls', value: `${callBreakdown.qualified} / ${callBreakdown.total}` },
+          { label: 'GPS off · internet off', value: `${gpsOffEvents.length} · ${networkOffEvents.length}` },
+        ]}
+      />
+
+      {/* Phase 798: notes that used to sit under the old Distance figure */}
+      {(coverage.shiftH > 0.15 && coverage.pct < 60) || (stats.kmRaw && Math.abs(Number(stats.kmRaw) - Number(stats.km)) > Number(stats.km) * 0.1) ? (
+        <div className="gt-note">
+          {coverage.shiftH > 0.15 && coverage.pct < 60 && <span>Km undercounts while GPS is off ({coverage.pct}% of the shift tracked).</span>}
+          {stats.kmRaw && Math.abs(Number(stats.kmRaw) - Number(stats.km)) > Number(stats.km) * 0.1 && (
+            <span>Raw {stats.kmRaw} km · {stats.droppedSegs} drift or spike segments dropped{stats.capped ? ' · capped at 600 km' : ''} · {stats.pings} points{stats.pings !== stats.usablePings ? `, ${stats.pings - stats.usablePings} low-accuracy dropped` : ''}</span>
+          )}
         </div>
+      ) : null}
+
+      {error && (
+        <div className="gt-err" role="alert">{error}</div>
       )}
 
       {loading ? (
-        <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>
-          Loading track…
-        </div>
-      ) : pings.length === 0 ? (
-        <div style={{
-          padding: 48, textAlign: 'center', color: 'var(--text-muted)',
-          background: 'var(--surface)', border: '1px solid var(--border)',
-          borderRadius: 12,
-        }}>
-          <MapPin size={28} style={{ opacity: 0.4, marginBottom: 8 }} />
-          <div>No GPS pings recorded for {formatDate(targetDate)}.</div>
-          <div style={{ fontSize: 12, marginTop: 6 }}>
-            The rep may have been off the /work tab or denied location permission.
-          </div>
-        </div>
+        <div className="gt-card gt-empty">Loading the day…</div>
       ) : (
-        <>
-          {/* Phase 70.10 — view-mode toggle. 3-way chip group: All /
-              Route only / Meetings only. Lets admin focus the map on
-              just where the rep met clients (Meetings only) without
-              the noisy GPS route + stop pins. */}
-          <div style={{
-            display: 'inline-flex', gap: 4, marginBottom: 10,
-            padding: 4, background: 'var(--v2-bg-2)',
-            border: '1px solid var(--v2-line)',
-            borderRadius: 10,
-          }}>
-            {[
-              { key: 'all',      label: 'All' },
-              { key: 'route',    label: 'Route only' },
-              { key: 'meetings', label: `Meetings · ${uniqueMeetingCount(activities, true)}` },
-            ].map(opt => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setViewMode(opt.key)}
-                style={{
-                  background: viewMode === opt.key ? 'var(--accent, #FFE600)' : 'transparent',
-                  color:      viewMode === opt.key ? 'var(--accent-fg, #0f172a)' : 'var(--text)',
-                  border:     'none',
-                  padding:    '6px 14px',
-                  borderRadius: 8,
-                  fontSize:   12,
-                  fontWeight: 600,
-                  cursor:     'pointer',
-                  fontFamily: 'inherit',
-                }}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-          {/* Phase 84.2 — explain when KPI counts diverge from map pins.
-              If counters.meetings > meetings-with-GPS coords, there's
-              at least one meeting logged without a captured location.
-              Banner saves the admin from thinking pins are missing. */}
+        <div className="gt-grid">
+          <section className="gt-card" aria-label="Route">
+            <div className="gt-ch">
+              <h2>Route</h2>
+              <div className="gt-seg" role="group" aria-label="Show on map">
+                {[
+                  { key: 'all',      label: 'All' },
+                  { key: 'route',    label: 'Route only' },
+                  { key: 'meetings', label: `Meetings · ${uniqueMeetingCount(activities, true)}` },
+                ].map(opt => (
+                  <button key={opt.key} type="button" aria-pressed={viewMode === opt.key} onClick={() => setViewMode(opt.key)}>{opt.label}</button>
+                ))}
+              </div>
+            </div>
+            {pings.length === 0 ? (
+              <div className="gt-empty"><MapPin size={22} strokeWidth={1.6} /><div>No location recorded for {formatDate(targetDate)}.</div><div className="gt-sub">The phone sent nothing: tracking app not running, or location switched off.</div></div>
+            ) : (<>
+              <div style={{ padding: '0 16px' }}>
           {(() => {
             const meetingTotalToday = uniqueMeetingCount(activities)
             const meetingWithGps    = uniqueMeetingCount(activities, true)
@@ -1233,50 +1233,69 @@ export default function GpsTrackV2() {
               </div>
             )
           })()}
+              </div>
+              <div ref={containerRef} className="gt-map" />
+              <div className="gt-ctrl">
+                <div className="gt-step">
+                  <button type="button" className="gt-btn" disabled={stepIdx <= 0 || !steps.length} onClick={() => goStep(stepIdx - 1)} aria-label="Previous stop"><ChevronLeft size={16} strokeWidth={1.6} /><span className="t">Previous</span></button>
+                  <div className="gt-cur" aria-live="polite">
+                    <b>{steps.length ? `Stop ${stepIdx + 1} of ${steps.length}` : 'No stops'}</b>
+                    <span>{stepSub(cur)}</span>
+                  </div>
+                  <button type="button" className="gt-btn primary" disabled={stepIdx >= steps.length - 1} onClick={() => goStep(stepIdx + 1)} aria-label="Next stop"><span className="t">Next stop</span><ChevronRight size={16} strokeWidth={1.6} /></button>
+                </div>
+                <ReplayBar timeline={timeline} t={replayT} setT={setReplayT} playing={playing} setPlaying={setPlaying} />
+                <div className="gt-legend">
+                  <span><i className="sw" style={{ background: 'var(--success)' }} />First point {stats.first ? fmtT(stats.first) : '—'} · check-in {fmtT(session?.check_in_at) || '—'}</span>
+                  <span><i className="sw" style={{ background: 'var(--danger)' }} />Last point {stats.last ? fmtT(stats.last) : '—'} · check-out {fmtT(session?.check_out_at) || 'open'}</span>
+                  <span><i className="sw" style={{ background: 'var(--text-subtle)' }} />Stop, 10 min or more</span>
+                  <span><i className="ln" />Travel counted in km (a break = no location sent)</span>
+                  <span><i className="sw ring" />Home area</span>
+                  <span>Teardrop pin = meeting, colour = outcome</span>
+                </div>
+                <AreaAndTrips area={area} trips={trips} />
+              </div>
+            </>)}
+          </section>
 
-          <div
-            ref={containerRef}
-            style={{
-              width: '100%', height: '60vh', minHeight: 420,
-              borderRadius: 12, overflow: 'hidden',
-              border: '1px solid var(--border)',
-            }}
-          />
-          <ReplayBar timeline={timeline} t={replayT} setT={setReplayT} playing={playing} setPlaying={setPlaying} />
-          <div style={{
-            display: 'flex', gap: 16, marginTop: 12, fontSize: 12,
-            color: 'var(--text-muted)', flexWrap: 'wrap',
-          }}>
-            {/* Phase 768: the dots are the first / last location point; check-in / check-out are the real session times (they differed when a phone collected overnight) */}
-            <span><span style={{ color: '#10B981' }}>●</span> First point {stats.first ? new Date(stats.first).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'} · Check-in {session?.check_in_at ? new Date(session.check_in_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
-            <span><span style={{ color: '#EF4444' }}>●</span> Last point {stats.last ? new Date(stats.last).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'} · Check-out {session?.check_out_at ? new Date(session.check_out_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'open'}</span>
-            <span><span style={{ color: '#64748b' }}>●</span> Stop (parked ≥10 min)</span>
-            <span><span style={{ color: '#FFE600' }}>━</span> Travel counted in km (a break in the line = the phone sent no location there)</span>
-            <span style={{ fontWeight: 600, color: 'var(--text)' }}>Teardrop pin = meeting (colour = outcome)</span>
-            <span><span style={{ color: '#60A5FA' }}>◯</span> Home area</span>
-          </div>
-          <AreaAndTrips area={area} trips={trips} />
-        </>
+          <section className="gt-card" aria-label="Day story">
+            <div className="gt-ch">
+              <h2>{rightView === 'act' ? 'Activity timeline' : 'Stops'}</h2>
+              <div className="gt-seg" role="group" aria-label="Show">
+                <button type="button" aria-pressed={rightView === 'stops'} onClick={() => setRightView('stops')}>Stops · {steps.length}</button>
+                <button type="button" aria-pressed={rightView === 'act'} onClick={() => setRightView('act')}>Activity</button>
+              </div>
+            </div>
+            <div className="gt-list">
+              {rightView === 'act' ? (
+                <RepDaySections part="timeline" session={session} activities={activities} voiceLogs={voiceLogs}
+                  gpsOffEvents={gpsOffEvents} networkOffEvents={networkOffEvents} stageLog={stageLog} quoteDeletes={quoteDeletes}
+                  callBreakdown={callBreakdown} callRows={callRows} navigate={navigate} userId={userId} />
+              ) : steps.length === 0 ? (
+                <div className="gt-empty">No stops of 10 minutes or more on this day.</div>
+              ) : steps.map((st, i) => (
+                <button key={i} type="button" className="gt-ev" aria-current={i === stepIdx ? 'true' : undefined} onClick={() => goStep(i)}>
+                  <span className={`gt-tile ${st.kind === 'stop' ? (st.meetings?.length ? 'g' : 'n') : 'b'}`}>
+                    {st.kind === 'in' ? <LogIn size={18} strokeWidth={1.6} /> : st.kind === 'out' ? <LogOut size={18} strokeWidth={1.6} /> : st.meetings?.length ? <Users size={18} strokeWidth={1.6} /> : <MapPin size={18} strokeWidth={1.6} />}
+                  </span>
+                  <span className="gt-evb">
+                    <b>{i + 1} · {st.title}{st.minutes ? ` · ${durTxt(st.minutes)}` : ''}</b>
+                    {st.meetings?.length ? <span className="gt-w">{[...new Set(st.meetings.map(m => m.lead?.company || m.lead?.name).filter(Boolean))].join(' · ')}</span> : st.kind === 'stop' ? <span className="gt-w">No meeting logged</span> : null}
+                  </span>
+                  <span className="gt-tm">{fmtT(st.t)}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
       )}
 
-      {/* Phase 32E — rep-day view extras: counters + activity timeline +
-          voice logs. Owner directive: clicking a rep card on Team Live
-          should give the FULL day picture, not just the GPS map. */}
       {!loading && (
-        <RepDaySections
-          session={session}
-          activities={activities}
-          voiceLogs={voiceLogs}
-          gpsOffEvents={gpsOffEvents}
-          networkOffEvents={networkOffEvents}
-          stageLog={stageLog}
-          quoteDeletes={quoteDeletes}
-          callBreakdown={callBreakdown}
-          callRows={callRows}
-          navigate={navigate}
-          userId={userId}
-        />
+        <RepDaySections part="rest" session={session} activities={activities} voiceLogs={voiceLogs}
+          gpsOffEvents={gpsOffEvents} networkOffEvents={networkOffEvents} stageLog={stageLog} quoteDeletes={quoteDeletes}
+          callBreakdown={callBreakdown} callRows={callRows} navigate={navigate} userId={userId} />
       )}
+      <style>{GT_CSS}</style>
     </div>
   )
 }
@@ -1317,7 +1336,7 @@ function ReplayBar({ timeline, t, setT, playing, setPlaying }) {
         type="button"
         onClick={() => { if (!playing && (t == null || t >= t1)) setT(t0); setPlaying(!playing) }}
         aria-label={playing ? 'Pause replay' : 'Replay the day'}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '8px 16px', borderRadius: 10, border: 'none', cursor: 'pointer', background: 'var(--accent, #FFE600)', color: 'var(--accent-fg, #0f172a)', fontWeight: 700, fontSize: 13 }}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '8px 16px', borderRadius: 10, border: '1px solid var(--v2-line, #334155)', cursor: 'pointer', background: 'transparent', color: 'var(--v2-ink-0, #f1f5f9)', fontWeight: 600, fontSize: 13 }}   // Phase 798: one yellow per page = Next stop
       >
         {playing ? <Pause size={16} strokeWidth={1.6} /> : <Play size={16} strokeWidth={1.6} />}
         {playing ? 'Pause' : 'Replay day'}
@@ -1326,7 +1345,7 @@ function ReplayBar({ timeline, t, setT, playing, setPlaying }) {
         type="range" min={t0} max={t1} step={1000} value={shown}
         onChange={(e) => { setPlaying(false); setT(Number(e.target.value)) }}
         aria-label="Replay time"
-        style={{ flex: '1 1 200px', accentColor: 'var(--accent, #FFE600)', minHeight: 44 }}
+        style={{ flex: '1 1 200px', accentColor: 'var(--v2-ink-1, #cbd5e1)', minHeight: 44 }}
       />
       <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, minWidth: 72 }}>{fmt(shown)}</span>
       {t != null && !playing && (
@@ -1484,7 +1503,7 @@ function CallHistorySection({ title, sub, rows, navigate, defaultOpen = false })
   )
 }
 
-function RepDaySections({ session, activities, voiceLogs, gpsOffEvents = [], networkOffEvents = [], stageLog = [], quoteDeletes = [], callBreakdown = { total: 0, missed: 0, noAnswer: 0, short: 0, qualified: 0, connectedQualified: 0 }, callRows = [], navigate, userId }) {
+function RepDaySections({ part = 'all', session, activities, voiceLogs, gpsOffEvents = [], networkOffEvents = [], stageLog = [], quoteDeletes = [], callBreakdown = { total: 0, missed: 0, noAnswer: 0, short: 0, qualified: 0, connectedQualified: 0 }, callRows = [], navigate, userId }) {
   const counters = session?.daily_counters || {}
   const checkIn  = session?.check_in_at
   const checkOut = session?.check_out_at
@@ -1494,10 +1513,12 @@ function RepDaySections({ session, activities, voiceLogs, gpsOffEvents = [], net
   // below the fold).
   // Phase 117 — call-history open state moved into CallHistorySection
   // (one per group: Lead calls + Unknown numbers).
+  // Phase 798: part = 'timeline' (right card of the new layout) | 'rest' (calls, voice notes, plan) | 'all'
+  const showRest = part !== 'timeline', showTl = part !== 'rest'
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 24 }}>
-      {/* Counters strip */}
-      {(checkIn || activities.length > 0) && (
+    <div style={part === 'timeline' ? undefined : { display: 'flex', flexDirection: 'column', gap: 16, marginTop: 16 }}>
+      {/* Counters strip (old layout only; the new hero carries these) */}
+      {part === 'all' && (checkIn || activities.length > 0) && (
         <div style={{
           display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
           gap: 10,
@@ -1528,7 +1549,7 @@ function RepDaySections({ session, activities, voiceLogs, gpsOffEvents = [], net
           see total / missed / short so the gap is explainable.
           Connected-qualified is "real conversation" (rep saved
           PostCallOutcomeModal with positive/neutral/negative). */}
-      {callBreakdown.total > 0 && (
+      {showRest && callBreakdown.total > 0 && (
         <div className="lead-card">
           <div className="lead-card-head">
             <div>
@@ -1570,7 +1591,7 @@ function RepDaySections({ session, activities, voiceLogs, gpsOffEvents = [], net
           every call_logs row for this rep+day.
           Phase 90.3 — collapsible. Header is a button; chevron
           toggles. Closed by default to keep page short. */}
-      {callRows.length > 0 && (() => {
+      {showRest && callRows.length > 0 && (() => {
         // Phase 117 — split the day's calls into (1) calls tied to a saved
         // lead and (2) unknown numbers the rep dialled that aren't in the
         // system, so the owner can chase / add the unknowns. The unknown
@@ -1596,19 +1617,21 @@ function RepDaySections({ session, activities, voiceLogs, gpsOffEvents = [], net
               sub="Tap to show calls tied to a saved lead"
               rows={leadCalls}
               navigate={navigate}
+              defaultOpen
             />
             <CallHistorySection
               title={`Unknown numbers · ${unknownCalls.length}`}
               sub="Numbers dialled but NOT saved as leads — tap a number to call"
               rows={unknownCalls}
               navigate={navigate}
+              defaultOpen
             />
           </>
         )
       })()}
 
       {/* Activity timeline — Phase 84.5 merges gps_off_events inline. */}
-      {(() => {
+      {showTl && (() => {
         function fmtDur(s) {
           if (s == null || !Number.isFinite(s) || s <= 0) return '—'
           const m = Math.floor(s / 60), sec = Math.floor(s % 60)
@@ -1646,213 +1669,67 @@ function RepDaySections({ session, activities, voiceLogs, gpsOffEvents = [], net
         // Phase 610 — a meeting logged within this of the day's check-in point is flagged
         const ci = session?.check_in_gps_lat != null ? { lat: Number(session.check_in_gps_lat), lng: Number(session.check_in_gps_lng) } : null
 
+        const tm = (x) => new Date(x).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+        const OUT = { positive: ['g', 'Positive'], negative: ['r', 'Negative'], neutral: ['a', 'Neutral'], callback: ['a', 'Call back'] }
+        const ICON = { meeting: Users, site_visit: Users, call: Phone, whatsapp: MessageCircle, note: StickyNote }
+        const Row = ({ k, tone, Icon, title, pill, children, time, onClick }) => (
+          <div key={k} className={`gt-ev${onClick ? ' go' : ''}`} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined}
+            onClick={onClick} onKeyDown={onClick ? (e) => { if (e.key === 'Enter') onClick() } : undefined}>
+            <span className={`gt-tile ${tone}`}><Icon size={18} strokeWidth={1.6} /></span>
+            <span className="gt-evb"><b>{title}</b>{pill && <span className={`gt-pill ${pill[0]}`}>{pill[1]}</span>}{children}</span>
+            <span className="gt-tm">{time}</span>
+          </div>
+        )
+        const body = tl.length === 0 ? (
+          <div className="gt-empty">No activity logged on this date.</div>
+        ) : tl.map(item => {
+          const e = item.raw
+          if (item.kind === 'gps_off') return Row({ k: `gpsoff-${e.id}`, tone: 'r', Icon: LocateOff, title: 'GPS turned off', time: tm(e.toggled_off_at),
+            children: <span className="gt-w">{fmtDur(e.duration_seconds)}{e.toggled_on_at ? ` · back on at ${tm(e.toggled_on_at)}` : ' · still off'}</span> })
+          if (item.kind === 'network_off') return Row({ k: `netoff-${e.id}`, tone: 'a', Icon: WifiOff, title: 'Internet off', time: tm(e.lost_at),
+            children: <span className="gt-w">{fmtDur(e.duration_seconds)}{e.regained_at ? ` · back on at ${tm(e.regained_at)}` : ' · still off'}</span> })
+          if (item.kind === 'quote_deleted') return Row({ k: `qdel-${e.id}`, tone: 'r', Icon: Trash2, title: `Quote deleted · ${e.quote_number || '—'}`, time: tm(e.deleted_at),
+            children: <span className="gt-w">{e.client || '—'} · {e.status}{e.total_amount != null ? ` · Rs ${Number(e.total_amount).toLocaleString('en-IN')}` : ''}</span> })
+          if (item.kind === 'stage') return Row({ k: `stage-${e.id}`, tone: e.new_stage === 'Lost' ? 'r' : e.new_stage === 'Won' ? 'g' : 'n', Icon: ArrowRightLeft,
+            title: `Stage ${e.old_stage || '—'} to ${e.new_stage} · ${e.lead?.company || e.lead?.name || '—'}`, time: tm(e.changed_at),
+            onClick: e.lead?.id ? () => navigate(`/leads/${e.lead.id}`) : undefined,
+            children: e.lost_reason ? <span className="gt-w">Reason: {e.lost_reason}</span> : null })
+          const a = e
+          const o = OUT[a.outcome]
+          const isMeet = (a.activity_type === 'meeting' || a.activity_type === 'site_visit') && !isAutoCheckinRow(a) && !isScheduledMeetingRow(a)
+          let place = null
+          if (isMeet && a.lead && 'geocode_source' in a.lead) {
+            const pin = a.lead.geocode_source === 'google_place' && a.lead.lat != null ? { lat: Number(a.lead.lat), lng: Number(a.lead.lng) } : null
+            const ev = evaluateMeetingLocation(pin, a.gps_lat != null ? { lat: a.gps_lat, lng: a.gps_lng, acc: a.gps_accuracy_m } : null)
+            place = ev.status === 'unverified' ? ['n', 'Location not verified'] : ev.status === 'ok' ? ['g', `At the client · ${ev.distanceM} m`] : ['r', `Away from the client · ${ev.distanceM} m`]
+          }
+          let atStart = null
+          if (isMeet && ci && a.gps_lat != null) {
+            const m = Math.round(distanceM(ci.lat, ci.lng, Number(a.gps_lat), Number(a.gps_lng)))
+            if (m <= CHECKIN_SPOT_M) atStart = m
+          }
+          const type = String(a.activity_type || '').replace('_', ' ')
+          return Row({ k: a.id, tone: o ? o[0] : 'n', Icon: ICON[a.activity_type] || StickyNote,
+            title: `${type.charAt(0).toUpperCase() + type.slice(1)} · ${a.lead?.company || a.lead?.name || '—'}`, pill: o, time: tm(a.created_at),
+            onClick: a.lead?.id ? () => navigate(`/leads/${a.lead.id}`) : undefined,
+            children: <>
+              {a.notes && <span className="gt-w">{a.notes.slice(0, 200)}{a.notes.length > 200 ? '…' : ''}</span>}
+              {a.next_action && <span className="gt-w">Next: {a.next_action}</span>}
+              {place && <span className={`gt-at ${place[0]}`}>{place[1]}</span>}
+              {atStart != null && <span className="gt-at a">Logged at the check-in spot · {atStart} m from where the day started</span>}
+            </> })
+        })
+        if (part === 'timeline') return body
         return (
           <div className="lead-card">
-            <div className="lead-card-head">
-              <div>
-                <div className="lead-card-title">Activity timeline · {tl.length}</div>
-                <div className="lead-card-sub">
-                  Calls · WhatsApp · meetings · notes · stage changes · quote deletes · GPS-off · internet-off events
-                </div>
-              </div>
-            </div>
-            {tl.length === 0 ? (
-              <div className="lead-card-pad" style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-                No activities logged on this date.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                {tl.map(item => {
-                  if (item.kind === 'gps_off') {
-                    const e = item.raw
-                    const t  = new Date(e.toggled_off_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-                    const onT = e.toggled_on_at
-                      ? new Date(e.toggled_on_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-                      : null
-                    return (
-                      <div
-                        key={`gpsoff-${e.id}`}
-                        style={{
-                          padding: '10px 14px',
-                          borderTop: '1px solid var(--border)',
-                          background: 'var(--danger-soft, rgba(239,68,68,.08))',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13 }}>
-                          <span style={{
-                            fontFamily: 'var(--font-mono)', fontSize: 12,
-                            color: 'var(--text-muted)', minWidth: 44,
-                          }}>{t}</span>
-                          <span style={{
-                            fontWeight: 700,
-                            color: 'var(--danger, #EF4444)',
-                            letterSpacing: '.04em',
-                            textTransform: 'uppercase',
-                            fontSize: 12,
-                          }}>GPS turned off</span>
-                          <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-                            duration {fmtDur(e.duration_seconds)}
-                            {onT ? ` · back on at ${onT}` : ' · still off'}
-                          </span>
-                        </div>
-                      </div>
-                    )
-                  }
-                  if (item.kind === 'network_off') {
-                    const e = item.raw
-                    const t  = new Date(e.lost_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-                    const onT = e.regained_at
-                      ? new Date(e.regained_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-                      : null
-                    return (
-                      <div
-                        key={`netoff-${e.id}`}
-                        style={{
-                          padding: '10px 14px',
-                          borderTop: '1px solid var(--border)',
-                          background: 'var(--warning-soft, rgba(245,158,11,.08))',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13 }}>
-                          <span style={{
-                            fontFamily: 'var(--font-mono)', fontSize: 12,
-                            color: 'var(--text-muted)', minWidth: 44,
-                          }}>{t}</span>
-                          <span style={{
-                            fontWeight: 700,
-                            color: 'var(--warning, #F59E0B)',
-                            letterSpacing: '.04em',
-                            textTransform: 'uppercase',
-                            fontSize: 12,
-                          }}>Internet off</span>
-                          <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-                            duration {fmtDur(e.duration_seconds)}
-                            {onT ? ` · back on at ${onT}` : ' · still off'}
-                          </span>
-                        </div>
-                      </div>
-                    )
-                  }
-                  if (item.kind === 'quote_deleted') {
-                    const e = item.raw
-                    const t = new Date(e.deleted_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-                    return (
-                      <div key={`qdel-${e.id}`} style={{ padding: '10px 14px', borderTop: '1px solid var(--border)', background: 'var(--danger-soft, rgba(239,68,68,.08))' }}>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13, flexWrap: 'wrap' }}>
-                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-muted)', minWidth: 44 }}>{t}</span>
-                          <span style={{ fontWeight: 700, color: 'var(--danger)' }}>Quote deleted</span>
-                          <span style={{ color: 'var(--text-muted)' }}>
-                            {e.quote_number || '—'} · {e.client || '—'} · {e.status}{e.total_amount != null ? ` · Rs ${Number(e.total_amount).toLocaleString('en-IN')}` : ''}
-                          </span>
-                        </div>
-                      </div>
-                    )
-                  }
-                  if (item.kind === 'stage') {
-                    const e = item.raw
-                    const t = new Date(e.changed_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-                    return (
-                      <div
-                        key={`stage-${e.id}`}
-                        onClick={() => e.lead?.id && navigate(`/leads/${e.lead.id}`)}
-                        style={{ cursor: e.lead?.id ? 'pointer' : 'default', padding: '10px 14px', borderTop: '1px solid var(--border)' }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13, flexWrap: 'wrap' }}>
-                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-muted)', minWidth: 44 }}>{t}</span>
-                          <span style={{ fontWeight: 700, color: e.new_stage === 'Lost' ? 'var(--danger)' : 'var(--text)' }}>
-                            Stage {e.old_stage || '—'} → {e.new_stage}
-                          </span>
-                          <span style={{ color: 'var(--text-muted)' }}>
-                            → {e.lead?.company || e.lead?.name || '—'}{e.lost_reason ? ` · ${e.lost_reason}` : ''}
-                          </span>
-                        </div>
-                      </div>
-                    )
-                  }
-                  // activity
-                  const a = item.raw
-                  const t = new Date(a.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-                  return (
-                    <div
-                      key={a.id}
-                      onClick={() => a.lead?.id && navigate(`/leads/${a.lead.id}`)}
-                      style={{
-                        cursor: a.lead?.id ? 'pointer' : 'default',
-                        padding: '10px 14px',
-                        borderTop: '1px solid var(--border)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13 }}>
-                        <span style={{
-                          fontFamily: 'var(--font-mono)', fontSize: 12,
-                          color: 'var(--text-muted)', minWidth: 44,
-                        }}>{t}</span>
-                        <span style={{
-                          fontWeight: 700, color: 'var(--text)',
-                          textTransform: 'capitalize',
-                        }}>{a.activity_type}</span>
-                        {a.outcome && (
-                          <span style={{
-                            fontSize: 12, fontWeight: 700, letterSpacing: '.08em',
-                            textTransform: 'uppercase',
-                            color: a.outcome === 'positive' ? 'var(--success)'
-                                  : a.outcome === 'negative' ? 'var(--danger)' : 'var(--text-muted)',
-                          }}>{a.outcome}</span>
-                        )}
-                        <span style={{ color: 'var(--text-muted)' }}>
-                          → {a.lead?.company || a.lead?.name || '—'}
-                        </span>
-                      </div>
-                      {a.notes && (
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4, marginLeft: 52, lineHeight: 1.5 }}>
-                          {a.notes.slice(0, 200)}{a.notes.length > 200 ? '…' : ''}
-                        </div>
-                      )}
-                      {a.next_action && (
-                        <div style={{ fontSize: 12, color: 'var(--accent)', marginTop: 4, marginLeft: 52 }}>
-                          Next: {a.next_action}
-                        </div>
-                      )}
-                      {/* Phase 535 — how far the rep was from the client's Google pin when the meeting was
-                          logged. No trusted pin = "not verified" (allowed, never blocked). Shown only when
-                          the lead's pin fields were loaded (the team-view RPC does not carry them). */}
-                      {(a.activity_type === 'meeting' || a.activity_type === 'site_visit')
-                        && !isAutoCheckinRow(a) && !isScheduledMeetingRow(a)
-                        && a.lead && 'geocode_source' in a.lead && (() => {
-                          const pin = a.lead.geocode_source === 'google_place' && a.lead.lat != null
-                            ? { lat: Number(a.lead.lat), lng: Number(a.lead.lng) } : null
-                          const ev = evaluateMeetingLocation(pin, a.gps_lat != null
-                            ? { lat: a.gps_lat, lng: a.gps_lng, acc: a.gps_accuracy_m } : null)
-                          const label = ev.status === 'unverified' ? 'Location not verified'
-                            : ev.status === 'ok' ? `At the client · ${ev.distanceM} m`
-                            : `Away from the client · ${ev.distanceM} m`
-                          const color = ev.status === 'ok' ? 'var(--success)'
-                            : ev.status === 'blocked' ? 'var(--danger)' : 'var(--text-muted)'
-                          return (
-                            <div style={{ fontSize: 12, fontWeight: 600, color, marginTop: 4, marginLeft: 52 }}>{label}</div>
-                          )
-                        })()}
-                      {(a.activity_type === 'meeting' || a.activity_type === 'site_visit')
-                        && !isAutoCheckinRow(a) && !isScheduledMeetingRow(a)
-                        && ci && a.gps_lat != null && (() => {
-                          const m = Math.round(distanceM(ci.lat, ci.lng, Number(a.gps_lat), Number(a.gps_lng)))
-                          return m <= CHECKIN_SPOT_M ? (
-                            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--warning)', marginTop: 4, marginLeft: 52 }}>
-                              Logged at the check-in spot · {m} m from where the day started
-                            </div>
-                          ) : null
-                        })()}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
+            <div className="lead-card-head"><div><div className="lead-card-title">Activity timeline · {tl.length}</div></div></div>
+            {body}
           </div>
         )
       })()}
 
       {/* Voice logs */}
-      {voiceLogs.length > 0 && (
+      {showRest && voiceLogs.length > 0 && (
         <div className="lead-card">
           <div className="lead-card-head">
             <div>
@@ -1905,7 +1782,7 @@ function RepDaySections({ session, activities, voiceLogs, gpsOffEvents = [], net
       )}
 
       {/* Morning plan reference */}
-      {session?.morning_plan_text && (
+      {showRest && session?.morning_plan_text && (
         <details className="lead-card" style={{ padding: '10px 14px' }}>
           <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>
             Morning plan
@@ -1948,3 +1825,77 @@ function RepDayStat({ label, value, tone }) {
     </div>
   )
 }
+
+// Phase 798 - styles for the redesigned page (BRAND_GUIDELINES.md tokens, radius 6/10/14/999, motion 120/200 ms).
+const GT_CSS = `
+  .gt{padding:16px 24px 32px;max-width:1280px;margin:0 auto}
+  .gt-crumb{display:inline-flex;align-items:center;gap:6px;min-height:32px;background:none;border:0;color:var(--v2-ink-2,#94a3b8);font:500 13px var(--font-sans,inherit);cursor:pointer;padding:0}
+  .gt-crumb:hover{color:var(--v2-ink-0,#f1f5f9)}
+  .gt-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 16px}
+  .gt-head h1{margin:0;font:600 26px/1.2 var(--v2-display,var(--font-display))}
+  .gt-sub{font-size:13px;color:var(--v2-ink-2,#94a3b8);text-transform:capitalize}
+  .gt-right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .gt-day{display:inline-flex;align-items:center;gap:2px;background:var(--v2-bg-1,#1e293b);border:1px solid var(--v2-line,#334155);border-radius:10px;padding:2px}
+  .gt-ib{width:44px;height:40px;border:0;border-radius:6px;background:transparent;color:var(--v2-ink-1,#cbd5e1);display:grid;place-items:center;cursor:pointer;transition:background 120ms}
+  .gt-ib:hover:not(:disabled){background:var(--v2-bg-2,#334155)}.gt-ib:disabled{opacity:.4;cursor:not-allowed}
+  .gt-dwrap{position:relative}
+  .gt-dbtn{min-height:40px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--v2-ink-0,#f1f5f9);display:inline-flex;gap:6px;align-items:center;font:600 14px var(--v2-display,var(--font-display));cursor:pointer}
+  .gt-dbtn:hover{background:var(--v2-bg-2,#334155)}
+  .gt-dpop{position:absolute;right:-50px;top:calc(100% + 8px);width:320px;max-width:calc(100vw - 32px);background:var(--v2-bg-1,#1e293b);border:1px solid var(--v2-line,#334155);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:8px;z-index:100;animation:gtRise 200ms cubic-bezier(.2,.8,.2,1)}
+  .gt-eyb{font:600 12px var(--font-sans,inherit);letter-spacing:.14em;text-transform:uppercase;color:var(--v2-ink-2,#94a3b8);padding:6px 8px}
+  .gt-drow{width:100%;display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--v2-ink-0,#f1f5f9);cursor:pointer;text-align:left}
+  .gt-drow:hover{background:var(--v2-bg-2,#334155)}
+  .gt-drow[aria-current="date"]{background:var(--v2-bg-2,#334155);box-shadow:inset 3px 0 0 var(--v2-ink-0,#f1f5f9)}
+  .gt-drow b{font:600 14px var(--font-sans,inherit)}.gt-drow span{font:500 13px var(--v2-display,var(--font-display));color:var(--v2-ink-2,#94a3b8)}
+  .gt-drow.off b,.gt-drow.off span{color:var(--text-subtle,#64748b)}
+  .gt-dpick{display:flex;gap:8px;align-items:center;border-top:1px solid var(--v2-line,#334155);margin-top:6px;padding:10px 8px 4px;font-size:13px;color:var(--v2-ink-2,#94a3b8)}
+  .gt-dpick input{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--v2-line,#334155);background:var(--v2-bg-0,#0f172a);color:var(--v2-ink-0,#f1f5f9);padding:0 10px;font:500 14px var(--font-sans,inherit);color-scheme:dark}
+  .gt-btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--v2-line,#334155);background:transparent;color:var(--v2-ink-0,#f1f5f9);display:inline-flex;gap:8px;align-items:center;font:600 13px var(--font-sans,inherit);cursor:pointer;transition:background 120ms,transform 120ms}
+  .gt-btn:hover:not(:disabled){background:var(--v2-bg-2,#334155)}.gt-btn:active:not(:disabled){transform:scale(.97)}
+  .gt-btn:disabled{opacity:.45;cursor:not-allowed}
+  .gt-btn.primary{background:var(--v2-yellow,#FFE600);border-color:var(--v2-yellow,#FFE600);color:var(--accent-fg,#0f172a)}
+  .gt-btn.primary:hover:not(:disabled){background:var(--accent-hover,#F0D800)}
+  .gt-note{margin-top:12px;padding:10px 14px;border-radius:10px;background:var(--warning-soft,rgba(245,158,11,.12));color:var(--warning,#F59E0B);font-size:13px;display:flex;flex-direction:column;gap:2px}
+  .gt-err{margin-top:12px;padding:10px 14px;border-radius:10px;background:var(--danger-soft,rgba(239,68,68,.12));color:var(--danger,#EF4444);font-size:13px}
+  .gt-grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;margin-top:16px;align-items:start}
+  .gt-card{background:var(--v2-bg-1,#1e293b);border:1px solid var(--v2-line,#334155);border-radius:14px;overflow:hidden;min-width:0}
+  .gt-ch{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--v2-line,#334155)}
+  .gt-ch h2{margin:0;font:600 18px var(--v2-display,var(--font-display))}
+  .gt-seg{display:inline-flex;background:var(--v2-bg-0,#0f172a);border:1px solid var(--v2-line,#334155);border-radius:10px;padding:2px}
+  .gt-seg button{min-height:36px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--v2-ink-2,#94a3b8);font:600 13px var(--font-sans,inherit);cursor:pointer;transition:background 120ms}
+  .gt-seg button[aria-pressed="true"]{background:var(--v2-bg-2,#334155);color:var(--v2-ink-0,#f1f5f9)}
+  .gt-map{width:100%;height:56vh;min-height:420px}
+  .gt-ctrl{border-top:1px solid var(--v2-line,#334155);padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+  .gt-step{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+  .gt-cur{text-align:center;min-width:0}.gt-cur b{display:block;font:600 16px var(--v2-display,var(--font-display))}.gt-cur span{font-size:13px;color:var(--v2-ink-2,#94a3b8)}
+  .gt-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--v2-ink-2,#94a3b8)}
+  .gt-legend span{display:inline-flex;gap:6px;align-items:center}
+  .gt-legend .sw{width:10px;height:10px;border-radius:999px;display:inline-block}
+  .gt-legend .sw.ring{background:transparent;border:2px solid var(--blue,#3B82F6)}
+  .gt-legend .ln{width:20px;height:4px;border-radius:999px;background:var(--v2-yellow,#FFE600);display:inline-block}
+  .gt-list{max-height:calc(56vh + 180px);overflow:auto}
+  .gt-ev{width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;padding:12px 16px;border:0;border-bottom:1px solid var(--v2-line,#334155);background:transparent;color:var(--v2-ink-0,#f1f5f9);text-align:left;font:inherit;animation:gtRise 200ms cubic-bezier(.2,.8,.2,1) both}
+  button.gt-ev,.gt-ev.go{cursor:pointer;transition:background 120ms}
+  button.gt-ev:hover,.gt-ev.go:hover{background:var(--v2-bg-2,#334155)}
+  .gt-ev[aria-current="true"]{background:var(--v2-bg-2,#334155);box-shadow:inset 3px 0 0 var(--v2-ink-0,#f1f5f9)}
+  .gt-ev:focus-visible{outline:2px solid var(--v2-ink-0,#f1f5f9);outline-offset:-2px}
+  .gt-tile{width:36px;height:36px;border-radius:10px;display:grid;place-items:center}
+  .gt-tile.n{background:rgba(148,163,184,.14);color:var(--v2-ink-1,#cbd5e1)}
+  .gt-tile.g{background:rgba(16,185,129,.14);color:var(--success,#10B981)}
+  .gt-tile.a{background:rgba(245,158,11,.14);color:var(--warning,#F59E0B)}
+  .gt-tile.r{background:rgba(239,68,68,.14);color:var(--danger,#EF4444)}
+  .gt-tile.b{background:rgba(59,130,246,.14);color:var(--blue,#3B82F6)}
+  .gt-evb{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+  .gt-evb b{font-weight:600;font-size:14px}
+  .gt-w{font-size:13px;color:var(--v2-ink-2,#94a3b8)}
+  .gt-at{font-size:13px;font-weight:600}.gt-at.g{color:var(--success,#10B981)}.gt-at.r{color:var(--danger,#EF4444)}.gt-at.a{color:var(--warning,#F59E0B)}.gt-at.n{color:var(--v2-ink-2,#94a3b8)}
+  .gt-pill{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font:600 12px var(--font-sans,inherit)}
+  .gt-pill::before{content:"";width:6px;height:6px;border-radius:999px;background:currentColor}
+  .gt-pill.g{background:rgba(16,185,129,.14);color:var(--success,#10B981)}.gt-pill.r{background:rgba(239,68,68,.14);color:var(--danger,#EF4444)}.gt-pill.a{background:rgba(245,158,11,.14);color:var(--warning,#F59E0B)}
+  .gt-tm{font:500 13px var(--v2-display,var(--font-display));color:var(--v2-ink-2,#94a3b8);white-space:nowrap}
+  .gt-empty{padding:28px 16px;text-align:center;color:var(--v2-ink-2,#94a3b8);display:flex;flex-direction:column;gap:6px;align-items:center}
+  @keyframes gtRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.gt-ev,.gt-dpop{animation:none}}
+  @media (max-width:1100px){.gt-grid{grid-template-columns:1fr}.gt-list{max-height:none}}
+  @media (max-width:720px){.gt{padding:12px 16px 24px}.gt-map{height:46vh;min-height:300px}.gt-right{margin-left:0;width:100%}.gt-step .t{display:none}}
+`
