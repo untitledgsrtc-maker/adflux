@@ -1,6 +1,6 @@
 // Phase 656 - sales head's daily routine on his Today page (owner 23 Nov 2026).
 // Hand-ticked items are saved in head_checklist (owner can see them); the rest
-// are read live: team checked in, approvals cleared, evening reports shared.
+// are read live from team data (Phase 799: meetings, follow-ups, stalled quotes).
 // Renders only for team_role = 'sales_manager'. Hidden on Sunday.
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -17,51 +17,109 @@ const istParts = () => {
   return { mins: Number(p.hour) * 60 + Number(p.minute), sunday: p.weekday === 'Sun' }
 }
 
-// time = when it should be done; lateAt = minutes after midnight IST when an undone item turns red
+// time = when it should be done; lateAt = minutes after midnight IST when an undone item turns red.
+// Phase 799 (owner 7 Dec 2026): meeting-focused routine. auto items are read live from team data,
+// so they can't be ticked by hand; only the morning meeting + WhatsApp report are hand ticks.
 const ITEMS = [
-  { key: 'checkin',      time: '9:45',  label: 'Team checked in',                         auto: true, to: '/team-dashboard', lateAt: 630 },
-  { key: 'meeting',      time: '9:50',  label: 'Morning team meeting',                                                       lateAt: 615 },
-  { key: 'approvals',    time: '10:00', label: 'Quote prices cleared',                    auto: true, to: '/quote-approvals', lateAt: 660 },   // Phase 657 - owner: leaves + TA out
-  { key: 'callbacks',    time: '10:15', label: 'Old callbacks reviewed',                              to: '/manager',         lateAt: 720 },
-  { key: 'check_1pm',    time: '1:00',  label: 'Team Live check: anyone idle or GPS off',             to: '/team-dashboard',  lateAt: 840 },
-  { key: 'check_4pm',    time: '4:00',  label: 'Team Live check: anyone idle or GPS off',             to: '/team-dashboard',  lateAt: 1020 },
-  { key: 'evening_tips', time: '6:30',  label: 'Team Evening tips sent on WhatsApp',                  to: '/coach',           lateAt: 1230 },
-  { key: 'reports',      time: '8:00',  label: 'Evening reports shared by the team',      auto: true, to: '/manager',         lateAt: 1230 },
+  { key: 'checkin',     time: '9:45',  label: 'Team checked in',                                      auto: true, to: '/team-dashboard', lateAt: 630 },
+  { key: 'meeting',     time: '9:50',  label: 'Morning meeting: each field rep names 3 meetings for today',                            lateAt: 615 },
+  { key: 'approvals',   time: '10:00', label: 'Quote prices cleared',                                 auto: true, to: '/quote-approvals', lateAt: 660 },
+  { key: 'followups',   time: '10:30', label: 'Old follow-ups cleared (20 per rep)',                  auto: true, to: '/manager',         lateAt: 1080 },
+  { key: 'mtg_1230',    time: '12:30', label: 'Every field rep has 1+ meeting done',                  auto: true, to: '/team-dashboard', lateAt: 810 },
+  { key: 'joint',       time: '2:00',  label: 'Your own joint meeting with the weakest rep',          auto: true,                         lateAt: 1020 },
+  { key: 'mtg_4pm',     time: '4:00',  label: 'Every field rep has 2+ meetings done',                 auto: true, to: '/team-dashboard', lateAt: 1020 },
+  { key: 'review',      time: '6:00',  label: "Today's meetings: quote sent or next date set",        auto: true,                         lateAt: 1170 },
+  { key: 'stalled',     time: '6:30',  label: 'Chase 5 stalled quotes (no update 14+ days)',          auto: true, to: '/quotes',          lateAt: 1200 },
+  { key: 'wa_report',   time: '7:00',  label: 'WhatsApp report to owner: meetings, quotes, follow-ups',                                 lateAt: 1230 },
 ]
+
+const NONE = ['00000000-0000-0000-0000-000000000000']
+// §33 done-meeting rule: these meeting rows are not real meetings
+const isRealMeeting = (a) => ['meeting', 'site_visit'].includes(a.activity_type)
+  && !["I'm here · auto-check-in", 'Meeting scheduled', 'Over monthly limit'].some((p) => (a.notes || '').startsWith(p))   // keep in step with GpsTrackV2
 
 export default function HeadChecklistCard() {
   const profile = useAuthStore((s) => s.profile)
   const navigate = useNavigate()
   const isHead = profile?.team_role === 'sales_manager'
   const [ticks, setTicks] = useState({})        // item -> done_at
-  const [auto, setAuto] = useState(null)        // { checkin, approvals, reports } -> { done, note }
+  const [auto, setAuto] = useState(null)        // item -> { done, note }
   const [now, setNow] = useState(istParts())
 
   const load = useCallback(async () => {
     if (!isHead || !profile?.id) return
     const today = istTodayISO()
-    const { data: reps } = await supabase.from('users').select('id').eq('manager_id', profile.id).eq('is_active', true)
+    const dayStart = `${today}T00:00:00+05:30`
+    const staleCut = new Date(Date.now() - 14 * 864e5).toISOString()
+    const { data: reps } = await supabase.from('users').select('id, name, role').eq('manager_id', profile.id).eq('is_active', true)
     const ids = (reps || []).map((r) => r.id)
-    const none = ['00000000-0000-0000-0000-000000000000']
-    const [tk, ses, lv, pq] = await Promise.all([
+    const idsQ = ids.length ? ids : NONE
+    const [tk, ses, lv, pq, fuDone, fuOver, acts, qToday, qStale, qTouched, fuQuote] = await Promise.all([
       supabase.from('head_checklist').select('item, done_at').eq('user_id', profile.id).eq('day', today),
-      supabase.from('work_sessions').select('user_id, check_in_at, evening_summary_sent_at').eq('work_date', today).in('user_id', ids.length ? ids : none),
-      supabase.from('leaves').select('user_id').eq('leave_date', today).eq('status', 'approved').eq('is_half_day', false).in('user_id', ids.length ? ids : none),
+      supabase.from('work_sessions').select('user_id, check_in_at, evening_summary_sent_at').eq('work_date', today).in('user_id', idsQ),
+      supabase.from('leaves').select('user_id').eq('leave_date', today).eq('status', 'approved').eq('is_half_day', false).in('user_id', idsQ),
       supabase.from('quote_price_approvals').select('id', { count: 'exact', head: true }).eq('status', 'pending').neq('requested_by', profile.id),
+      supabase.from('follow_ups').select('id', { count: 'exact', head: true }).in('assigned_to', idsQ).eq('is_done', true).gte('done_at', dayStart),
+      supabase.from('follow_ups').select('id', { count: 'exact', head: true }).in('assigned_to', idsQ).eq('is_done', false).lt('follow_up_date', today),
+      supabase.from('lead_activities').select('id, lead_id, created_by, activity_type, notes').in('created_by', [...ids, profile.id]).in('activity_type', ['meeting', 'site_visit']).gte('created_at', dayStart),
+      supabase.from('quotes').select('lead_id').in('created_by', idsQ).gte('created_at', dayStart),
+      // open quotes older than 14 days (~80 rows), plus hand-set next dates made today
+      supabase.from('quotes').select('id, updated_at').in('created_by', idsQ).in('status', ['sent', 'negotiating']).lt('created_at', staleCut),
+      supabase.from('quotes').select('id').in('created_by', idsQ).in('status', ['won', 'lost']).lt('created_at', staleCut).gte('updated_at', dayStart),
+      supabase.from('follow_ups').select('quote_id').in('assigned_to', idsQ).not('quote_id', 'is', null).eq('auto_generated', false).gte('created_at', dayStart),
     ])
-    if (tk.error) { toastError(tk.error, 'Could not load your checklist'); return }
+    const failed = [tk, ses, lv, fuDone, fuOver, acts, qToday, qStale, qTouched, fuQuote].find((r) => r.error)
+    if (failed) { toastError(failed.error, 'Could not load your checklist'); return }
     setTicks(Object.fromEntries((tk.data || []).map((r) => [r.item, r.done_at])))
     const onLeave = new Set((lv.data || []).map((r) => r.user_id))
     const expected = ids.filter((id) => !onLeave.has(id)).length
     const sessions = ses.data || []
-    const inCount = sessions.filter((s) => s.check_in_at && !onLeave.has(s.user_id)).length
-    const shared = sessions.filter((s) => s.evening_summary_sent_at).length
-    const working = sessions.filter((s) => s.check_in_at).length
+    const inIds = new Set(sessions.filter((s) => s.check_in_at && !onLeave.has(s.user_id)).map((s) => s.user_id))
     const pending = pq.count || 0
+
+    // meetings: count unique leads per rep (revisit = 1), field reps who checked in only
+    const real = (acts.data || []).filter(isRealMeeting)
+    const metBy = {}
+    for (const a of real) (metBy[a.created_by] ||= new Set()).add(a.lead_id || a.id)
+    const field = (reps || []).filter((r) => r.role === 'sales' && inIds.has(r.id))
+    const first = (n) => (n || '').split(' ')[0]
+    const below = (min) => field.filter((r) => (metBy[r.id]?.size || 0) < min)
+    const meetingItem = (min) => {
+      const b = below(min)
+      return { done: field.length > 0 && b.length === 0, note: b.length ? `below ${min}: ${b.map((r) => first(r.name)).join(', ')}` : `${field.length} of ${field.length} reps` }
+    }
+
+    // follow-ups: 20 closed per checked-in rep
+    const fuTarget = inIds.size * 20
+    const closed = fuDone.count || 0
+
+    // review: leads met today by reps with no quote today and no open next date
+    const quoted = new Set((qToday.data || []).map((q) => q.lead_id).filter(Boolean))
+    const metLeads = new Set(real.filter((a) => a.created_by !== profile.id && a.lead_id).map((a) => a.lead_id))
+    const fuMet = metLeads.size
+      ? await supabase.from('follow_ups').select('lead_id').in('lead_id', [...metLeads]).eq('is_done', false).gte('follow_up_date', today)
+      : { data: [] }
+    if (fuMet.error) { toastError(fuMet.error, 'Could not load your checklist'); return }
+    const nextDated = new Set((fuMet.data || []).map((f) => f.lead_id))
+    const open = [...metLeads].filter((l) => !quoted.has(l) && !nextDated.has(l)).length
+
+    // stalled quotes: old quotes touched today (updated, or given a next date today)
+    const openOld = qStale.data || []
+    const dated = new Set((fuQuote.data || []).map((f) => f.quote_id))
+    // chased today = old quote closed Won/Lost today, or an open old quote updated / given a next date today
+    const touchedToday = (qTouched.data || []).length + openOld.filter((q) => q.updated_at >= dayStart || dated.has(q.id)).length
+    const stale = openOld.filter((q) => q.updated_at < staleCut && !dated.has(q.id)).length
+
+    const own = metBy[profile.id]?.size || 0
     setAuto({
-      checkin:   { done: expected > 0 && inCount >= expected, note: `${inCount} of ${expected}` },
+      checkin:   { done: expected > 0 && inIds.size >= expected, note: `${inIds.size} of ${expected}` },
       approvals: { done: pending === 0, note: pending ? `${pending} waiting` : 'none waiting' },
-      reports:   { done: working > 0 && shared >= working, note: `${shared} of ${working}` },
+      followups: { done: fuTarget > 0 && closed >= fuTarget, note: `${closed} of ${fuTarget} closed · ${fuOver.count || 0} overdue left` },
+      mtg_1230:  meetingItem(1),
+      joint:     { done: own > 0, note: own ? `${own} logged` : 'none logged yet' },
+      mtg_4pm:   meetingItem(2),
+      review:    { done: open === 0, note: open ? `${open} with no quote or next date` : `${metLeads.size} met, all handled` },
+      stalled:   { done: touchedToday >= 5 || stale === 0, note: `${touchedToday} of 5 done · ${stale} stalled left` },
     })
     setNow(istParts())
   }, [isHead, profile?.id])
@@ -108,7 +166,7 @@ export default function HeadChecklistCard() {
           <div key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '6px 10px',
             borderRadius: 10, background: 'var(--v2-bg-2)',
             border: `1px solid ${r.late ? 'var(--v2-rose, #f43f5e)' : 'transparent'}` }}>
-            <button type="button" onClick={() => (r.auto ? navigate(r.to) : toggle(r.key))}
+            <button type="button" onClick={() => (r.auto ? r.to && navigate(r.to) : toggle(r.key))}
               aria-label={r.auto ? `${r.label}, ${r.note || ''}` : `${r.done ? 'Untick' : 'Tick'} ${r.label}`}
               style={{ display: 'inline-flex', minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', background: 'none', border: 0, padding: 0, cursor: 'pointer',
                 color: r.done ? 'var(--v2-green, #10B981)' : r.late ? 'var(--v2-rose, #f43f5e)' : 'var(--v2-ink-2)' }}>
