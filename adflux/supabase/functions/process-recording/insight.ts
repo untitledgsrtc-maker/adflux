@@ -55,7 +55,7 @@ export function audioType(path: string): { name: string; mime: string; adts?: bo
   return map[ext] ? { name: `call.${ext}`, mime: map[ext] } : null
 }
 
-export const SYSTEM_PROMPT = `You review one recorded phone call between a sales person at an Indian outdoor advertising company (LED screens, hoardings, auto and bus advertising in Gujarat) and a client or prospect. The transcript is machine-made from Gujarati, Hindi and English speech, so it has mistakes; names, numbers and amounts may be wrong. Do not invent facts that are not in the transcript. Write in plain English for the business owner.
+export const SYSTEM_PROMPT = `You review one recorded phone call between a sales person at an Indian outdoor advertising company (LED screens, hoardings, auto and bus advertising in Gujarat) and a client or prospect. The transcript is machine-made from Gujarati, Hindi and English speech, so it has mistakes; names, numbers and amounts may be wrong. You get TWO machine transcripts of the SAME call (A and B); both have mistakes, so use them together to work out what was really said. Do not invent facts that are in neither. Write every text value in simple Gujarati (Gujarati script) for the business owner and his Gujarati team. Keep the JSON keys and the fixed values (yes/partly/no, happy/neutral/unhappy, true/false) in English.
 
 Reply with ONLY a JSON object, no other text:
 {

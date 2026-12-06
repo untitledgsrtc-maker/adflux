@@ -14,8 +14,9 @@ const MOOD = {
   unhappy: { text: 'Customer unhappy', color: 'var(--danger)' },
 }
 const chip = (color) => ({
-  display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 999,
-  fontSize: 12, fontWeight: 600, color, border: `1px solid ${color}`,
+  // Phase 798.4: soft tinted tag (brand chip pattern) instead of an outlined box
+  display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999,
+  fontSize: 12, fontWeight: 600, color, background: `color-mix(in srgb, ${color} 14%, transparent)`,
 })
 
 const OFFER = { yes: 'Offer explained clearly', partly: 'Offer partly explained', no: 'Offer not explained' }

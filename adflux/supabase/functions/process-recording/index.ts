@@ -8,7 +8,7 @@
 //   * an admin / co_owner tapping "Write AI note" on the call log (their login).
 // What it does: claims the call (SQL claim_call_insight: recorded, 30 s+, not done,
 // under today's limit), downloads the audio from the private bucket, sends it to the
-// transcription service (the same one voice notes use), then asks the AI for a short
+// transcription service (gpt-4o-transcribe, two passes: Phase 798.4), then asks the AI for a short
 // note. The note is stored in call_insights. It never changes the call's outcome,
 // the lead, follow-ups or any score.
 //
@@ -85,28 +85,38 @@ serve(async (req) => {
       if (!m4a) return await fail('This recording file could not be read as AAC audio.')
       audio = new Blob([m4a], { type: kind.mime })
     }
-    const fd = new FormData()
-    fd.append('file', new File([audio], kind.name, { type: kind.mime }))
-    fd.append('model', 'whisper-1')
-    fd.append('response_format', 'verbose_json')
-    fd.append('prompt', 'Sales phone call in Gujarati, Hindi and English about advertising: LED screen, hoarding, quotation, rate, GST, campaign, Vadodara, Rajkot, Junagadh.')
-    const wr = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-      method: 'POST', headers: { Authorization: `Bearer ${OPENAI_KEY}` }, body: fd,
-    })
-    if (!wr.ok) return await fail('Transcription failed: ' + (await wr.text()).slice(0, 300))
-    const wj = await wr.json()
-    const transcript = String(wj.text || '').trim()
-    const language = wj.language ? String(wj.language).slice(0, 20) : null
-    if (!transcript) return await fail('The recording had no speech that could be transcribed.')
+    // Phase 798.4: whisper-1 wrote Gujarati calls in Hindi letters (about half the notes said "garbled").
+    // Two gpt-4o-transcribe passes (language unset + Gujarati) go to the AI together; on 3 real calls
+    // that turned 3 "garbled" notes into 3 usable Gujarati notes.
+    const HINT = 'Sales phone call in Gujarati between an advertising company and a client: LED screen, hoarding, GSRTC bus station, auto rickshaw, quotation, rate, GST, meeting, Junagadh, Rajkot, Vadodara.'
+    const transcribe = async (lang: string | null) => {
+      const fd = new FormData()
+      fd.append('file', new File([audio], kind.name, { type: kind.mime }))
+      fd.append('model', 'gpt-4o-transcribe')
+      if (lang) fd.append('language', lang)
+      fd.append('prompt', HINT)
+      const r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+        method: 'POST', headers: { Authorization: `Bearer ${OPENAI_KEY}` }, body: fd,
+      })
+      if (!r.ok) throw new Error('Transcription failed: ' + (await r.text()).slice(0, 300))
+      return String((await r.json()).text || '').trim()
+    }
+    let a = '', b = ''
+    try { [a, b] = await Promise.all([transcribe(null), transcribe('gu')]) }
+    catch (e) { return await fail(String((e as Error).message)) }
+    // stored transcript: the Gujarati pass unless it came back much shorter (it sometimes drops most of the call)
+    const transcript = b.length >= a.length / 2 ? b : a
+    const language = 'gujarati'
+    if (!a && !b) return await fail('The recording had no speech that could be transcribed.')
 
     const cr = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: 'claude-haiku-5-5',
-        max_tokens: 2000,   // Phase 758: 700 cut off notes written in Gujarati script (about 1 in 3 failed)
+        max_tokens: 3000,   // Phase 758: 700 cut off Gujarati notes; 798.4: two transcripts need more room
         system: SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: `Call length: ${job.duration_seconds} seconds.\n\nTranscript:\n${transcript.slice(0, 12000)}` }],
+        messages: [{ role: 'user', content: `Call length: ${job.duration_seconds} seconds.\n\nTranscript A:\n${a.slice(0, 8000)}\n\nTranscript B:\n${b.slice(0, 8000)}` }],
       }),
     })
     if (!cr.ok) return await fail('AI note failed: ' + (await cr.text()).slice(0, 300), transcript, language)
