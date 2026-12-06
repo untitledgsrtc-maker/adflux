@@ -19,6 +19,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, MapPin, ChevronDown, ChevronLeft, ChevronRight, Play, Pause, Users, LogIn, LogOut, LocateOff, WifiOff, Trash2, ArrowRightLeft, Phone, PhoneIncoming, PhoneOutgoing, PhoneMissed, Mic, MessageCircle, StickyNote, Radio } from 'lucide-react'
 import V2Hero from '../../components/v2/V2Hero'
+import RecordingPlayer from '../../components/calls/RecordingPlayer'
+import CallInsightNote from '../../components/calls/CallInsightNote'
 // Phase 32K (10 May 2026) — owner reported map STILL failed after
 // Phase 32A's CDN failover ("Map library failed to load: undefined").
 // Both unpkg and cdnjs were failing for him — likely network /
@@ -323,7 +325,7 @@ export default function GpsTrackV2() {
         // client_phone + lead embed for the per-call history table
         // below. Cap at 2000 (sanity limit).
         supabase.from('call_logs')
-          .select('id, call_at, duration_seconds, outcome, direction, client_phone, notes, lead:lead_id(id, name, company)')
+          .select('id, call_at, duration_seconds, outcome, direction, client_phone, notes, recording_url, lead:lead_id(id, name, company)')
           .eq('user_id', userId)
           .gte('call_at', start)
           .lte('call_at', end)
@@ -613,7 +615,7 @@ export default function GpsTrackV2() {
         path.forEach(pt => bounds.extend(pt))
         rawLine = new google.maps.Polyline({
           path,
-          strokeColor:    '#cbd5e1',
+          strokeColor:    '#FFE600',
           strokeOpacity:  0.45,
           strokeWeight:   3,
           map,
@@ -635,7 +637,7 @@ export default function GpsTrackV2() {
           const draw = (path, t0, t1) => {
             if (mapRef.current !== map || path.length < 2) return
             new google.maps.Polyline({ path, map, strokeColor: '#0f172a', strokeOpacity: 0.85, strokeWeight: 9, zIndex: 1 })
-            new google.maps.Polyline({ path, map, strokeColor: '#cbd5e1', strokeOpacity: 1, strokeWeight: 5, zIndex: 2 })
+            new google.maps.Polyline({ path, map, strokeColor: '#FFE600', strokeOpacity: 1, strokeWeight: 5, zIndex: 2 })
             tlPieces.push(timePath(path.map(p => ({ lat: typeof p.lat === 'function' ? p.lat() : p.lat, lng: typeof p.lng === 'function' ? p.lng() : p.lng })), t0, t1))
           }
           const ll = (p) => ({ lat: Number(p.lat), lng: Number(p.lng) })
@@ -648,7 +650,7 @@ export default function GpsTrackV2() {
             const t = (x) => new Date(x).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
             new google.maps.Marker({
               position: { lat: Number(first.lat), lng: Number(first.lng) }, map, zIndex: 5,
-              icon: { path: google.maps.SymbolPath.CIRCLE, scale: 9, fillColor: '#f1f5f9', fillOpacity: 1, strokeColor: '#0f172a', strokeWeight: 2 },
+              icon: { path: google.maps.SymbolPath.CIRCLE, scale: 9, fillColor: '#FFE600', fillOpacity: 1, strokeColor: '#0f172a', strokeWeight: 2 },
               label: { text: String(i + 1), color: '#0f172a', fontSize: '11px', fontWeight: '700' },
               title: `Trip ${i + 1}: km counted from ${t(st.start_at)} to ${t(st.end_at)} · ${Number(st.km).toFixed(1)} km`,
             })
@@ -774,7 +776,7 @@ export default function GpsTrackV2() {
               if (!decoded || decoded.length < 2) return
               new google.maps.Polyline({
                 path: decoded,
-                strokeColor:   '#cbd5e1',
+                strokeColor:   '#FFE600',
                 strokeOpacity: 1,
                 strokeWeight:  6,
                 map: mapRef.current,
@@ -1030,7 +1032,7 @@ export default function GpsTrackV2() {
         // short hops from a phone sending every 15-30 s: extend the line right away (snapped on the next load)
         if (from && to.t - from.t <= 120000 && Math.hypot(to.lat - from.lat, to.lng - from.lng) < 0.02) {
           new g.maps.Polyline({ path: [from, to], map, strokeColor: '#0f172a', strokeOpacity: 0.85, strokeWeight: 9, zIndex: 1 })
-          new g.maps.Polyline({ path: [from, to], map, strokeColor: '#cbd5e1', strokeOpacity: 1, strokeWeight: 5, zIndex: 2 })
+          new g.maps.Polyline({ path: [from, to], map, strokeColor: '#FFE600', strokeOpacity: 1, strokeWeight: 5, zIndex: 2 })
         }
         const bike = bikeRef.current
         if (!bike || replayTRef.current != null) return
@@ -1387,7 +1389,7 @@ function AreaAndTrips({ area, trips }) {
             {trips.map((x, i) => <span key={i}>{i ? ' · ' : ''}Trip {i + 1} {t(x.start)}-{t(x.end)} {x.km.toFixed(1)} km</span>)}
             {' '}= <b style={{ color: 'var(--text)' }}>{total.toFixed(1)} km</b>
           </>}
-          <div>The numbered white dots on the map mark where each trip's km starts.</div>
+          <div>The numbered yellow dots on the map mark where each trip's km starts.</div>
         </div>
       )}
     </div>
@@ -1401,6 +1403,20 @@ function CallsCard({ callBreakdown, callRows, navigate, userId }) {
   const otherCalls = callRows.filter(c => !c.lead?.id)
   const [tab, setTab] = useState(leadCalls.length ? 'lead' : 'other')
   const [all, setAll] = useState(false)
+  // Phase 798.3 - recording + AI note on each call, same parts and same rules as the call log page
+  const profile = useAuthStore(st => st.profile)
+  const isPrivileged = ['admin', 'co_owner'].includes(profile?.role)
+  const canPlay = isPrivileged || !!profile?.is_sales_head
+  const [notesById, setNotesById] = useState({})
+  async function loadNotes() {
+    if (!userId || callRows.length === 0) return
+    const times = callRows.map(c => c.call_at).sort()
+    const { data } = await supabase.from('call_insights')
+      .select('call_id, status, summary, client_said, objections, offer_explained, next_step, coaching, worth_listening, transcript, error, customer_mood, mood_reason, service_score, complaint, complaint_text')
+      .eq('user_id', userId).gte('call_at', times[0]).lte('call_at', times[times.length - 1]).limit(2000)
+    setNotesById(Object.fromEntries((data || []).map(n => [n.call_id, n])))
+  }
+  useEffect(() => { loadNotes() }, [])   // separate read: the call list never waits for the notes
   const rows = tab === 'lead' ? leadCalls : otherCalls
   const shown = all ? rows : rows.slice(0, 10)
   const cb = callBreakdown
@@ -1433,7 +1449,7 @@ function CallsCard({ callBreakdown, callRows, navigate, userId }) {
             <button type="button" aria-pressed={tab === 'lead'} onClick={() => { setTab('lead'); setAll(false) }}>Lead calls · {leadCalls.length}</button>
             <button type="button" aria-pressed={tab === 'other'} onClick={() => { setTab('other'); setAll(false) }}>Other numbers · {otherCalls.length}</button>
           </div>
-          <span className="gt-w">{tab === 'lead' ? 'Tap a call to open the lead' : 'Not saved as leads. Tap a number to call it'}</span>
+          <span className="gt-w">{tab === 'lead' ? 'Tap a name to open the lead' : 'Not saved as leads. Tap a number to call it'}</span>
         </div>
         {rows.length === 0 ? <div className="gt-empty">No calls here.</div> : shown.map(c => {
           const dir = c.direction || 'outgoing'
@@ -1445,10 +1461,14 @@ function CallsCard({ callBreakdown, callRows, navigate, userId }) {
           const hasLead = !!c.lead?.id
           const dialable = (c.client_phone || '').replace(/[^0-9+]/g, '')
           const time = new Date(c.call_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' })
-          const body = (<>
+          const note = notesById[c.id]
+          const showRec = canPlay && c.recording_url
+          const showNote = note || (isPrivileged && c.recording_url)
+          return (
+            <div key={c.id} className="gt-ev gt-call" style={isTapAudit ? { opacity: 0.45 } : undefined}>
             <span className={`gt-tile ${tone}`}><Icon size={16} strokeWidth={1.6} /></span>
             <span className="gt-evb">
-              <b>{hasLead ? (c.lead.company || c.lead.name || '—')
+              <b>{hasLead ? <button type="button" className="gt-lead" onClick={() => navigate(`/leads/${c.lead.id}`)}>{c.lead.company || c.lead.name || '—'}</button>
                 : dialable ? <a className="gt-tel" href={`tel:${dialable}`} onClick={e => e.stopPropagation()}>{c.client_phone}</a> : '—'}</b>
               <span className="gt-w">
                 <span style={{ textTransform: 'capitalize' }}>{dir}</span>
@@ -1457,12 +1477,14 @@ function CallsCard({ callBreakdown, callRows, navigate, userId }) {
               </span>
               {c.notes && <span className="gt-w gt-cnote">{c.notes}</span>}
             </span>
+            <span className="gt-media">
+              {showRec && <RecordingPlayer path={c.recording_url} />}
+              {showNote && <CallInsightNote callId={c.id} durationSeconds={d} note={note} onChanged={loadNotes} canWrite={isPrivileged} />}
+              {!showRec && !showNote && <span className="gt-w">No recording</span>}
+            </span>
             <span className="gt-tm">{time}</span>
-          </>)
-          const style = isTapAudit ? { opacity: 0.45 } : undefined
-          return hasLead
-            ? <button key={c.id} type="button" className="gt-ev" style={style} onClick={() => navigate(`/leads/${c.lead.id}`)}>{body}</button>
-            : <div key={c.id} className="gt-ev" style={style}>{body}</div>
+            </div>
+          )
         })}
         {rows.length > 10 && (
           <div className="gt-more">
@@ -1686,7 +1708,7 @@ function RepDayStat({ label, value, tone }) {
   )
 }
 
-// Phase 798.1: route line light grey (#cbd5e1) and trip dots white so the page keeps one yellow (Next stop); bike marker stays yellow.
+// Phase 798.3: route line + trip dots back to yellow (owner preferred it over the 798.1 grey).
 // Phase 798 - styles for the redesigned page (BRAND_GUIDELINES.md tokens, radius 6/10/14/999, motion 120/200 ms).
 const GT_CSS = `
   .gt{padding:16px 24px 32px;max-width:1280px;margin:0 auto}
@@ -1734,7 +1756,7 @@ const GT_CSS = `
   .gt-legend span{display:inline-flex;gap:6px;align-items:center}
   .gt-legend .sw{width:10px;height:10px;border-radius:999px;display:inline-block}
   .gt-legend .sw.ring{background:transparent;border:2px solid var(--blue,#3B82F6)}
-  .gt-legend .ln{width:20px;height:4px;border-radius:999px;background:var(--v2-ink-1,#cbd5e1);display:inline-block}
+  .gt-legend .ln{width:20px;height:4px;border-radius:999px;background:var(--v2-yellow,#FFE600);display:inline-block}
   .gt-list{flex:1 1 auto;min-height:0;overflow:auto;contain:size}
   .gt-ev{width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;padding:12px 16px;border:0;border-bottom:1px solid var(--v2-line,#334155);background:transparent;color:var(--v2-ink-0,#f1f5f9);text-align:left;font:inherit;animation:gtRise 200ms cubic-bezier(.2,.8,.2,1) both}
   button.gt-ev,.gt-ev.go{cursor:pointer;transition:background 120ms}
@@ -1769,8 +1791,13 @@ const GT_CSS = `
   .gt-plan summary{cursor:pointer;min-height:44px;display:flex;align-items:center;padding:0 16px;font:600 15px var(--v2-display,var(--font-display))}
   .gt-plan summary:focus-visible{outline:2px solid var(--v2-ink-0,#f1f5f9);outline-offset:-2px}
   .gt-plan div{padding:0 16px 14px;white-space:pre-wrap;font-size:13px;line-height:1.6;color:var(--v2-ink-2,#94a3b8)}
+  .gt-call{grid-template-columns:36px minmax(0,1fr) minmax(0,380px) auto;align-items:start}
+  .gt-media{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
+  .gt-lead{background:none;border:0;padding:0;color:var(--v2-ink-0,#f1f5f9);font:inherit;font-weight:600;cursor:pointer;text-align:left}
+  .gt-lead:hover{text-decoration:underline}
+  .gt-lead:focus-visible{outline:2px solid var(--v2-ink-0,#f1f5f9);outline-offset:2px;border-radius:6px}
   @keyframes gtRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.gt-ev,.gt-dpop{animation:none}}
-  @media (max-width:1100px){.gt-grid{grid-template-columns:1fr}.gt-list{contain:none;max-height:70vh}}
+  @media (max-width:1100px){.gt-call{grid-template-columns:36px minmax(0,1fr) auto}.gt-call .gt-media{grid-column:2/4;grid-row:2}.gt-grid{grid-template-columns:1fr}.gt-list{contain:none;max-height:70vh}}
   @media (max-width:720px){.gt-cstats{grid-template-columns:repeat(2,minmax(0,1fr))}.gt-cstats div:nth-child(4n){border-right:1px solid var(--v2-line,#334155)}.gt-cstats div:nth-child(2n){border-right:0}.gt{padding:12px 16px 24px}.gt-map{height:46vh;min-height:300px}.gt-right{margin-left:0;width:100%}.gt-step .t{display:none}}
 `
