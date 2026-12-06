@@ -77,6 +77,7 @@ import { EmptyState, ActionButton, MonoNumber, StatusBadge } from '../../compone
 import DaySummaryCard from '../../components/work/DaySummaryCard'
 import HeadChecklistCard from '../../components/manager/HeadChecklistCard'   // Phase 656
 import HeadTeamScoreHero from '../../components/manager/HeadTeamScoreHero'   // Phase 659
+import TeamTargetCard from '../../components/manager/TeamTargetCard'   // Phase 799
 import MorningGreetGate from '../../components/work/MorningGreetGate'
 import EveningWrapBanner from '../../components/work/EveningWrapBanner'
 import GpsOffBanner from '../../components/work/GpsOffBanner'
@@ -1109,6 +1110,8 @@ export default function WorkV2() {
             self-hides once checkedOut — only Share remains. */}
         {/* Phase 656 - sales head's daily routine (renders null for everyone else) */}
         {profile?.team_role === 'sales_manager' && <HeadChecklistCard />}
+        {/* Phase 799 - his team's monthly sales target */}
+        {profile?.team_role === 'sales_manager' && <TeamTargetCard />}
 
         {checkedIn && (
           <DaySummaryCard

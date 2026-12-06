@@ -84,6 +84,10 @@
 --                             is written, the head's row for that date is recomputed (cascade, via the
 --                             Phase 644 app.score_for GUC; wrapped so a cascade error can never block a
 --                             rep's save). Owner decision 2026-11-23.
+--      • Phase 799 (owner 2026-12-07) - from 7 DEC 2026 the head's score = 50% team average
+--                             + 50% his daily checklist (head_checklist rows for the day, 10 items x 10).
+--                             Same exclusions as above. A head_checklist insert/delete re-scores
+--                             him (trigger in supabase_phase799_head_score_targets.sql).
 --
 -- OWNER DECISION (do NOT "fix" without his sign-off): the CALL branch counts a
 --    call on  outcome IS NOT NULL OR ≥10s  — looser than the ≥10s-only counter.
@@ -118,6 +122,7 @@ DECLARE
   v_team_role  text;   -- Phase 658
   v_head       uuid;   -- Phase 658
   v_prev_for   text;   -- Phase 658
+  v_check      int;    -- Phase 799
 BEGIN
   -- Phase 97.2 F-102 — caller may only compute their own score (admin/
   -- co_owner exempt). PRESERVED.
@@ -204,6 +209,16 @@ BEGIN
       v_reason   := 'No team score yet';
     END IF;
     v_pct := LEAST(100, COALESCE(v_pct, 0));
+
+    -- Phase 799 (owner 2026-12-07): from 7 Dec his score = half team average,
+    -- half his daily checklist (10 items, 10 points each; rows in head_checklist).
+    IF p_date >= DATE '2026-12-07' THEN
+      SELECT COUNT(DISTINCT item) INTO v_check
+        FROM head_checklist
+       WHERE user_id = p_user_id AND day = p_date
+         AND item IN ('checkin','meeting','approvals','followups','mtg_1230','joint','mtg_4pm','review','stalled','wa_report');
+      v_pct := 0.5 * v_pct + 0.5 * LEAST(100, v_check * 10);
+    END IF;
 
     INSERT INTO daily_performance (
       user_id, work_date, meetings_done, meetings_target,
@@ -343,7 +358,7 @@ GRANT EXECUTE ON FUNCTION public.compute_daily_score(uuid, date) TO authenticate
 NOTIFY pgrst, 'reload schema';
 
 -- ============================================================================
--- VERIFY / TRIPWIRE — read-only, run any time. All twelve must be TRUE.
+-- VERIFY / TRIPWIRE — read-only, run any time. All thirteen must be TRUE.
 -- A FALSE means an older copy of compute_daily_score was re-run and stripped a
 -- locked fix → re-run this file to restore the canonical version.
 -- ============================================================================
@@ -361,6 +376,7 @@ NOTIFY pgrst, 'reload schema';
 --     AND pg_get_functiondef(p.oid) LIKE '%DATE ''2026-09-01''%')            AS has_358_leave_excl,
 --   pg_get_functiondef(p.oid) LIKE '%No team score yet%'                   AS has_658_head_team_score,
 --   pg_get_functiondef(p.oid) LIKE '%dt.min_meetings%'                     AS has_665_meeting_target,
---   pg_get_functiondef(p.oid) LIKE '%''staff'', ''agency'')%'               AS has_665_agency_unscored
+--   pg_get_functiondef(p.oid) LIKE '%''staff'', ''agency'')%'               AS has_665_agency_unscored,
+--   pg_get_functiondef(p.oid) LIKE '%head_checklist%'                      AS has_799_head_checklist
 -- FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
 -- WHERE n.nspname = 'public' AND p.proname = 'compute_daily_score';

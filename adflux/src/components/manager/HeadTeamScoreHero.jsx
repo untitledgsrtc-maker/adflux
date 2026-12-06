@@ -30,7 +30,7 @@ export default function HeadTeamScoreHero({ userId, eyebrow, footerStats, footer
     <V2Hero
       eyebrow={eyebrow}
       value={row === undefined ? '…' : pct === null ? 'No score yet' : `${pct}%`}
-      label={pct === null ? 'team score shows once a rep logs work' : `team score · ${counted} of ${reps} reps counted`}
+      label={pct === null ? 'score shows once a rep logs work' : `half team score + half your checklist · ${counted} of ${reps} reps counted`}   // Phase 799
       percent={pct ?? 0}
       right={pct === null ? undefined : { tone: pct >= 100 ? 'up' : 'down', text: pct >= 100 ? 'target hit' : `${100 - pct}% to go` }}
       accent={pct !== null && pct >= 100}

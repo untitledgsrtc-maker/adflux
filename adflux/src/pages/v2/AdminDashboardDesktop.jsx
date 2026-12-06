@@ -57,6 +57,7 @@ import {
 } from '../../components/dashboard/CockpitWidgets'
 import { wonDate } from '../../utils/wonDate'
 import { fetchAllPages } from '../../utils/fetchAllPages'
+import TeamTargetCard from '../../components/manager/TeamTargetCard'   // Phase 799
 import '../../styles/v2.css'
 
 /* ─── Money display: full Indian-format number with lakh/crore grouping.
@@ -1199,6 +1200,9 @@ export default function AdminDashboardDesktop() {
                 onOpen={() => navigate('/team-dashboard')}
               />
             </section>
+
+            {/* Phase 799 - sales team target (admin: every team; head: his own; co_owner: hidden) */}
+            {profile?.role !== 'co_owner' && <section style={{ marginBottom: 16 }}><TeamTargetCard /></section>}
 
             {/* Phase 546 - tabs: money / team / pipeline. Only the open tab is mounted, so
                 the other tabs' self-fetching panels do not load until opened. */}

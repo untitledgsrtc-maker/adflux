@@ -216,6 +216,23 @@ export function formatDaySummaryText(d) {
       : '   Meetings 50 · Follow-ups 20 · Leads 15 · Quotes 15')
   }
 
+  // Phase 799 - sales head: team monthly target (rows from team_sales_target)
+  const tt = Array.isArray(d.teamTarget) ? d.teamTarget : []
+  if (tt.length) {
+    const target = tt.reduce((s, r) => s + Number(r.target || 0), 0)
+    const achieved = tt.reduce((s, r) => s + Number(r.achieved || 0), 0)
+    const left = tt[0].days_left || 0
+    const pct = target > 0 ? Math.round((achieved / target) * 100) : 0
+    lines.push('')
+    lines.push('🎯 *TEAM TARGET (this month)*')
+    lines.push(`• Team: ${formatCurrency(achieved)} / ${formatCurrency(target)} (${pct}%)`)
+    if (left > 0 && achieved < target) lines.push(`• Need: ${formatCurrency(Math.ceil((target - achieved) / left))}/day · ${left} days left`)
+    for (const r of tt) {
+      const p = Number(r.target) > 0 ? Math.round((Number(r.achieved) / Number(r.target)) * 100) : 0
+      lines.push(`• ${(r.name || '').split(' ')[0]}${r.is_head ? ' (head)' : ''}: ${formatCurrency(r.achieved)} / ${formatCurrency(r.target)} (${p}%)`)
+    }
+  }
+
   // Phase 91a — Tomorrow preview. Only emit when at least one of
   // (follow-ups due, planned meetings drafted) is non-zero. Lets the
   // group see what's lined up for the next day at a glance.

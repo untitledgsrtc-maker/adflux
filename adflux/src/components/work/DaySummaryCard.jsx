@@ -31,6 +31,7 @@ import { useAuthStore } from '../../store/authStore'
 import { istTodayISO } from '../../utils/istDate'
 import useDaySummary from '../../hooks/useDaySummary'
 import { formatDaySummaryText, openWhatsAppShare } from '../../utils/whatsappSummary'
+import { fetchTeamTarget } from '../manager/TeamTargetCard'   // Phase 799
 import { formatCurrency } from '../../utils/formatters'
 import CoachActions from '../coach/CoachActions'
 
@@ -157,7 +158,12 @@ export default function DaySummaryCard({
         new Promise((r) => setTimeout(r, 4000)),   // never hold the share longer than 4s
       ])
       const fresh = await refresh()
-      const text = formatDaySummaryText(fresh || data)
+      // Phase 799 - sales head's report carries his team's monthly target
+      let teamTarget = null
+      if (profile?.team_role === 'sales_manager') {
+        try { teamTarget = await fetchTeamTarget() } catch { teamTarget = null }   // report still goes without it
+      }
+      const text = formatDaySummaryText({ ...(fresh || data), teamTarget })
       openWhatsAppShare(text)
       // Stamp the work_sessions row so server-side auto-send (Phase 77)
       // doesn't double-fire. Best-effort — don't block the share if

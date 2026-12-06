@@ -21,15 +21,15 @@ const istParts = () => {
 // Phase 799 (owner 7 Dec 2026): meeting-focused routine. auto items are read live from team data,
 // so they can't be ticked by hand; only the morning meeting + WhatsApp report are hand ticks.
 const ITEMS = [
-  { key: 'checkin',     time: '9:45',  label: 'Team checked in',                                      auto: true, to: '/team-dashboard', lateAt: 630 },
+  { key: 'checkin',     time: '9:45',  label: 'Team checked in',                                      auto: true, at: 585, to: '/team-dashboard', lateAt: 630 },
   { key: 'meeting',     time: '9:50',  label: 'Morning meeting: each field rep names 3 meetings for today',                            lateAt: 615 },
-  { key: 'approvals',   time: '10:00', label: 'Quote prices cleared',                                 auto: true, to: '/quote-approvals', lateAt: 660 },
-  { key: 'followups',   time: '10:30', label: 'Old follow-ups cleared (20 per rep)',                  auto: true, to: '/manager',         lateAt: 1080 },
-  { key: 'mtg_1230',    time: '12:30', label: 'Every field rep has 1+ meeting done',                  auto: true, to: '/team-dashboard', lateAt: 810 },
-  { key: 'joint',       time: '2:00',  label: 'Your own joint meeting with the weakest rep',          auto: true,                         lateAt: 1020 },
-  { key: 'mtg_4pm',     time: '4:00',  label: 'Every field rep has 2+ meetings done',                 auto: true, to: '/team-dashboard', lateAt: 1020 },
-  { key: 'review',      time: '6:00',  label: "Today's meetings: quote sent or next date set",        auto: true,                         lateAt: 1170 },
-  { key: 'stalled',     time: '6:30',  label: 'Chase 5 stalled quotes (no update 14+ days)',          auto: true, to: '/quotes',          lateAt: 1200 },
+  { key: 'approvals',   time: '10:00', label: 'Quote prices cleared',                                 auto: true, at: 600, to: '/quote-approvals', lateAt: 660 },
+  { key: 'followups',   time: '10:30', label: 'Old follow-ups cleared (20 per rep)',                  auto: true, at: 630, to: '/manager',         lateAt: 1080 },
+  { key: 'mtg_1230',    time: '12:30', label: 'Every field rep has 1+ meeting done',                  auto: true, at: 750, to: '/team-dashboard', lateAt: 810 },
+  { key: 'joint',       time: '2:00',  label: 'Your own joint meeting with the weakest rep',          auto: true, at: 840,                         lateAt: 1020 },
+  { key: 'mtg_4pm',     time: '4:00',  label: 'Every field rep has 2+ meetings done',                 auto: true, at: 960, to: '/team-dashboard', lateAt: 1020 },
+  { key: 'review',      time: '6:00',  label: "Today's meetings: quote sent or next date set",        auto: true, at: 1080,                         lateAt: 1170 },
+  { key: 'stalled',     time: '6:30',  label: 'Chase 5 stalled quotes (no update 14+ days)',          auto: true, at: 1110, to: '/quotes',          lateAt: 1200 },
   { key: 'wa_report',   time: '7:00',  label: 'WhatsApp report to owner: meetings, quotes, follow-ups',                                 lateAt: 1230 },
 ]
 
@@ -90,7 +90,7 @@ export default function HeadChecklistCard() {
     }
 
     // follow-ups: 20 closed per checked-in rep
-    const fuTarget = inIds.size * 20
+    const fuTarget = expected * 20
     const closed = fuDone.count || 0
 
     // review: leads met today by reps with no quote today and no open next date
@@ -111,16 +111,27 @@ export default function HeadChecklistCard() {
     const stale = openOld.filter((q) => q.updated_at < staleCut && !dated.has(q.id)).length
 
     const own = metBy[profile.id]?.size || 0
-    setAuto({
+    const nextAuto = {
       checkin:   { done: expected > 0 && inIds.size >= expected, note: `${inIds.size} of ${expected}` },
       approvals: { done: pending === 0, note: pending ? `${pending} waiting` : 'none waiting' },
       followups: { done: fuTarget > 0 && closed >= fuTarget, note: `${closed} of ${fuTarget} closed · ${fuOver.count || 0} overdue left` },
       mtg_1230:  meetingItem(1),
       joint:     { done: own > 0, note: own ? `${own} logged` : 'none logged yet' },
       mtg_4pm:   meetingItem(2),
-      review:    { done: open === 0, note: open ? `${open} with no quote or next date` : `${metLeads.size} met, all handled` },
+      review:    { done: metLeads.size > 0 && open === 0, note: open ? `${open} with no quote or next date` : `${metLeads.size} met, all handled` },
       stalled:   { done: touchedToday >= 5 || stale === 0, note: `${touchedToday} of 5 done · ${stale} stalled left` },
-    })
+    }
+    setAuto(nextAuto)
+    // Phase 799: an auto item that is done (at/after its time) is saved, so it counts in his score.
+    // Saved once; it stays done for the day even if the live number moves later.
+    const mins = istParts().mins
+    const saved = new Set((tk.data || []).map((r) => r.item))
+    const toSave = ITEMS.filter((it) => it.auto && mins >= it.at && nextAuto[it.key]?.done && !saved.has(it.key)).map((it) => it.key)
+    if (toSave.length) {
+      const { error } = await supabase.from('head_checklist')
+        .upsert(toSave.map((item) => ({ user_id: profile.id, day: today, item })), { onConflict: 'user_id,day,item', ignoreDuplicates: true })
+      if (!error) setTicks((t) => ({ ...t, ...Object.fromEntries(toSave.map((k) => [k, new Date().toISOString()])) }))
+    }
     setNow(istParts())
   }, [isHead, profile?.id])
 
@@ -144,7 +155,7 @@ export default function HeadChecklistCard() {
   if (!isHead || now.sunday) return null
 
   const rows = ITEMS.map((it) => {
-    const done = it.auto ? !!auto?.[it.key]?.done : !!ticks[it.key]
+    const done = !!ticks[it.key] || (it.auto && !!auto?.[it.key]?.done)
     return { ...it, done, late: !done && now.mins >= it.lateAt, note: it.auto ? auto?.[it.key]?.note : null }
   })
   const doneCount = rows.filter((r) => r.done).length
