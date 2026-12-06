@@ -22559,3 +22559,7 @@ Owner sent "Hi" from his phone to 95815 78261 at 23:37 IST 6 Dec: team_assistant
 ## 793 · Staff greeting back on the 95 number (06-12-2026)
 
 Owner confirmed the 6 Dec test reply arrived and said switch. `MorningGreetGate.jsx` ASSISTANT_WA and `ReminderBanner.jsx` ASSISTANT -> `9581578261` (were 9898273686 since section 476). No server change: team-assistant replies and team-nudge reminders always use the phone_number_id the person last messaged, so each person moves to 95 when they next say Good morning. Both numbers keep working; 98982 stays the customer / marketing number.
+
+## 794 · People Profitability tab as the design (06-12-2026)
+
+EmployeeProfitV2 main view rebuilt to the design board: period switch This month (with month arrows) / Last 3 months / This year (from Apr 2026), Private/Government toggle kept; one card "Does each person pay for themselves?" = Person | Sales brought | Cost (pay + travel) | Sales ÷ cost bar (green >= 3x, grey 1.5-3x, red < 1.5x; bar = x/6) | row opens /people/:id; total row with overall x. Support team (no sales) shown as one cost line under the card. Trend chart (PersonPanel, whole view) kept below. Same `employee_profitability` / `employee_profit_monthly` RPCs, no number logic changed. Removed: KPI cards, team + person dropdowns, the two detailed cost-breakdown tables (salary/incentive/TA/leave cut columns; that detail lives on Monthly pay). Admin only (Phase 789).
