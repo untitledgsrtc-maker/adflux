@@ -189,8 +189,11 @@ export function PersonPay({ user, onPay, onChangeSalary }) {
 // ── Leave ───────────────────────────────────────────────────────────────
 export function PersonLeave({ user, salary, divisor = 30 }) {
   const [rows, setRows] = useState(null)
+  const [hist, setHist] = useState([])   // salary_history: the cut uses the salary in force on the leave date
   useEffect(() => {
     let off = false
+    supabase.from('salary_history').select('monthly_salary, effective_from').eq('user_id', user.id).order('effective_from', { ascending: false })
+      .then(({ data }) => { if (!off) setHist(data || []) })
     supabase.from('leaves').select('id, leave_date, leave_type, reason, status, is_half_day, created_at').eq('user_id', user.id).gte('leave_date', fyStart()).order('leave_date', { ascending: false })
       .then(({ data }) => {
         if (off) return
@@ -215,7 +218,10 @@ export function PersonLeave({ user, salary, divisor = 30 }) {
             <div className="pp-row pp-h pp-lv"><span>Dates</span><span>Days</span><span>Reason</span><span className="r">Pay cut</span><span className="r">Status</span></div>
             {rows.map(r => {
               const days = r.dates.length * (r.is_half_day ? 0.5 : 1)
-              const cut = r.status === 'approved' && salary > 0 ? Math.round(salary / divisor * days) : null
+              const salAt = Number(hist.find(h => h.effective_from <= r.dates[0])?.monthly_salary) || salary
+              // day rate: sales + telecaller ÷ 26 always; everyone else ÷ 30 from Oct 2026, ÷ 26 before (pay engine, Phases 390 / 477)
+              const dv = ['sales', 'telecaller'].includes(user.role) || r.dates[0] < '2026-10-01' ? 26 : divisor
+              const cut = r.status === 'approved' && salary > 0 && salAt > 0 ? Math.round(salAt / dv * days) : null
               const st = r.status === 'approved' ? 's' : r.status === 'rejected' ? 'd' : 'w'
               return (
                 <div key={r.dates[0] + r.created_at} className="pp-row pp-lv">
