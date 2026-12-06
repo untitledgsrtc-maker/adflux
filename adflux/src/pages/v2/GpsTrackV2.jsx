@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, MapPin, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Play, Pause, Users, LogIn, LogOut, LocateOff, WifiOff, Trash2, ArrowRightLeft, Phone, MessageCircle, StickyNote, Radio } from 'lucide-react'
+import { ArrowLeft, MapPin, ChevronDown, ChevronLeft, ChevronRight, Play, Pause, Users, LogIn, LogOut, LocateOff, WifiOff, Trash2, ArrowRightLeft, Phone, PhoneIncoming, PhoneOutgoing, PhoneMissed, Mic, MessageCircle, StickyNote, Radio } from 'lucide-react'
 import V2Hero from '../../components/v2/V2Hero'
 // Phase 32K (10 May 2026) — owner reported map STILL failed after
 // Phase 32A's CDN failover ("Map library failed to load: undefined").
@@ -1258,7 +1258,7 @@ export default function GpsTrackV2() {
             </>)}
           </section>
 
-          <section className="gt-card" aria-label="Day story">
+          <section className="gt-card gt-side" aria-label="Day story">
             <div className="gt-ch">
               <h2>{rightView === 'act' ? 'Activity timeline' : 'Stops'}</h2>
               <div className="gt-seg" role="group" aria-label="Show">
@@ -1394,112 +1394,83 @@ function AreaAndTrips({ area, trips }) {
   )
 }
 
-function CallHistorySection({ title, sub, rows, navigate, defaultOpen = false }) {
-  const [open, setOpen] = useState(defaultOpen)
-  if (!rows || rows.length === 0) return null
+// Phase 798.2 - one Calls card in the day-track style: compact summary, Lead calls / Other numbers
+// switch, first 10 rows with "Show all". Same rows, tap-to-call and lead links as before.
+function CallsCard({ callBreakdown, callRows, navigate, userId }) {
+  const leadCalls = callRows.filter(c => c.lead?.id)
+  const otherCalls = callRows.filter(c => !c.lead?.id)
+  const [tab, setTab] = useState(leadCalls.length ? 'lead' : 'other')
+  const [all, setAll] = useState(false)
+  const rows = tab === 'lead' ? leadCalls : otherCalls
+  const shown = all ? rows : rows.slice(0, 10)
+  const cb = callBreakdown
+  const stats = [
+    ['Calls in all', cb.total, ''],
+    ['Lead calls 10 sec+', cb.qualified, cb.qualified ? 'g' : ''],
+    ['Connected', cb.connectedQualified, cb.connectedQualified ? 'g' : ''],
+    ['Other numbers 10 sec+', cb.qualifiedOther || 0, ''],
+    ['Missed', cb.missed, cb.missed ? 'r' : ''],
+    ['No answer', cb.noAnswer, cb.noAnswer ? 'a' : ''],
+    ['Under 10 sec', cb.short, ''],
+    ['Connected, not proved', cb.unverifiedConnected || 0, cb.unverifiedConnected ? 'r' : ''],
+  ]
   return (
-    <div className="lead-card">
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        className="lead-card-head"
-        style={{
-          width: '100%', background: 'transparent', border: 'none',
-          cursor: 'pointer', display: 'flex', alignItems: 'center',
-          justifyContent: 'space-between', padding: '14px 16px',
-          color: 'inherit', textAlign: 'left', fontFamily: 'inherit',
-        }}
-      >
-        <div>
-          <div className="lead-card-title">{title}</div>
-          <div className="lead-card-sub">{open ? 'Tap to hide' : sub}</div>
-        </div>
-        {open
-          ? <ChevronUp size={18} strokeWidth={1.6} style={{ color: 'var(--text-muted)' }} />
-          : <ChevronDown size={18} strokeWidth={1.6} style={{ color: 'var(--text-muted)' }} />}
-      </button>
-      {open && (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                {['Time', 'Direction', 'Lead / phone', 'Duration', 'Outcome', 'Note'].map(h => (
-                  <th key={h} style={{
-                    textAlign: 'left', padding: '10px 12px',
-                    fontSize: 12, letterSpacing: '.12em',
-                    textTransform: 'uppercase', color: 'var(--text-muted)',
-                    fontWeight: 700,
-                  }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((c) => {
-                const dir = c.direction || 'outgoing'
-                const dirColor = dir === 'missed'   ? 'var(--danger)'
-                               : dir === 'incoming' ? 'var(--blue)'
-                               : 'var(--text-muted)'
-                const d = c.duration_seconds
-                const durStr = d == null ? '—'
-                              : d === 0    ? '0s'
-                              : d < 60     ? `${d}s`
-                              : `${Math.floor(d/60)}m ${d%60}s`
-                const qualified = d != null && d >= 10
-                const isTapAudit = (c.notes || '').startsWith('tel-tap audit')
-                  && (c.duration_seconds == null || c.duration_seconds === 0)
-                const hasLead = !!c.lead?.id
-                const dialable = (c.client_phone || '').replace(/[^0-9+]/g, '')
-                return (
-                  <tr
-                    key={c.id}
-                    onClick={() => hasLead && navigate(`/leads/${c.lead.id}`)}
-                    style={{
-                      borderBottom: '1px solid var(--border-soft, rgba(255,255,255,.04))',
-                      cursor: hasLead ? 'pointer' : 'default',
-                      opacity: isTapAudit ? 0.45 : 1,
-                    }}
-                  >
-                    <td style={{ padding: '8px 12px', whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>
-                      {new Date(c.call_at).toLocaleTimeString('en-IN', {
-                        hour: '2-digit', minute: '2-digit', hour12: false,
-                        timeZone: 'Asia/Kolkata',
-                      })}
-                    </td>
-                    <td style={{ padding: '8px 12px', color: dirColor, textTransform: 'capitalize', fontWeight: 600 }}>
-                      {dir}
-                    </td>
-                    <td style={{ padding: '8px 12px' }}>
-                      {hasLead
-                        ? (c.lead.company || c.lead.name || '—')
-                        : (dialable
-                            ? <a
-                                href={`tel:${dialable}`}
-                                onClick={(e) => e.stopPropagation()}
-                                style={{ color: 'var(--blue)', textDecoration: 'none', fontWeight: 600 }}
-                              >{c.client_phone}</a>
-                            : '—')}
-                    </td>
-                    <td style={{
-                      padding: '8px 12px', whiteSpace: 'nowrap',
-                      color: qualified ? 'var(--success)' : 'var(--text-muted)',
-                      fontWeight: qualified ? 600 : 400,
-                    }}>
-                      {durStr}
-                    </td>
-                    <td style={{ padding: '8px 12px', color: 'var(--text-muted)' }}>
-                      {c.outcome || '—'}
-                    </td>
-                    <td style={{ padding: '8px 12px', color: 'var(--text-subtle)', maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {c.notes || ''}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+    <section className="gt-card" aria-label="Calls">
+      <div className="gt-ch">
+        <h2>Calls</h2>
+        <button type="button" className="gt-btn" onClick={() => navigate(`/admin/calls/${userId}`)}>
+          <Phone size={16} strokeWidth={1.6} /> Call log and recordings
+        </button>
+      </div>
+      {cb.total > 0 && (
+        <div className="gt-cstats">
+          {stats.map(([k, v, t]) => <div key={k}><span>{k}</span><b className={t}>{v}</b></div>)}
         </div>
       )}
-    </div>
+      {callRows.length > 0 && (<>
+        <div className="gt-cbar">
+          <div className="gt-seg" role="group" aria-label="Which calls">
+            <button type="button" aria-pressed={tab === 'lead'} onClick={() => { setTab('lead'); setAll(false) }}>Lead calls · {leadCalls.length}</button>
+            <button type="button" aria-pressed={tab === 'other'} onClick={() => { setTab('other'); setAll(false) }}>Other numbers · {otherCalls.length}</button>
+          </div>
+          <span className="gt-w">{tab === 'lead' ? 'Tap a call to open the lead' : 'Not saved as leads. Tap a number to call it'}</span>
+        </div>
+        {rows.length === 0 ? <div className="gt-empty">No calls here.</div> : shown.map(c => {
+          const dir = c.direction || 'outgoing'
+          const tone = dir === 'missed' ? 'r' : dir === 'incoming' ? 'b' : 'n'
+          const Icon = dir === 'missed' ? PhoneMissed : dir === 'incoming' ? PhoneIncoming : PhoneOutgoing
+          const d = c.duration_seconds
+          const dur = d == null ? null : d === 0 ? '0 sec' : d < 60 ? `${d} sec` : `${Math.floor(d / 60)} min ${d % 60} sec`
+          const isTapAudit = (c.notes || '').startsWith('tel-tap audit') && (d == null || d === 0)
+          const hasLead = !!c.lead?.id
+          const dialable = (c.client_phone || '').replace(/[^0-9+]/g, '')
+          const time = new Date(c.call_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' })
+          const body = (<>
+            <span className={`gt-tile ${tone}`}><Icon size={16} strokeWidth={1.6} /></span>
+            <span className="gt-evb">
+              <b>{hasLead ? (c.lead.company || c.lead.name || '—')
+                : dialable ? <a className="gt-tel" href={`tel:${dialable}`} onClick={e => e.stopPropagation()}>{c.client_phone}</a> : '—'}</b>
+              <span className="gt-w">
+                <span style={{ textTransform: 'capitalize' }}>{dir}</span>
+                {dur && <> · <span className={d >= 10 ? 'gt-at g' : ''}>{dur}</span></>}
+                {c.outcome && <> · {c.outcome}</>}
+              </span>
+              {c.notes && <span className="gt-w gt-cnote">{c.notes}</span>}
+            </span>
+            <span className="gt-tm">{time}</span>
+          </>)
+          const style = isTapAudit ? { opacity: 0.45 } : undefined
+          return hasLead
+            ? <button key={c.id} type="button" className="gt-ev" style={style} onClick={() => navigate(`/leads/${c.lead.id}`)}>{body}</button>
+            : <div key={c.id} className="gt-ev" style={style}>{body}</div>
+        })}
+        {rows.length > 10 && (
+          <div className="gt-more">
+            <button type="button" className="gt-btn" onClick={() => setAll(v => !v)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>
+          </div>
+        )}
+      </>)}
+    </section>
   )
 }
 
@@ -1511,7 +1482,7 @@ function RepDaySections({ part = 'all', session, activities, voiceLogs, gpsOffEv
   // down only open call history". Collapsed by default; click
   // header → toggle. Saves vertical space (39+ rows pushed timeline
   // below the fold).
-  // Phase 117 — call-history open state moved into CallHistorySection
+  // Phase 798.2 — call lists live in CallsCard (Lead calls / Other numbers switch).
   // (one per group: Lead calls + Unknown numbers).
   // Phase 798: part = 'timeline' (right card of the new layout) | 'rest' (calls, voice notes, plan) | 'all'
   const showRest = part !== 'timeline', showTl = part !== 'rest'
@@ -1549,86 +1520,9 @@ function RepDaySections({ part = 'all', session, activities, voiceLogs, gpsOffEv
           see total / missed / short so the gap is explainable.
           Connected-qualified is "real conversation" (rep saved
           PostCallOutcomeModal with positive/neutral/negative). */}
-      {showRest && callBreakdown.total > 0 && (
-        <div className="lead-card">
-          <div className="lead-card-head">
-            <div>
-              <div className="lead-card-title">Call breakdown — today</div>
-              <div className="lead-card-sub">
-                Qualified = lead call ≥ 10 sec. "Other ≥10s" = real calls to numbers not saved as leads (not counted as work).
-              </div>
-            </div>
-          </div>
-          <div style={{
-            display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-            gap: 10, padding: 16,
-          }}>
-            <RepDayStat label="Total tel-taps"   value={callBreakdown.total} />
-            {/* Phase 90.2 — split missed (inbound, rep didn't pick)
-                from no-answer (rep called, no pickup). Was one
-                combined tile. */}
-            <RepDayStat label="Missed (inbound)" value={callBreakdown.missed}
-                        tone={callBreakdown.missed > 0 ? 'danger' : ''} />
-            <RepDayStat label="No answer (outbound)" value={callBreakdown.noAnswer}
-                        tone={callBreakdown.noAnswer > 0 ? 'danger' : ''} />
-            <RepDayStat label="Below 10 sec"      value={callBreakdown.short}
-                        tone={callBreakdown.short > 0 ? 'warn' : ''} />
-            <RepDayStat label="Qualified (lead ≥10s)"  value={callBreakdown.qualified}
-                        tone={callBreakdown.qualified > 0 ? 'success' : ''} />
-            <RepDayStat label="Connected of qualified" value={callBreakdown.connectedQualified}
-                        tone={callBreakdown.connectedQualified > 0 ? 'success' : ''} />
-            <RepDayStat label="Other ≥10s (non-lead)" value={callBreakdown.qualifiedOther || 0}
-                        tone={callBreakdown.qualifiedOther > 0 ? 'warn' : ''} />
-            <RepDayStat label="Unverified connected" value={callBreakdown.unverifiedConnected || 0}
-                        tone={callBreakdown.unverifiedConnected > 0 ? 'danger' : ''} />
-          </div>
-        </div>
+      {showRest && (callBreakdown.total > 0 || callRows.length > 0) && (
+        <CallsCard key={`${userId}|${callRows[0]?.id || ""}|${callRows.length}`} callBreakdown={callBreakdown} callRows={callRows} navigate={navigate} userId={userId} />
       )}
-
-      {/* Phase 90.2 — Per-call history table. Owner: "i cant see my
-          called of that particular person, should we get it in
-          dashboard when we open that perosn traking page?". Lists
-          every call_logs row for this rep+day.
-          Phase 90.3 — collapsible. Header is a button; chevron
-          toggles. Closed by default to keep page short. */}
-      {showRest && callRows.length > 0 && (() => {
-        // Phase 117 — split the day's calls into (1) calls tied to a saved
-        // lead and (2) unknown numbers the rep dialled that aren't in the
-        // system, so the owner can chase / add the unknowns. The unknown
-        // section defaults open and its numbers are tap-to-call links.
-        const leadCalls    = callRows.filter(c => c.lead?.id)
-        const unknownCalls = callRows.filter(c => !c.lead?.id)
-        return (
-          <>
-            {/* Phase 740 - recordings and AI notes live on the call log page */}
-            <button
-              type="button"
-              onClick={() => navigate(`/admin/calls/${userId}`)}
-              style={{
-                background: 'transparent', border: 0, color: 'var(--v2-ink-0, #f1f5f9)',
-                fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '8px 4px', minHeight: 32,
-                textDecoration: 'underline', alignSelf: 'flex-start',
-              }}
-            >
-              Open call log with recordings →
-            </button>
-            <CallHistorySection
-              title={`Lead calls · ${leadCalls.length}`}
-              sub="Tap to show calls tied to a saved lead"
-              rows={leadCalls}
-              navigate={navigate}
-              defaultOpen
-            />
-            <CallHistorySection
-              title={`Unknown numbers · ${unknownCalls.length}`}
-              sub="Numbers dialled but NOT saved as leads — tap a number to call"
-              rows={unknownCalls}
-              navigate={navigate}
-              defaultOpen
-            />
-          </>
-        )
-      })()}
 
       {/* Activity timeline — Phase 84.5 merges gps_off_events inline. */}
       {showTl && (() => {
@@ -1730,66 +1624,32 @@ function RepDaySections({ part = 'all', session, activities, voiceLogs, gpsOffEv
 
       {/* Voice logs */}
       {showRest && voiceLogs.length > 0 && (
-        <div className="lead-card">
-          <div className="lead-card-head">
-            <div>
-              <div className="lead-card-title">Voice notes · {voiceLogs.length}</div>
-              <div className="lead-card-sub">Recordings filed today</div>
-            </div>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {voiceLogs.map(v => {
-              const t = new Date(v.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-              const lang = v.language_detected ? String(v.language_detected).toUpperCase() : ''
-              const snippet = (v.transcript || '').trim().slice(0, 160)
-              return (
-                <div
-                  key={v.id}
-                  onClick={() => v.lead?.id && navigate(`/leads/${v.lead.id}`)}
-                  style={{
-                    cursor: v.lead?.id ? 'pointer' : 'default',
-                    padding: '10px 14px',
-                    borderTop: '1px solid var(--border)',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13 }}>
-                    <span style={{
-                      fontFamily: 'var(--font-mono)', fontSize: 12,
-                      color: 'var(--text-muted)', minWidth: 44,
-                    }}>{t}</span>
-                    {lang && (
-                      <span style={{
-                        fontSize: 12, fontWeight: 700, letterSpacing: '.08em',
-                        color: 'var(--accent)',
-                        background: 'var(--accent-soft)',
-                        padding: '1px 6px', borderRadius: 999,
-                      }}>{lang}</span>
-                    )}
-                    <span style={{ color: 'var(--text-muted)' }}>
-                      → {v.lead?.company || v.lead?.name || '—'}
-                    </span>
-                  </div>
-                  {snippet && (
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4, marginLeft: 52, lineHeight: 1.5 }}>
-                      {snippet}{v.transcript && v.transcript.length > 160 ? '…' : ''}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </div>
+        <section className="gt-card" aria-label="Voice notes">
+          <div className="gt-ch"><h2>Voice notes · {voiceLogs.length}</h2></div>
+          {voiceLogs.map(v => {
+            const t = new Date(v.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' })
+            const lang = v.language_detected ? String(v.language_detected).toUpperCase() : ''
+            const snippet = (v.transcript || '').trim().slice(0, 160)
+            const body = (<>
+              <span className="gt-tile n"><Mic size={16} strokeWidth={1.6} /></span>
+              <span className="gt-evb">
+                <b>{v.lead?.company || v.lead?.name || '—'}{lang && <span className="gt-w"> · {lang}</span>}</b>
+                {snippet && <span className="gt-w">{snippet}{v.transcript && v.transcript.length > 160 ? '…' : ''}</span>}
+              </span>
+              <span className="gt-tm">{t}</span>
+            </>)
+            return v.lead?.id
+              ? <button key={v.id} type="button" className="gt-ev" onClick={() => navigate(`/leads/${v.lead.id}`)}>{body}</button>
+              : <div key={v.id} className="gt-ev">{body}</div>
+          })}
+        </section>
       )}
 
       {/* Morning plan reference */}
       {showRest && session?.morning_plan_text && (
-        <details className="lead-card" style={{ padding: '10px 14px' }}>
-          <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>
-            Morning plan
-          </summary>
-          <div style={{ marginTop: 8, whiteSpace: 'pre-wrap', fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
-            {session.morning_plan_text}
-          </div>
+        <details className="gt-card gt-plan">
+          <summary>Morning plan</summary>
+          <div>{session.morning_plan_text}</div>
         </details>
       )}
     </div>
@@ -1858,7 +1718,8 @@ const GT_CSS = `
   .gt-btn.primary:hover:not(:disabled){background:var(--accent-hover,#F0D800)}
   .gt-note{margin-top:12px;padding:10px 14px;border-radius:10px;background:var(--warning-soft,rgba(245,158,11,.12));color:var(--warning,#F59E0B);font-size:13px;display:flex;flex-direction:column;gap:2px}
   .gt-err{margin-top:12px;padding:10px 14px;border-radius:10px;background:var(--danger-soft,rgba(239,68,68,.12));color:var(--danger,#EF4444);font-size:13px}
-  .gt-grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;margin-top:16px;align-items:start}
+  .gt-grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;margin-top:16px;align-items:stretch}
+  .gt-side{display:flex;flex-direction:column}
   .gt-card{background:var(--v2-bg-1,#1e293b);border:1px solid var(--v2-line,#334155);border-radius:14px;overflow:hidden;min-width:0}
   .gt-ch{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--v2-line,#334155)}
   .gt-ch h2{margin:0;font:600 18px var(--v2-display,var(--font-display))}
@@ -1874,7 +1735,7 @@ const GT_CSS = `
   .gt-legend .sw{width:10px;height:10px;border-radius:999px;display:inline-block}
   .gt-legend .sw.ring{background:transparent;border:2px solid var(--blue,#3B82F6)}
   .gt-legend .ln{width:20px;height:4px;border-radius:999px;background:var(--v2-ink-1,#cbd5e1);display:inline-block}
-  .gt-list{max-height:calc(56vh + 180px);overflow:auto}
+  .gt-list{flex:1 1 auto;min-height:0;overflow:auto;contain:size}
   .gt-ev{width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;padding:12px 16px;border:0;border-bottom:1px solid var(--v2-line,#334155);background:transparent;color:var(--v2-ink-0,#f1f5f9);text-align:left;font:inherit;animation:gtRise 200ms cubic-bezier(.2,.8,.2,1) both}
   button.gt-ev,.gt-ev.go{cursor:pointer;transition:background 120ms}
   button.gt-ev:hover,.gt-ev.go:hover{background:var(--v2-bg-2,#334155)}
@@ -1895,8 +1756,21 @@ const GT_CSS = `
   .gt-pill.g{background:rgba(16,185,129,.14);color:var(--success,#10B981)}.gt-pill.r{background:rgba(239,68,68,.14);color:var(--danger,#EF4444)}.gt-pill.a{background:rgba(245,158,11,.14);color:var(--warning,#F59E0B)}
   .gt-tm{font:500 13px var(--v2-display,var(--font-display));color:var(--v2-ink-2,#94a3b8);white-space:nowrap}
   .gt-empty{padding:28px 16px;text-align:center;color:var(--v2-ink-2,#94a3b8);display:flex;flex-direction:column;gap:6px;align-items:center}
+  .gt-cstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--v2-line,#334155)}
+  .gt-cstats div{display:flex;flex-direction:column;gap:4px;padding:12px 16px;border-right:1px solid var(--v2-line,#334155);border-top:1px solid var(--v2-line,#334155);margin-top:-1px}
+  .gt-cstats div:nth-child(4n){border-right:0}
+  .gt-cstats span{font-size:12px;color:var(--v2-ink-2,#94a3b8)}
+  .gt-cstats b{font:600 20px var(--v2-display,var(--font-display));font-variant-numeric:tabular-nums;color:var(--v2-ink-0,#f1f5f9)}
+  .gt-cstats b.g{color:var(--success,#10B981)}.gt-cstats b.r{color:var(--danger,#EF4444)}.gt-cstats b.a{color:var(--warning,#F59E0B)}
+  .gt-cbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--v2-line,#334155)}
+  .gt-tel{color:var(--blue,#3B82F6);text-decoration:none}.gt-tel:hover{text-decoration:underline}
+  .gt-cnote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gt-more{padding:12px 16px;display:flex;justify-content:center}
+  .gt-plan summary{cursor:pointer;min-height:44px;display:flex;align-items:center;padding:0 16px;font:600 15px var(--v2-display,var(--font-display))}
+  .gt-plan summary:focus-visible{outline:2px solid var(--v2-ink-0,#f1f5f9);outline-offset:-2px}
+  .gt-plan div{padding:0 16px 14px;white-space:pre-wrap;font-size:13px;line-height:1.6;color:var(--v2-ink-2,#94a3b8)}
   @keyframes gtRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.gt-ev,.gt-dpop{animation:none}}
-  @media (max-width:1100px){.gt-grid{grid-template-columns:1fr}.gt-list{max-height:none}}
-  @media (max-width:720px){.gt{padding:12px 16px 24px}.gt-map{height:46vh;min-height:300px}.gt-right{margin-left:0;width:100%}.gt-step .t{display:none}}
+  @media (max-width:1100px){.gt-grid{grid-template-columns:1fr}.gt-list{contain:none;max-height:70vh}}
+  @media (max-width:720px){.gt-cstats{grid-template-columns:repeat(2,minmax(0,1fr))}.gt-cstats div:nth-child(4n){border-right:1px solid var(--v2-line,#334155)}.gt-cstats div:nth-child(2n){border-right:0}.gt{padding:12px 16px 24px}.gt-map{height:46vh;min-height:300px}.gt-right{margin-left:0;width:100%}.gt-step .t{display:none}}
 `
