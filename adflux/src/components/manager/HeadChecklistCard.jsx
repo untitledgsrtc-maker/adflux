@@ -38,30 +38,46 @@ const NONE = ['00000000-0000-0000-0000-000000000000']
 const isRealMeeting = (a) => ['meeting', 'site_visit'].includes(a.activity_type)
   && !["I'm here · auto-check-in", 'Meeting scheduled', 'Over monthly limit'].some((p) => (a.notes || '').startsWith(p))   // keep in step with GpsTrackV2
 
-export default function HeadChecklistCard() {
+// adminView (Phase 799.2): owner reads one head's checklist, any date, read-only. Only saved
+// rows count in his score, so the admin view marks an item done only when it is saved.
+export default function HeadChecklistCard({ headId, headName, adminView = false }) {
   const profile = useAuthStore((s) => s.profile)
   const navigate = useNavigate()
-  const isHead = profile?.team_role === 'sales_manager'
+  const uid = adminView ? headId : profile?.id
+  const isHead = adminView ? !!headId : profile?.team_role === 'sales_manager'
   const [ticks, setTicks] = useState({})        // item -> done_at
   const [auto, setAuto] = useState(null)        // item -> { done, note }
   const [now, setNow] = useState(istParts())
+  const [day, setDay] = useState(istTodayISO())
+  const [score, setScore] = useState(null)
 
   const load = useCallback(async () => {
-    if (!isHead || !profile?.id) return
+    if (!isHead || !uid) return
     const today = istTodayISO()
+    if (adminView) {
+      const [tk, sc] = await Promise.all([
+        supabase.from('head_checklist').select('item, done_at').eq('user_id', uid).eq('day', day),
+        supabase.from('daily_performance').select('score_pct, is_excluded, excluded_reason').eq('user_id', uid).eq('work_date', day).maybeSingle(),
+      ])
+      if (tk.error) { toastError(tk.error, 'Could not load the head checklist'); return }
+      setTicks(Object.fromEntries((tk.data || []).map((r) => [r.item, r.done_at])))
+      setScore(sc.data || null)
+      setNow(istParts())
+      if (day !== today) { setAuto(null); return }   // past day: only what was saved
+    }
     const dayStart = `${today}T00:00:00+05:30`
     const staleCut = new Date(Date.now() - 14 * 864e5).toISOString()
-    const { data: reps } = await supabase.from('users').select('id, name, role').eq('manager_id', profile.id).eq('is_active', true)
+    const { data: reps } = await supabase.from('users').select('id, name, role').eq('manager_id', uid).eq('is_active', true)
     const ids = (reps || []).map((r) => r.id)
     const idsQ = ids.length ? ids : NONE
     const [tk, ses, lv, pq, fuDone, fuOver, acts, qToday, qStale, qTouched, fuQuote] = await Promise.all([
-      supabase.from('head_checklist').select('item, done_at').eq('user_id', profile.id).eq('day', today),
+      supabase.from('head_checklist').select('item, done_at').eq('user_id', uid).eq('day', today),
       supabase.from('work_sessions').select('user_id, check_in_at, evening_summary_sent_at').eq('work_date', today).in('user_id', idsQ),
       supabase.from('leaves').select('user_id').eq('leave_date', today).eq('status', 'approved').eq('is_half_day', false).in('user_id', idsQ),
-      supabase.from('quote_price_approvals').select('id', { count: 'exact', head: true }).eq('status', 'pending').neq('requested_by', profile.id),
+      supabase.from('quote_price_approvals').select('id', { count: 'exact', head: true }).eq('status', 'pending').neq('requested_by', uid),
       supabase.from('follow_ups').select('id', { count: 'exact', head: true }).in('assigned_to', idsQ).eq('is_done', true).gte('done_at', dayStart),
       supabase.from('follow_ups').select('id', { count: 'exact', head: true }).in('assigned_to', idsQ).eq('is_done', false).lt('follow_up_date', today),
-      supabase.from('lead_activities').select('id, lead_id, created_by, activity_type, notes').in('created_by', [...ids, profile.id]).in('activity_type', ['meeting', 'site_visit']).gte('created_at', dayStart),
+      supabase.from('lead_activities').select('id, lead_id, created_by, activity_type, notes').in('created_by', [...ids, uid]).in('activity_type', ['meeting', 'site_visit']).gte('created_at', dayStart),
       supabase.from('quotes').select('lead_id').in('created_by', idsQ).gte('created_at', dayStart),
       // open quotes older than 14 days (~80 rows), plus hand-set next dates made today
       supabase.from('quotes').select('id, updated_at').in('created_by', idsQ).in('status', ['sent', 'negotiating']).lt('created_at', staleCut),
@@ -70,7 +86,7 @@ export default function HeadChecklistCard() {
     ])
     const failed = [tk, ses, lv, fuDone, fuOver, acts, qToday, qStale, qTouched, fuQuote].find((r) => r.error)
     if (failed) { toastError(failed.error, 'Could not load your checklist'); return }
-    setTicks(Object.fromEntries((tk.data || []).map((r) => [r.item, r.done_at])))
+    if (!adminView) setTicks(Object.fromEntries((tk.data || []).map((r) => [r.item, r.done_at])))
     const onLeave = new Set((lv.data || []).map((r) => r.user_id))
     const expected = ids.filter((id) => !onLeave.has(id)).length
     const sessions = ses.data || []
@@ -95,7 +111,7 @@ export default function HeadChecklistCard() {
 
     // review: leads met today by reps with no quote today and no open next date
     const quoted = new Set((qToday.data || []).map((q) => q.lead_id).filter(Boolean))
-    const metLeads = new Set(real.filter((a) => a.created_by !== profile.id && a.lead_id).map((a) => a.lead_id))
+    const metLeads = new Set(real.filter((a) => a.created_by !== uid && a.lead_id).map((a) => a.lead_id))
     const fuMet = metLeads.size
       ? await supabase.from('follow_ups').select('lead_id').in('lead_id', [...metLeads]).eq('is_done', false).gte('follow_up_date', today)
       : { data: [] }
@@ -110,7 +126,7 @@ export default function HeadChecklistCard() {
     const touchedToday = (qTouched.data || []).length + openOld.filter((q) => q.updated_at >= dayStart || dated.has(q.id)).length
     const stale = openOld.filter((q) => q.updated_at < staleCut && !dated.has(q.id)).length
 
-    const own = metBy[profile.id]?.size || 0
+    const own = metBy[uid]?.size || 0
     const nextAuto = {
       checkin:   { done: expected > 0 && inIds.size >= expected, note: `${inIds.size} of ${expected}` },
       approvals: { done: pending === 0, note: pending ? `${pending} waiting` : 'none waiting' },
@@ -127,36 +143,41 @@ export default function HeadChecklistCard() {
     const mins = istParts().mins
     const saved = new Set((tk.data || []).map((r) => r.item))
     const toSave = ITEMS.filter((it) => it.auto && mins >= it.at && nextAuto[it.key]?.done && !saved.has(it.key)).map((it) => it.key)
-    if (toSave.length) {
+    if (toSave.length && !adminView) {
       const { error } = await supabase.from('head_checklist')
-        .upsert(toSave.map((item) => ({ user_id: profile.id, day: today, item })), { onConflict: 'user_id,day,item', ignoreDuplicates: true })
+        .upsert(toSave.map((item) => ({ user_id: uid, day: today, item })), { onConflict: 'user_id,day,item', ignoreDuplicates: true })
       if (!error) setTicks((t) => ({ ...t, ...Object.fromEntries(toSave.map((k) => [k, new Date().toISOString()])) }))
     }
     setNow(istParts())
-  }, [isHead, profile?.id])
+  }, [isHead, uid, adminView, day])
 
   useEffect(() => { load() }, [load])
   // every 2 min while visible + on tab resume; realtime limited to his own rows (no reload on every rep's punch)
-  useAutoRefresh(load, { enabled: isHead, pollSeconds: 120, userId: profile?.id })
+  useAutoRefresh(load, { enabled: isHead, pollSeconds: 120, userId: uid })
 
   async function toggle(key) {
+    if (adminView) return // owner view is read-only
     const today = istTodayISO()
     const was = ticks[key]
     setTicks((t) => { const n = { ...t }; if (was) delete n[key]; else n[key] = new Date().toISOString(); return n })
     const { error } = was
-      ? await supabase.from('head_checklist').delete().eq('user_id', profile.id).eq('day', today).eq('item', key)
-      : await supabase.from('head_checklist').insert({ user_id: profile.id, day: today, item: key })
+      ? await supabase.from('head_checklist').delete().eq('user_id', uid).eq('day', today).eq('item', key)
+      : await supabase.from('head_checklist').insert({ user_id: uid, day: today, item: key })
     if (error && error.code !== '23505') {
       setTicks((t) => { const n = { ...t }; if (was) n[key] = was; else delete n[key]; return n })
       toastError(error, 'Could not save the tick')
     }
   }
 
-  if (!isHead || now.sunday) return null
+  if (!isHead || (!adminView && now.sunday)) return null
 
+  const past = adminView && day < istTodayISO()
+  const hhmm = (ts) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts))
   const rows = ITEMS.map((it) => {
-    const done = !!ticks[it.key] || (it.auto && !!auto?.[it.key]?.done)
-    return { ...it, done, late: !done && now.mins >= it.lateAt, note: it.auto ? auto?.[it.key]?.note : null }
+    const done = adminView ? !!ticks[it.key] : (!!ticks[it.key] || (it.auto && !!auto?.[it.key]?.done))
+    const liveNote = it.auto ? auto?.[it.key]?.note : null
+    const note = adminView ? [ticks[it.key] ? `done ${hhmm(ticks[it.key])}` : (past ? 'not done' : null), liveNote].filter(Boolean).join(' · ') : liveNote
+    return { ...it, done, late: !done && (past || now.mins >= it.lateAt), note }
   })
   const doneCount = rows.filter((r) => r.done).length
 
@@ -168,28 +189,37 @@ export default function HeadChecklistCard() {
           <ListChecks size={18} strokeWidth={1.6} />
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600, color: 'var(--v2-ink-0)' }}>Head checklist</div>
-          <div style={{ fontSize: 12, color: 'var(--v2-ink-2)' }}>{doneCount} of {rows.length} done today</div>
+          <div style={{ fontWeight: 600, color: 'var(--v2-ink-0)' }}>{adminView ? `${headName || 'Sales head'} · head checklist` : 'Head checklist'}</div>
+          <div style={{ fontSize: 12, color: 'var(--v2-ink-2)' }}>
+            {doneCount} of {rows.length} done{adminView ? '' : ' today'}
+            {adminView && score && (score.is_excluded ? ` · no score (${score.excluded_reason || 'excluded'})` : ` · day score ${Math.round(Number(score.score_pct) || 0)}%`)}
+          </div>
         </div>
+        {adminView && (
+          <input type="date" value={day} max={istTodayISO()} onChange={(e) => e.target.value && setDay(e.target.value)}
+            aria-label="Checklist date"
+            style={{ minHeight: 40, padding: '8px 10px', background: 'var(--v2-bg-2)', border: '1px solid var(--v2-line)',
+              borderRadius: 'var(--v2-r-sm, 10px)', color: 'var(--v2-ink-0)', fontSize: 13 }} />
+        )}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {rows.map((r) => (
           <div key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '6px 10px',
             borderRadius: 10, background: 'var(--v2-bg-2)',
             border: `1px solid ${r.late ? 'var(--v2-rose, #f43f5e)' : 'transparent'}` }}>
-            <button type="button" onClick={() => (r.auto ? r.to && navigate(r.to) : toggle(r.key))}
+            <button type="button" disabled={adminView} onClick={() => (r.auto ? r.to && navigate(r.to) : toggle(r.key))}
               aria-label={r.auto ? `${r.label}, ${r.note || ''}` : `${r.done ? 'Untick' : 'Tick'} ${r.label}`}
-              style={{ display: 'inline-flex', minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', background: 'none', border: 0, padding: 0, cursor: 'pointer',
+              style={{ display: 'inline-flex', minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', background: 'none', border: 0, padding: 0, cursor: adminView ? 'default' : 'pointer',
                 color: r.done ? 'var(--v2-green, #10B981)' : r.late ? 'var(--v2-rose, #f43f5e)' : 'var(--v2-ink-2)' }}>
               {r.done ? <CheckCircle2 size={22} strokeWidth={1.6} /> : r.late ? <AlertTriangle size={22} strokeWidth={1.6} /> : <Circle size={22} strokeWidth={1.6} />}
             </button>
             <span className="tabular-nums" style={{ width: 44, fontSize: 12, color: 'var(--v2-ink-2)', fontFamily: 'var(--v2-display, inherit)' }}>{r.time}</span>
             <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: r.done ? 'var(--v2-ink-2)' : 'var(--v2-ink-0)',
-              textDecoration: r.done && !r.auto ? 'line-through' : 'none' }}>
+              textDecoration: r.done && !r.auto && !adminView ? 'line-through' : 'none' }}>
               {r.label}
               {r.note && <span style={{ marginLeft: 6, fontSize: 12, color: r.late ? 'var(--v2-rose, #f43f5e)' : 'var(--v2-ink-2)' }}>· {r.note}</span>}
             </span>
-            {r.to && (
+            {r.to && !adminView && (
               <button type="button" onClick={() => navigate(r.to)} aria-label={`Open ${r.label}`}
                 style={{ display: 'inline-flex', minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center',
                   background: 'none', border: 0, cursor: 'pointer', color: 'var(--v2-ink-2)' }}>
@@ -201,4 +231,14 @@ export default function HeadChecklistCard() {
       </div>
     </div>
   )
+}
+
+// Phase 799.2 - owner's dashboard: one read-only checklist per active sales head.
+export function HeadChecklistAdmin() {
+  const [heads, setHeads] = useState([])
+  useEffect(() => {
+    supabase.from('users').select('id, name').eq('team_role', 'sales_manager').eq('is_active', true)
+      .then(({ data, error }) => { if (error) toastError(error, 'Could not load sales heads'); else setHeads(data || []) })
+  }, [])
+  return heads.map((h) => <HeadChecklistCard key={h.id} adminView headId={h.id} headName={h.name} />)
 }
