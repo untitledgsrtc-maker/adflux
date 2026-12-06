@@ -12,6 +12,7 @@
 // page: meeting-score card on top, revenue + slab + history below.
 
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import PerformanceScoreCard from '../../components/incentives/PerformanceScoreCard'
 import TcWeeklyTiles from '../../components/incentives/TcWeeklyTiles'
 import { MyPerformance } from '../../components/incentives/MyPerformance'
@@ -21,6 +22,7 @@ import SalarySlipsCard from '../../components/incentives/SalarySlipsCard' // Pha
 import DailyScoresCard from '../../components/incentives/DailyScoresCard' // Phase 186
 import MyLeadCostCard from '../../components/incentives/MyLeadCostCard' // Phase 639
 import AgencyEarningsView from '../../components/agency/AgencyEarningsView'
+import MyPayView from '../../components/incentives/MyPayView' // Phase 797
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { useAuthStore } from '../../store/authStore'
 import '../../styles/incentives.css'
@@ -41,6 +43,11 @@ export default function MyPerformanceV2() {
   // below is byte-identical to baseline; useAutoRefresh mount
   // preserved per CLAUDE.md §28 sales-frozen contract.
   const profile = useAuthStore(s => s.profile)
+  // Phase 797 - "My performance | My pay" switch (design). The performance view
+  // below is unchanged; My pay is an extra view (?view=pay). Hooks stay above the
+  // agency early-return so the hook order never changes.
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'pay' ? 'pay' : 'performance'
   if (profile?.role === 'agency') {
     return <AgencyEarningsView refreshKey={refreshKey} />
   }
@@ -58,6 +65,18 @@ export default function MyPerformanceV2() {
         </div>
       </div>
 
+      <div className="v2d-mp-seg" role="tablist" aria-label="My performance or my pay">
+        {[['performance', 'My performance'], ['pay', 'My pay']].map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''}
+            onClick={() => setParams(k === 'pay' ? { view: 'pay' } : {}, { replace: true })}>{l}</button>
+        ))}
+        <style>{`.v2d-mp-seg{display:flex;background:var(--v2-bg-0,#0b1222);border:1px solid var(--v2-line,#334155);border-radius:10px;padding:3px;margin:4px 0 14px;max-width:560px}
+          .v2d-mp-seg button{flex:1;min-height:44px;border:0;border-radius:var(--v2-r-sm,10px);background:transparent;color:var(--v2-ink-2,#94a3b8);font:600 14px var(--font-sans,inherit);cursor:pointer;transition:background 120ms,color 120ms}
+          .v2d-mp-seg button.on{background:var(--v2-bg-2,#334155);color:var(--v2-ink-0,#f1f5f9)}
+          .v2d-mp-seg button:focus-visible{outline:2px solid var(--v2-ink-0,#f1f5f9);outline-offset:2px}`}</style>
+      </div>
+
+      {view === 'pay' ? <MyPayView key={`pay-${refreshKey}`} /> : (<>
       {/* Phase 33E — task-completion score (meetings done vs target)
           + 70/30 base + variable salary projection. */}
       <PerformanceScoreCard key={`score-${refreshKey}`} />
@@ -93,6 +112,7 @@ export default function MyPerformanceV2() {
 
       {/* Phase 185 — download own salary slip (PDF) for any fully-paid month. */}
       <SalarySlipsCard key={`slip-${refreshKey}`} />
+      </>)}
     </div>
   )
 }
