@@ -22555,3 +22555,7 @@ Everyone else's "Good morning" registers; Nirav's did not. His greetings came fr
 ## 792 · The 95 number delivers again (06-12-2026)
 
 Owner sent "Hi" from his phone to 95815 78261 at 23:37 IST 6 Dec: team_assistant_requests handled in 3 s, reply sent from phone_number_id 122102627516008558, Meta status sent -> delivered -> READ at 23:38. No 131042. The billing block from Oct (sections 470/475) is cleared. The app still points staff at 98982 73686 (ReminderBanner ASSISTANT, MorningGreetGate ASSISTANT_WA); switching back is the owner's call. Separate: the 98982 marketing account had 77 sends fail with 131042 on 3 Dec 16:33-16:41 IST, none since.
+
+## 793 · Staff greeting back on the 95 number (06-12-2026)
+
+Owner confirmed the 6 Dec test reply arrived and said switch. `MorningGreetGate.jsx` ASSISTANT_WA and `ReminderBanner.jsx` ASSISTANT -> `9581578261` (were 9898273686 since section 476). No server change: team-assistant replies and team-nudge reminders always use the phone_number_id the person last messaged, so each person moves to 95 when they next say Good morning. Both numbers keep working; 98982 stays the customer / marketing number.

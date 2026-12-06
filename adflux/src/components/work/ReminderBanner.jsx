@@ -8,7 +8,7 @@ import { useAuthStore } from '../../store/authStore'
 import { istTodayISO } from '../../utils/istDate'
 import { openWhatsApp } from '../../utils/whatsapp'
 
-const ASSISTANT = '9898273686'
+const ASSISTANT = '9581578261'   // Phase 793: back on 95815 78261 (billing block cleared 6 Dec)
 
 export default function ReminderBanner() {
   const uid = useAuthStore((s) => s.profile?.id)
