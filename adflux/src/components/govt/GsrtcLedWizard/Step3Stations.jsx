@@ -21,7 +21,7 @@ const DEFAULT_DAYS = 30
 
 /* Derive effective daily_spots / days / duration / monthly_cost
    for a single station given the current overrides for that station. */
-function effectiveValues(s, override) {
+export function effectiveValues(s, override) {
   const daily    = (override?.daily_spots_override   ?? null) || DEFAULT_DAILY
   const duration = (override?.spot_duration_sec_override ?? null) || DEFAULT_DURATION
   const days     = (override?.days_override          ?? null) || DEFAULT_DAYS
