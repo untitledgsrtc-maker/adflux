@@ -33,6 +33,7 @@ const HRV2 = lazyWithRetry(() => import('./pages/v2/HRV2'))
 const HRHomeV2 = lazyWithRetry(() => import('./pages/v2/HRHomeV2'))
 const OfficeAdminHomeV2 = lazyWithRetry(() => import('./pages/v2/OfficeAdminHomeV2'))   // Phase 391
 const HRCandidatesV2 = lazyWithRetry(() => import('./pages/v2/HRCandidatesV2'))
+const MondayMeetingV2 = lazyWithRetry(() => import('./pages/v2/MondayMeetingV2'))   // Phase 800
 const HROnboardTemplatesV2 = lazyWithRetry(() => import('./pages/v2/HROnboardTemplatesV2'))
 const HROnboardingV2 = lazyWithRetry(() => import('./pages/v2/HROnboardingV2'))
 const MyOnboardingV2 = lazyWithRetry(() => import('./pages/v2/MyOnboardingV2'))
@@ -620,6 +621,7 @@ export default function App() {
           <Route path="/office"                    element={<RequireOfficeAdmin><OfficeAdminHomeV2 /></RequireOfficeAdmin>} />
           <Route path="/hr"                        element={<RequireHROrPrivileged><HRHomeV2 /></RequireHROrPrivileged>} />
           <Route path="/hr/candidates"             element={<RequireHROrPrivileged><HRCandidatesV2 /></RequireHROrPrivileged>} />
+          <Route path="/hr/monday"                 element={<RequireHROrPrivileged><MondayMeetingV2 /></RequireHROrPrivileged>} />
           {/* Phase 282 — HR Onboard & train. /hr/onboarding/templates BEFORE
               /hr/onboarding (specific-before-less-specific, §10). /my-onboarding
               is a bare child (all roles) further below. */}

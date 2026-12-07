@@ -85,7 +85,7 @@ import {
   TrendingUp, UserCircle2, UserPlus, Contact2, MapPin, Tv, FileBox,
   Inbox, Sparkles, Phone, Sun, Mic, Clock as ClockIcon, Wallet, Megaphone, MessageCircle,
   IndianRupee, GraduationCap, Activity, Gauge, Briefcase,
-  ClipboardList, Lightbulb, Calculator,
+  ClipboardList, Lightbulb, Calculator, HeartHandshake,
 } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useQuoteStore } from '../../store/quoteStore'
@@ -120,6 +120,7 @@ const ADMIN_NAV = [
   // (/team, /incentives, /admin/leaves, /admin/salary, /admin/ta-
   // payouts) still work as deep-links.
   { to: '/people',            label: 'People',         icon: Users },
+  { to: '/hr/monday',         label: 'Monday meeting', icon: HeartHandshake },   // Phase 800 - thank-yous + one-on-ones
   // Finance module (CLAUDE.md §155) — bank-ledger P&L. admin + accounts.
   { to: '/finance',           label: 'Finance',        icon: IndianRupee },
   // Phase 101.A3 JSX (2026-05-29) — agency commission payout ledger.
@@ -275,6 +276,7 @@ const HR_NAV = [
   { to: '/hr/candidates',     label: 'Recruit',        icon: Contact2 },
   { to: '/hr/onboarding',     label: 'Onboarding',     icon: GraduationCap },
   { to: '/hr/offers',         label: 'Hiring',         icon: UserPlus },   // Phase 618 - one hiring path (Add Member no longer in HR's menu)
+  { to: '/hr/monday',         label: 'Monday meeting', icon: HeartHandshake },   // Phase 800 - thank-yous + one-on-ones
   // 2026-08-03 — HR back-office: approve leaves + TA/DA, see team roster + attendance.
   { to: '/admin/leaves',      label: 'Leaves',         icon: CheckSquare },
   { to: '/admin/ta-payouts',  label: 'TA Claims',      icon: Wallet },
