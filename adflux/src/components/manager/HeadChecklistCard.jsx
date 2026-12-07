@@ -30,7 +30,7 @@ const ITEMS = [
   { key: 'mtg_4pm',     time: '4:00',  label: 'Every field rep has 2+ meetings done',                 auto: true, at: 960, to: '/team-dashboard', lateAt: 1020 },
   { key: 'review',      time: '6:00',  label: "Today's meetings: quote sent or next date set",        auto: true, at: 1080,                         lateAt: 1170 },
   { key: 'stalled',     time: '6:30',  label: 'Chase 5 stalled quotes (no update 14+ days)',          auto: true, at: 1110, to: '/quotes',          lateAt: 1200 },
-  { key: 'wa_report',   time: '7:00',  label: 'WhatsApp report to owner: meetings, quotes, follow-ups',                                 lateAt: 1230 },
+  { key: 'wa_report',   time: '8:00',  label: 'WhatsApp report to owner: meetings, quotes, follow-ups',                                 lateAt: 1290 },
 ]
 
 const NONE = ['00000000-0000-0000-0000-000000000000']
