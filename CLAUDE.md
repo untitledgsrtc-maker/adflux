@@ -63,3 +63,7 @@ SQL 520 wrapped in BEGIN/COMMIT (+ header note that p_early_ok is an accident gu
 ## 522 · Clock-in ignores early hand-added entries (26-10-2026)
 
 MyWorkV2 `firstIn` and the shared Day Summary 'Clock in' skip `source='added_later'` entries that start before 07:00 IST (a PM typed as AM). Hours are unchanged. The 8 existing bad rows (22 and 26 Oct: Rana, Piyush, Khushbu, Akshar) are NOT edited: 6 of 8 would overlap time those people already have if shifted +12 h (double count), so a data fix is held for an owner choice (shift the 2 clean ones, decline or leave the 6).
+
+## 800 · Monday meeting page + department hero colours (07-12-2026)
+
+`/hr/monday` (HR + admin, nav in ADMIN_NAV + HR_NAV): Thank-yous tab (one thanks can tag several people or whole teams; most-thanked bars This month / All time; not thanked in 28 days) and One-on-ones tab (per person per date: no issue / issue + solution, open/resolved, remarks; unique per user+date). SQL `supabase_phase800_monday_meeting.sql` APPLIED live (3 tables, RLS: thank-yous readable by all logged-in, written by hr+admin; one_on_ones hr+admin only, co_owner sees an empty tab on purpose). Brand guideline section 14 now has bright department hero colours (Sales purple-pink, HR rose, etc.); the live app heroes are still teal until moved screen by screen. Commit `f8e75678`.
