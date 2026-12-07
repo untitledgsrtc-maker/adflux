@@ -6,7 +6,7 @@
 // One line per person: OK, or the first thing to fix on that phone.
 
 import { useCallback, useEffect, useState } from 'react'
-import { Smartphone, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { Smartphone, CheckCircle2, AlertTriangle, ChevronDown } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 
 const WHEN = (iso) => iso
@@ -22,6 +22,7 @@ const TEXT = {
 export default function PhoneHealthCard() {
   const [rows, setRows] = useState(null)
   const [failed, setFailed] = useState(false)
+  const [open, setOpen] = useState(false)   // closed by default, tap the head to open
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('device_health_status')
@@ -43,7 +44,8 @@ export default function PhoneHealthCard() {
 
   return (
     <div className="lead-card" style={{ marginBottom: 14 }}>
-      <div className="lead-card-head">
+      <button type="button" className="lead-card-head" onClick={() => setOpen(o => !o)} aria-expanded={open}
+        style={{ width: '100%', background: 'none', border: 0, color: 'inherit', textAlign: 'left', cursor: 'pointer', font: 'inherit', minHeight: 44 }}>
         <div>
           <div className="lead-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Smartphone size={16} strokeWidth={1.6} /> Phone setup
@@ -52,8 +54,9 @@ export default function PhoneHealthCard() {
             {bad ? `${bad} phone${bad > 1 ? 's' : ''} need a setting changed` : 'Every phone on the new app is set up correctly'}
           </div>
         </div>
-      </div>
-      <div style={{ display: 'grid', gap: 8 }}>
+        <ChevronDown size={16} strokeWidth={1.6} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />
+      </button>
+      {open && <div style={{ display: 'grid', gap: 8 }}>
         {sorted.map(r => {
           const ok = r.status === 'ok'
           const tone = ok ? 'var(--success)' : r.status === 'needs_fix' ? 'var(--danger)' : 'var(--warning)'
@@ -79,7 +82,7 @@ export default function PhoneHealthCard() {
             </div>
           )
         })}
-      </div>
+      </div>}
     </div>
   )
 }

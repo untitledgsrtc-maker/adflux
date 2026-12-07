@@ -1437,9 +1437,6 @@ export default function TeamDashboardV2() {
         </div>
       </div>
 
-      {/* Phase 725 - whose phone is set up wrong (new app only; hidden until one reports) */}
-      {isPrivileged && <PhoneHealthCard />}
-
       {/* Phase 70.2 (22 May 2026) — live admin map. Each rep with a
           ping today shows as a colored dot. Green = ping <5min, amber
           = 5-30min stale, red = 30min+ stale. Marker popups show name
@@ -2043,6 +2040,8 @@ export default function TeamDashboardV2() {
           Voice logging is deployed. Reps record from any lead detail page or <b style={{ color: 'var(--text)' }}>/voice</b>. Whisper transcribes, Claude classifies (call/whatsapp/meeting · positive/neutral/negative), and the result lands as a lead activity. A roll-up of recent voice logs across the whole team will surface here once usage builds up.
         </div>
       </div>
+      {/* Phase 725 - whose phone is set up wrong; last on the page, collapsed (Phase 799.3) */}
+      {isPrivileged && <PhoneHealthCard />}
       {/* Phase 103.E — admin compose-push to a rep (opened from the Push pill) */}
       <AdminPushModal target={pushTarget} onClose={() => setPushTarget(null)} />
     </div>
