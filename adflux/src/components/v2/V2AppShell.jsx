@@ -63,6 +63,19 @@ import { startCallHistoryPoller, stopCallHistoryPoller } from '../../utils/callH
 // regardless of RLS scope, so Renuka (sales_manager) backfills
 // only her own alarms, not Dhara/Rima's.
 import { scheduleManyFollowUpAlarms, cancelClosedFollowUpAlarms } from '../../utils/scheduleFollowUpAlarm'
+
+// Phase 660 - drop alarms for follow-ups the server already closed.
+// Only ids the DB returns as is_done=true count as closed; anything not
+// visible (RLS, other assignee, deleted) is kept, never cancelled blindly.
+// Native-only and cheap: no query unless the phone holds pending alarms.
+function dropClosedAlarms() {
+  return cancelClosedFollowUpAlarms(async (ids) => {
+    const { data: done, error } = await supabase.from('follow_ups')
+      .select('id').in('id', ids.slice(0, 300)).eq('is_done', true)
+    if (error) return null
+    return new Set(ids.filter(id => !(done || []).some(r => r.id === id)))
+  })
+}
 import { supabase } from '../../lib/supabase'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import NativeOnboarding from '../native/NativeOnboarding'
@@ -611,20 +624,17 @@ export function V2AppShell() {
           note:           fu.note,
         }))
         await scheduleManyFollowUpAlarms(rows)
-        // Phase 660 - drop alarms for follow-ups the server already closed
-        // Only ids the DB returns as is_done=true count as closed; anything not
-        // visible (RLS, other assignee, deleted) is kept, never cancelled blindly.
-        if (!cancelled) await cancelClosedFollowUpAlarms(async (ids) => {
-          const { data: done, error: e2 } = await supabase.from('follow_ups')
-            .select('id').in('id', ids.slice(0, 300)).eq('is_done', true)
-          if (e2) return null
-          return new Set(ids.filter(id => !(done || []).some(r => r.id === id)))
-        })
+        if (!cancelled) await dropClosedAlarms()
       } catch (e) {
         console.warn('[phase96] backfill failed:', e?.message || e)
       }
     })()
-    return () => { cancelled = true }
+    // Phase 799.4 - a lead marked Lost/Won (any screen, any phone) closes its
+    // follow-ups on the server; drop the phone alarm too: on app resume + every 5 min.
+    const onVis = () => { if (document.visibilityState === 'visible') dropClosedAlarms() }
+    document.addEventListener('visibilitychange', onVis)
+    const tick = setInterval(dropClosedAlarms, 5 * 60 * 1000)
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', onVis); clearInterval(tick) }
   }, [profile?.id])
 
   // Phase 56l — periodic scan of the Android system call log so
