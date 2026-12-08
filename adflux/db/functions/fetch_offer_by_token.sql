@@ -6,7 +6,7 @@
 -- into Supabase Studio, once. Safe to re-run. Order vs the code deploy does not
 -- matter (the page just ignores fields it doesn't get yet).
 --   Expected result of the last grid (ONE row): anon_can_execute = true,
---   authenticated_can_execute = true, overload_count = 1, arg_and_column_names = 42,
+--   authenticated_can_execute = true, overload_count = 1, arg_and_column_names = 44,
 --   has_designation_columns = true, kept_old_columns = true.
 --   If the first step stops with "Phase 285 columns missing", run
 --   supabase_phase285_hr_offer_role_signal.sql first, then paste this file again
@@ -16,6 +16,8 @@
 --   called twice: on load and after submit). Returns the ONE hr_offers row whose
 --   invite_token = p_token and status <> 'cancelled' — nothing else, no listing.
 --   SECURITY DEFINER because the candidate is anon and has no RLS read on hr_offers.
+--
+-- Phase 802 (2026-12-08): appended allow_ta + allow_da (43 columns, 44 names).
 --
 -- Phase 329 (2026-10-02): added the 4 Phase-285 role-signal columns
 --   (designation_auth_role · designation_team_role · designation_has_incentive ·
@@ -120,7 +122,11 @@ RETURNS TABLE (
   designation_auth_role     text,
   designation_team_role     text,
   designation_has_incentive boolean,
-  designation_name          text
+  designation_name          text,
+  -- Phase 802: TA/DA switches so the candidate-signed letter drops the TA/DA
+  -- promise when HR switched both off (OfferLetterPDF tadaOff). Appended LAST.
+  allow_ta                  boolean,
+  allow_da                  boolean
 )
 LANGUAGE sql
 SECURITY DEFINER
@@ -141,7 +147,8 @@ AS $$
     NULL::text, NULL::text, NULL::text,
     NULL::text, NULL::text, NULL::text,
     designation_auth_role, designation_team_role,
-    designation_has_incentive, designation_name
+    designation_has_incentive, designation_name,
+    allow_ta, allow_da
   FROM public.hr_offers
   WHERE invite_token = p_token
     AND status NOT IN ('cancelled','draft','pending_approval')   -- Phase 618: not before owner approval
@@ -166,7 +173,7 @@ SELECT
   has_function_privilege('authenticated', 'public.fetch_offer_by_token(uuid)', 'EXECUTE') AS authenticated_can_execute, -- true
   (SELECT count(*) FROM pg_proc WHERE proname = 'fetch_offer_by_token')                    AS overload_count,             -- 1
   (SELECT cardinality(proargnames) FROM pg_proc
-    WHERE oid = 'public.fetch_offer_by_token(uuid)'::regprocedure)                         AS arg_and_column_names,       -- 42 (1 arg + 41 columns)
+    WHERE oid = 'public.fetch_offer_by_token(uuid)'::regprocedure)                         AS arg_and_column_names,       -- 44 (1 arg + 43 columns, Phase 802)
   pg_get_function_result('public.fetch_offer_by_token(uuid)'::regprocedure)
     LIKE '%designation_auth_role%designation_team_role%designation_has_incentive%designation_name%' AS has_designation_columns, -- true
   pg_get_function_result('public.fetch_offer_by_token(uuid)'::regprocedure)

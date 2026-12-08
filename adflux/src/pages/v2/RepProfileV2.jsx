@@ -224,6 +224,47 @@ function ProfileInlineForm({ user, onCancel, onSaved, onMore }) {
   )
 }
 
+// Phase 802 - TA/DA switches. HR + admin change them via set_user_ta_da; the TA
+// money function pays Rs 0 for any part that is off (km is still recorded).
+const TADA_KEYS = [['allow_ta', 'TA (km travel)'], ['allow_da', 'DA'], ['allow_hotel', 'Hotel'], ['allow_other', 'Other claims']]
+function TadaSwitchCard({ user, canEdit, onSaved }) {
+  const pick = u => Object.fromEntries(TADA_KEYS.map(([k]) => [k, k === 'allow_other' ? u[k] !== false : !!u[k]]))
+  const [vals, setVals] = useState(() => pick(user))
+  const [saving, setSaving] = useState(false)
+  useEffect(() => { setVals(pick(user)) }, [user.id, user.allow_ta, user.allow_da, user.allow_hotel, user.allow_other])
+  const dirty = TADA_KEYS.some(([k]) => vals[k] !== pick(user)[k])
+  async function save() {
+    setSaving(true)
+    const { error } = await supabase.rpc('set_user_ta_da', {
+      p_user_id: user.id, p_ta: vals.allow_ta, p_da: vals.allow_da, p_hotel: vals.allow_hotel, p_other: vals.allow_other,
+    })
+    setSaving(false)
+    if (error) { toastError(error, 'Could not save TA/DA.'); return }
+    toastSuccess('TA/DA saved. It applies from today.')
+    onSaved()
+  }
+  return (
+    <SectionCard title="TA/DA" sub="Off = no travel pay and no claim button. Km is still recorded.">
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        {TADA_KEYS.map(([k, label]) => (
+          <label key={k} style={{
+            display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 14px', borderRadius: 10, fontSize: 13, fontWeight: 600,
+            border: '1px solid var(--v2-line, var(--border))', cursor: canEdit ? 'pointer' : 'default',
+            background: vals[k] ? 'var(--success-soft, rgba(16,185,129,0.12))' : 'transparent',
+          }}>
+            <input type="checkbox" checked={vals[k]} disabled={!canEdit || saving}
+              onChange={e => setVals(v => ({ ...v, [k]: e.target.checked }))} />
+            {label}: {vals[k] ? 'On' : 'Off'}
+          </label>
+        ))}
+      </div>
+      {canEdit && dirty && (
+        <FormButtons saving={saving} onCancel={() => setVals(pick(user))} onSave={save} label="Save TA/DA" />
+      )}
+    </SectionCard>
+  )
+}
+
 // Change salary from a month (Phase 780 set_salary_from_month). Months already paid are
 // not offered; the database refuses them too.
 function SalaryInlineForm({ userId, current, lastPaidYm, onCancel, onSaved }) {
@@ -637,7 +678,7 @@ export default function RepProfileV2() {
         // hr_acceptance_note + joined acceptor name for the HR
         // sign-off section.
         supabase.from('users')
-          .select('id, name, email, role, team_role, daily_targets, manager_id, segment_access, city, designation, is_active, profile_image_url, manager:manager_id(id, name), hr_accepted_at, hr_accepted_by, hr_acceptance_note, hr_accepter:hr_accepted_by(id, name)')
+          .select('id, name, email, role, team_role, daily_targets, manager_id, segment_access, city, designation, is_active, profile_image_url, allow_ta, allow_da, allow_hotel, allow_other, manager:manager_id(id, name), hr_accepted_at, hr_accepted_by, hr_acceptance_note, hr_accepter:hr_accepted_by(id, name)')
           .eq('id', userId)
           .maybeSingle(),
         supabase.from('daily_targets')
@@ -1007,6 +1048,9 @@ export default function RepProfileV2() {
         </div>
         )}
       </SectionCard>
+      {canViewPage && (
+        <TadaSwitchCard user={user} canEdit={isAdmin || (isHR && !['admin', 'co_owner'].includes(user.role))} onSaved={loadAll} />
+      )}
       {user.role === 'staff' && <WorkProfileV2 embedded userId={user.id} />}
       {/* Sales KPI sections do not apply to Work staff / ops / HR / accounts */}
       {!WORK_ONLY_ROLES.includes(user.role) && (<>

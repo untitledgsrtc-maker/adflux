@@ -312,6 +312,13 @@ function levelTitle(level) {
 
 // ─── document ─────────────────────────────────────────────
 
+// Phase 802: HR switched TA and DA both off for this person -> the letter drops the
+// TA/DA promise and the chart. Strict false so offers made before the switches keep
+// their original text.
+function tadaOff(offer) {
+  return offer?.allow_ta === false && offer?.allow_da === false
+}
+
 function OfferDocument({ offer, template }) {
   // Phase 285 — per-role letter variant. An explicit `template` string,
   // when one of the four variants, wins (HROfferLetterV2 passes it);
@@ -554,6 +561,15 @@ function OfferDocument({ offer, template }) {
           upon realisation of billings from clients. No incentive shall
           be payable on disputed, bad-debt, or written-off invoices.
         </Text>
+        {tadaOff(offer) ? (
+        <Text style={S.para}>
+          <Text style={{ fontFamily: 'Roboto', fontWeight: 'bold' }}>
+            Travel Allowance (TA) & Daily Allowance (DA):
+          </Text>
+          {' '}No standing TA or DA applies to this role. Pre-approved
+          business travel is reimbursed against actual bills only.
+        </Text>
+        ) : (
         <Text style={S.para}>
           <Text style={{ fontFamily: 'Roboto', fontWeight: 'bold' }}>
             Travel Allowance (TA) & Daily Allowance (DA):
@@ -562,6 +578,7 @@ function OfferDocument({ offer, template }) {
           Sales Team – Bike Travel TA-DA Chart (2025-26)", as amended
           from time to time, which forms part of Annexure C to this letter.
         </Text>
+        )}
         <Text style={S.para}>
           <Text style={{ fontFamily: 'Roboto', fontWeight: 'bold' }}>
             Annual Review:
@@ -979,6 +996,7 @@ function OfferDocument({ offer, template }) {
         <Bullet text="In case of resignation, termination, or cessation of employment for any reason, no variable pay shall accrue or be payable for the quarter in which separation occurs, save for commissions already crystallised and approved in writing prior to the date of separation." />
         <Bullet text="The Company reserves the right to revise the commission / incentive structure from time to time by giving thirty (30) days' written notice. Changes shall apply prospectively." />
 
+        {!tadaOff(offer) && (<>
         <Text style={S.annexSub}>B.4  Travelling Allowance (TA) & Daily Allowance (DA)</Text>
         <Text style={S.para}>
           TA/DA is reimbursed in accordance with the "Final Gujarat Sales
@@ -995,11 +1013,13 @@ function OfferDocument({ offer, template }) {
           Non-compliance, inflated claims, or falsified bills shall
           constitute gross misconduct under Clause 14 of the main letter.
         </Text>
+        </>)}
 
         <Text style={S.pageNum} render={({ pageNumber, totalPages }) =>
           `Page ${pageNumber} of ${totalPages}`} fixed />
       </Page>
 
+      {!tadaOff(offer) && (<>
       {/* ──────────── Annexure C – TA/DA chart ──────────── */}
       <Page size="A4" style={S.page} wrap>
         <Image src="/letterhead.png" style={S.bgImage} fixed />
@@ -1025,6 +1045,7 @@ function OfferDocument({ offer, template }) {
           `Page ${pageNumber} of ${totalPages}`} fixed />
       </Page>
 
+      </>)}
       <HolidayList />
     </Document>
   )
@@ -1648,12 +1669,20 @@ function OpsDocument({ offer }) {
           is linked to sales revenue, billings, client acquisition, or commission
           of any kind. The computation is detailed in Annexure B.
         </Text>
+        {tadaOff(offer) ? (
+        <Text style={S.para}>
+          <Bold>Travel Allowance (TA) & Daily Allowance (DA):</Bold>{' '}
+          No standing TA or DA applies to this role. Pre-approved business
+          travel is reimbursed against actual bills only.
+        </Text>
+        ) : (
         <Text style={S.para}>
           <Bold>Travel Allowance (TA) & Daily Allowance (DA):</Bold>{' '}
           Field-maintenance travel is reimbursed in accordance with the "Untitled
           Operations – Field Travel Allowance Chart (2026-27)", which forms part
           of Annexure C to this letter.
         </Text>
+        )}
         <Text style={S.para}>
           <Bold>Annual Review:</Bold>{' '}
           Your compensation shall be reviewed annually, ordinarily in the month
@@ -2005,15 +2034,18 @@ function OpsDocument({ offer }) {
         <Bullet text="On separation, the variable is computed and paid only up to the last completed month worked." />
         <Bullet text="The Company reserves the right to revise the bands / structure from time to time by giving thirty (30) days' written notice. Changes shall apply prospectively." />
 
+        {!tadaOff(offer) && (<>
         <Text style={S.annexSub}>B.4  Field Travel Allowance</Text>
         <Text style={S.para}>
           Field-maintenance travel is reimbursed per the "Untitled Operations –
           Field Travel Allowance Chart (2026-27)" reproduced at Annexure C —
           distinct from, and not to be confused with, any sales-team TA/DA chart.
         </Text>
+        </>)}
         <PageNum />
       </Page>
 
+      {!tadaOff(offer) && (<>
       {/* ──────────── Annexure C ──────────── */}
       <Page size="A4" style={S.page} wrap>
         <Image src="/letterhead.png" style={S.bgImage} fixed />
@@ -2037,6 +2069,7 @@ function OpsDocument({ offer }) {
         </Text>
         <PageNum />
       </Page>
+      </>)}
 
       <HolidayList />
     </Document>

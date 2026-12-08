@@ -121,6 +121,7 @@ DECLARE
   v_override_km  numeric;
   v_pts          jsonb;
   v_first_native timestamptz;
+  v_allow        record;   -- Phase 802: per-person TA/DA switches
 BEGIN
   PERFORM public._assert_self_or_admin(p_user_id);
 
@@ -197,8 +198,20 @@ BEGIN
   v_da_amount    := 0;
   v_bike_amount  := ROUND(v_total_km * v_bike_rate, 0);
 
+  -- Phase 802 (owner 08-12-2026): the per-person switches decide the money.
+  -- OFF = Rs 0 for that part; km is still recorded. Missing row = treated as OFF.
+  SELECT COALESCE(u.allow_ta, false) AS allow_ta, COALESCE(u.allow_da, false) AS allow_da,
+         COALESCE(u.allow_hotel, false) AS allow_hotel, COALESCE(u.allow_other, true) AS allow_other
+    INTO v_allow
+    FROM public.users u WHERE u.id = p_user_id;
+  IF NOT FOUND THEN
+    SELECT false AS allow_ta, false AS allow_da, false AS allow_hotel, false AS allow_other INTO v_allow;
+  END IF;
+
   SELECT
-    COALESCE(SUM(CASE WHEN kind IN ('da_night', 'other') THEN COALESCE(claim_amount, 0) ELSE 0 END), 0),
+    -- Phase 802: da_night and other summed apart so each has its own switch.
+    COALESCE(SUM(CASE WHEN kind = 'da_night' AND v_allow.allow_da    THEN COALESCE(claim_amount, 0) ELSE 0 END), 0)
+  + COALESCE(SUM(CASE WHEN kind = 'other'    AND v_allow.allow_other THEN COALESCE(claim_amount, 0) ELSE 0 END), 0),
     COALESCE(SUM(CASE WHEN kind = 'hotel' THEN COALESCE(claim_amount, 0) ELSE 0 END), 0),
     MAX(CASE WHEN kind = 'ta_override' THEN COALESCE(claim_km, 0) ELSE NULL END)
   INTO v_claim_da, v_claim_hotel, v_override_km
@@ -210,8 +223,9 @@ BEGIN
     v_bike_amount := ROUND(v_override_km * v_bike_rate, 0);
   END IF;
 
+  IF NOT v_allow.allow_ta THEN v_bike_amount := 0; END IF;   -- Phase 802
   v_da_amount    := v_da_amount + v_claim_da;
-  v_hotel_amount := v_claim_hotel;
+  v_hotel_amount := CASE WHEN v_allow.allow_hotel THEN v_claim_hotel ELSE 0 END;   -- Phase 802
   v_total_amount := v_da_amount + v_bike_amount + v_hotel_amount;
 
   SELECT COALESCE(overnight_stay, false) INTO v_overnight
@@ -257,6 +271,7 @@ NOTIFY pgrst, 'reload schema';
 --   pg_get_functiondef(p.oid) LIKE '%ta_override%'                   AS claim_override_path,
 --   pg_get_functiondef(p.oid) LIKE '%daily_ta.status = ''pending''%' AS never_overwrite_approved,
 --   pg_get_functiondef(p.oid) LIKE '%LEAST(v_total_km, 200)%'        AS daily_cap_200_live,
+--   pg_get_functiondef(p.oid) LIKE '%NOT v_allow.allow_ta%'           AS tada_switch_802,
 --   pg_get_functiondef(p.oid) LIKE '%AT TIME ZONE ''Asia/Kolkata'')%' AS ist_day_window_664,
 --   pg_get_functiondef(p.oid) LIKE '%km_v2_from_points%'             AS native_v2_rule_705
 -- FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

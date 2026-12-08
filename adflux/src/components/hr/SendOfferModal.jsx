@@ -591,6 +591,9 @@ export function SendOfferModal({ onClose, onCreated, prefill, editOffer = null }
               </select>
             </Field>
           </div>
+          {/* Phase 802 - these switches now decide TA/DA pay (off = Rs 0, no claim button) */}
+          <div style={{ fontSize: 13, fontWeight: 600, margin: '8px 0 2px' }}>TA/DA allowed</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>Off = no travel pay and no claim button for this person. HR or admin can change it later on the person's page.</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, margin: '4px 0 12px', fontSize: '.85rem' }}>
             {[['allow_ta', 'TA (travel)'], ['allow_da', 'DA'], ['allow_hotel', 'Hotel'], ['allow_other', 'Other claims']].map(([k, label]) => (
               <label key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>

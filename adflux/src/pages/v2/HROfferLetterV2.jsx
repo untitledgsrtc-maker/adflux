@@ -85,7 +85,7 @@ export default function HROfferLetterV2() {
         { data: ds,  error: dsErr },
       ] = await Promise.all([
         supabase.from('users')
-          .select('id, name, email, whatsapp_number, signature_mobile, city, role, team_role, segment_access')
+          .select('id, name, email, whatsapp_number, signature_mobile, city, role, team_role, segment_access, allow_ta, allow_da')
           .eq('id', userId).single(),
         supabase.from('staff_incentive_profiles')
           .select('user_id, monthly_salary')
@@ -194,6 +194,9 @@ export default function HROfferLetterV2() {
         designation_team_role:      picked.team_role ?? null,
         designation_has_incentive:  picked.has_incentive ?? null,
         designation_name:           picked.name ?? null,
+        // Phase 802: the person's TA/DA switches decide whether the letter promises TA/DA.
+        allow_ta:      user.allow_ta,
+        allow_da:      user.allow_da,
         territory:     user.segment_access === 'GOVERNMENT' ? 'Government segment, Gujarat'
                      : user.segment_access === 'PRIVATE'    ? 'Private segment, Gujarat'
                      : 'Gujarat (all segments)',
