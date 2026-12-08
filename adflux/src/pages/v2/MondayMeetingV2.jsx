@@ -14,12 +14,13 @@ import { supabase } from '../../lib/supabase'
 import { istTodayISO, istCurrentMonthYM } from '../../utils/istDate'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
+import { useAuthStore } from '../../store/authStore'
 
 // Team label per users.team_role (a team is thanked once, not once per member).
 const TEAMS = {
   sales: 'Sales team', sales_manager: 'Sales team', designer: 'Design team', video_editor: 'Video team',
   telecaller: 'Telecalling team', ops_execution: 'Operations team', accounts: 'Accounts team',
-  office_admin: 'Office team', agency: 'Agency partners', hr: 'HR',
+  office_admin: 'Office team', hr: 'HR team',
 }
 const teamKey = (r) => (r === 'sales_manager' ? 'sales' : r)
 // HR department hero (brand guideline section 14): bright rose, same recipe as the Sales incentive card.
@@ -29,6 +30,8 @@ const dShort = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { da
 const daysAgoISO = (n) => { const d = new Date(istTodayISO() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10) }
 // Monday of the IST week holding `iso` (one-on-ones are counted per week).
 const weekStart = (iso) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) }
+// Phase 803.2: both tabs open on the latest Monday (today if it is Monday), not today.
+const lastMonday = () => weekStart(istTodayISO())
 
 export default function MondayMeetingV2() {
   const [params, setParams] = useSearchParams()
@@ -40,7 +43,7 @@ export default function MondayMeetingV2() {
     supabase.from('users').select('id, name, designation, city, team_role, role').eq('is_active', true).order('name')
       .then(({ data, error }) => {
         if (error) { setErr(error.message); setUsers([]); return }
-        setUsers((data || []).filter(u => u.role !== 'admin' && u.role !== 'co_owner'))
+        setUsers((data || []).filter(u => !['admin', 'co_owner', 'agency'].includes(u.role)))
       })
   }, [])
 
@@ -70,7 +73,7 @@ export default function MondayMeetingV2() {
 
 /* ─────────────────────────── Thank-you tab ─────────────────────────── */
 function ThanksTab({ users }) {
-  const [date, setDate] = useState(istTodayISO())
+  const [date, setDate] = useState(lastMonday)
   const [rows, setRows] = useState(null)        // thank_yous with recipients[]
   const [range, setRange] = useState('month')
   const [from, setFrom] = useState('')
@@ -177,7 +180,7 @@ function ThanksTab({ users }) {
                   <button type="button" aria-label={`Remove ${p.label}`} onClick={() => setPicked(ps => ps.filter(x => x !== p))}><X size={14} /></button>
                 </span>
               ))}
-              <input value={q} onChange={e => setQ(e.target.value)} placeholder={picked.length ? 'Add more' : 'Type a name or team'}
+              <input aria-label="Thanks to" value={q} onChange={e => setQ(e.target.value)} placeholder={picked.length ? 'Add more' : 'Type a name or team'}
                 onKeyDown={e => { if (e.key === 'Enter' && suggestions[0]) { e.preventDefault(); add(suggestions[0]) } }} />
             </div>
             {suggestions.length > 0 && (
@@ -241,8 +244,11 @@ function ThanksTab({ users }) {
 }
 
 /* ─────────────────────────── One-on-one tab ─────────────────────────── */
-function OneOnOneTab({ users }) {
-  const [date, setDate] = useState(istTodayISO())
+function OneOnOneTab({ users: allUsers }) {
+  // HR does not hold a one-on-one with herself.
+  const meId = useAuthStore(s => s.profile?.id)
+  const users = useMemo(() => allUsers.filter(u => u.id !== meId), [allUsers, meId])
+  const [date, setDate] = useState(lastMonday)
   const [rows, setRows] = useState(null)
   const [filter, setFilter] = useState('all')
   const [draft, setDraft] = useState({})        // user_id -> edited fields
@@ -257,6 +263,14 @@ function OneOnOneTab({ users }) {
     setRows(data || [])
   }
   useEffect(() => { load() }, [])
+  // Warn before closing the tab with typed-but-unsaved one-on-ones.
+  const unsaved = Object.keys(draft).length
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (e) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
 
   const wk = weekStart(date)
   const thisDay = useMemo(() => Object.fromEntries((rows || []).filter(r => r.meeting_date === date).map(r => [r.user_id, r])), [rows, date])
@@ -264,12 +278,13 @@ function OneOnOneTab({ users }) {
   const open = (rows || []).filter(r => r.status === 'open')
   const lastOf = (uid) => (rows || []).find(r => r.user_id === uid && r.meeting_date < date)
 
-  const val = (u) => ({ has_issue: false, issue: '', solution: '', remarks: '', status: null, ...(thisDay[u.id] || {}), ...(draft[u.id] || {}) })
+  const val = (u) => ({ has_issue: null, issue: '', solution: '', remarks: '', status: null, ...(thisDay[u.id] || {}), ...(draft[u.id] || {}) })
   const edit = (uid, patch) => setDraft(d => ({ ...d, [uid]: { ...(d[uid] || {}), ...patch } }))
 
   async function save(u) {
     if (savingIdRef.current) return
     const v = val(u)
+    if (v.has_issue == null) return toastError(null, 'Pick No issue or Has an issue first.')
     if (v.has_issue && !String(v.issue || '').trim()) return toastError(null, 'Write the issue first.')
     savingIdRef.current = true
     setSavingId(u.id)
@@ -337,8 +352,8 @@ function OneOnOneTab({ users }) {
                   {saved && !dirty && <span className="mm-chip ok"><CheckCircle2 size={14} /> Saved</span>}
                 </div>
                 <div className="mm-seg sm">
-                  <button className={!v.has_issue ? 'on' : ''} onClick={() => edit(u.id, { has_issue: false })}>No issue</button>
-                  <button className={v.has_issue ? 'on' : ''} onClick={() => edit(u.id, { has_issue: true })}>Has an issue</button>
+                  <button className={v.has_issue === false ? 'on' : ''} onClick={() => edit(u.id, { has_issue: false })}>No issue</button>
+                  <button className={v.has_issue === true ? 'on' : ''} onClick={() => edit(u.id, { has_issue: true })}>Has an issue</button>
                 </div>
                 {v.has_issue && (
                   <>
@@ -391,7 +406,9 @@ const CSS = `
 .mm-tabs{display:flex;gap:6px;margin-bottom:14px}
 .mm-tabs button,.mm-seg button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--v2-line,#1f2b47);background:var(--v2-bg-1,#111a2e);color:var(--v2-ink-1,#a9b3c7);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .mm-tabs button:hover,.mm-seg button:hover{color:var(--v2-ink-0,#f5f7fb)}
-.mm-tabs button.on,.mm-seg button.on{background:var(--v2-bg-2,#1a2742);color:var(--v2-ink-0,#f5f7fb);border-color:var(--v2-ink-2,#6a7590)}
+.mm-tabs button.on,.mm-seg button.on{background:var(--accent-soft,rgba(255,230,0,.14));color:var(--v2-ink-0,#f5f7fb);border-color:var(--v2-yellow,#FFE600)}
+.mm-seg button.on.warn{background:var(--warning-soft,rgba(245,158,11,.12))}
+.mm-seg button.on.ok{background:var(--success-soft,rgba(16,185,129,.12))}
 .mm-seg{display:inline-flex;gap:4px;flex-wrap:wrap}
 .mm-seg.sm button{min-height:40px;font-size:13px}
 .mm-seg button.on.warn{border-color:var(--warning,#F59E0B);color:var(--warning,#F59E0B)}
@@ -416,7 +433,9 @@ const CSS = `
 .mm-lbl textarea{resize:vertical}
 .mm-lbl input:focus,.mm-lbl select:focus,.mm-lbl textarea:focus,.mm-tags:focus-within{outline:2px solid var(--v2-yellow,#FFE600);outline-offset:1px}
 .mm-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.mm-tags input{flex:1;min-width:120px;border:0;background:transparent;color:inherit;font:inherit;outline:none}
+.mm-tags input{flex:1;min-width:120px;min-height:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;outline:none}
+.mm-tags input:focus{outline:none}
+.mm-lbl input[type=date]{color-scheme:dark}
 .mm-tag{display:inline-flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border-radius:999px;background:var(--v2-bg-2,#1a2742);color:var(--v2-ink-0,#f5f7fb);font-size:13px;font-weight:600}
 .mm-tag svg{color:var(--v2-blue,#60a5fa)}
 .mm-tag button{display:grid;place-items:center;width:28px;height:28px;border-radius:999px;border:0;background:transparent;color:var(--v2-ink-1,#a9b3c7);cursor:pointer}
