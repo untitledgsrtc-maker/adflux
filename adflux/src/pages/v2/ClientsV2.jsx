@@ -53,7 +53,9 @@ export default function ClientsV2() {
   // Phase 587 - sales manager sees his reps' clients (read-only on theirs).
   const isManager = !isAdmin && profile?.team_role === 'sales_manager'
   const showTeam = isAdmin || isManager
-  const othersReadOnly = (c) => isManager && c?.created_by !== profile?.id
+  // Phase 801 — govt partner (Vishal) reads govt clients only; no edit/delete.
+  const isGovtPartner = !isAdmin && profile?.team_role === 'government_partner'
+  const othersReadOnly = (c) => isGovtPartner || (isManager && c?.created_by !== profile?.id)
 
   const [clients, setClients] = useState([])
   const [userMap, setUserMap] = useState({}) // id → name (admin only)
