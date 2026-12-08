@@ -25,7 +25,7 @@
 // (hamburger) + a fixed 4-item bottom nav. This mirrors the
 // Dashboard pages so the two halves of the app feel consistent.
 
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, Suspense, lazy } from 'react'
 import { Outlet, useNavigate, useLocation, Link } from 'react-router-dom'
 import CopilotModal from '../copilot/CopilotModal'
 import GlobalSearchBar from './GlobalSearchBar'
@@ -37,6 +37,7 @@ import ReminderBanner from '../work/ReminderBanner'
 import WindowsAgentBridge from '../work/WindowsAgentBridge'
 import { ToastViewport, pushToast } from './Toast'
 import AppUpdateBanner from './AppUpdateBanner'
+const ThankedCard = lazy(() => import('./ThankedCard'))   // Phase 800.2
 import CallRecordingPrompt from './CallRecordingPrompt'
 import SlowTrackingPrompt from './SlowTrackingPrompt'
 import GpsSetupPrompt from './GpsSetupPrompt'
@@ -1102,6 +1103,11 @@ export function V2AppShell() {
           {/* Phase 180 — in-app APK update banner. Native-only + dismissible;
               inert on web and until a newer app_version row is published. */}
           <AppUpdateBanner />
+          {/* Phase 800.2 - "You were thanked" card, staff home screens only. Lazy, one read. */}
+          {profile?.role && !['admin', 'co_owner'].includes(profile.role)
+            && ['/work', '/telecaller', '/my-work', '/manager', '/office', '/ops-home', '/ops-command', '/dashboard', '/hr', '/people'].includes(location.pathname) && (
+            <Suspense fallback={null}><ThankedCard /></Suspense>
+          )}
           {/* Phase 744 - call recording reminder. Native-only, people who make calls. */}
           <CallRecordingPrompt enabled={['sales', 'telecaller', 'agency'].includes(profile?.role)} />
           {/* Phase 771: location-tracked roles only (same set as nativeTracking isLocationTracked) */}

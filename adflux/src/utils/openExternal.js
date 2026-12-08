@@ -67,7 +67,15 @@ export function dialPhone(phone) {
     try {
       // Fire-and-forget. App.openUrl returns a Promise (we ignore it
       // — the OS intent dispatches immediately on the user gesture).
-      AppLauncher.openUrl({ url })
+      // Phase 800.3 - completed:false means Android found no calling app
+      // (tablet without SIM, or the Phone app disabled). Say so instead of
+      // doing nothing, and try the WebView's own tel: handling once.
+      Promise.resolve(AppLauncher.openUrl({ url })).then(r => {
+        if (r && r.completed === false) {
+          import('../components/v2/Toast').then(m => m.pushToast('This phone did not open the calling app. Check that a Phone app is installed and set as default.', 'danger'))
+          try { window.location.href = url } catch { /* ignore */ }
+        }
+      }).catch(e => console.warn('[openExternal] dialPhone openUrl rejected:', e?.message || e))
       return
     } catch (e) {
       console.warn('[openExternal] dialPhone Capacitor AppLauncher.openUrl failed:', e?.message || e)
