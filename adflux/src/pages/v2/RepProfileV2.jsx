@@ -39,6 +39,7 @@ import {
   CheckCircle2, MapPin,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { prevMonthStart } from '../../utils/peopleWaiting'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { useAuthStore } from '../../store/authStore'
 import { pushToast, toastError, toastSuccess } from '../../components/v2/Toast'
@@ -817,7 +818,13 @@ export default function RepProfileV2() {
       setTaSummary({
         pending: taPendingRes.count ?? 0,
         approvedMonth: taApproved,
+        days: 0,
       })
+      // Phase 803.1 - travel days waiting for a check count as waiting too (Approvals list shows them);
+      // same window as utils/peopleWaiting. Separate small read so the main batch is untouched.
+      supabase.from('daily_ta').select('id', { count: 'exact', head: true })
+        .eq('user_id', userId).eq('status', 'pending').gt('total_amount', 0).gte('ta_date', prevMonthStart())
+        .then(({ count }) => setTaSummary(p => ({ ...p, days: count || 0 })))
 
       // Leaves summary. Each row = one day (or half-day). Sum days
       // with the half-day discount applied.
@@ -986,7 +993,7 @@ export default function RepProfileV2() {
 
       {isHR ? (
         <V2Hero eyebrow="Leave this year" value={`${leavesSummary.used} days`} label={`${leavesSummary.paid} paid · ${leavesSummary.unpaid} unpaid`} accent
-          footerStats={[{ label: 'leave waiting', value: String(leavesSummary.pending) }, { label: 'claims waiting', value: String(taSummary.pending) }]} />
+          footerStats={[{ label: 'leave waiting', value: String(leavesSummary.pending) }, { label: 'waiting for approval', value: String(taSummary.pending + (taSummary.days || 0)) }]} />
       ) : (
         isSalesLike && tKind !== 'none' ? (
           <V2Hero eyebrow={`Score · ${monthLabel}`} value={scorePct == null ? '—' : `${scorePct}%`}
@@ -996,11 +1003,11 @@ export default function RepProfileV2() {
               { label: tKind === 'telecaller' ? 'calls this month' : 'meetings this month', value: tKind === 'telecaller' ? String(kpi.callsMonth) : String(kpi.meetingsMonth) },
               { label: 'won this month', value: fmtINR(kpi.pipelineMonth) },
               { label: 'net pay so far', value: salary ? fmtINR(salary.netPayable) : '—' },
-              { label: 'claims waiting', value: String(taSummary.pending) },
+              { label: 'waiting for approval', value: String(taSummary.pending + (taSummary.days || 0)) },
             ]} />
         ) : (
           <V2Hero eyebrow={`Net pay · ${monthLabel} so far`} value={salary ? fmtINR(salary.netPayable) : '—'} label="If the month ended today" accent
-            footerStats={[{ label: 'claims waiting', value: String(taSummary.pending) }, { label: 'leave this year', value: `${leavesSummary.used} days` }]} />
+            footerStats={[{ label: 'waiting for approval', value: String(taSummary.pending + (taSummary.days || 0)) }, { label: 'leave this year', value: `${leavesSummary.used} days` }]} />
         )
       )}
 

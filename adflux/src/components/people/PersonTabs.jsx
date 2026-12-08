@@ -87,7 +87,7 @@ export function PersonPerformance({ user }) {
             <div key={r.work_date} className="pp-row pp-go pp-log" role="link" tabIndex={0}
               onClick={() => navigate(`/admin/gps/${user.id}/${r.work_date}`)} onKeyDown={e => { if (e.key === 'Enter') navigate(`/admin/gps/${user.id}/${r.work_date}`) }}>
               <b>{dayLabel(r.work_date)}</b>
-              <span className="pp-num">{m} {tc ? 'scored calls' : 'meetings'}</span>
+              <span className="pp-num">{m} {tc ? (m === 1 ? 'scored call' : 'scored calls') : (m === 1 ? 'meeting' : 'meetings')}</span>
               <span className="pp-num">{d.calls[r.work_date] || 0} calls</span>
               <span className="pp-num">{Math.round(d.km[r.work_date] || 0)} km</span>
               <span><span className={`pp-chip ${chip[0]}`}>{chip[1]}</span></span>
@@ -112,7 +112,7 @@ export function PersonPay({ user, onPay, onChangeSalary }) {
       ...months.map(ym => { const [y, m] = ym.split('-').map(Number); return supabase.rpc('compute_monthly_salary', { p_user_id: user.id, p_year: y, p_month: m }) }),
       supabase.from('salary_payouts').select('month_year, amount_paid, is_full_payment').eq('user_id', user.id).in('month_year', months),
       supabase.from('salary_history').select('monthly_salary, effective_from, note').eq('user_id', user.id).order('effective_from', { ascending: false }),
-      supabase.from('daily_ta').select('km_traveled').eq('user_id', user.id).gte('ta_date', `${nowYm}-01`).lte('ta_date', lastDay(nowYm)),
+      supabase.from('daily_ta').select('km_traveled').eq('user_id', user.id).neq('status', 'rejected').gte('ta_date', `${nowYm}-01`).lte('ta_date', lastDay(nowYm)),
     ]).then(res => {
       if (off) return
       const sal = res.slice(0, 4).map((r, i) => ({ ym: months[i], ...(r.data || {}), err: r.error?.message }))
@@ -250,7 +250,8 @@ export function PersonClaims({ user }) {
     let off = false
     Promise.all([
       supabase.from('ta_da_requests').select('id, claim_date, kind, claim_km, claim_amount, city, reason, status, admin_note').eq('user_id', user.id).gte('claim_date', `${ym}-01`).lte('claim_date', lastDay(ym)).order('claim_date', { ascending: false }),
-      supabase.from('daily_ta').select('km_traveled, bike_amount').eq('user_id', user.id).gte('ta_date', `${ym}-01`).lte('ta_date', lastDay(ym)),
+      // Phase 803.1 - rejected days are not paid, so leave them out (was adding them in; Pay tab did not)
+      supabase.from('daily_ta').select('km_traveled, bike_amount').eq('user_id', user.id).neq('status', 'rejected').gte('ta_date', `${ym}-01`).lte('ta_date', lastDay(ym)),
     ]).then(([c, t]) => {
       if (off) return
       setD({ claims: c.data || [], km: (t.data || []).reduce((a, r) => a + (Number(r.km_traveled) || 0), 0), bike: (t.data || []).reduce((a, r) => a + (Number(r.bike_amount) || 0), 0) })
@@ -262,7 +263,7 @@ export function PersonClaims({ user }) {
   return (
     <div className="pp">
       <Card title="Travel and expense claims" sub={monthName(ym, true)} pad={false}
-        action={<Link to="/people?tab=approvals&sub=ta" className="pp-btn">Review claims <ChevronRight size={14} strokeWidth={1.6} /></Link>}>
+        action={<Link to={`/people?tab=approvals&sub=ta&user=${user.id}`} className="pp-btn">Review claims <ChevronRight size={14} strokeWidth={1.6} /></Link>}>
         <div className="pp-scroll">
           <div className="pp-row pp-h pp-clm"><span>Date</span><span>Type</span><span>Details</span><span className="r">Amount</span><span className="r">Status</span></div>
           {d.claims.map(r => {
@@ -278,7 +279,7 @@ export function PersonClaims({ user }) {
             )
           })}
           <div className="pp-row pp-clm">
-            <b>Daily</b><span>Bike km</span><span className="pp-muted">Auto from GPS, {Math.round(d.km)} km so far</span>
+            <b>Daily</b><span>Bike km</span><span className="pp-muted">Auto from GPS, {Math.round(d.km)} km so far (rejected days left out)</span>
             <span className="r pp-num">{inr(d.bike)}</span><span className="r"><span className="pp-chip b">Auto</span></span>
           </div>
         </div>
@@ -353,7 +354,7 @@ const CSS = `
   .pp-log{grid-template-columns:1.2fr 1fr 1fr 1fr 1fr 32px;min-width:620px}
   .pp-mp{grid-template-columns:1.5fr repeat(6,minmax(84px,1fr)) minmax(96px,1.1fr);min-width:860px}
   .pp-lv{grid-template-columns:1.4fr .6fr 2fr 1fr 1fr;min-width:620px}
-  .pp-clm{grid-template-columns:1fr 1.2fr 2.4fr 1fr 1fr;min-width:660px}
+  .pp-clm{grid-template-columns:1fr 1.2fr 2.4fr 1fr 1fr;min-width:660px;padding-top:10px;padding-bottom:10px}
   .pp-go{cursor:pointer;transition:background 120ms}.pp-go:hover{background:var(--v2-bg-2,rgba(51,65,85,.45))}.pp-go:hover .pp-arr{color:var(--v2-yellow,#FFE600)}
   .pp-go:focus-visible{outline:2px solid var(--v2-ink-0,#f1f5f9);outline-offset:-2px}
   .pp-arr{color:var(--v2-ink-2,#64748b);justify-self:end}

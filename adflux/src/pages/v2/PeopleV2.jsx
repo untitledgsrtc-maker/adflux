@@ -71,11 +71,14 @@ export default function PeopleV2() {
   const active = visibleTabs.find(t => t.key === mappedTab) || visibleTabs[0]
   // Reporting lines is admin / co-owner only (TeamManagerAssignV2 bounces anyone else)
   const subs = SUBS[active.key]?.filter(o => !o.privOnly || ['admin', 'co_owner'].includes(profile?.role))
-  const sub = subs ? (subs.find(s => s.k === (params.get('sub') || mappedSub)) || subs[0]) : null
+  const SUB_ALIAS = { travel: 'ta' }   // Phase 803.1 - ?sub=travel opens Travel and expense
+  const wantSub = params.get('sub') || mappedSub
+  const sub = subs ? (subs.find(s => s.k === (SUB_ALIAS[wantSub] || wantSub)) || subs[0]) : null
 
   const go = (tab, subKey) => {
     const next = new URLSearchParams(params)
     next.set('tab', tab)
+    next.delete('user')   // Phase 803.1 - a person filter from Check days does not follow you to other tabs
     if (subKey) next.set('sub', subKey); else next.delete('sub')
     setParams(next, { replace: false })
   }

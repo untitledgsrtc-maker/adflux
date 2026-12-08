@@ -63,7 +63,8 @@ export function WhatIfSimulator({ profiles, settings }) {
 
       {profile && result && (
         <>
-          <div className="whatif-controls">
+          {/* Phase 803.1 - gap so the two sliders' end labels do not run together */}
+          <div className="whatif-controls" style={{ columnGap: 32, rowGap: 16 }}>
             {/* New client revenue slider */}
             <div className="staff-field">
               <label className="staff-label">
@@ -96,7 +97,7 @@ export function WhatIfSimulator({ profiles, settings }) {
                 step={10000}
                 value={renewalRevenue}
                 onChange={e => setRenewalRevenue(Number(e.target.value))}
-                style={{ accentColor: 'var(--blue)', width: '100%' }}
+                style={{ accentColor: 'var(--accent)', width: '100%' }}
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-muted)' }}>
                 <span>₹0</span>
@@ -184,7 +185,7 @@ export function WhatIfSimulator({ profiles, settings }) {
             }}>
               Base incentive = {formatCurrency(newRevenue)} × {formatPercent(profile.new_client_rate ?? settings?.new_client_rate ?? 0.05)} + {formatCurrency(renewalRevenue)} × {formatPercent(profile.renewal_rate ?? settings?.renewal_rate ?? 0.02)} = <strong style={{ color: 'var(--text)' }}>{formatCurrency(result.baseIncentive)}</strong>
               {result.targetExceeded && (
-                <> &nbsp;+&nbsp; flat bonus = <strong style={{ color: 'var(--accent)' }}>{formatCurrency(result.incentive)}</strong></>
+                <> &nbsp;+&nbsp; flat bonus {formatCurrency(result.flatBonus)} &nbsp;=&nbsp; total <strong style={{ color: 'var(--accent)' }}>{formatCurrency(result.incentive)}</strong></>
               )}
             </div>
           )}

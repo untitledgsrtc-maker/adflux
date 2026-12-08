@@ -141,7 +141,8 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
 
   const [users, setUsers]       = useState([])
   const [rows, setRows]         = useState([])
-  const [fUser, setFUser]       = useState('ALL')   // Phase 225 — default = All team
+  // Phase 803.1 - ?user=<id> (from Approvals "Check days") opens that person's days; default = All team (Phase 225)
+  const [fUser, setFUser]       = useState(() => new URLSearchParams(window.location.search).get('user') || 'ALL')
   const [fMonth, setFMonth]     = useState(monthISO())
   const [loading, setLoading]   = useState(false)
   const [recomputing, setRecomputing] = useState(false)

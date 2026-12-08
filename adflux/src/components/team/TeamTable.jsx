@@ -11,6 +11,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 import { ChevronRight, MapPin, MoreVertical, Edit3, UserX } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import UserAvatar from '../common/UserAvatar'
@@ -75,21 +76,22 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
     return { tone: 'd', text: 'Not checked in', notIn: true }
   }
 
-  const rows = useMemo(() => {
+  const baseRows = useMemo(() => {
     const q = search.trim().toLowerCase()
     return members
       .filter(m => m.is_active && m.role !== 'agency')   // agency = partners, same count as the People header
       .filter(m => group === 'all' || ROLE_GROUP(m.role) === group)
       .filter(m => !q || m.name?.toLowerCase().includes(q) || m.email?.toLowerCase().includes(q) || m.city?.toLowerCase().includes(q))
       .map(m => ({ m, today: todayOf(m) }))
-      .filter(r => !onlyNotIn || r.today.notIn)
       .sort((a, b) => (a.m.name || '').localeCompare(b.m.name || ''))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [members, search, group, onlyNotIn, live])
+  }, [members, search, group, live])
+  const rows = useMemo(() => baseRows.filter(r => !onlyNotIn || r.today.notIn), [baseRows, onlyNotIn])
 
   const staff = members.filter(m => m.is_active && m.role !== 'agency')
   const activeCount = staff.length
-  const notInCount = staff.filter(m => todayOf(m).notIn).length
+  // Phase 803.1 - follows the role + search filters (was always the whole team)
+  const notInCount = baseRows.filter(r => r.today.notIn).length
   const totals = useMemo(() => {
     // Phase 803 - same people as the score column (sales + telecaller), one value per person; the People header uses the same rule
     const scored = rows.filter(r => SCORED.includes(r.m.role)).map(r => live.score[r.m.id]).filter(v => v != null)
@@ -152,7 +154,7 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
                 <span><b>{m.name}</b><em>{m.designation || ROLE_LABEL[m.role] || m.role}</em></span>
               </span>
               <span className="tt-muted"><MapPin size={14} strokeWidth={1.6} /> {m.city || '—'}</span>
-              <span>{today.tone === 'none' ? <span style={{ color: 'var(--text-muted)' }}>—</span> : <span className={`tt-pill ${today.tone}`}>{today.text}</span>}</span>
+              <span>{today.tone === 'none' ? null : <span className={`tt-pill ${today.tone}`}>{today.text}</span>}</span>
               <span>{sc == null ? (SCORED.includes(m.role) || m.role === 'admin' || m.role === 'co_owner'
                 ? <span className="tt-dash">—</span>
                 : <span className="tt-dash" title="Office and operations pay uses the Work on-time score, shown on their profile">Work score</span>) : (
@@ -189,8 +191,10 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
       </div>
       <div className="tt-foot">Score bar turns red below 50%. Sales = quotes won this month, by win date (Profitability counts money received). Office staff are scored on Work on-time, on their profile. Tap a person to open their profile.</div>
 
-      {editing && (
-        <TeamMemberModal mode="edit" member={editing} onClose={() => setEditing(null)} onSuccess={() => { setEditing(null); onChanged?.() }} />
+      {/* Phase 803.1 - portal to body: .tt is a size container, which pinned the fixed popup inside the table (off-centre) */}
+      {editing && createPortal(
+        <TeamMemberModal mode="edit" member={editing} onClose={() => setEditing(null)} onSuccess={() => { setEditing(null); onChanged?.() }} />,
+        document.body,
       )}
 
       <style>{`

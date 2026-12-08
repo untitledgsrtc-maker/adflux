@@ -88,7 +88,7 @@ function MemberCard({ member, settings, onDeactivate, onReactivate, onEdit }) {
         <div className="member-info">
           <div className="member-name">
             {member.name}
-            <span className={`role-badge role-badge--${member.role}`}>{member.role === 'staff' && member.designation ? member.designation : member.role}</span>
+            <span className={`role-badge role-badge--${member.role}`}>{member.designation || ROLE_LABEL[member.role] || member.role}</span>
             {!member.is_active && (
               <span className="badge badge-inactive" style={{ fontSize: 12 }}>Inactive</span>
             )}
@@ -308,6 +308,9 @@ function MemberCard({ member, settings, onDeactivate, onReactivate, onEdit }) {
     </>
   )
 }
+
+// Phase 803.1 - readable role names (were raw codes like OPERATION_EXECUTIVE); same labels as TeamTable
+const ROLE_LABEL = { sales: 'Sales', telecaller: 'Telecaller', agency: 'Agency', admin: 'Admin', co_owner: 'Co-owner', hr: 'HR', accounts: 'Accounts', staff: 'Office staff', office_staff: 'Office staff', office_admin: 'Office admin', operation_executive: 'Operations', operation_head: 'Operations head' }
 
 export function TeamList({ members, settings, filter, onDeactivate, onReactivate }) {
   const filtered = members.filter(m => {

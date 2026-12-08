@@ -316,6 +316,7 @@ export default function SalaryAdminV2({ embedded = false }) {
       {embedded ? (
         // Phase 782 — design toolbar: month switch, draft chip, pay sheet, filters.
         <div className="pt-bar">
+          <style>{PT_CSS}</style>
           <div className="pt-month" role="group" aria-label="Month">
             <button type="button" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft size={16} strokeWidth={1.6} /></button>
             <b>{monthLabel(month)}</b>
@@ -324,7 +325,8 @@ export default function SalaryAdminV2({ embedded = false }) {
           {month === currentMonthYM() && <span className="pt-chip w">Draft · numbers can still change</span>}
           <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} aria-label="Role" className="pt-in">
             <option value="all">All roles</option>
-            {Object.entries(ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {/* Phase 803.1 - only roles that have someone on this month's sheet */}
+            {Object.entries(ROLE_LABELS).filter(([value]) => rows.some(r => r.user?.role === value)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
           <input type="search" value={searchQ} onChange={e => setSearchQ(e.target.value)} placeholder="Search name" aria-label="Search name" className="pt-in" />
           <div style={{ flex: 1 }} />
@@ -445,7 +447,9 @@ export default function SalaryAdminV2({ embedded = false }) {
       {embedded ? (
         <PayTable
           loading={loading} rows={rows} filteredRows={filteredRows} totals={totals}
-          paidMap={paidMap} month={month} waiting={waiting}
+          paidMap={paidMap} month={month}
+          // Phase 803.1 - waiting items are this month's and last month's; older months do not show the note
+          waiting={month >= shiftMonth(currentMonthYM(), -1) ? waiting : 0}
           onOpen={id => navigate(`/people/${id}`)}
           onApprovals={() => navigate('/people?tab=approvals')}
           onPay={r => setPayoutTarget({ user_id: r.user.id, name: r.user.name, computed: Number(r.net_payable || 0) })}
@@ -762,7 +766,12 @@ function PayTable({ loading, rows, filteredRows, totals, paidMap, month, waiting
         </div>
       </div>
       <div className="pt-foot">Net pay = salary after score + incentive + travel − leave cut. Tap a person to open their pay page. Pay records a payment.</div>
-      <style>{`
+    </div>
+  )
+}
+
+// Phase 803.1 - pay table styles live at module level so the toolbar is styled while the table is still loading
+const PT_CSS = `
         .pt-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
         .pt-month{display:inline-flex;align-items:center;gap:4px;background:var(--v2-bg-0,#0b1222);border:1px solid var(--v2-line,#334155);border-radius:10px;padding:3px}
         .pt-month b{font:600 14px var(--v2-display,var(--font-display));min-width:130px;text-align:center}
@@ -806,11 +815,8 @@ function PayTable({ loading, rows, filteredRows, totals, paidMap, month, waiting
         .pt-foot{font-size:13px;color:var(--v2-ink-2,#94a3b8);margin-top:10px}
         @keyframes ptRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
         @media (prefers-reduced-motion:reduce){.pt-go{animation:none}}
-        @media (max-width:720px){.pt-in{flex:1;min-width:0}}
-      `}</style>
-    </div>
-  )
-}
+        @media (max-width:720px){.pt-in{flex:1 1 140px;min-width:140px}}
+`
 
 const labelStyle = {
   display: 'block',

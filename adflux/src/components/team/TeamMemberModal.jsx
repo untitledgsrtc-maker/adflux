@@ -106,6 +106,12 @@ export function TeamMemberModal({ mode = 'add', member = null, onClose, onSucces
   const [freshLoading, setFreshLoading] = useState(mode === 'edit')
   const [errors, setErrors]           = useState({})
   const [saving, setSaving]           = useState(false)
+  // Phase 803.1 - Escape closes (not while saving)
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape' && !saving) onClose?.() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [saving, onClose])
   const [serverError, setServerError] = useState('')
   // Phase 101.C.JSX — signers list for agency Default Proposal Signer
   // dropdown. Inline-fetched here (avoids importing useSigners which

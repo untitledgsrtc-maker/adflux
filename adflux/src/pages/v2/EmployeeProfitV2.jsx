@@ -277,6 +277,12 @@ export default function EmployeeProfitV2() {
         .ep-empty{padding:28px;text-align:center;color:var(--v2-ink-2,#94a3b8)}
         @keyframes epRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
         @media (prefers-reduced-motion:reduce){.ep-go{animation:none}}
+        /* Phase 803.1 - phone: keep Cost and Sales ÷ cost (the point of the page) on screen; hide Sales brought + bar + open button */
+        @media (max-width:720px){
+          .ep-row{min-width:0;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 12px;padding:10px 14px}
+          .ep-row>span:nth-child(2),.ep-row>:nth-child(5),.ep-bar-t{display:none}
+          .ep-sc b{min-width:0}
+        }
       `}</style>
     </div>
   )
