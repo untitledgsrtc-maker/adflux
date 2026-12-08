@@ -248,6 +248,7 @@ function OneOnOneTab({ users }) {
   const [draft, setDraft] = useState({})        // user_id -> edited fields
   const [savingId, setSavingId] = useState(null)
   const savingIdRef = useRef(false)
+  const [histFor, setHistFor] = useState(null)   // user_id whose past one-on-ones are open
   const byId = useMemo(() => Object.fromEntries(users.map(u => [u.id, u])), [users])
 
   async function load() {
@@ -328,6 +329,7 @@ function OneOnOneTab({ users }) {
           {list.length === 0 && <div className="mm-card mm-empty">Nobody in this filter.</div>}
           {list.map(u => {
             const v = val(u), saved = thisDay[u.id], last = lastOf(u.id), dirty = !!draft[u.id]
+            const past = (rows || []).filter(r => r.user_id === u.id && r.meeting_date < date)
             return (
               <section key={u.id} className="mm-card mm-person">
                 <div className="mm-phead">
@@ -349,8 +351,18 @@ function OneOnOneTab({ users }) {
                   </>
                 )}
                 <label className="mm-lbl">Remarks<textarea rows={2} value={v.remarks || ''} onChange={e => edit(u.id, { remarks: e.target.value })} /></label>
+                {histFor === u.id && (
+                  <div className="mm-hist">
+                    {past.length === 0 ? <div className="s">No earlier one-on-ones.</div> : past.map(r => (
+                      <div key={r.id} className="mm-hrow">
+                        <span className="d">{dShort(r.meeting_date)}</span>
+                        <span>{r.has_issue ? `${r.issue || 'Issue'} · ${r.status === 'resolved' ? 'Resolved' : 'Open'}` : 'No issue'}{r.remarks ? ` · ${r.remarks}` : ''}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="mm-actions">
-                  <span />
+                  <button type="button" className="v2d-ghost" aria-expanded={histFor === u.id} onClick={() => setHistFor(h => h === u.id ? null : u.id)}>{histFor === u.id ? 'Hide past weeks' : `Past weeks (${past.length})`}</button>
                   <button type="button" className="v2d-cta" disabled={savingId === u.id} onClick={() => save(u)}>{savingId === u.id ? <Loader2 size={16} className="spin" /> : <CheckCircle2 size={16} />}<span>Save</span></button>
                 </div>
               </section>
@@ -373,6 +385,9 @@ function OneOnOneTab({ users }) {
 }
 
 const CSS = `
+.mm-hist{display:grid;gap:6px;padding:10px 12px;border-radius:10px;background:var(--v2-bg-2,#1a2742);font-size:14px;color:var(--v2-ink-1,#a9b3c7)}
+.mm-hrow{display:flex;gap:10px}
+.mm-hrow .d{flex:none;width:64px;color:var(--v2-ink-2,#6a7590);font-variant-numeric:tabular-nums}
 .mm-tabs{display:flex;gap:6px;margin-bottom:14px}
 .mm-tabs button,.mm-seg button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--v2-line,#1f2b47);background:var(--v2-bg-1,#111a2e);color:var(--v2-ink-1,#a9b3c7);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .mm-tabs button:hover,.mm-seg button:hover{color:var(--v2-ink-0,#f5f7fb)}
