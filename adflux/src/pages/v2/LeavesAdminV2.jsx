@@ -65,6 +65,9 @@ function fmtDate(iso) {
 
 // Phase 38 — `embedded` prop suppresses own page-head when mounted
 // inside PeopleV2 (which renders the shared "People" head once).
+// Phase 803 - readable role names in the person picker (was raw codes like operation_executive)
+const ROLE_LABEL = { sales: 'Sales', telecaller: 'Telecaller', agency: 'Agency', admin: 'Admin', co_owner: 'Co-owner', hr: 'HR', accounts: 'Accounts', staff: 'Office staff', office_staff: 'Office staff', office_admin: 'Office admin', operation_executive: 'Operations', operation_head: 'Operations head' }
+
 export default function LeavesAdminV2({ embedded = false }) {
   const navigate = useNavigate()
   const profile = useAuthStore(s => s.profile)
@@ -114,7 +117,7 @@ export default function LeavesAdminV2({ embedded = false }) {
   // choice. fPaid writes the existing is_paid_request column; the salary
   // RPC already splits paid vs unpaid (Phase 36.10). No schema change.
   const [fEndDate, setFEndDate] = useState('')
-  const [fPaid, setFPaid] = useState(true)
+  const [fPaid, setFPaid] = useState(null)   // Phase 803 - no default; admin must pick Paid or Unpaid
 
   async function load() {
     setLoading(true)
@@ -172,6 +175,7 @@ export default function LeavesAdminV2({ embedded = false }) {
   async function handleSave() {
     if (!fUser)  { setErr('Pick a team member.'); return }
     if (!fDate)  { setErr('Pick a start date.'); return }
+    if (fPaid === null) { setErr('Pick Paid or Unpaid.'); return }
     // Phase 121 — expand the (start..end) range into one row per WORKING
     // day (Sundays skipped). Blank/<= start end → single day = the old
     // behaviour. Each date is its own leaves row (unique user+date), so
@@ -230,7 +234,7 @@ export default function LeavesAdminV2({ embedded = false }) {
     setFType('personal')
     setFReason('')
     setFHalfDay(false)
-    setFPaid(true)
+    setFPaid(null)
     load()
   }
 
@@ -368,7 +372,7 @@ export default function LeavesAdminV2({ embedded = false }) {
                   and leave for the owner / partner is the owner's call */}
               {users.filter(u => u.is_active && u.role !== 'admin'
                 && (['admin', 'co_owner'].includes(profile?.role) || (u.id !== profile?.id && u.role !== 'co_owner'))).map(u => (
-                <option key={u.id} value={u.id}>{u.name} · {u.role}</option>
+                <option key={u.id} value={u.id}>{u.name} · {ROLE_LABEL[u.role] || u.role}</option>
               ))}
             </select>
           </div>
@@ -394,12 +398,13 @@ export default function LeavesAdminV2({ embedded = false }) {
           </div>
           {/* Phase 121 — paid vs unpaid (writes is_paid_request). */}
           <div>
-            <label style={labelStyle}>Pay</label>
+            <label style={labelStyle}>Pay *</label>
             <select
-              value={fPaid ? 'paid' : 'unpaid'}
-              onChange={e => setFPaid(e.target.value === 'paid')}
+              value={fPaid === null ? '' : fPaid ? 'paid' : 'unpaid'}
+              onChange={e => setFPaid(e.target.value === '' ? null : e.target.value === 'paid')}
               style={inputStyle}
             >
+              <option value="">Choose</option>
               <option value="paid">Paid</option>
               <option value="unpaid">Unpaid</option>
             </select>

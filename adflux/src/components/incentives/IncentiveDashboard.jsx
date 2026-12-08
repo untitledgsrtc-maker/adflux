@@ -189,7 +189,7 @@ export function IncentiveDashboard() {
           <div className="inc-summary-sub">
             Liability this month
             {totalProposed > totalIncentive && (
-              <> · <span style={{ color: 'var(--accent)' }}>{formatCurrency(totalProposed)}</span> proposed</>
+              <> · <span style={{ color: 'var(--accent)' }} title="Forecast only: if every open quote (any date) and every won-but-unpaid quote is paid">{formatCurrency(totalProposed)}</span> if all open quotes win</>
             )}
           </div>
         </div>

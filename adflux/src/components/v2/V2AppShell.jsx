@@ -78,6 +78,7 @@ function dropClosedAlarms() {
   })
 }
 import { supabase } from '../../lib/supabase'
+import { countPeopleWaiting } from '../../utils/peopleWaiting'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import NativeOnboarding from '../native/NativeOnboarding'
 import {
@@ -735,7 +736,7 @@ export function V2AppShell() {
     return () => { alive = false }
   }, [profile?.id])
   // Phase 652/653 - pending counts on nav links: Approvals = payments + quote prices waiting,
-  // People = leaves + TA/DA claims waiting (same counts as the dashboard action queue),
+  // People = countPeopleWaiting (Phase 803: leave requests + claims + people with travel days; small pending-row reads),
   // re-read on every page change so it drops after approving. Admin/co_owner only
   // (the only navs with /pending-approvals); head-only counts, no rows (Phase 783 adds open app locks).
   const [navBadges, setNavBadges] = useState({})
@@ -745,14 +746,15 @@ export function V2AppShell() {
     Promise.all([
       supabase.from('payments').select('id', { count: 'exact', head: true }).eq('approval_status', 'pending'),
       supabase.from('quote_price_approvals').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-      supabase.from('leaves').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-      supabase.from('ta_da_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      // Phase 803 - People badge = the same "waiting" count as the People header + Waiting list
+      // (leave requests + claims + people with travel days to check); was leave rows + claims only.
+      countPeopleWaiting(supabase),
       // Phase 783 - locked apps (Phase 748) wait on Pending Approvals too; they were missing from the badge.
       supabase.from('app_locks').select('id', { count: 'exact', head: true }).is('unlocked_at', null),
-    ]).then(([p, q, l, t, k]) => {
+    ]).then(([p, q, w, k]) => {
       if (alive) setNavBadges({
         '/pending-approvals': (p.count || 0) + (q.count || 0) + (k.count || 0),
-        '/people': (l.count || 0) + (t.count || 0),
+        '/people': w?.total || 0,
       })
     })
     return () => { alive = false }

@@ -27,6 +27,9 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { Loader2, UserCheck, ArrowRight } from 'lucide-react'
 import { pushToast, toastError } from '../../components/v2/Toast'
+import { confirmDialog } from '../../components/v2/ConfirmDialog'
+
+const ROLE_LABEL = { sales: 'Sales', telecaller: 'Telecaller', admin: 'Admin' }
 
 // Phase 61 — `embedded` prop suppresses own page-head when mounted
 // inside PeopleV2 (which renders the shared "People" head once).
@@ -61,7 +64,10 @@ export default function TeamManagerAssignV2({ embedded = false }) {
           .order('name', { ascending: true })
         if (e1) throw e1
 
-        const m = (allRows || []).filter(u => u.team_role === 'sales_manager')
+        // Phase 803 - heads + admin, plus anyone who is already somebody's manager
+        // (Jagrut reports to the owner), so the dropdown always shows the real current line.
+        const mgrIds = new Set((allRows || []).map(u => u.manager_id).filter(Boolean))
+        const m = (allRows || []).filter(u => u.team_role === 'sales_manager' || u.role === 'admin' || mgrIds.has(u.id))
         // Reps = sales + telecaller who are NOT themselves managers.
         // sales_manager users are excluded as their own reps (they
         // can't be a direct report of themselves).
@@ -85,12 +91,21 @@ export default function TeamManagerAssignV2({ embedded = false }) {
     return reps.filter(r => (r.name || '').toLowerCase().includes(q))
   }, [reps, search])
 
-  // For each rep, which managers are eligible?
-  // Sales rep → sales heads (manager.role='sales' + team_role='sales_manager')
-  // TC rep    → TC heads    (manager.role='telecaller' + team_role='sales_manager')
-  const eligibleManagers = (rep) => managers.filter(m => m.role === rep.role)
+  // Phase 803 - every head is a choice (telecallers report to a sales head today,
+  // and there is no telecaller head, so the old same-role filter showed them as
+  // "unassigned"). Same-role heads listed first.
+  const eligibleManagers = (rep) => [...managers].sort((a, b) => (b.role === rep.role) - (a.role === rep.role))
 
   async function setManager(rep, newManagerId) {
+    if ((newManagerId || null) === (rep.manager_id || null)) return
+    const from = managers.find(m => m.id === rep.manager_id)?.name || 'nobody'
+    const to = managers.find(m => m.id === newManagerId)?.name || 'nobody'
+    // Phase 803 - ask first; a stray tap used to save straight away
+    if (!(await confirmDialog({
+      title: 'Change reporting line?',
+      message: `${rep.name} will report to ${to} instead of ${from}.`,
+      confirmLabel: 'Change',
+    }))) return
     setSaving(s => ({ ...s, [rep.id]: true }))
     try {
       const { error: e } = await supabase
@@ -144,13 +159,13 @@ export default function TeamManagerAssignV2({ embedded = false }) {
             Reassign reps to manager
           </h1>
           <div style={{ marginTop: 6, fontSize: 13, color: 'var(--v2-ink-2, #94a3b8)' }}>
-            Sales reps pair with sales heads. Telecallers pair with TC heads.
+            Pick who each person reports to. You will be asked to confirm before it changes.
           </div>
         </div>
       )}
       {embedded && (
         <div style={{ marginBottom: 14, fontSize: 13, color: 'var(--v2-ink-2, #94a3b8)' }}>
-          Sales reps pair with sales heads. Telecallers pair with TC heads. Saves on dropdown change.
+          Pick who each person reports to. You will be asked to confirm before it changes.
         </div>
       )}
 
@@ -224,7 +239,7 @@ export default function TeamManagerAssignV2({ embedded = false }) {
                     {rep.name}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--v2-ink-2, #94a3b8)' }}>
-                    {rep.role}{rep.city ? ` · ${rep.city}` : ''}
+                    {ROLE_LABEL[rep.role] || rep.role}{rep.city ? ` · ${rep.city}` : ''}
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--v2-ink-2, #94a3b8)' }}>
@@ -250,7 +265,7 @@ export default function TeamManagerAssignV2({ embedded = false }) {
                   >
                     <option value="">— unassigned —</option>
                     {pool.map(m => (
-                      <option key={m.id} value={m.id}>{m.name}</option>
+                      <option key={m.id} value={m.id}>{m.name}{m.team_role === 'sales_manager' ? ` · ${ROLE_LABEL[m.role] || m.role} head` : m.role === 'admin' ? ' · Admin' : ''}</option>
                     ))}
                   </select>
                   {isSaving && <Loader2 size={14} style={{ animation: 'spin 1s linear infinite', color: 'var(--v2-ink-2, #94a3b8)' }} />}

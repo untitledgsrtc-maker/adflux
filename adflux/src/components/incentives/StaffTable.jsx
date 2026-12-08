@@ -192,8 +192,9 @@ export function StaffTable({ profiles, settings, monthlySales, selectedMonth, pr
                         lift (rep has open pipeline or won-unsettled).
                         Otherwise it'd just echo the earned number. */}
                     {proposed.incentive > result.incentive && (
-                      <div style={{ fontSize: 12, color: 'var(--accent)', marginTop: 2 }}>
-                        Proposed: {formatCurrency(proposed.incentive)}
+                      <div style={{ fontSize: 12, color: 'var(--accent)', marginTop: 2 }}
+                        title="Phase 803 - forecast only: if every open quote (any date) and every won-but-unpaid quote is paid. Not money owed.">
+                        If all open quotes win: {formatCurrency(proposed.incentive)}
                       </div>
                     )}
                     {result.targetExceeded && (

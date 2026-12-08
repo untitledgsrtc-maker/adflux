@@ -26,7 +26,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { SalaryPayoutModal } from '../../components/incentives/SalaryPayoutModal'
 import UserAvatar from '../../components/common/UserAvatar'
-import { prevMonthStart } from '../../components/people/ApprovalsQueue'
+import { countPeopleWaiting } from '../../utils/peopleWaiting'
 
 function fmtINR(n) {
   if (n == null || isNaN(n)) return '—'
@@ -131,7 +131,7 @@ export default function SalaryAdminV2({ embedded = false }) {
       const d = new Date(y, m, 0)
       return d.toISOString().slice(0, 10)
     })()
-    const [usersRes, polRes, payRes, taRes, lvWait, taWait, dayWait] = await Promise.all([
+    const [usersRes, polRes, payRes, taRes, waitRes] = await Promise.all([
       supabase.from('users')
         .select('id, name, role, profile_image_url')
         // Batch B3 (2026-10-05) — everyone EXCEPT agency (owner decision): adds
@@ -157,11 +157,10 @@ export default function SalaryAdminV2({ embedded = false }) {
         .eq('status', 'approved')
         .gte('claim_date', monthStart)
         .lte('claim_date', monthEnd),
-      supabase.from('leaves').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-      supabase.from('ta_da_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-      supabase.from('daily_ta').select('id', { count: 'exact', head: true }).eq('status', 'pending').gt('total_amount', 0).gte('ta_date', prevMonthStart()),
+      // Phase 803 - same waiting count as the Approvals list and the People header
+      countPeopleWaiting(supabase),
     ])
-    setWaiting((lvWait.count || 0) + (taWait.count || 0) + (dayWait.count || 0))
+    setWaiting(waitRes?.total || 0)
     if (usersRes.error) { setErr(usersRes.error.message); setLoading(false); return }
     setPolicy(polRes.data?.[0] || null)
 
@@ -708,6 +707,7 @@ function PayTable({ loading, rows, filteredRows, totals, paidMap, month, waiting
         </div>
       )}
       <div className="pt-card">
+        <div className="pt-hint">Scroll sideways to see Leave cut, Net pay and Pay.</div>
         <div className="pt-scroll">
           <div className="pt-row pt-h">
             <span>Person</span><span className="r">Salary</span><span className="r">Base 70%</span><span className="r">Variable</span>
@@ -736,7 +736,8 @@ function PayTable({ loading, rows, filteredRows, totals, paidMap, month, waiting
                 <span className="r pt-num pt-net">{money(r.net_payable, f.missing)}</span>
                 <span className="pt-st" onClick={e => e.stopPropagation()}>
                   {st ? <span className={`pt-chip ${st[0]}`}>{st[1]}</span> : <span className="pt-dash">Not worked out</span>}
-                  {!f.missing && (
+                  {/* Phase 803 - no Pay button when nothing is due and nothing was paid (owner / partner rows) */}
+                  {!f.missing && (net > 0 || pm.paid > 0 || pm.hasFull) && (
                     <button type="button" className="pt-pay" onClick={() => onPay(r)} aria-label={`Record payment for ${r.user.name}`}>
                       <IndianRupee size={14} strokeWidth={1.6} /> {pm.hasFull ? 'View' : 'Pay'}
                     </button>
@@ -780,8 +781,10 @@ function PayTable({ loading, rows, filteredRows, totals, paidMap, month, waiting
         .pt-note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;margin-bottom:12px;border-radius:10px;background:var(--warning-soft,rgba(245,158,11,.12));border:1px solid rgba(245,158,11,.3);color:var(--warning,#F59E0B);font-size:13px}
         .pt-note span{flex:1;min-width:200px}
         .pt-note button{min-height:36px;padding:0 12px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font:600 13px var(--font-sans,inherit);cursor:pointer}
-        .pt-card{background:var(--v2-bg-1,var(--surface));border:1px solid var(--v2-line,var(--border));border-radius:14px;overflow:hidden}
+        .pt-card{background:var(--v2-bg-1,var(--surface));border:1px solid var(--v2-line,var(--border));border-radius:14px;overflow:hidden;container-type:inline-size}
         .pt-scroll{overflow-x:auto}
+        .pt-hint{display:none;padding:8px 18px;font-size:12px;color:var(--v2-ink-2,#94a3b8);border-bottom:1px solid var(--v2-line,#334155)}
+        @container (max-width:1179px){.pt-hint{display:block}}
         .pt-row{display:grid;grid-template-columns:minmax(200px,2fr) repeat(7,minmax(92px,1fr)) minmax(190px,1.6fr);gap:12px;align-items:center;padding:0 18px;min-height:60px;min-width:1180px;border-bottom:1px solid rgba(255,255,255,.06)}
         .pt-h{min-height:44px;font:600 12px var(--font-sans,inherit);letter-spacing:.08em;text-transform:uppercase;color:var(--v2-ink-2,#94a3b8);border-bottom:1px solid var(--v2-line,#334155)}
         .pt-go{cursor:pointer;transition:background 120ms;animation:ptRise 200ms cubic-bezier(.2,.8,.2,1) both}

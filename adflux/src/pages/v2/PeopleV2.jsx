@@ -28,7 +28,8 @@ import LeavesAdminV2     from './LeavesAdminV2'
 import TaPayoutsAdminV2  from './TaPayoutsAdminV2'
 import TeamManagerAssignV2 from './TeamManagerAssignV2'
 import EmployeeProfitV2 from './EmployeeProfitV2'
-import ApprovalsQueue, { prevMonthStart } from '../../components/people/ApprovalsQueue'
+import ApprovalsQueue from '../../components/people/ApprovalsQueue'
+import { countPeopleWaiting } from '../../utils/peopleWaiting'
 import SettingsOverview from '../../components/people/SettingsOverview'
 
 // Phase 785 - Approvals: one Waiting list (design) + Done this month; full Leave / Travel pages stay as their own views.
@@ -81,33 +82,39 @@ export default function PeopleV2() {
 
   // Hero + badge numbers. Cheap counts; the pay total is one batch RPC and
   // only for payroll roles (co-owner never sees org-wide pay, section 153).
-  const [s, setS] = useState({ people: null, inToday: null, leaves: null, ta: null, days: null, score: null, net: null })
+  const [s, setS] = useState({ people: null, inToday: null, leaves: null, ta: null, wait: null, score: null, net: null })
   useEffect(() => {
     if (!isAdmin) return
     let cancelled = false
     ;(async () => {
       const today = istTodayISO()
       const monthStart = today.slice(0, 8) + '01'
-      const [peopleRes, inRes, leavesRes, taRes, scoreRes, daysRes] = await Promise.all([
-        supabase.from('users').select('id', { count: 'exact', head: true }).neq('role', 'agency').eq('is_active', true),
+      const [peopleRes, inRes, waitRes, scoreRes] = await Promise.all([
+        supabase.from('users').select('id, role').neq('role', 'agency').eq('is_active', true),
         supabase.from('work_sessions').select('user_id', { count: 'exact', head: true }).eq('work_date', today).not('check_in_at', 'is', null),
-        supabase.from('leaves').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-        supabase.from('ta_da_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-        supabase.from('daily_performance').select('score_pct').gte('work_date', monthStart).lte('work_date', today)
+        // Phase 803 - same "waiting" count as the Waiting list and the sidebar badge (one per request / per person's travel days)
+        countPeopleWaiting(supabase),
+        supabase.from('daily_performance').select('user_id, score_pct').gte('work_date', monthStart).lte('work_date', today)
           .eq('is_excluded', false).not('score_pct', 'is', null),
-        // Phase 788: travel days waiting for a check (same as the Travel page, empty days left out)
-        supabase.from('daily_ta').select('id', { count: 'exact', head: true }).eq('status', 'pending').gt('total_amount', 0).gte('ta_date', prevMonthStart()),
       ])
       if (cancelled) return
-      const scores = (scoreRes.data || []).map(r => Number(r.score_pct)).filter(Number.isFinite)
+      // Phase 803 - same rule as the Team table total: sales + telecaller, averaged per person
+      const scored = new Set((peopleRes.data || []).filter(u => ['sales', 'telecaller'].includes(u.role)).map(u => u.id))
+      const per = {}
+      for (const r of scoreRes.data || []) {
+        const v = Number(r.score_pct)
+        if (!scored.has(r.user_id) || !Number.isFinite(v)) continue
+        const a = per[r.user_id] || (per[r.user_id] = [0, 0]); a[0] += v; a[1] += 1
+      }
+      const avgs = Object.values(per).map(([t, n]) => Math.round(t / n))
       setS(p => ({
         ...p,
-        people: peopleRes.count ?? null,
+        people: peopleRes.data ? peopleRes.data.length : null,
         inToday: inRes.count ?? null,
-        leaves: leavesRes.count ?? null,
-        ta: taRes.count ?? null,
-        days: daysRes.count ?? null,
-        score: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
+        leaves: waitRes ? waitRes.leave : null,
+        ta: waitRes ? waitRes.claims + waitRes.travel : null,
+        wait: waitRes ? waitRes.total : null,
+        score: avgs.length ? Math.round(avgs.reduce((a, b) => a + b, 0) / avgs.length) : null,
       }))
       if (isPayroll) {
         const [y, m] = today.split('-').map(Number)
@@ -126,18 +133,18 @@ export default function PeopleV2() {
 
   if (!isAdmin) return null
 
-  const pending = (s.leaves ?? 0) + (s.ta ?? 0) + (s.days ?? 0)
+  const pending = s.wait ?? 0
   const dash = v => (v == null ? '—' : v)
   const footerStats = [
     { label: 'checked in today', value: s.inToday == null ? '—' : `${s.inToday} / ${dash(s.people)}` },
-    { label: 'waiting for approval', value: s.leaves == null ? '—' : String(pending) },
+    { label: 'waiting for approval', value: s.wait == null ? '—' : String(pending) },
     { label: 'average score this month', value: s.score == null ? '—' : `${s.score}%` },
   ]
   const badge = {
     team: s.people != null ? { text: String(s.people) } : null,
     approvals: pending > 0 ? { text: String(pending), red: true } : null,
   }
-  const subCount = { waiting: s.leaves == null ? null : pending, leave: s.leaves, ta: s.ta == null ? null : (s.ta + (s.days ?? 0)) }
+  const subCount = { waiting: s.wait == null ? null : pending, leave: s.leaves, ta: s.ta }
 
   const Active = sub ? sub.Comp : SINGLE[active.key]
 

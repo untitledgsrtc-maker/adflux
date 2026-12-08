@@ -44,8 +44,9 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
         supabase.from('leaves').select('user_id').eq('leave_date', today).eq('status', 'approved'),
         supabase.from('daily_performance').select('user_id, score_pct').gte('work_date', monthStart).lte('work_date', today)
           .eq('is_excluded', false).not('score_pct', 'is', null),
-        // won this month, updated_at as the won-date proxy (CLAUDE.md section 33 note)
-        supabase.from('quotes').select('created_by, total_amount').eq('status', 'won').gte('updated_at', monthStart),
+        // Phase 803 - won this month by the real win date (won_at, filled on every won quote);
+        // updated_at counted an old win again whenever it was edited this month.
+        supabase.from('quotes').select('created_by, total_amount').eq('status', 'won').gte('won_at', monthStart),
       ])
       if (off) return
       const sessions = {}
@@ -90,7 +91,8 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
   const activeCount = staff.length
   const notInCount = staff.filter(m => todayOf(m).notIn).length
   const totals = useMemo(() => {
-    const scored = rows.map(r => live.score[r.m.id]).filter(v => v != null)
+    // Phase 803 - same people as the score column (sales + telecaller), one value per person; the People header uses the same rule
+    const scored = rows.filter(r => SCORED.includes(r.m.role)).map(r => live.score[r.m.id]).filter(v => v != null)
     return {
       in: rows.filter(r => r.today.tone === 's').length,
       out: rows.filter(r => r.today.tone === 'm').length,
@@ -141,7 +143,7 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
           const sc = SCORED.includes(m.role) ? live.score[m.id] : null
           const sale = SELLERS.includes(m.role) ? (live.sales[m.id] || 0) : null
           return (
-            <div key={m.id} className="tt-row tt-go" style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
+            <div key={m.id} className={`tt-row tt-go${menu === m.id ? ' menu-open' : ''}`} style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
               role="link" tabIndex={0}
               onClick={() => navigate(`/people/${m.id}`)}
               onKeyDown={e => { if (e.key === 'Enter') navigate(`/people/${m.id}`) }}>
@@ -151,7 +153,9 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
               </span>
               <span className="tt-muted"><MapPin size={14} strokeWidth={1.6} /> {m.city || '—'}</span>
               <span>{today.tone === 'none' ? <span style={{ color: 'var(--text-muted)' }}>—</span> : <span className={`tt-pill ${today.tone}`}>{today.text}</span>}</span>
-              <span>{sc == null ? <span className="tt-dash">—</span> : (
+              <span>{sc == null ? (SCORED.includes(m.role) || m.role === 'admin' || m.role === 'co_owner'
+                ? <span className="tt-dash">—</span>
+                : <span className="tt-dash" title="Office and operations pay uses the Work on-time score, shown on their profile">Work score</span>) : (
                 <span className="tt-score"><span className="tt-bar"><i className={sc < 50 ? 'low' : ''} style={{ width: `${Math.min(100, sc)}%` }} /></span><b className={sc < 50 ? 'low' : ''}>{sc}%</b></span>
               )}</span>
               <span className="r tt-num">{sale == null ? <span className="tt-dash">—</span> : fmtINR(sale)}</span>
@@ -183,7 +187,7 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
           </div>
         )}
       </div>
-      <div className="tt-foot">Score bar turns red below 50%. Sales = quotes won this month. Tap a person to open their profile.</div>
+      <div className="tt-foot">Score bar turns red below 50%. Sales = quotes won this month, by win date (Profitability counts money received). Office staff are scored on Work on-time, on their profile. Tap a person to open their profile.</div>
 
       {editing && (
         <TeamMemberModal mode="edit" member={editing} onClose={() => setEditing(null)} onSuccess={() => { setEditing(null); onChanged?.() }} />
@@ -198,7 +202,9 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
         .tt-chip{min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--v2-line,#475569);background:transparent;color:var(--v2-ink-0,#f1f5f9);font:500 13px var(--font-sans,inherit);cursor:pointer}
         .tt-chip.on{border-color:var(--danger,#EF4444);color:var(--danger,#EF4444);background:var(--danger-soft,rgba(239,68,68,.12))}
         .tt-clear{background:none;border:0;color:var(--v2-yellow,#FFE600);font:500 13px var(--font-sans,inherit);cursor:pointer;min-height:38px}
-        .tt-card{background:var(--v2-bg-1,var(--surface));border:1px solid var(--v2-line,var(--border));border-radius:14px;overflow:hidden}
+        .tt-card{background:var(--v2-bg-1,var(--surface));border:1px solid var(--v2-line,var(--border));border-radius:14px}
+        .tt-t{border-radius:0 0 13px 13px}
+        .tt-go.menu-open{position:relative;z-index:5;animation:none}
         .tt-row{display:grid;grid-template-columns:2.1fr 1.2fr 1.5fr 1.5fr 1.2fr 64px;gap:14px;align-items:center;padding:0 18px;min-height:60px;border-bottom:1px solid rgba(255,255,255,.06)}
         .tt-h{min-height:44px;font:600 12px var(--font-sans,inherit);letter-spacing:.08em;text-transform:uppercase;color:var(--v2-ink-2,#94a3b8);border-bottom:1px solid var(--v2-line,#334155)}
         .tt-go{cursor:pointer;transition:background 120ms;animation:ttRise 200ms cubic-bezier(.2,.8,.2,1) both}

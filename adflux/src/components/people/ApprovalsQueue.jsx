@@ -16,6 +16,7 @@ import { useAuthStore } from '../../store/authStore'
 import UserAvatar from '../common/UserAvatar'
 import { toastError, toastSuccess } from '../v2/Toast'
 import { istCurrentMonthYM } from '../../utils/istDate'
+import { prevMonthStart, groupLeaves } from '../../utils/peopleWaiting'
 
 const SCORED = ['sales', 'telecaller']
 const OPS = ['operation_executive', 'operation_head']   // Phase 535: their travel is paid by hand, never in salary
@@ -31,26 +32,11 @@ function dateRange(dates) {
   const [ad, am] = a.split(' '), [bd, bm] = b.split(' ')
   return am === bm ? `${ad}–${bd} ${bm}` : `${a} – ${b}`
 }
-// Travel days older than last month are already paid; only this month and last month wait for a check.
-export function prevMonthStart() {
-  const [y, m] = istCurrentMonthYM().split('-').map(Number)
-  const d = new Date(y, m - 2, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
-}
+// prevMonthStart moved to utils/peopleWaiting (Phase 803); re-exported for old imports
+export { prevMonthStart }
 function monthBounds(ym) {
   const [y, m] = ym.split('-').map(Number)
   return [`${ym}-01`, `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`]
-}
-
-// Pending leave rows are one row per day; a range saved together is one request.
-function groupLeaves(rows) {
-  const g = new Map()
-  for (const l of rows) {
-    const k = [l.user_id, l.status, l.leave_type, l.reason || '', l.is_paid_request, l.is_half_day, String(l.created_at).slice(0, 16)].join('|')
-    if (!g.has(k)) g.set(k, { ...l, ids: [], dates: [] })
-    const x = g.get(k); x.ids.push(l.id); x.dates.push(l.leave_date)
-  }
-  return [...g.values()]
 }
 
 export default function ApprovalsQueue({ mode = 'waiting' }) {
@@ -236,7 +222,7 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
         .aq-card{background:var(--v2-bg-1,var(--surface));border:1px solid var(--v2-line,var(--border));border-radius:14px;overflow:hidden}
         .aq-ch{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding:16px 18px;border-bottom:1px solid var(--v2-line,#334155)}
         .aq-ch h2{margin:0;font:600 16px var(--v2-display,var(--font-display))}.aq-ch span{font-size:13px;color:var(--v2-ink-2,#94a3b8)}
-        .aq-row{display:grid;grid-template-columns:1.6fr 2.4fr 1.1fr 1.7fr;gap:14px;align-items:center;padding:0 18px;min-height:60px;border-bottom:1px solid rgba(255,255,255,.06)}
+        .aq-row{display:grid;grid-template-columns:1.6fr 2.4fr 1.1fr minmax(220px,1.7fr);gap:14px;align-items:center;padding:0 18px;min-height:60px;border-bottom:1px solid rgba(255,255,255,.06)}
         .aq-h{min-height:44px;font:600 12px var(--font-sans,inherit);letter-spacing:.08em;text-transform:uppercase;color:var(--v2-ink-2,#94a3b8)}
         .aq-go{animation:aqRise 200ms cubic-bezier(.2,.8,.2,1) both;transition:background 120ms}.aq-go:hover{background:var(--v2-bg-2,rgba(51,65,85,.45))}
         .aq-who{display:flex;gap:12px;align-items:center;min-width:0}.aq-who b{display:block;font-weight:600}.aq-who em{font-style:normal;font-size:13px;color:var(--v2-ink-2,#94a3b8)}
@@ -244,7 +230,8 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
         .aq-row .r{text-align:right;justify-self:end}
         .aq-num{font-family:var(--v2-display,var(--font-display));font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
         .aq-num.neg{color:var(--danger,#EF4444)}.aq-num.pos{color:var(--success,#10B981)}.aq-num.warn{color:var(--warning,#F59E0B)}.aq-num.muted{color:var(--v2-ink-2,#94a3b8);font-weight:500}
-        .aq-act{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+        .aq-act{display:flex;gap:8px;justify-content:flex-end;flex-wrap:nowrap}
+        .aq-act button{white-space:nowrap}
         .aq-act button{min-height:36px;padding:0 12px;border-radius:10px;font:600 13px var(--font-sans,inherit);display:inline-flex;gap:6px;align-items:center;cursor:pointer;transition:background 120ms,border-color 120ms}
         .aq-act button:disabled{opacity:.5;cursor:not-allowed}
         .aq-ok{border:1px solid rgba(16,185,129,.4);background:var(--success-soft,rgba(16,185,129,.12));color:var(--success,#10B981)}

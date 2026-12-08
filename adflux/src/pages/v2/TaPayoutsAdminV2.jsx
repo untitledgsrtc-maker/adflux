@@ -716,7 +716,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
-            <Settings2 size={14} /> City ceilings · {ceilings.length || '21'} cities
+            <Settings2 size={14} /> City ceilings{ceilings.length ? ` · ${ceilings.length} cities` : ''}
           </span>
           <ChevronDown
             size={14}
