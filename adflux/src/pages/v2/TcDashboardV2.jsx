@@ -117,7 +117,8 @@ export default function TcDashboardV2() {
     ['Quote chase', d.tiles.qc, true, '/tc/quotes'],
     ['Pay chase', d.tiles.pc, true, '/tc/quotes'],
   ]
-  const board = d.board || []
+  // only people with something this month (you always shown), like the design
+  const board = (d.board || []).filter(r => r.sent > 0 || r.wonPaid > 0 || r.id === profile?.id)
   const maxPipe = Math.max(1, ...d.pipe.map(p => p[1]))
 
   return (
