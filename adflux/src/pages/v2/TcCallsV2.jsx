@@ -17,6 +17,9 @@ const OUTCOME = {
   connected: 'Connected', no_answer: 'Not answered', busy: 'Busy', wrong_number: 'Wrong number',
   callback_requested: 'Call back', sales_ready: 'Interested', already_client: 'Already a client', not_interested: 'Not interested',
 }
+// What she picked in the outcome box (lead_activities.outcome). call_logs keeps 'connected' for both
+// Interested and Not interested (connect rate needs that), so the row label comes from here (owner 10 Dec 2026).
+const PICKED = { positive: 'Interested', negative: 'Not interested', no_answer: 'Not answered', callback: 'Call back', neutral: 'Maybe' }
 const time = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).replace(/\b(am|pm)\b/, s => s.toUpperCase())
 const dur = s => { s = Number(s) || 0; return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s` : `${s}s` }
 // Row written when the Call button is tapped; the phone's own call record (if the app read it) is a separate row.
@@ -28,6 +31,7 @@ export default function TcCallsV2() {
   const navigate = useNavigate()
   const [tab, setTab] = useState('today')
   const [rows, setRows] = useState(null)
+  const [picked, setPicked] = useState([])
   const [err, setErr] = useState('')
   const [tick, setTick] = useState(0)
   useAutoRefresh(() => setTick(t => t + 1), { userId: profile?.id })
@@ -46,8 +50,29 @@ export default function TcCallsV2() {
       .order('call_at', { ascending: false })
       .limit(500)
       .then(({ data, error }) => { if (off) return; if (error) setErr(error.message); else { setErr(''); setRows(data || []) } })
+    // Labels only: if this read fails the rows keep their call_logs label.
+    supabase.from('lead_activities')
+      .select('lead_id, outcome, created_at')
+      .eq('created_by', profile.id).eq('activity_type', 'call').not('outcome', 'is', null)
+      .gte('created_at', `${yday}T00:00:00+05:30`)
+      .lte('created_at', `${today}T23:59:59+05:30`)
+      .limit(1000)
+      .then(({ data }) => { if (!off) setPicked(data || []) })
     return () => { off = true }
   }, [profile?.id, today, yday, tick])
+
+  // Closest outcome-box pick on the same lead within 40 min of the call (the save step uses the same window).
+  const pickedFor = r => {
+    if (!r.lead_id) return null
+    const t = new Date(r.call_at)
+    let best = null
+    for (const a of picked) {
+      if (a.lead_id !== r.lead_id) continue
+      const gap = Math.abs(new Date(a.created_at) - t)
+      if (gap <= 40 * 60000 && (!best || gap < best.gap)) best = { gap, o: a.outcome }
+    }
+    return best ? PICKED[best.o] : null
+  }
 
   const groups = useMemo(() => {
     const dayOf = r => new Date(r.call_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
@@ -80,7 +105,7 @@ export default function TcCallsV2() {
         : <div className="list">{list.map(r => {
             const name = r.lead?.name || r.client_phone || 'Unknown number'
             const sub = r.direction === 'missed' ? 'Missed · call them back'
-              : [Number(r.duration_seconds) > 0 && dur(r.duration_seconds), OUTCOME[r.outcome] || (r.direction === 'incoming' ? 'Incoming' : 'Called')].filter(Boolean).join(' · ')
+              : [Number(r.duration_seconds) > 0 && dur(r.duration_seconds), pickedFor(r) || OUTCOME[r.outcome] || (r.direction === 'incoming' ? 'Incoming' : 'Called')].filter(Boolean).join(' · ')
             const open = r.lead_id ? () => navigate(`/leads/${r.lead_id}`) : undefined
             return (
               <div key={r.id} className={`row${open ? ' tap' : ''}`} onClick={open} role={open ? 'link' : undefined}
