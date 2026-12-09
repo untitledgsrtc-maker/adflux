@@ -9,7 +9,7 @@
 
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Phone, ChevronRight } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
@@ -17,6 +17,8 @@ import { istTodayISO, istTodayPlusDays, istCurrentMonthYM } from '../../utils/is
 import { fetchTeamLeaderboard } from '../../utils/teamLeaderboard'
 import ProposedIncentiveCard from '../../components/incentives/ProposedIncentiveCard'
 import TcBar from '../../components/tc/TcBar'
+import Modal from '../../components/v2/primitives/Modal'
+import useTcCallChain from '../../hooks/useTcCallChain'
 import '../../styles/tc-new.css'
 
 const inr = n => '₹' + new Intl.NumberFormat('en-IN').format(Math.round(Number(n) || 0))
@@ -28,11 +30,82 @@ const STAGES = [['New', 'New', 'var(--v2-blue)'], ['Working', 'Follow-up', 'var(
 // A "real" call, same filter as TelecallerV2 + the score (>= 10s, lead-tied, not missed).
 const realCalls = (q) => q.gte('duration_seconds', 10).or('direction.is.null,direction.neq.missed').not('lead_id', 'is', null)
 
+// ---- tile pop-ups (design: tileSheet). Each list uses the same rule as its tile count. ----
+const LEAD_COLS = 'id, name, phone, email, notes, company, city, segment, stage, source, heat, last_contact_at, do_not_call, wa_opt_out'
+const SHOW = 5
+const dayLabel = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const timeLabel = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}` }
+const istTime = ts => new Date(ts).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase()
+const istDay = ts => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(ts))
+async function leadsById(ids) {
+  const u = [...new Set(ids.filter(Boolean))]
+  if (!u.length) return {}
+  const { data } = await supabase.from('leads').select(LEAD_COLS).in('id', u)
+  return Object.fromEntries((data || []).map(l => [l.id, l]))
+}
+// Returns { rows: [{ key, name, sub, lead?, quoteId? }], error }
+async function sheetRows(k, uid) {
+  const today = istTodayISO()
+  if (k === 'cb') {
+    const { data, error } = await supabase.from('follow_ups').select('id, follow_up_date, follow_up_time, lead_id')
+      .eq('assigned_to', uid).eq('is_done', false).gte('follow_up_date', istTodayPlusDays(-7)).lte('follow_up_date', today)
+      .order('follow_up_date', { ascending: true }).order('follow_up_time', { ascending: true, nullsFirst: true }).limit(200)
+    const L = await leadsById((data || []).map(f => f.lead_id))
+    const seen = new Set(); const rows = []
+    for (const f of data || []) {
+      const id = f.lead_id || f.id
+      if (seen.has(id)) continue; seen.add(id)
+      const late = f.follow_up_date < today
+      rows.push({ key: f.id, name: L[f.lead_id]?.name || 'Lead', lead: L[f.lead_id], sub: `Due ${late ? dayLabel(f.follow_up_date) : ''}${late && f.follow_up_time ? ', ' : ''}${timeLabel(f.follow_up_time) || (late ? '' : 'today')}${late ? ' · late' : ''}` })
+    }
+    return { rows: rows.slice(0, SHOW), error }
+  }
+  if (k === 'con') {
+    const { data, error } = await realCalls(supabase.from('call_logs').select('id, call_at, duration_seconds, lead_id'))
+      .eq('user_id', uid).eq('outcome', 'connected').gte('call_at', `${today}T00:00:00+05:30`).order('call_at', { ascending: false }).limit(SHOW)
+    const L = await leadsById((data || []).map(c => c.lead_id))
+    return { error, rows: (data || []).map(c => ({ key: c.id, name: L[c.lead_id]?.name || 'Lead', lead: L[c.lead_id], sub: `Today ${istTime(c.call_at)} · ${Math.max(1, Math.round((c.duration_seconds || 0) / 60))} min` })) }
+  }
+  if (k === 'wk' || k === 'q') {
+    let q = supabase.from('leads').select(`${LEAD_COLS}, sales_ready_at`).eq('telecaller_id', uid)
+    if (k === 'wk') {
+      const t = new Date(today + 'T00:00:00Z'); const dow = t.getUTCDay(); t.setUTCDate(t.getUTCDate() + (dow === 0 ? -6 : 1 - dow))
+      q = q.gte('sales_ready_at', `${t.toISOString().slice(0, 10)}T00:00:00`).order('sales_ready_at', { ascending: false })
+    } else {
+      q = q.not('stage', 'in', CLOSED).order('last_contact_at', { ascending: true, nullsFirst: true })
+    }
+    const { data, error } = await q.limit(SHOW)
+    return { error, rows: (data || []).map(l => ({ key: l.id, name: l.name || 'Lead', lead: l,
+      sub: k === 'wk' ? `Handed over ${dayLabel(istDay(l.sales_ready_at))}` : l.last_contact_at ? `Last call ${dayLabel(istDay(l.last_contact_at))}` : 'New · not called' })) }
+  }
+  if (k === 'qc') {
+    const { data, error } = await supabase.from('quotes').select('id, client_name, client_company, total_amount, updated_at, lead_id')
+      .eq('created_by', uid).eq('status', 'sent').lt('updated_at', new Date(Date.now() - 3 * 864e5).toISOString()).order('updated_at', { ascending: true }).limit(SHOW)
+    const L = await leadsById((data || []).map(r => r.lead_id))
+    return { error, rows: (data || []).map(r => ({ key: r.id, quoteId: r.id, name: r.client_name || r.client_company || 'Quote', lead: L[r.lead_id], sub: `${inr(r.total_amount)} · sent ${dayLabel(istDay(r.updated_at))}` })) }
+  }
+  // pc: won, money still owed (same rule as my_chase_counts: approved or not-yet-reviewed payments count)
+  const { data, error } = await supabase.from('quotes').select('id, client_name, client_company, total_amount, won_at, lead_id, payments(amount_received, approval_status)')
+    .eq('created_by', uid).eq('status', 'won').gt('total_amount', 0).order('won_at', { ascending: false, nullsFirst: false }).limit(500)
+  const owe = (data || []).map(r => ({ r, paid: (r.payments || []).filter(p => !p.approval_status || p.approval_status === 'approved').reduce((a, p) => a + (Number(p.amount_received) || 0), 0) }))
+    .filter(x => x.paid < Number(x.r.total_amount)).slice(0, SHOW)
+  const L = await leadsById(owe.map(x => x.r.lead_id))
+  return { error, rows: owe.map(({ r, paid }) => ({ key: r.id, quoteId: r.id, name: r.client_name || r.client_company || 'Quote', lead: L[r.lead_id], sub: `${inr(r.total_amount)} won · ${paid > 0 ? 'part paid' : 'not paid'}` })) }
+}
+
 export default function TcDashboardV2() {
   const profile = useAuthStore(s => s.profile)
   const navigate = useNavigate()
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
+  const [sheet, setSheet] = useState(null)   // { k, label, n, to, rows|null, error }
+  const { quickLogCall, callModals } = useTcCallChain({ onSaved: () => load() })
+
+  async function openTile(k, label, n, to) {
+    setSheet({ k, label, n, to, rows: null })
+    const r = await sheetRows(k, profile.id)
+    setSheet(cur => (cur?.k === k ? { ...cur, rows: r.rows, error: r.error?.message } : cur))
+  }
 
   const load = useCallback(async () => {
     const uid = profile?.id
@@ -110,12 +183,12 @@ export default function TcDashboardV2() {
   const con = d.calls ? Math.round((d.conn / d.calls) * 100) : 0
   const mCon = d.month.calls ? Math.round((d.month.conn / d.month.calls) * 100) : 0
   const tiles = [
-    ['Callbacks due', d.tiles.cb, true, '/tc/followups'],
-    ['Connected', d.tiles.con, false, '/tc/calls'],
-    ['Worked', d.tiles.wk, false, '/tc/leads'],
-    ['In queue', d.tiles.q, false, '/tc/leads'],
-    ['Quote chase', d.tiles.qc, true, '/tc/quotes'],
-    ['Pay chase', d.tiles.pc, true, '/tc/quotes'],
+    ['cb', 'Callbacks due', d.tiles.cb, true, '/tc/followups'],
+    ['con', 'Connected', d.tiles.con, false, '/tc/calls'],
+    ['wk', 'Worked', d.tiles.wk, false, '/tc/leads'],
+    ['q', 'In queue', d.tiles.q, false, '/tc/leads'],
+    ['qc', 'Quote chase', d.tiles.qc, true, '/tc/quotes'],
+    ['pc', 'Pay chase', d.tiles.pc, true, '/tc/quotes'],
   ]
   // only people with something this month (you always shown), like the design
   const board = (d.board || []).filter(r => r.sent > 0 || r.wonPaid > 0 || r.id === profile?.id)
@@ -133,8 +206,8 @@ export default function TcDashboardV2() {
       </div>
 
       <div className="tiles">
-        {tiles.map(([l, v, warn, to]) => (
-          <button key={l} type="button" className={`tile${warn && v > 0 ? ' warn' : ''}`} onClick={() => navigate(to)}><b className="num">{v}</b><span>{l}</span></button>
+        {tiles.map(([k, l, v, warn, to]) => (
+          <button key={k} type="button" className={`tile${warn && v > 0 ? ' warn' : ''}`} onClick={() => openTile(k, l, v, to)}><b className="num">{v}</b><span>{l}</span></button>
         ))}
       </div>
 
@@ -166,6 +239,30 @@ export default function TcDashboardV2() {
           </div>
         ))}
       </div>
+
+      <Modal open={!!sheet} onClose={() => setSheet(null)} title={sheet ? `${sheet.label} · ${sheet.n}` : ''} size="sm">
+        <div className="tcn">
+          {sheet?.error ? <div className="err" role="alert">Could not load: {sheet.error}<button type="button" onClick={() => openTile(sheet.k, sheet.label, sheet.n, sheet.to)}>Try again</button></div>
+            : !sheet?.rows ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /></div>
+            : !sheet.rows.length ? <div className="done"><b>Nothing here</b><span>Nothing in this list right now.</span></div>
+            : <div className="list">{sheet.rows.map(r => {
+                const to = r.lead ? `/tc/lead/${r.lead.id}` : r.quoteId ? `/quotes/${r.quoteId}` : null
+                const open = () => { if (!to) return; setSheet(null); navigate(to) }
+                return (
+                  <div key={r.key} className="row tap" role="button" tabIndex={0} onClick={open} onKeyDown={e => { if (e.key === 'Enter') open() }}>
+                    <div className="tx"><b>{r.name}</b><span className="one">{r.sub}</span></div>
+                    {r.lead
+                      ? <button type="button" className="callmini" aria-label={`Call ${r.name}`} onClick={e => { e.stopPropagation(); setSheet(null); quickLogCall(r.lead) }}><Phone size={18} strokeWidth={1.6} /></button>
+                      : to && <ChevronRight size={18} strokeWidth={1.6} aria-hidden="true" />}
+                  </div>
+                )
+              })}</div>}
+          {sheet?.rows && sheet.n > sheet.rows.length && (
+            <button type="button" className="viewall" style={{ marginTop: 12 }} onClick={() => { const to = sheet.to; setSheet(null); navigate(to) }}>See all {sheet.n}</button>
+          )}
+        </div>
+      </Modal>
+      {callModals}
     </div>
   )
 }
