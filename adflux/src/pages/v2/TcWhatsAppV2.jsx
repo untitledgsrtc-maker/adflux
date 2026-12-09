@@ -77,7 +77,7 @@ export default function TcWhatsAppV2() {
                   return (
                     <div key={c.id} className="row tap" role="link" tabIndex={0} onClick={open} onKeyDown={e => { if (e.key === 'Enter') open() }}>
                       <div className="ini t-int" style={{ width: 44, height: 44, fontSize: 15 }}>{initials(name)}</div>
-                      <div className="tx"><b>{name}</b><span>{previews[c.id] || '…'}</span></div>
+                      <div className="tx"><b>{name}</b><span className="one">{previews[c.id] || '…'}</span></div>
                       <div className="rt">{when(c.last_message_at || c.last_inbound_at)}{unread && <><br /><span className="unread" aria-label="New message">1</span></>}</div>
                     </div>
                   )
