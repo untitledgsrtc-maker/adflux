@@ -40,6 +40,8 @@ function timeOptions() {
   if (mon !== nextDay) out.push({ k: 'mon', label: 'Monday', date: mon, time: '11:00' })
   return out
 }
+// Owner 10 Dec 2026: 5 'Not answered' tries on 5 different days, then the lead rests (was 3).
+const MAX_TRIES = 5
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
 
 export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose, onSaved }) {
@@ -97,9 +99,9 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
       <div className="tcn outsheet">
         {view === 'main' && <>
           {who}
-          <button type="button" className="opt o-na" disabled={saving} onClick={() => save('no_answer', { date: nextDay, time: '', note: `Not answered · try ${tries} of 3` })}>
+          <button type="button" className="opt o-na" disabled={saving} onClick={() => save('no_answer', { date: nextDay, time: '', note: `Not answered · try ${Math.min(tries, MAX_TRIES)} of ${MAX_TRIES}` })}>
             <span className="oi"><PhoneOff size={22} strokeWidth={1.6} /></span>
-            <span className="ot"><b>Not answered</b><span>{tries >= 3 ? '3rd try. Lead rests for a month.' : `Try ${tries} of 3. We call again tomorrow.`}</span></span>
+            <span className="ot"><b>Not answered</b><span>{tries >= MAX_TRIES ? `${MAX_TRIES}th try. Lead rests for a month.` : `Try ${tries} of ${MAX_TRIES}. We call again tomorrow.`}</span></span>
           </button>
           <button type="button" className="opt o-ni" disabled={saving} onClick={() => save('negative', null)}>
             <span className="oi"><X size={22} strokeWidth={1.6} /></span>

@@ -5,12 +5,12 @@ Design: `telecaller_minimal.html` (this folder). Not built yet. Live app untouch
 ## Owner decisions (9 Dec 2026)
 
 1. **New outcome mapping** (3 buttons + 1 link):
-   - Not answered -> NEW outcome `no_answer`. Lead heat unchanged. Counts toward the 3-tries rule.
+   - Not answered -> NEW outcome `no_answer`. Lead heat unchanged. Counts toward the 5-tries rule.
    - Not interested -> Lost (`negative`, lead turns cold) - same as today.
    - Interested -> Good (`positive`, lead turns hot) - same as today.
    - "Busy, call me later" link -> Call later (`callback`) - same as today.
    - A `no_answer` call **still counts in her daily score** (same as today: any call with an outcome counts). Pay math unchanged.
-2. **3-tries rule: YES.** 3 `no_answer` outcomes on 3 different days -> lead rests 1 month and leaves her list. Needs one SQL file.
+2. **5-tries rule: YES** (owner changed 3 -> 5 on 10 Dec 2026). 5 `no_answer` outcomes on 5 different days -> lead rests 1 month and leaves her list. Needs one SQL file.
 3. **Rima's offer multiplier: fix 0.2 -> 5** (target Rs 90,000). Data change on her `hr_offers` row; confirm with owner at the moment it is run.
 4. **Testing: after all steps.** Build everything first, Rima tests once at the end.
 
@@ -36,7 +36,7 @@ Design: `telecaller_minimal.html` (this folder). Not built yet. Live app untouch
 | 2 | Me pages: My Pay (offer + slips + score chart + leave), My Calls (Missed tab), Renewals, WhatsApp | - |
 | 3 | Follow-ups, Leads, Quotes in the new look | - |
 | 4 | 3-button outcome with the mapping above + `no_answer` value | Paste SQL |
-| 5 | 3-tries rule | Paste SQL |
+| 5 | 5-tries rule | Paste SQL |
 | 6 | Fix Rima's multiplier to 5 | Confirm at run time |
 | 7 | Rima tests everything; numbers checked against old pages | Rima + owner test |
 | 8 | Switch all telecallers; old pages kept 1 week, then removed | Say "switch" |
