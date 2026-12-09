@@ -1,0 +1,171 @@
+// src/hooks/useTcCallChain.jsx
+//
+// Telecaller redesign: the call chain shared by the new /tc/* pages (Today, Follow-ups).
+// It is a COPY of TelecallerV2.quickLogCall + its after-save steps (frozen §28 chain:
+// tel: -> audit -> activity row -> 1.5s -> PostCallOutcomeModal, then reassign nudge /
+// WhatsApp prompt). Moved here unchanged from TcTodayV2 so the new pages hold ONE copy.
+// TelecallerV2 itself is not touched. Keep identical to it until the switch (step 8).
+//
+// Use: const { quickLogCall, callModals } = useTcCallChain({ onSaved })
+//      render {callModals} once on the page.
+
+import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import { useAuthStore } from '../store/authStore'
+import PostCallOutcomeModal from '../components/leads/PostCallOutcomeModal'
+import WhatsAppPromptModal from '../components/leads/WhatsAppPromptModal'
+import ReassignSuggestModal from '../components/leads/ReassignSuggestModal'
+import ReassignModal from '../components/leads/ReassignModal'
+import { logCallAudit } from '../utils/callAudit'
+import { markCallStart } from '../utils/callTimer'
+import { rememberPendingCall, attachPendingActivityId, clearPendingCall } from '../utils/pendingCall'
+import { dialPhone } from '../utils/openExternal'
+import { pushToast } from '../components/v2/Toast'
+import { checkReassignNudge, dismissReassignNudge } from '../utils/reassignNudge'
+
+export function cleanPhone(raw) {
+  if (!raw) return null
+  const d = String(raw).replace(/\D/g, '')
+  if (d.length < 10) return null
+  return d.length === 10 ? '91' + d : d
+}
+
+export default function useTcCallChain({ onSaved } = {}) {
+  const navigate = useNavigate()
+  const profile = useAuthStore(s => s.profile)
+  const [callLead, setCallLead] = useState(null)
+  const [postCallOpen, setPostCallOpen] = useState(false)
+  const [pendingActivityId, setPendingActivityId] = useState(null)
+  const callingRef = useRef(false)
+  const [waPrompt, setWaPrompt] = useState(null)
+  const [reassignSuggest, setReassignSuggest] = useState(null)
+  const [reassignLead, setReassignLead] = useState(null)
+
+  // Copy of TelecallerV2.quickLogCall — the frozen call chain. Do not change here alone.
+  async function quickLogCall(lead) {
+    if (callingRef.current) return
+    if (!lead?.id || !profile?.id) return
+    if (lead.do_not_call) {
+      pushToast(`${lead.name || 'This lead'} is marked Do Not Call. Open the lead to lift the flag.`, 'danger')
+      return
+    }
+    const phone = cleanPhone(lead.phone)
+    if (!phone) {
+      pushToast('No phone on this lead — open the lead and add the mobile number first.', 'danger')
+      return
+    }
+    callingRef.current = true
+    setTimeout(() => { callingRef.current = false }, 2500)
+    setCallLead(lead)
+    rememberPendingCall({
+      leadId: lead.id, leadName: lead.name, leadCompany: lead.company,
+      phone: lead.phone, userId: profile.id,
+    })
+    dialPhone(phone)
+    logCallAudit(supabase, { userId: profile.id, leadId: lead.id, phone: lead.phone })
+    markCallStart(lead.id)
+    setTimeout(async () => {
+      const { data: actRow, error: insErr } = await supabase
+        .from('lead_activities')
+        .insert([{
+          lead_id: lead.id, activity_type: 'call', outcome: null,
+          notes: `Call → ${lead.phone}`, created_by: profile.id,
+        }])
+        .select('id')
+        .single()
+      if (insErr) {
+        if (insErr.code === '23505' || /duplicate key|uniq_lead_activities/i.test(insErr.message || '')) {
+          const { data: existing } = await supabase
+            .from('lead_activities').select('id')
+            .eq('lead_id', lead.id).eq('created_by', profile.id).eq('activity_type', 'call')
+            .order('created_at', { ascending: false }).limit(1).maybeSingle()
+          setPendingActivityId(existing?.id || null)
+          setTimeout(() => setPostCallOpen(true), 1500)
+          return
+        }
+        pushToast(`Could not log call: ${insErr.message}`, 'danger')
+        return
+      }
+      setPendingActivityId(actRow?.id || null)
+      attachPendingActivityId(actRow?.id || null)
+      setTimeout(() => setPostCallOpen(true), 1500)
+      const telTapMs = Date.now()
+      setTimeout(() => {
+        import('../utils/callLogReader').then(({ fetchAndPatchCallDuration }) => {
+          fetchAndPatchCallDuration({
+            userId: profile.id, leadId: lead.id, phone: lead.phone, telTapMs,
+            activityId: actRow?.id || null, onlyIfMissing: true,
+          }).catch(() => {})
+        }).catch(() => {})
+      }, 60_000)
+    }, 0)
+  }
+
+  // Open the outcome box for a call already logged (resume / 'Set outcome').
+  function openOutcome(lead, activityId) {
+    setCallLead(lead)
+    setPendingActivityId(activityId || null)
+    setPostCallOpen(true)
+  }
+
+  // Unchanged outcome box + the same after-save steps as TelecallerV2.
+  const callModals = (
+    <>
+      <PostCallOutcomeModal
+        open={postCallOpen}
+        lead={callLead}
+        pendingActivityId={pendingActivityId}
+        onClose={() => {
+          setPostCallOpen(false)
+          setPendingActivityId(null)
+          clearPendingCall()
+        }}
+        onSaved={async ({ nextAction } = {}) => {
+          setPostCallOpen(false)
+          setPendingActivityId(null)
+          clearPendingCall()
+          onSaved?.()
+          if (nextAction === 'meeting') return
+          if (callLead?.id && profile?.id) {
+            const nudge = await checkReassignNudge(supabase, { leadId: callLead.id, userId: profile.id })
+            if (nudge != null) { setReassignSuggest({ lead: callLead, count: nudge }); return }
+          }
+          if (callLead?.id && !callLead?.wa_opt_out) {
+            const { data } = await supabase.from('leads').select('stage').eq('id', callLead.id).maybeSingle()
+            setTimeout(() => {
+              setWaPrompt({ stage: data?.stage || callLead?.stage || 'post_call', lead: callLead })
+            }, 200)
+          }
+        }}
+        onLogMeeting={() => { if (callLead?.id) navigate(`/leads/${callLead.id}`) }}
+      />
+      <WhatsAppPromptModal
+        open={!!waPrompt}
+        stage={waPrompt?.stage}
+        lead={waPrompt?.lead}
+        profile={profile}
+        onClose={() => setWaPrompt(null)}
+      />
+      <ReassignSuggestModal
+        open={!!reassignSuggest}
+        lead={reassignSuggest?.lead}
+        count={reassignSuggest?.count}
+        onReassign={() => { setReassignLead(reassignSuggest.lead); setReassignSuggest(null) }}
+        onKeep={() => {
+          if (reassignSuggest?.lead && profile?.id) dismissReassignNudge(profile.id, reassignSuggest.lead.id)
+          setReassignSuggest(null)
+        }}
+      />
+      {reassignLead && (
+        <ReassignModal
+          lead={reassignLead}
+          onClose={() => setReassignLead(null)}
+          onSaved={() => { setReassignLead(null); onSaved?.() }}
+        />
+      )}
+    </>
+  )
+
+  return { quickLogCall, openOutcome, callModals }
+}

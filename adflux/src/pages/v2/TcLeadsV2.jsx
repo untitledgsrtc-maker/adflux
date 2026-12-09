@@ -1,0 +1,124 @@
+// src/pages/v2/TcLeadsV2.jsx
+//
+// Telecaller redesign step 3 - "My leads" (design: telecaller_minimal.html leads()).
+// New address /tc/leads beside the current /leads (LeadsV2, unchanged). Read-only list:
+// her leads (telecaller_id = me OR assigned_to = me, same scope as LeadsV2 for a TC).
+// Counts come from the server (head counts), the list is paged 50 at a time.
+// Design labels -> stages: Interested = Working + hot, Follow-up = Working not hot.
+
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Loader2, Search, Plus } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import { useAuthStore } from '../../store/authStore'
+import useAutoRefresh from '../../hooks/useAutoRefresh'
+import { formatRelative } from '../../utils/formatters'
+import '../../styles/tc-new.css'
+
+const PAGE = 50
+const FILTERS = [
+  ['All', q => q],
+  ['New', q => q.eq('stage', 'New')],
+  ['Interested', q => q.eq('stage', 'Working').eq('heat', 'hot')],
+  ['Follow-up', q => q.eq('stage', 'Working').or('heat.is.null,heat.neq.hot')],
+  ['Quote sent', q => q.eq('stage', 'QuoteSent')],
+  ['Nurture', q => q.eq('stage', 'Nurture')],
+  ['Won', q => q.eq('stage', 'Won')],
+  ['Lost', q => q.eq('stage', 'Lost')],
+]
+const LABEL = l => l.stage === 'Working' ? (l.heat === 'hot' ? 'Interested' : 'Follow-up')
+  : l.stage === 'QuoteSent' ? 'Quote sent' : l.stage
+const TAG = { New: 't-new', Interested: 't-int', 'Follow-up': 't-cb', 'Quote sent': 't-vi', Nurture: 't-old', Won: 't-int', Lost: 't-ni' }
+const INI = { New: 't-new', Interested: 't-int', 'Quote sent': 't-int', 'Follow-up': 't-cb' }
+const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
+const inr = n => Number(n || 0).toLocaleString('en-IN')
+
+export default function TcLeadsV2() {
+  const navigate = useNavigate()
+  const profile = useAuthStore(s => s.profile)
+  const [f, setF] = useState('All')
+  const [q, setQ] = useState('')
+  const [term, setTerm] = useState('')
+  const [rows, setRows] = useState(null)
+  const [more, setMore] = useState(false)
+  const [counts, setCounts] = useState({})
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => { const t = setTimeout(() => setTerm(q.trim()), 350); return () => clearTimeout(t) }, [q])
+
+  const base = (sel, opts) => {
+    let x = supabase.from('leads').select(sel, opts).or(`telecaller_id.eq.${profile.id},assigned_to.eq.${profile.id}`)
+    const s = term.replace(/[,()%*]/g, ' ').trim()
+    if (s) x = x.or(`name.ilike.%${s}%,company.ilike.%${s}%,phone.ilike.%${s}%`)
+    return x
+  }
+
+  async function loadCounts() {
+    if (!profile?.id) return
+    const res = await Promise.all(FILTERS.map(([, fn]) => fn(base('id', { count: 'exact', head: true }))))
+    const c = {}
+    FILTERS.forEach(([k], i) => { c[k] = res[i].count ?? null })
+    setCounts(c)
+  }
+
+  async function loadRows(from = 0) {
+    if (!profile?.id) return
+    setBusy(true)
+    const fn = FILTERS.find(x => x[0] === f)[1]
+    const { data, error } = await fn(base('id, name, company, phone, stage, heat, last_contact_at, created_at'))
+      .order('last_contact_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false })
+      .range(from, from + PAGE - 1)
+    setBusy(false)
+    if (error) { setErr(error.message); return }
+    setErr('')
+    setRows(prev => (from === 0 ? data : [...(prev || []), ...data]))
+    setMore((data || []).length === PAGE)
+  }
+
+  useEffect(() => { setRows(null); loadRows(0) /* eslint-disable-next-line */ }, [profile?.id, f, term])
+  useEffect(() => { loadCounts() /* eslint-disable-next-line */ }, [profile?.id, term])
+  useAutoRefresh(() => { loadCounts(); loadRows(0) })
+
+  return (
+    <div className="tcn pg">
+      <div className="ttl"><h1>My leads</h1></div>
+      <label className="search">
+        <Search size={18} strokeWidth={1.6} />
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or phone" aria-label="Search leads" />
+      </label>
+      <div className="sh" style={{ marginTop: 0 }}>
+        <b>Your leads</b>
+        <button type="button" className="add" onClick={() => navigate('/leads/new')}><Plus size={14} strokeWidth={1.6} />New lead</button>
+      </div>
+      <div className="chips">
+        {FILTERS.map(([k]) => (
+          <button key={k} type="button" className={`chip${f === k ? ' on' : ''}`} aria-pressed={f === k} onClick={() => setF(k)}>
+            {k}<em>{counts[k] == null ? '' : inr(counts[k])}</em>
+          </button>
+        ))}
+      </div>
+      {err ? <div className="err" role="alert">Could not load leads: {err}<button type="button" onClick={() => loadRows(0)}>Try again</button></div>
+        : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
+        : rows.length === 0 ? <div className="list"><div className="done"><b>No leads here</b><span>Try another filter{term ? ' or search' : ''}.</span></div></div>
+        : <div className="list">
+            {rows.map(l => {
+              const label = LABEL(l)
+              return (
+                <div key={l.id} className="row tap" role="button" tabIndex={0}
+                  onClick={() => navigate(`/leads/${l.id}`)} onKeyDown={e => { if (e.key === 'Enter') navigate(`/leads/${l.id}`) }}>
+                  <div className={`ini ${INI[label] || 't-old'}`} style={{ width: 44, height: 44, fontSize: 15 }}>{initials(l.name || l.company)}</div>
+                  <div className="tx">
+                    <b className="hd">{l.heat && <i className={`hdot h-${l.heat}`} />}<span>{l.name || l.company || l.phone || 'Lead'}</span></b>
+                    <span className={`tag sm ${TAG[label] || 't-old'}`}>{label}</span>
+                  </div>
+                  <div className="rt">{formatRelative(l.last_contact_at || l.created_at)}</div>
+                </div>
+              )
+            })}
+            {more && <button type="button" className="more" disabled={busy} onClick={() => loadRows(rows.length)}>{busy ? 'Loading…' : 'Show more'}</button>}
+          </div>}
+    </div>
+  )
+}

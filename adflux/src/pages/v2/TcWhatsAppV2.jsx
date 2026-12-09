@@ -88,7 +88,7 @@ export default function TcWhatsAppV2() {
         : <div className="list">{tpls.map(t => (
             <div key={t.id} className="row">
               <div className="tx"><b>{t.name}</b><span style={{ whiteSpace: 'normal', display: 'block' }}>{t.body}</span></div>
-              <button type="button" className="sec" style={{ width: 64, height: 40, flex: 'none' }} onClick={() => navigate('/leads')} aria-label={`Use ${t.name}: pick a lead`}>Use</button>
+              <button type="button" className="sec" style={{ width: 64, height: 40, flex: 'none' }} onClick={() => navigate('/tc/leads')} aria-label={`Use ${t.name}: pick a lead`}>Use</button>
             </div>
           ))}</div>}
     </div>

@@ -1,0 +1,159 @@
+// src/pages/v2/TcFollowUpsV2.jsx
+//
+// Telecaller redesign step 3 - "Follow-ups" (design: telecaller_minimal.html fu()).
+// New address /tc/followups beside the current /follow-ups (FollowUpsV2, unchanged).
+// Same data as FollowUpsV2 for one person: her open follow_ups. One row per lead.
+// Call = the shared frozen call chain (useTcCallChain). Done / Snooze = copies of
+// FollowUpsV2's rules (utils/tcFollowUpActions).
+
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Loader2, Phone, Clock, Check, ExternalLink } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import { useAuthStore } from '../../store/authStore'
+import useAutoRefresh from '../../hooks/useAutoRefresh'
+import useTcCallChain from '../../hooks/useTcCallChain'
+import Modal from '../../components/v2/primitives/Modal'
+import { pushToast } from '../../components/v2/Toast'
+import { markFollowUpsDone, snoozeFollowUps } from '../../utils/tcFollowUpActions'
+import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
+import '../../styles/tc-new.css'
+
+function time12(t) {
+  if (!t) return ''
+  const [h, m] = String(t).split(':').map(Number)
+  if (Number.isNaN(h)) return ''
+  return `${h % 12 || 12}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+const dayMonth = d => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+const weekday = d => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short' })
+
+export default function TcFollowUpsV2() {
+  const navigate = useNavigate()
+  const profile = useAuthStore(s => s.profile)
+  const [rows, setRows] = useState(null)
+  const [err, setErr] = useState('')
+  const [tab, setTab] = useState('today')
+  const [sheet, setSheet] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const today = istTodayISO()
+  const tomorrow = istTodayPlusDays(1)
+  const weekEnd = istTodayPlusDays(7)
+
+  async function load() {
+    if (!profile?.id) return
+    const { data, error } = await supabase.from('follow_ups')
+      .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, lead:leads ( id, name, company, phone, stage, do_not_call, wa_opt_out ), quote:quotes ( id, client_name, client_phone )')
+      .eq('is_done', false).eq('assigned_to', profile.id)
+      .lte('follow_up_date', weekEnd)
+      .order('follow_up_date', { ascending: true })
+      .order('follow_up_time', { ascending: true, nullsFirst: false })
+      .limit(1000)
+    if (error) { setErr(error.message); return }
+    setErr(''); setRows(data || [])
+  }
+  useEffect(() => { load() /* eslint-disable-next-line */ }, [profile?.id])
+  useAutoRefresh(load)
+  const { quickLogCall, callModals } = useTcCallChain({ onSaved: () => load() })
+
+  // One item per lead (or per quote for payment follow-ups), earliest row first.
+  const groups = useMemo(() => {
+    const byKey = new Map()
+    for (const r of rows || []) {
+      const key = r.lead_id || r.quote_id || r.id
+      if (!byKey.has(key)) byKey.set(key, [])
+      byKey.get(key).push(r)
+    }
+    const out = { today: [], tom: [], week: [] }
+    for (const list of byKey.values()) {
+      const first = list[0]
+      const d = first.follow_up_date
+      const item = {
+        key: first.id, rows: list, lead: first.lead,
+        name: first.lead?.name || first.lead?.company || first.quote?.client_name || 'Lead',
+        phone: first.lead?.phone || first.quote?.client_phone,
+        note: first.note || first.lead?.company || '',
+        late: d < today,
+        when: d < today ? dayMonth(d) : d === today || d === tomorrow ? (time12(first.follow_up_time) || 'Any time') : weekday(d),
+      }
+      out[d <= today ? 'today' : d === tomorrow ? 'tom' : 'week'].push(item)
+    }
+    return out
+  }, [rows, today, tomorrow])
+
+  function call(item) {
+    if (item.lead) return quickLogCall(item.lead)
+    const p = String(item.phone || '').replace(/\D/g, '')
+    if (p.length < 10) { pushToast('No phone on this follow-up.', 'danger'); return }
+    window.location.href = `tel:+${p.length === 10 ? '91' + p : p}`
+  }
+
+  async function act(kind) {
+    const item = sheet
+    if (!item || busy) return
+    setBusy(true)
+    try {
+      if (kind === 'done') {
+        const ok = await markFollowUpsDone(item.rows, { userId: profile.id, name: item.name, phone: item.phone })
+        if (ok) { setSheet(null); pushToast('Follow-up closed.', 'success'); load() }
+      } else {
+        const d = await snoozeFollowUps(item.rows)
+        setSheet(null); pushToast(`Moved to ${dayMonth(d)}.`, 'success'); load()
+      }
+    } catch (e) {
+      pushToast(`Could not save: ${e.message || e}`, 'danger')
+    } finally { setBusy(false) }
+  }
+
+  const list = groups[tab]
+  const TABS = [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week']]
+
+  return (
+    <div className="tcn pg">
+      <div className="ttl"><h1>Follow-ups</h1></div>
+      <div className="seg" role="tablist">
+        {TABS.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            {l}{rows ? ` ${groups[k].length}` : ''}
+          </button>
+        ))}
+      </div>
+      {err ? <div className="err" role="alert">Could not load follow-ups: {err}<button type="button" onClick={load}>Try again</button></div>
+        : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
+        : list.length === 0 ? <div className="list"><div className="done"><b>Nothing here</b><span>No follow-ups {tab === 'today' ? 'due today' : tab === 'tom' ? 'for tomorrow' : 'later this week'}.</span></div></div>
+        : <div className="list">{list.map(item => (
+            <div key={item.key} className="row tap" role="button" tabIndex={0}
+              onClick={() => setSheet(item)} onKeyDown={e => { if (e.key === 'Enter') setSheet(item) }}>
+              <span className={`time${item.late ? ' late' : ''}`}>{item.when}</span>
+              <div className="tx"><b>{item.name}</b><span className="one">{item.late ? 'Overdue · ' : ''}{item.note || (item.rows.length > 1 ? `${item.rows.length} follow-ups open` : 'Follow up')}</span></div>
+              <button type="button" className="callmini" aria-label={`Call ${item.name}`} onClick={e => { e.stopPropagation(); call(item) }}>
+                <Phone size={18} strokeWidth={1.6} />
+              </button>
+            </div>
+          ))}</div>}
+      <p className="lead-in" style={{ marginTop: 12 }}>Tap a row to snooze or close it. Each lead is shown once, even if it has more than one follow-up open.</p>
+
+      <Modal open={!!sheet} onClose={() => !busy && setSheet(null)} title={sheet?.name || ''} size="sm">
+        <div className="tcn">
+          <div className="list menu">
+            <button type="button" className="row mrow" disabled={busy} onClick={() => { const it = sheet; setSheet(null); call(it) }}>
+              <span className="mic"><Phone size={16} strokeWidth={1.6} /></span><b>Call now</b>
+            </button>
+            <button type="button" className="row mrow" disabled={busy} onClick={() => act('snooze')}>
+              <span className="mic"><Clock size={16} strokeWidth={1.6} /></span><b>Snooze to next day</b>
+            </button>
+            <button type="button" className="row mrow" disabled={busy} onClick={() => act('done')}>
+              <span className="mic">{busy ? <Loader2 size={16} strokeWidth={1.6} className="spin" /> : <Check size={16} strokeWidth={1.6} />}</span><b>Mark done</b>
+            </button>
+            {sheet?.lead && (
+              <button type="button" className="row mrow" disabled={busy} onClick={() => navigate(`/leads/${sheet.lead.id}`)}>
+                <span className="mic"><ExternalLink size={16} strokeWidth={1.6} /></span><b>Open lead</b>
+              </button>
+            )}
+          </div>
+        </div>
+      </Modal>
+      {callModals}
+    </div>
+  )
+}
