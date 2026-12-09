@@ -1,0 +1,92 @@
+// src/pages/v2/TcCallsV2.jsx
+//
+// Telecaller redesign step 2 - "My Calls" (design: telecaller_minimal.html calls()).
+// New address /tc/calls, beside the current /calls (unchanged). Reads the same
+// call_logs rows as CallLogsV2 for the logged-in person. Read only.
+
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Loader2 } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import { useAuthStore } from '../../store/authStore'
+import useAutoRefresh from '../../hooks/useAutoRefresh'
+import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
+import '../../styles/tc-new.css'
+
+const OUTCOME = {
+  connected: 'Connected', no_answer: 'Not answered', busy: 'Busy', wrong_number: 'Wrong number',
+  callback_requested: 'Call back', sales_ready: 'Interested', already_client: 'Already a client', not_interested: 'Not interested',
+}
+const time = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).replace(/\b(am|pm)\b/, s => s.toUpperCase())
+const dur = s => { s = Number(s) || 0; return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s` : `${s}s` }
+const isTapOnly = r => /^tel-tap audit/i.test(r.notes || '')
+
+export default function TcCallsV2() {
+  const profile = useAuthStore(s => s.profile)
+  const navigate = useNavigate()
+  const [tab, setTab] = useState('today')
+  const [rows, setRows] = useState(null)
+  const [err, setErr] = useState('')
+  const [tick, setTick] = useState(0)
+  useAutoRefresh(() => setTick(t => t + 1), { userId: profile?.id })
+
+  const today = istTodayISO()
+  const yday = istTodayPlusDays(-1)
+
+  useEffect(() => {
+    if (!profile?.id) return
+    let off = false
+    supabase.from('call_logs')
+      .select('id, call_at, direction, duration_seconds, outcome, client_phone, lead_id, notes, lead:lead_id(id, name)')
+      .eq('user_id', profile.id)
+      .gte('call_at', `${yday}T00:00:00+05:30`)
+      .lte('call_at', `${today}T23:59:59+05:30`)
+      .order('call_at', { ascending: false })
+      .limit(500)
+      .then(({ data, error }) => { if (off) return; if (error) setErr(error.message); else { setErr(''); setRows(data || []) } })
+    return () => { off = true }
+  }, [profile?.id, today, yday, tick])
+
+  const groups = useMemo(() => {
+    const dayOf = r => new Date(r.call_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+    const all = rows || []
+    const t = all.filter(r => dayOf(r) === today)
+    return {
+      today: t.filter(r => r.direction !== 'missed'),
+      missed: t.filter(r => r.direction === 'missed'),
+      yday: all.filter(r => dayOf(r) === yday),
+    }
+  }, [rows, today, yday])
+
+  const counted = groups.today.filter(r => !isTapOnly(r)).length
+  const list = groups[tab]
+  const tabs = [['today', `Today · ${counted}`], ['missed', `Missed · ${groups.missed.length}`], ['yday', 'Yesterday']]
+
+  return (
+    <div className="tcn pg">
+      <div className="ttl"><h1>My Calls</h1></div>
+      <div className="seg" role="tablist" aria-label="Which calls">
+        {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+      </div>
+      {err ? <div className="err" role="alert">Could not load your calls: {err}<button type="button" onClick={() => setTick(t => t + 1)}>Try again</button></div>
+        : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
+        : list.length === 0 ? <div className="list"><div className="row"><div className="tx"><span>{tab === 'missed' ? 'No missed calls today.' : 'No calls yet.'}</span></div></div></div>
+        : <div className="list">{list.map(r => {
+            const dim = isTapOnly(r)
+            const name = r.lead?.name || r.client_phone || 'Unknown number'
+            const sub = r.direction === 'missed' ? 'Missed · call them back'
+              : dim ? 'Tap only, not dialled'
+              : `${dur(r.duration_seconds)} · ${OUTCOME[r.outcome] || (r.direction === 'incoming' ? 'Incoming' : 'Called')}`
+            const open = r.lead_id ? () => navigate(`/leads/${r.lead_id}`) : undefined
+            return (
+              <div key={r.id} className={`row${dim ? ' dim' : ''}${open ? ' tap' : ''}`} onClick={open} role={open ? 'link' : undefined}
+                tabIndex={open ? 0 : undefined} onKeyDown={open ? e => { if (e.key === 'Enter') open() } : undefined}>
+                <span className="time num">{time(r.call_at)}</span>
+                <div className="tx"><b>{name}</b><span>{sub}</span></div>
+              </div>
+            )
+          })}</div>}
+      <p className="lead-in" style={{ marginTop: 12 }}>Faded rows: the Call button was tapped but the phone did not dial. They do not count.</p>
+    </div>
+  )
+}

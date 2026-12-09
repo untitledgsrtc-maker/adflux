@@ -114,7 +114,8 @@ export default function CampaignInboxV2() {
   const [tablesMissing, setTablesMissing] = useState(false)
   const [threads, setThreads] = useState([])
   const [previews, setPreviews] = useState({}) // convId → last message body
-  const [selId, setSelId] = useState(null)
+  // ?c=<conversation id> opens that chat (link from the new telecaller WhatsApp list); no param = unchanged
+  const [selId, setSelId] = useState(() => new URLSearchParams(window.location.search).get('c') || null)
   // Phase 258 — conversation search (name or number) + status filter. Purely
   // client-side over the already-loaded threads (no new query). A TC searches
   // within their own assigned threads (RLS-scoped, §243).

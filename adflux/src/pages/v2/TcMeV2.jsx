@@ -10,11 +10,11 @@ import { useAuth } from '../../hooks/useAuth'
 import '../../styles/tc-new.css'
 
 const ITEMS = [
-  [MessageCircle, 'WhatsApp', '/campaigns/inbox'],
-  [Repeat, 'Renewals', '/renewal-tools'],
+  [MessageCircle, 'WhatsApp', '/tc/whatsapp'],
+  [Repeat, 'Renewals', '/tc/renewals'],
   [Briefcase, 'My Work', '/my-work'],
   [TrendingUp, 'My Pay', '/tc/pay'],
-  [Phone, 'My Calls', '/calls'],
+  [Phone, 'My Calls', '/tc/calls'],
   [CalendarDays, 'My Leave', '/tc/leave'],
 ]
 

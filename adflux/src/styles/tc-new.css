@@ -124,3 +124,22 @@
 @media (min-width: 1000px) {
   .tcn .pay-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px; align-items: start; }
 }
+
+/* Step 2b - My Calls / Renewals / WhatsApp (design: seg, time, rt, callmini, unread) */
+.tcn .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--v2-bg-2); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
+.tcn .seg button { height: 44px; border: 0; border-radius: 10px; background: none; font: 600 14px var(--v2-sans, inherit); color: var(--tcn-muted); cursor: pointer; }
+.tcn .seg button:hover { color: var(--v2-ink-0); }
+.tcn .seg button.on { background: var(--v2-bg-1); color: var(--v2-ink-0); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.tcn .seg button:focus-visible { outline: 2px solid var(--v2-yellow); outline-offset: 2px; }
+.tcn .time { font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-weight: 600; font-size: 13px; padding: 5px 9px; border-radius: 6px; background: var(--v2-bg-2); flex: none; min-width: 76px; text-align: center; }
+.tcn .row.dim { opacity: .5; }
+.tcn .row.tap { cursor: pointer; }
+.tcn .row.tap:hover { background: var(--v2-bg-2); }
+.tcn .row.tap:focus-visible { outline: 2px solid var(--v2-yellow); outline-offset: -2px; }
+.tcn .rt { text-align: right; font-size: 12px; color: var(--tcn-muted); flex: none; }
+.tcn .rt b { display: block; color: var(--v2-ink-0); font-size: 14px; }
+.tcn .callmini { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--v2-bg-2); color: var(--v2-ink-0); border: 0; flex: none; cursor: pointer; text-decoration: none; }
+.tcn .callmini:hover { background: var(--v2-yellow); color: var(--accent-fg, #0f172a); }
+.tcn .callmini:focus-visible { outline: 2px solid var(--v2-yellow); outline-offset: 2px; }
+.tcn .unread { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--v2-green); color: var(--accent-fg, #0f172a); font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; margin-top: 4px; }
+.tcn .renew-btn { width: 100%; margin: 0 0 8px; }
