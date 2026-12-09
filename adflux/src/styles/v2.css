@@ -627,6 +627,13 @@
   display: grid;
   grid-template-columns: 1fr 1fr 110px 1fr 1fr;
 }
+/* Phase 805: the page's own nav must cover the app-shell phone nav (.v2d-mnav,
+   z 40, full width up to 860px). At 441-860px the 440px cap left it showing on
+   both sides = two menus. Full-width bar, items stay 440px centred. */
+@media (max-width: 860px) {
+  .v2-nav { max-width: none; }
+  .v2-nav-items { max-width: 440px; margin: 0 auto; }
+}
 .v2-nav-item {
   background: 0; border: 0;
   color: var(--v2-ink-2);

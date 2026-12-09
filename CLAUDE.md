@@ -83,3 +83,7 @@ Monthly pay: toolbar styled while loading, filters wrap on phone, role filter li
 ## 803.2 · Monday meeting page audit fixes (08-12-2026)
 
 MondayMeetingV2: one-on-one cards start with NEITHER "No issue" nor "Has an issue" picked (was "No issue" shown pre-selected but unsaved); Save asks to pick first. Both tabs default the meeting date to the latest Monday (today if Monday). Agency partners (Hamesh Modi, Poonama Bhavnani, outside commission agents) left out of the page; HR no longer gets a one-on-one card for herself; team label "HR team". Stronger selected-button look, date box matches other fields, single focus outline on "Thanks to", leave-page warning when one-on-ones are typed but not saved. Kept on purpose: rose hero (HR department colour, brand section 14), Gandhinagar login (owner: keep). Frontend only, no SQL.
+
+## 805 · One bottom menu on the phone Home page (09-12-2026)
+
+v2.css: at 441-860 px the Home page's own bottom bar (.v2-nav, 440 px cap) left the app-shell phone menu (.v2d-mnav) showing on both sides, so telecallers (Rima) and sales/agency saw two menus on /dashboard. The bar is now full width up to 860 px (items stay 440 px centred), so it covers the shell menu as it already did on normal phones. CSS only; no change at 440 px and below or above 860 px. Guardian PASS. Not changed: on a phone a telecaller's Home page shows the sales menu (Home/Quotes/Create Quote/Perf/Offer), not her own.
