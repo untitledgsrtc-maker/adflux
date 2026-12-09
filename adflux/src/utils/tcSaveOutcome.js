@@ -1,0 +1,106 @@
+// src/utils/tcSaveOutcome.js
+//
+// Telecaller redesign step 4: save steps for the new 3-button outcome box (TcOutcomeSheet).
+// COPY of PostCallOutcomeModal.handleSave (frozen, NOT edited), same order:
+//   1. patch the pending call activity with the outcome (awaited; the score trigger reads it)
+//   then in the background:
+//   a. capture open follow-up ids (before any stage change, Phase 97.3.1)
+//   b. call_logs outcome patch (positive/negative -> connected, callback -> callback_requested;
+//      no_answer leaves the tel-tap 'no_answer' row as it is) + duration patch
+//   c. stage: positive on New -> Working; negative -> Lost
+//   d. close every open follow-up on the lead + cancel their alarms
+//   e. insert the next follow-up (if any) + schedule its alarm
+//   f. close open lead_tasks for (lead, me)
+// Differences, by design: outcome 'no_answer' (Phase 806 SQL), no meeting / nurture /
+// lost-reason / notes inputs (the design has none).
+
+import { supabase } from '../lib/supabase'
+import { toastError, toastSuccess } from '../components/v2/Toast'
+import { fetchAndPatchCallDuration } from './callLogReader'
+import { getCallElapsed } from './callTimer'
+import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from './scheduleFollowUpAlarm'
+
+export const OUTCOME_LABEL = {
+  no_answer: 'Not answered',
+  negative: 'Not interested',
+  positive: 'Interested',
+  callback: 'Busy, call later',
+}
+
+// follow: null = no new follow-up, else { date: 'YYYY-MM-DD', time: 'HH:MM' | '', note }
+// Returns true when the core write worked.
+export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, follow }) {
+  if (!userId || !lead?.id) { toastError(new Error('not signed in'), 'Could not save call outcome. Sign in again.'); return false }
+  const label = OUTCOME_LABEL[outcome] || outcome
+  const note = `Call · ${label}`
+  const { error } = pendingActivityId
+    ? await supabase.from('lead_activities').update({ outcome, notes: note }).eq('id', pendingActivityId)
+    : await supabase.from('lead_activities').insert([{ lead_id: lead.id, activity_type: 'call', outcome, notes: note, created_by: userId }])
+  if (error) { toastError(error, 'Could not save call outcome.'); return false }
+  toastSuccess('Call outcome saved.')
+
+  ;(async () => {
+    try {
+      const { data: ids, error: earlySelErr } = await supabase.from('follow_ups')
+        .select('id').eq('lead_id', lead.id).eq('is_done', false)
+      if (earlySelErr) console.warn('[tc-outcome] early SELECT failed; alarm cancel may miss:', earlySelErr.message)
+      const earlyClosingIds = Array.isArray(ids) ? ids : []
+
+      const clOutcome = outcome === 'positive' || outcome === 'negative' ? 'connected'
+        : outcome === 'callback' ? 'callback_requested' : null
+      if (clOutcome) {
+        const cutoff = new Date(Date.now() - 40 * 60 * 1000).toISOString()
+        const { error: clOutErr } = await supabase.from('call_logs')
+          .update({ outcome: clOutcome })
+          .eq('user_id', userId).eq('lead_id', lead.id).gte('call_at', cutoff)
+          .or('direction.is.null,direction.eq.outgoing')
+        if (clOutErr) console.warn('[call-log-patch] update failed:', clOutErr.message)
+      }
+      if (lead.phone) {
+        fetchAndPatchCallDuration({
+          userId, leadId: lead.id, phone: lead.phone, telTapMs: Date.now(),
+          activityId: pendingActivityId || null, fallbackSeconds: getCallElapsed(lead.id),
+        }).catch(() => {})
+      }
+
+      if (outcome === 'positive' && lead.stage === 'New') {
+        const { error: stageErr } = await supabase.from('leads')
+          .update({ stage: 'Working', qualified_at: lead.qualified_at || new Date().toISOString() }).eq('id', lead.id)
+        if (stageErr) toastError(stageErr, 'Stage auto-advance failed (lead saved).')
+      } else if (outcome === 'negative' && lead.stage !== 'Lost' && lead.stage !== 'Won') {
+        const { error: stageErr } = await supabase.from('leads')
+          .update({ stage: 'Lost', lost_reason: null }).eq('id', lead.id)
+        if (stageErr) toastError(stageErr, 'Stage auto-flip to Lost failed (lead saved).')
+      }
+
+      const { error: closeErr } = await supabase.from('follow_ups')
+        .update({ is_done: true, done_at: new Date().toISOString() })
+        .eq('lead_id', lead.id).eq('is_done', false)
+      if (closeErr) toastError(closeErr, 'Could not close the old follow-up — it may reappear; mark it done from Follow-ups.')
+      if (earlyClosingIds.length) Promise.allSettled(earlyClosingIds.map(r => cancelFollowUpAlarm(r.id)))
+
+      if (follow?.date) {
+        const fuRow = { lead_id: lead.id, assigned_to: userId, follow_up_date: follow.date, note: follow.note || `After call · ${label}`, is_done: false }
+        if (follow.time) fuRow.follow_up_time = follow.time
+        const res = await supabase.from('follow_ups').insert([fuRow]).select('id, is_done')
+        const back = Array.isArray(res.data) ? res.data[0] : res.data
+        if (res.error) toastError(res.error, 'Follow-up scheduled but DB write failed: ' + res.error.message)
+        else if (back?.is_done === true) toastSuccess('This lead is closed - no follow-up was scheduled.')
+        else if (back?.id) {
+          scheduleFollowUpAlarm({
+            id: back.id, lead_id: lead.id, lead_name: lead.name || lead.contact_name || 'Lead',
+            follow_up_date: follow.date, follow_up_time: follow.time || null, note: fuRow.note,
+          }).catch(e => console.warn('[tc-outcome] alarm schedule failed:', e?.message || e))
+        }
+      }
+
+      await supabase.from('lead_tasks')
+        .update({ status: 'done', completed_at: new Date().toISOString() })
+        .eq('lead_id', lead.id).eq('assigned_to', userId).eq('status', 'open')
+    } catch (e) {
+      console.warn('[tc-outcome] background write failed:', e?.message || e)
+      toastError(e, 'Some follow-up writes failed — refresh to recheck.')
+    }
+  })()
+  return true
+}

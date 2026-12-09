@@ -13,7 +13,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuthStore } from '../store/authStore'
-import PostCallOutcomeModal from '../components/leads/PostCallOutcomeModal'
+import TcOutcomeSheet from '../components/tc/TcOutcomeSheet'
 import WhatsAppPromptModal from '../components/leads/WhatsAppPromptModal'
 import ReassignSuggestModal from '../components/leads/ReassignSuggestModal'
 import ReassignModal from '../components/leads/ReassignModal'
@@ -109,10 +109,10 @@ export default function useTcCallChain({ onSaved } = {}) {
     setPostCallOpen(true)
   }
 
-  // Unchanged outcome box + the same after-save steps as TelecallerV2.
+  // Step 4: the new 3-button outcome box (TcOutcomeSheet); PostCallOutcomeModal is not used here.
   const callModals = (
     <>
-      <PostCallOutcomeModal
+      <TcOutcomeSheet
         open={postCallOpen}
         lead={callLead}
         pendingActivityId={pendingActivityId}
@@ -121,24 +121,33 @@ export default function useTcCallChain({ onSaved } = {}) {
           setPendingActivityId(null)
           clearPendingCall()
         }}
-        onSaved={async ({ nextAction } = {}) => {
+        onSaved={async ({ outcome, quote, whatsapp } = {}) => {
           setPostCallOpen(false)
           setPendingActivityId(null)
           clearPendingCall()
           onSaved?.()
-          if (nextAction === 'meeting') return
-          if (callLead?.id && profile?.id) {
-            const nudge = await checkReassignNudge(supabase, { leadId: callLead.id, userId: profile.id })
-            if (nudge != null) { setReassignSuggest({ lead: callLead, count: nudge }); return }
+          const lead = callLead
+          if (!lead?.id) return
+          // Step 4: "Send a quote" opens the quote form with the lead filled in (same prefill as LeadDetailV2).
+          if (quote) {
+            navigate('/quotes/new', { state: { prefill: {
+              client_name: lead.name || '', client_company: lead.company || '',
+              client_phone: lead.phone || '', client_email: lead.email || '',
+              client_address: '', client_notes: lead.notes || '',
+              lead_id: lead.id, segment: lead.segment || 'PRIVATE',
+            } } })
+            return
           }
-          if (callLead?.id && !callLead?.wa_opt_out) {
-            const { data } = await supabase.from('leads').select('stage').eq('id', callLead.id).maybeSingle()
-            setTimeout(() => {
-              setWaPrompt({ stage: data?.stage || callLead?.stage || 'post_call', lead: callLead })
-            }, 200)
+          if (profile?.id && outcome !== 'negative') {
+            const nudge = await checkReassignNudge(supabase, { leadId: lead.id, userId: profile.id })
+            if (nudge != null) { setReassignSuggest({ lead, count: nudge }); return }
+          }
+          // Step 4: the WhatsApp box now opens only for "Send details on WhatsApp" (design has no prompt after other outcomes).
+          if (whatsapp && !lead.wa_opt_out) {
+            const { data } = await supabase.from('leads').select('stage').eq('id', lead.id).maybeSingle()
+            setTimeout(() => setWaPrompt({ stage: data?.stage || lead.stage || 'post_call', lead }), 200)
           }
         }}
-        onLogMeeting={() => { if (callLead?.id) navigate(`/leads/${callLead.id}`) }}
       />
       <WhatsAppPromptModal
         open={!!waPrompt}

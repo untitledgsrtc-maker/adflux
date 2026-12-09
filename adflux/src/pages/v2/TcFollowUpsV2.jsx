@@ -43,7 +43,7 @@ export default function TcFollowUpsV2() {
   async function load() {
     if (!profile?.id) return
     const { data, error } = await supabase.from('follow_ups')
-      .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, lead:leads ( id, name, company, phone, stage, do_not_call, wa_opt_out ), quote:quotes ( id, client_name, client_phone )')
+      .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, lead:leads ( id, name, company, phone, email, segment, stage, qualified_at, do_not_call, wa_opt_out ), quote:quotes ( id, client_name, client_phone )')
       .eq('is_done', false).eq('assigned_to', profile.id)
       .lte('follow_up_date', weekEnd)
       .order('follow_up_date', { ascending: true })

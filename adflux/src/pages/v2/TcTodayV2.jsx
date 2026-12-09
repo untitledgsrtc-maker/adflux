@@ -105,7 +105,7 @@ export default function TcTodayV2() {
         .maybeSingle(),
       // Call-backs due today + overdue 7 days (same window as the Today tile).
       supabase.from('follow_ups')
-        .select('id, follow_up_date, follow_up_time, note, lead_id, leads(id, name, phone, company, city, segment, stage, source, heat, last_contact_at, do_not_call, wa_opt_out)')
+        .select('id, follow_up_date, follow_up_time, note, lead_id, leads(id, name, phone, email, company, city, segment, stage, qualified_at, source, heat, last_contact_at, do_not_call, wa_opt_out)')
         .eq('assigned_to', profile.id)
         .eq('is_done', false)
         .gte('follow_up_date', weekAgo)

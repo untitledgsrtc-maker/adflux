@@ -1,6 +1,8 @@
 -- supabase_phase45_3_outcome_callback.sql
 -- Phase 45.3 — add 'callback' outcome to lead_activities.outcome enum.
 -- 18 May 2026
+-- SUPERSEDED by supabase_phase806_tc_no_answer_outcome.sql (adds 'no_answer').
+-- Do not re-run this file alone: it would drop 'no_answer'. Re-run 806 after it.
 --
 -- Owner directive: new "Call later" outcome chip in the post-call
 -- modal — picks up "customer wants me to call back" as a distinct

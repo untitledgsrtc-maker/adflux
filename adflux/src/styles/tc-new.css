@@ -174,3 +174,33 @@
 .tcn .sh .add:focus-visible { outline: 2px solid var(--v2-yellow); outline-offset: 2px; }
 .tcn .more { width: 100%; min-height: 48px; border: 0; border-top: 1px solid var(--v2-line); background: none; color: var(--v2-ink-1); font: 600 14px var(--v2-sans, inherit); cursor: pointer; }
 .tcn .more:hover { background: var(--v2-bg-2); }
+
+/* ---------- step 4: 3-button outcome box (design main / intr / times) ---------- */
+.tcn.outsheet .who { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+.tcn.outsheet .who b { font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-size: 18px; font-weight: 600; display: block; }
+.tcn.outsheet .who span { font-size: 13px; color: var(--tcn-muted); }
+.tcn.outsheet h4 { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tcn-muted); margin: 0 0 10px; }
+.tcn .opt { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: var(--v2-r); margin-bottom: 10px; text-align: left; background: var(--v2-bg-1); border: 1.5px solid var(--v2-line); color: var(--v2-ink-0); cursor: pointer; transition: border-color .15s, transform .12s; }
+.tcn .opt:hover { border-color: var(--tcn-line-2); }
+.tcn .opt:active { transform: scale(.985); }
+.tcn .opt:focus-visible, .tcn .tbtn:focus-visible, .tcn .back:focus-visible, .tcn .linkbtn:focus-visible { outline: 2px solid var(--v2-yellow, #FFE600); outline-offset: 2px; }
+.tcn .opt:disabled, .tcn .tbtn:disabled { opacity: .5; cursor: default; }
+.tcn .opt .oi { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; flex: none; }
+.tcn .opt .ot { flex: 1; min-width: 0; }
+.tcn .opt b { display: block; font-size: 17px; font-weight: 600; }
+.tcn .opt .ot span { font-size: 13px; color: var(--tcn-muted); }
+.tcn .o-na .oi { background: var(--v2-bg-2); color: var(--v2-ink-1); }
+.tcn .o-ni .oi { background: var(--tint-danger); color: var(--v2-rose); }
+.tcn .o-in .oi, .tcn .o-wa .oi { background: var(--tint-success); color: var(--v2-green); }
+.tcn .o-in { border-color: var(--tint-success-bd, var(--v2-green)); }
+.tcn .o-q .oi { background: var(--accent-soft, rgba(255,230,0,.14)); color: var(--v2-ink-0); }
+.tcn .o-cb .oi { background: var(--tint-blue); color: var(--v2-blue); }
+.tcn .back { display: inline-flex; align-items: center; gap: 4px; height: 36px; color: var(--tcn-muted); font-weight: 600; font-size: 14px; margin-bottom: 6px; background: none; border: 0; cursor: pointer; }
+.tcn .back:hover { color: var(--v2-ink-0); }
+.tcn .tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.tcn .tbtn { height: 56px; border-radius: var(--v2-r-sm, 10px); background: var(--v2-bg-1); border: 1.5px solid var(--v2-line); color: var(--v2-ink-0); font-weight: 600; font-size: 15px; cursor: pointer; }
+.tcn .tbtn small { display: block; font-size: 12px; color: var(--tcn-muted); font-weight: 500; }
+.tcn .tbtn:hover { border-color: var(--v2-yellow, #FFE600); }
+.tcn .fl { display: block; font-size: 13px; color: var(--tcn-muted); margin-bottom: 6px; }
+.tcn .tin { width: 100%; height: 50px; border-radius: var(--v2-r-sm, 10px); border: 1.5px solid var(--v2-line); background: var(--v2-bg-1); color: var(--v2-ink-0); font: inherit; padding: 0 14px; margin-bottom: 10px; color-scheme: dark; }
+.tcn .tin:focus-visible { outline: 2px solid var(--v2-yellow, #FFE600); outline-offset: 1px; }
