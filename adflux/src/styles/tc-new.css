@@ -43,3 +43,13 @@
 .tcn .err { margin-top: 12px; padding: 12px 14px; border-radius: var(--v2-r); border: 1px solid var(--v2-tint-danger-bd); background: var(--v2-tint-danger); font-size: 13px; display: flex; gap: 10px; align-items: center; }
 .tcn .err button { margin-left: auto; min-height: 44px; padding: 0 12px; border-radius: var(--v2-r-sm); border: 1px solid var(--tcn-line-2); font-weight: 600; }
 .tcn .spin { animation: spin 1s linear infinite; }
+
+/* Responsive: phone = one column (design). Wide screen = call work left, evening report right. */
+.tcn .tcn-side { margin-top: 16px; }
+.tcn .tcn-side:empty { display: none; }
+@media (min-width: 1000px) {
+  .tcn .tcn-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .tcn .tcn-main { max-width: 640px; }
+  .tcn .tcn-side { margin-top: 12px; }
+  .tcn .tcn-grid:has(> .tcn-side:empty) { grid-template-columns: minmax(0, 640px); }
+}

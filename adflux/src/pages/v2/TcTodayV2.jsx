@@ -327,6 +327,8 @@ export default function TcTodayV2() {
       <EveningWrapBanner />
       <MorningGreetGate />
 
+      <div className="tcn-grid">
+      <div className="tcn-main">
       <div className="dayline">
         <b className="num">{callsToday}</b>
         <span>of {callTarget} calls today</span>
@@ -400,9 +402,12 @@ export default function TcTodayV2() {
         </div>
       )}
 
-      {/* Evening report (self-gated to 7 PM+). Below the call card so Today reads like the design. */}
-      <div style={{ marginTop: 16 }}>
+      </div>
+
+      {/* Evening report (self-gated to 7 PM+). Phone: below the call card. Wide screen: right column. */}
+      <div className="tcn-side">
         <DaySummaryCard onCheckOut={doCheckOut} checkedOut={!!tcSession?.check_out_at} checkOutBusy={checkingOut} />
+      </div>
       </div>
 
       {/* Unchanged outcome box + the same after-save steps as TelecallerV2. */}
