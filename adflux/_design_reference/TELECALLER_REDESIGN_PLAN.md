@@ -37,7 +37,7 @@ Design: `telecaller_minimal.html` (this folder). Not built yet. Live app untouch
 | 3 | Follow-ups, Leads, Quotes in the new look | - |
 | 4 | 3-button outcome with the mapping above + `no_answer` value | Paste SQL |
 | 5 | 5-tries rule (done 10 Dec 2026, no SQL: a 30-day rest follow-up + new Today page hides resting leads) | - |
-| 6 | Fix Rima's multiplier to 5 | Confirm at run time |
+| 6 | Rima's multiplier (done 10 Dec 2026, no change: pay profile already 5, new My Pay shows Rs 90,000; signed offer kept at 0.2 by owner choice) | - |
 | 7 | Rima tests everything; numbers checked against old pages | Rima + owner test |
 | 8 | Switch all telecallers; old pages kept 1 week, then removed | Say "switch" |
 
