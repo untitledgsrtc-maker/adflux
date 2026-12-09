@@ -76,8 +76,10 @@ export default function TcFollowUpsV2() {
         late: d < today,
         when: d < today ? dayMonth(d) : d === today || d === tomorrow ? (time12(first.follow_up_time) || 'Any time') : weekday(d),
       }
-      out[d <= today ? 'today' : d === tomorrow ? 'tom' : 'week'].push(item)
+      out[d <= today ? 'today' : d === tomorrow ? 'tom' : 'week'].push({ ...item, d })
     }
+    // Due today first (by time), then overdue newest-first, so old ones don't bury today's.
+    out.today = [...out.today.filter(x => !x.late), ...out.today.filter(x => x.late).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0))]
     return out
   }, [rows, today, tomorrow])
 
