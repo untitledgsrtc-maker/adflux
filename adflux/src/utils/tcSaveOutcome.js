@@ -29,15 +29,16 @@ export const OUTCOME_LABEL = {
 
 // follow: null = no new follow-up, else { date: 'YYYY-MM-DD', time: 'HH:MM' | '', note }
 // Returns true when the core write worked.
-export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, follow }) {
+// note: extra words after the outcome on the call's history line; doneMsg: the success toast.
+export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, follow, note: extraNote, doneMsg }) {
   if (!userId || !lead?.id) { toastError(new Error('not signed in'), 'Could not save call outcome. Sign in again.'); return false }
   const label = OUTCOME_LABEL[outcome] || outcome
-  const note = `Call · ${label}`
+  const note = [`Call · ${label}`, extraNote].filter(Boolean).join(' · ')
   const { error } = pendingActivityId
     ? await supabase.from('lead_activities').update({ outcome, notes: note }).eq('id', pendingActivityId)
     : await supabase.from('lead_activities').insert([{ lead_id: lead.id, activity_type: 'call', outcome, notes: note, created_by: userId }])
   if (error) { toastError(error, 'Could not save call outcome.'); return false }
-  toastSuccess('Call outcome saved.')
+  toastSuccess(doneMsg || 'Call outcome saved.')
 
   ;(async () => {
     try {

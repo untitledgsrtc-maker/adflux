@@ -24,6 +24,7 @@ import useTcCallChain from '../../hooks/useTcCallChain'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { pushToast } from '../../components/v2/Toast'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
+import { REST_NOTE_PREFIX } from '../../utils/tcTries'
 import '../../styles/tc-new.css'
 
 const QUEUE_EXCLUDED = '("Won","Lost","QuoteSent","Negotiating","MeetingScheduled")'
@@ -71,7 +72,9 @@ export default function TcTodayV2() {
   const [pendingBump, setPendingBump] = useState(0)
   // Call chain shared with the other new pages (copy of TelecallerV2's frozen chain).
   const { quickLogCall, openOutcome, callModals } = useTcCallChain({
-    onSaved: () => { setPendingBump(b => b + 1); load(true) },
+    // Reload again after 2.5s: the follow-up writes finish in the background, and a lead rested
+    // on its 5th try must drop off the list (step 5).
+    onSaved: () => { setPendingBump(b => b + 1); load(true); setTimeout(() => load(true), 2500) },
   })
 
   const { items: pendingItems, count: pendingCount } = usePendingOutcomes(profile?.id, pendingBump)
@@ -89,7 +92,7 @@ export default function TcTodayV2() {
         .eq('telecaller_id', profile.id)
         .not('stage', 'in', QUEUE_EXCLUDED)
         .order('last_contact_at', { ascending: true, nullsFirst: true })
-        .limit(50),
+        .limit(80),  // step 5: 80 so 50 remain after resting leads are hidden
       // Same "real call" rule as TelecallerV2 (>= 10s, not missed, tied to a lead).
       supabase.from('call_logs')
         .select('id', { count: 'exact', head: true })
@@ -131,7 +134,16 @@ export default function TcTodayV2() {
       setLoadError(leadsRes.error.message || 'Could not load your list.')
     } else {
       setLoadError(null)
-      setLeads(leadsRes.data || [])
+      // Step 5: hide leads resting after 5 tries not answered (open rest follow-up dated after today).
+      let rows = leadsRes.data || []
+      if (rows.length) {
+        const { data: rest } = await supabase.from('follow_ups').select('lead_id')
+          .in('lead_id', rows.map(l => l.id)).eq('is_done', false)
+          .gt('follow_up_date', today).like('note', `${REST_NOTE_PREFIX}%`)
+        const resting = new Set((rest || []).map(r => r.lead_id))
+        rows = rows.filter(l => !resting.has(l.id))
+      }
+      setLeads(rows.slice(0, 50))
     }
     setCallsToday(callsRes.count || 0)
     setCallTarget(Number(targetRes?.data?.min_calls) || 50)

@@ -14,7 +14,8 @@ import Modal from '../v2/primitives/Modal'
 import { toastError } from '../v2/Toast'
 import { saveTcOutcome } from '../../utils/tcSaveOutcome'
 import { snoozeDate } from '../../utils/tcFollowUpActions'
-import { istTodayISO, istNowPlusHoursDateTime, istDayOf } from '../../utils/istDate'
+import { currentTry, MAX_TRIES, REST_DAYS, REST_MARK, REST_NOTE_PREFIX } from '../../utils/tcTries'
+import { istTodayISO, istNowPlusHoursDateTime, istDayOf, istTodayPlusDays } from '../../utils/istDate'
 import '../../styles/tc-new.css'
 
 function time12(t) {
@@ -40,37 +41,37 @@ function timeOptions() {
   if (mon !== nextDay) out.push({ k: 'mon', label: 'Monday', date: mon, time: '11:00' })
   return out
 }
-// Owner 10 Dec 2026: 5 'Not answered' tries on 5 different days, then the lead rests (was 3).
-const MAX_TRIES = 5
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
 
 export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose, onSaved }) {
   const profile = useAuthStore(s => s.profile)
   const [view, setView] = useState('main')   // main | int | times
   const [timesFor, setTimesFor] = useState('busy')
-  const [tries, setTries] = useState(1)
+  const [tries, setTries] = useState(null)   // null until counted, so the 5th try can't save as try 1
+  const [triesError, setTriesError] = useState(false)
   const [pick, setPick] = useState('')
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
 
   useEffect(() => {
     if (!open || !lead?.id) return
-    setView('main'); setSaving(false); savingRef.current = false
+    setView('main'); setSaving(false); savingRef.current = false; setTries(null); setTriesError(false)
     const s = istNowPlusHoursDateTime(3); setPick(`${s.date}T${s.time}`)
     let off = false
-    supabase.from('lead_activities').select('created_at')
-      .eq('lead_id', lead.id).eq('activity_type', 'call').eq('outcome', 'no_answer').limit(50)
-      .then(({ data }) => {
+    supabase.from('lead_activities').select('outcome, notes, created_at')
+      .eq('lead_id', lead.id).eq('activity_type', 'call').not('outcome', 'is', null)
+      .order('created_at', { ascending: false }).limit(100)
+      .then(({ data, error }) => {
         if (off) return
-        const days = new Set((data || []).map(r => istDayOf(r.created_at)))
-        setTries(days.has(istTodayISO()) ? days.size : days.size + 1)
+        if (error) { setTriesError(true); return }   // leave tries null: Not answered stays disabled
+        setTries(currentTry((data || []).map(r => ({ ...r, day: istDayOf(r.created_at) })), istTodayISO()))
       })
     return () => { off = true }
   }, [open, lead?.id])
 
   if (!open || !lead) return null
 
-  async function save(outcome, follow, extra = {}) {
+  async function save(outcome, follow, extra = {}, opts = {}) {
     if (savingRef.current) return
     if (follow?.date && follow.time) {
       const due = new Date(`${follow.date}T${follow.time}:00+05:30`).getTime()
@@ -78,13 +79,24 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
     }
     savingRef.current = true
     setSaving(true)
-    const ok = await saveTcOutcome({ lead, pendingActivityId, userId: profile?.id, outcome, follow })
+    const ok = await saveTcOutcome({ lead, pendingActivityId, userId: profile?.id, outcome, follow, ...opts })
     setSaving(false)
     savingRef.current = false
     if (ok) onSaved?.({ outcome, ...extra })
   }
 
   const nextDay = snoozeDate(istTodayISO())
+  // Step 5: tries 1-4 call again the next workday; the 5th rests the lead for a month
+  // (next workday after today + 30 days, so it drops off her lists until then).
+  function saveNoAnswer() {
+    if (tries < MAX_TRIES) {
+      return save('no_answer', { date: nextDay, time: '', note: `Not answered · try ${tries} of ${MAX_TRIES}` })
+    }
+    const name = lead.name || lead.company || 'Lead'
+    return save('no_answer',
+      { date: snoozeDate(istTodayPlusDays(REST_DAYS - 1)), time: '10:00', note: `${REST_NOTE_PREFIX} ${MAX_TRIES} tries not answered. Call again.` },
+      {}, { note: REST_MARK, doneMsg: `${name}: ${MAX_TRIES} tries done. Resting for a month.` })
+  }
   const tOutcome = timesFor === 'int' ? 'positive' : 'callback'
   const who = (
     <div className="who">
@@ -99,9 +111,9 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
       <div className="tcn outsheet">
         {view === 'main' && <>
           {who}
-          <button type="button" className="opt o-na" disabled={saving} onClick={() => save('no_answer', { date: nextDay, time: '', note: `Not answered · try ${Math.min(tries, MAX_TRIES)} of ${MAX_TRIES}` })}>
+          <button type="button" className="opt o-na" disabled={saving || tries == null} onClick={saveNoAnswer}>
             <span className="oi"><PhoneOff size={22} strokeWidth={1.6} /></span>
-            <span className="ot"><b>Not answered</b><span>{tries >= MAX_TRIES ? `${MAX_TRIES}th try. Lead rests for a month.` : `Try ${tries} of ${MAX_TRIES}. We call again tomorrow.`}</span></span>
+            <span className="ot"><b>Not answered</b><span>{triesError ? 'Could not check tries. Close and open again.' : tries == null ? 'Checking tries…' : tries >= MAX_TRIES ? `${MAX_TRIES}th try. Lead rests for a month.` : `Try ${tries} of ${MAX_TRIES}. We call again tomorrow.`}</span></span>
           </button>
           <button type="button" className="opt o-ni" disabled={saving} onClick={() => save('negative', null)}>
             <span className="oi"><X size={22} strokeWidth={1.6} /></span>
