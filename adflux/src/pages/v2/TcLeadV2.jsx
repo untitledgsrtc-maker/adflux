@@ -13,6 +13,7 @@ import {
   Presentation, Mail, Contact, Share2, PhoneOff, ChevronRight, Loader2, MapPin, Trash2,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { useAuthStore } from '../../store/authStore'
 import TcBar from '../../components/tc/TcBar'
 import Modal from '../../components/v2/primitives/Modal'
 import WhatsAppSendModal from '../../components/leads/WhatsAppSendModal'
@@ -58,6 +59,7 @@ function dueLabel(d, t) {
 
 export default function TcLeadV2() {
   const { id } = useParams()
+  const profile = useAuthStore(s => s.profile)
   const navigate = useNavigate()
   const [lead, setLead] = useState(null)
   const [hist, setHist] = useState([])
@@ -71,7 +73,8 @@ export default function TcLeadV2() {
 
   async function load() {
     const { data: l, error } = await supabase.from('leads').select('*').eq('id', id).maybeSingle()
-    if (error || !l) { setErr(error?.message || 'This lead could not be found.'); return }
+    // a failed background refresh keeps the loaded lead (and the call outcome box) on screen
+    if (error || !l) { if (lead?.id !== id || !l && !error) setErr(error?.message || 'This lead could not be found.'); return }
     setErr(''); setLead(l)
     const [a, s, q, f, sc] = await Promise.all([
       supabase.from('lead_activities').select('id, activity_type, outcome, notes, created_at').eq('lead_id', id).neq('activity_type', 'status_change').order('created_at', { ascending: false }).limit(40),
@@ -92,7 +95,7 @@ export default function TcLeadV2() {
     setHist(rows); setFu(f.data?.[0] || null); setScore(sc.data?.score ?? null)
   }
   useEffect(() => { load() /* eslint-disable-next-line */ }, [id])
-  useAutoRefresh(load)
+  useAutoRefresh(load, { enabled: !!profile?.id, userId: profile?.id })
   const { quickLogCall, callModals } = useTcCallChain({ onSaved: load })
 
   async function setFlag(field) {
@@ -164,7 +167,7 @@ export default function TcLeadV2() {
           <div><b>Call back {dueLabel(fu.follow_up_date, fu.follow_up_time?.slice(0, 5))}</b>{fu.note && <span>{fu.note}</span>}</div>
         </div>
       )}
-      <div className="sh"><b>History</b><span>{hist.length}</span></div>
+      <div className="sh"><b>History</b><span>{Math.min(hist.length, 30)}</span></div>
       <div className="list">
         {hist.slice(0, 30).map(r => {
           const Icon = ICON[r.t] || StickyNote

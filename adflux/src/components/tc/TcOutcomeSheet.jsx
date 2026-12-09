@@ -35,7 +35,7 @@ function timeOptions() {
   const in2 = istNowPlusHoursDateTime(2)
   const nextDay = snoozeDate(today)
   const mon = nextMonday(today)
-  const out = [{ k: '2h', label: 'In 2 hours', date: in2.date, time: in2.time }]
+  const out = in2.date === today ? [{ k: '2h', label: 'In 2 hours', date: in2.date, time: in2.time }] : []   // no 1 AM call-backs
   if (now.time < '16:30') out.push({ k: 'eve', label: 'This evening', date: today, time: '17:00' })
   out.push({ k: 'next', label: nextDay === istNowPlusHoursDateTime(24).date ? 'Tomorrow' : weekday(nextDay), date: nextDay, time: '11:00' })
   if (mon !== nextDay) out.push({ k: 'mon', label: 'Monday', date: mon, time: '11:00' })

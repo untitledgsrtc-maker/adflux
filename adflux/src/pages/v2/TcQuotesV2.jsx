@@ -55,7 +55,7 @@ export default function TcQuotesV2() {
     setErr(''); setRows(out)
   }
   useEffect(() => { load() /* eslint-disable-next-line */ }, [profile?.id])
-  useAutoRefresh(load)
+  useAutoRefresh(load, { enabled: !!profile?.id, userId: profile?.id })
 
   const stats = useMemo(() => {
     let due = 0, dueN = 0, sent = 0, won = 0

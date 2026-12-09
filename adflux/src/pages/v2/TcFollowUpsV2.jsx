@@ -18,6 +18,7 @@ import { pushToast } from '../../components/v2/Toast'
 import { markFollowUpsDone, snoozeFollowUps } from '../../utils/tcFollowUpActions'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import TcBar from '../../components/tc/TcBar'
+import { dialPhone } from '../../utils/openExternal'
 import '../../styles/tc-new.css'
 
 function time12(t) {
@@ -54,7 +55,7 @@ export default function TcFollowUpsV2() {
     setErr(''); setRows(data || [])
   }
   useEffect(() => { load() /* eslint-disable-next-line */ }, [profile?.id])
-  useAutoRefresh(load)
+  useAutoRefresh(load, { enabled: !!profile?.id, userId: profile?.id })
   const { quickLogCall, callModals } = useTcCallChain({ onSaved: () => load() })
 
   // One item per lead (or per quote for payment follow-ups), earliest row first.
@@ -88,7 +89,7 @@ export default function TcFollowUpsV2() {
     if (item.lead) return quickLogCall(item.lead)
     const p = String(item.phone || '').replace(/\D/g, '')
     if (p.length < 10) { pushToast('No phone on this follow-up.', 'danger'); return }
-    window.location.href = `tel:+${p.length === 10 ? '91' + p : p}`
+    dialPhone(p)
   }
 
   async function act(kind) {

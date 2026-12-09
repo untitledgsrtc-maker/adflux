@@ -106,10 +106,11 @@ export default function TcCallsV2() {
         : <div className="list">{list.map(r => {
             const name = r.lead?.name || r.client_phone || 'Unknown number'
             const sub = r.direction === 'missed' ? 'Missed · call them back'
+              : isTap(r) ? 'Tapped, not dialled · does not count'
               : [Number(r.duration_seconds) > 0 && dur(r.duration_seconds), pickedFor(r) || OUTCOME[r.outcome] || (r.direction === 'incoming' ? 'Incoming' : 'Called')].filter(Boolean).join(' · ')
             const open = r.lead_id ? () => navigate(`/tc/lead/${r.lead_id}`) : undefined
             return (
-              <div key={r.id} className={`row${open ? ' tap' : ''}`} onClick={open} role={open ? 'link' : undefined}
+              <div key={r.id} className={`row${open ? ' tap' : ''}${isTap(r) ? ' dim' : ''}`} onClick={open} role={open ? 'link' : undefined}
                 tabIndex={open ? 0 : undefined} onKeyDown={open ? e => { if (e.key === 'Enter') open() } : undefined}>
                 <span className="time num">{time(r.call_at)}</span>
                 <div className="tx"><b>{name}</b><span>{sub}</span></div>

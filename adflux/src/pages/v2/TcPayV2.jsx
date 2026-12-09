@@ -39,7 +39,7 @@ export default function TcPayV2() {
   const [month, setMonth] = useState(nowYm)
   const [leaveOpen, setLeaveOpen] = useState(false)
   const [tick, setTick] = useState(0)
-  useAutoRefresh(() => setTick(t => t + 1))
+  useAutoRefresh(() => setTick(t => t + 1), { enabled: !!profile?.id, userId: profile?.id })
 
   useEffect(() => {
     if (!profile?.id) return
@@ -87,8 +87,8 @@ export default function TcPayV2() {
     return () => { off = true }
   }, [profile?.id, nowYm, tick, fetchMyOffer])
 
-  if (err) return <div className="tcn pg"><div className="err" role="alert">Could not load your pay: {err}<button type="button" onClick={() => { setErr(''); setTick(t => t + 1) }}>Try again</button></div></div>
-  if (!d) return <div className="tcn pg"><div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Working out your pay…</span></div></div>
+  if (err) return <div className="tcn pg"><TcBar title="My Pay" back={['/tc/me', 'Back to Me']} /><div className="err" role="alert">Could not load your pay: {err}<button type="button" onClick={() => { setErr(''); setTick(t => t + 1) }}>Try again</button></div></div>
+  if (!d) return <div className="tcn pg"><TcBar title="My Pay" back={['/tc/me', 'Back to Me']} /><div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Working out your pay…</span></div></div>
 
   const c = d.cur
   const salary = Number(d.sip?.monthly_salary) || Number(c.monthly_salary) || 0

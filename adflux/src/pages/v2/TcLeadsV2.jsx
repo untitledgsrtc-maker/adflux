@@ -50,7 +50,8 @@ export default function TcLeadsV2() {
 
   const base = (sel, opts) => {
     let x = supabase.from('leads').select(sel, opts).or(`telecaller_id.eq.${profile.id},assigned_to.eq.${profile.id}`)
-    const s = term.replace(/[,()%*]/g, ' ').trim()
+    const raw = term.replace(/[,()%*]/g, ' ').trim()
+    const s = /^[\d\s+-]+$/.test(raw) ? raw.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '') : raw   // phone typed with spaces
     if (s) x = x.or(`name.ilike.%${s}%,company.ilike.%${s}%,phone.ilike.%${s}%`)
     return x
   }
@@ -63,24 +64,24 @@ export default function TcLeadsV2() {
     setCounts(c)
   }
 
-  async function loadRows(from = 0) {
+  async function loadRows(from = 0, size = PAGE) {
     if (!profile?.id) return
     setBusy(true)
     const fn = FILTERS.find(x => x[0] === f)[1]
     const { data, error } = await fn(base('id, name, company, phone, stage, heat, last_contact_at, created_at'))
       .order('last_contact_at', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })
-      .range(from, from + PAGE - 1)
+      .range(from, from + size - 1)
     setBusy(false)
     if (error) { setErr(error.message); return }
     setErr('')
     setRows(prev => (from === 0 ? data : [...(prev || []), ...data]))
-    setMore((data || []).length === PAGE)
+    setMore((data || []).length === size)
   }
 
   useEffect(() => { setRows(null); loadRows(0) /* eslint-disable-next-line */ }, [profile?.id, f, term])
   useEffect(() => { loadCounts() /* eslint-disable-next-line */ }, [profile?.id, term])
-  useAutoRefresh(() => { loadCounts(); loadRows(0) })
+  useAutoRefresh(() => { loadCounts(); loadRows(0, Math.max(PAGE, rows?.length || 0)) }, { enabled: !!profile?.id, userId: profile?.id })
 
   return (
     <div className="tcn pg">

@@ -125,7 +125,7 @@ export default function usePendingOutcomes(repId, refreshKey = 0) {
       const leadIds = [...new Set(survivors.map(a => a.lead_id))]
       const { data: leads } = await supabase
         .from('leads')
-        .select('id, name, company, phone, stage')
+        .select('id, name, company, phone, stage, segment, email, notes, do_not_call, wa_opt_out, qualified_at')
         .in('id', leadIds)
       const leadMap = Object.fromEntries((leads || []).map(l => [l.id, l]))
 

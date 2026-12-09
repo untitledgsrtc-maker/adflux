@@ -7,7 +7,7 @@
 //   leaderboard         = team_leaderboard_month via utils/teamLeaderboard (same as SalesDashboard)
 //   incentive card      = ProposedIncentiveCard (its own fetch)
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Loader2, Phone, ChevronRight } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -100,6 +100,7 @@ export default function TcDashboardV2() {
   const profile = useAuthStore(s => s.profile)
   const navigate = useNavigate()
   const [d, setD] = useState(null)
+  const hasData = useRef(false)   // load() is memoised, so read 'already loaded' from a ref
   const [err, setErr] = useState('')
   const [sheet, setSheet] = useState(null)   // { k, label, n, to, rows|null, error }
   const { quickLogCall, callModals } = useTcCallChain({ onSaved: () => load() })
@@ -140,13 +141,13 @@ export default function TcDashboardV2() {
     ])
     const [calls, conn, tgt, cbs, worked, queue, chase, mCalls, mConn, mSent, mWon, board, ...pipe] = res
     const firstErr = [calls, conn, queue, mCalls, mSent, mWon].find(r => r.error)?.error
-    if (firstErr) { setErr(firstErr.message); return }
+    if (firstErr) { if (!hasData.current) setErr(firstErr.message); return }   // keep the last numbers on a failed refresh
     const chaseRow = Array.isArray(chase.data) ? chase.data[0] : chase.data
     // working days so far this month (Mon-Sat, Sunday off), for the per-day average
     let dayCount = 0
     for (let i = 1; i <= Number(today.slice(8, 10)); i++) if (new Date(`${ym}-${String(i).padStart(2, '0')}T00:00:00Z`).getUTCDay() !== 0) dayCount++
     const sum = rows => (rows || []).reduce((a, r) => a + (Number(r.total_amount) || 0), 0)
-    setErr('')
+    setErr(''); hasData.current = true
     setD({
       calls: calls.count || 0,
       conn: conn.count || 0,
@@ -200,7 +201,7 @@ export default function TcDashboardV2() {
 
   return (
     <div className="tcn pg">
-      <TcBar title="Dashboard" sub={monthLabel} />
+      <TcBar title="Dashboard" sub={monthLabel} back={['/tc/today', 'Back to Today']} />
       <ProposedIncentiveCard variant="tcdash" />
 
       <div className="hero">
