@@ -50,6 +50,15 @@ function istTime12(iso) {
   } catch { return '' }
 }
 
+// 'today', 'yesterday' or '8 Dec' (India time), for "Quote waiting since ...".
+function sinceDay(iso) {
+  if (!iso) return 'recently'
+  const d = new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  if (d === istTodayISO()) return 'today'
+  if (d === istTodayPlusDays(-1)) return 'yesterday'
+  return new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+}
+
 // Today's skipped leads live on this phone only (no DB write).
 const skipKey = uid => `tcn-skip-${uid}-${istTodayISO()}`
 const readSkips = uid => { try { return JSON.parse(localStorage.getItem(skipKey(uid)) || '[]') } catch { return [] } }
@@ -85,7 +94,7 @@ export default function TcTodayV2() {
     if (!silent) setLoading(true)
     const today = istTodayISO()
     const weekAgo = istTodayPlusDays(-7)
-    const [leadsRes, callsRes, targetRes, cbRes, payRes, wsRes] = await Promise.all([
+    const [leadsRes, callsRes, targetRes, cbRes, payRes, wsRes, quoteRes] = await Promise.all([
       // Same queue query as TelecallerV2 (oldest contact first, 50 rows).
       supabase.from('leads')
         .select('*')
@@ -129,13 +138,21 @@ export default function TcTodayV2() {
         .eq('user_id', profile.id)
         .eq('work_date', today)
         .maybeSingle(),
+      // Owner 10 Dec 2026 (design): leads waiting on a quote come back to Today, in the Interested group.
+      supabase.from('leads')
+        .select('*, quote:quotes!leads_quote_id_fkey(created_at)')
+        .eq('telecaller_id', profile.id)
+        .eq('stage', 'QuoteSent')
+        .order('updated_at', { ascending: false })
+        .limit(20),
     ])
     if (leadsRes.error) {
       setLoadError(leadsRes.error.message || 'Could not load your list.')
     } else {
       setLoadError(null)
       // Step 5: hide leads resting after 5 tries not answered (open rest follow-up dated after today).
-      let rows = leadsRes.data || []
+      const quoteRows = quoteRes.data || []   // a failed read only leaves them off, as before
+      let rows = [...quoteRows, ...(leadsRes.data || [])]
       if (rows.length) {
         const { data: rest } = await supabase.from('follow_ups').select('lead_id')
           .in('lead_id', rows.map(l => l.id)).eq('is_done', false)
@@ -143,7 +160,8 @@ export default function TcTodayV2() {
         const resting = new Set((rest || []).map(r => r.lead_id))
         rows = rows.filter(l => !resting.has(l.id))
       }
-      setLeads(rows.slice(0, 50))
+      const waiting = rows.filter(l => l.stage === 'QuoteSent')
+      setLeads([...waiting, ...rows.filter(l => l.stage !== 'QuoteSent').slice(0, 50)])
     }
     setCallsToday(callsRes.count || 0)
     setCallTarget(Number(targetRes?.data?.min_calls) || 50)
@@ -223,6 +241,7 @@ export default function TcTodayV2() {
       if (seen.has(l.id)) continue
       seen.add(l.id)
       if (l.stage === 'New' && !l.last_contact_at) out.push({ lead: l, g: 'new', why: `New lead · ${formatRelative(l.created_at)}` })
+      else if (l.stage === 'QuoteSent') out.push({ lead: l, g: 'int', why: `Quote waiting since ${sinceDay(l.quote?.created_at || l.updated_at)}` })
       // Owner 10 Dec 2026: Interested = Follow-up stage (Working) and hot, same rule as the Leads page.
       else if (l.stage === 'Working' && l.heat === 'hot') out.push({ lead: l, g: 'int', why: 'Interested' })
       else out.push({ lead: l, g: 'old', why: l.last_contact_at ? `Try again · last call ${formatRelative(l.last_contact_at)}` : 'Try again' })
