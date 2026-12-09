@@ -55,8 +55,8 @@
 }
 
 /* Step 2: Me, My Pay, My Leave (design: profile(), perf(), leave()) */
-.tcn .pg { max-width: 640px; }
-.tcn .pg-wide { max-width: 1100px; }
+.tcn.pg, .tcn .pg { max-width: 640px; }
+.tcn.pg-wide, .tcn .pg-wide { max-width: 1100px; }
 .tcn .ttl { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 6px 2px 14px; }
 .tcn .ttl h1 { font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-size: 24px; font-weight: 600; margin: 0; }
 .tcn .ttl span { font-size: 13px; color: var(--tcn-muted); }
