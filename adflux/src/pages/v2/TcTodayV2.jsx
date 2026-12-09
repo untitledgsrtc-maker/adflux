@@ -115,16 +115,15 @@ export default function TcTodayV2() {
         .eq('user_id', profile.id)
         .is('effective_to', null)
         .maybeSingle(),
-      // Call-backs due today + overdue 7 days (same window as the Today tile).
+      // Every open call-back due up to today, same rows as the Follow-ups page (owner 10 Dec 2026: was 30 rows, 7 days).
       supabase.from('follow_ups')
         .select('id, follow_up_date, follow_up_time, note, lead_id, leads(id, name, phone, email, company, city, segment, stage, qualified_at, source, heat, last_contact_at, do_not_call, wa_opt_out)')
         .eq('assigned_to', profile.id)
         .eq('is_done', false)
-        .gte('follow_up_date', weekAgo)
         .lte('follow_up_date', today)
         .order('follow_up_date', { ascending: true })
         .order('follow_up_time', { ascending: true, nullsFirst: true })
-        .limit(30),
+        .limit(500),
       // Same source as the sales Home "Payment rejected" banner, last 7 days only.
       supabase.from('payments')
         .select('id, approval_status, rejection_reason, created_at, quote_id')
