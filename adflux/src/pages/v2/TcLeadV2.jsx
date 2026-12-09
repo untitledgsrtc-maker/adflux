@@ -38,6 +38,16 @@ function ago(iso) {
   if (m < 1440) return `${Math.round(m / 60)} h ago`
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
 }
+// Call notes are saved as 'Call · Call later — cna'; the row title already says the outcome, so show only what they said.
+function said(n) {
+  const t = String(n || '').replace(/^Call\s*·[^—]*—\s*/, '').trim()
+  return t && t !== n?.trim() ? `\u201C${t}\u201D` : t
+}
+// 919725629500 -> 97256 29500 (as the design shows numbers)
+function showPhone(p) {
+  const d = String(p || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '')
+  return d.length === 10 ? `${d.slice(0, 5)} ${d.slice(5)}` : p
+}
 function dueLabel(d, t) {
   const day = d === istTodayISO() ? 'today' : d === istTodayPlusDays(1) ? 'tomorrow'
     : new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
@@ -73,7 +83,7 @@ export default function TcLeadV2() {
     const st = n => STAGE_LABELS[n] || n
     const rows = [
       ...(a.data || []).map(r => ({ id: r.id, t: r.activity_type, at: r.created_at,
-        title: r.activity_type === 'call' && PICKED[r.outcome] ? `Call · ${PICKED[r.outcome]}` : (TYPE[r.activity_type] || 'Activity'), d: r.notes })),
+        title: r.activity_type === 'call' && PICKED[r.outcome] ? `Call · ${PICKED[r.outcome]}` : (TYPE[r.activity_type] || 'Activity'), d: said(r.notes) })),
       ...(s.data || []).map(r => ({ id: 's' + r.id, t: 'status_change', at: r.changed_at, title: 'Stage changed',
         d: `${r.old_stage ? st(r.old_stage) + ' to ' : ''}${st(r.new_stage)}${r.lost_reason ? ' · ' + r.lost_reason : ''}` })),
       ...(q.data || []).map(r => ({ id: 'q' + r.id, t: 'quote', at: r.created_at, title: 'Quote made', d: r.quote_number })),
@@ -139,7 +149,7 @@ export default function TcLeadV2() {
       <div className="lhead">
         <div className="ini" style={{ background: 'var(--tint-blue)', color: 'var(--v2-blue)' }}>{initials(lead.name || lead.company)}</div>
         <div><h2>{lead.name || lead.company || 'Lead'}</h2>
-          <p>{[lead.phone && <span className="num" key="p">{lead.phone}</span>, lead.city, lead.source].filter(Boolean).reduce((a, x, i) => i ? [...a, ' · ', x] : [x], [])}</p></div>
+          <p>{[lead.phone && <span className="num" key="p">{showPhone(lead.phone)}</span>, lead.city, lead.source].filter(Boolean).reduce((a, x, i) => i ? [...a, ' · ', x] : [x], [])}</p></div>
       </div>
       <button type="button" className="cta" onClick={() => quickLogCall(lead)} disabled={lead.do_not_call}>
         <Phone size={18} strokeWidth={1.6} />{lead.do_not_call ? 'Do not call is on' : 'Call'}
