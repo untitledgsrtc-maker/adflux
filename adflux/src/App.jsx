@@ -103,6 +103,9 @@ const PushDebugV2 = lazyWithRetry(() => import('./pages/v2/PushDebugV2'))
 const TelecallerV2 = lazyWithRetry(() => import('./pages/v2/TelecallerV2'))
 // Telecaller redesign step 1 — new Today page beside /telecaller (switch later).
 const TcTodayV2 = lazyWithRetry(() => import('./pages/v2/TcTodayV2'))
+const TcPayV2 = lazyWithRetry(() => import('./pages/v2/TcPayV2'))
+const TcMeV2 = lazyWithRetry(() => import('./pages/v2/TcMeV2'))
+const TcLeaveV2 = lazyWithRetry(() => import('./pages/v2/TcLeaveV2'))
 import ErrorBoundary, { reloadToNewVersion } from './components/v2/ErrorBoundary'
 const VoiceLogV2 = lazyWithRetry(() => import('./pages/v2/VoiceLogV2'))
 const FollowUpsV2 = lazyWithRetry(() => import('./pages/v2/FollowUpsV2'))
@@ -585,6 +588,9 @@ export default function App() {
           <Route path="/push-debug"                element={<PushDebugV2 />} />
           <Route path="/telecaller"                element={<ErrorBoundary label="Telecaller Today"><TelecallerV2 /></ErrorBoundary>} />
           <Route path="/tc/today"                  element={<ErrorBoundary label="Telecaller Today (new)"><TcTodayV2 /></ErrorBoundary>} />
+          <Route path="/tc/pay"                    element={<ErrorBoundary label="Telecaller My Pay (new)"><TcPayV2 /></ErrorBoundary>} />
+          <Route path="/tc/me"                     element={<ErrorBoundary label="Telecaller Me (new)"><TcMeV2 /></ErrorBoundary>} />
+          <Route path="/tc/leave"                  element={<ErrorBoundary label="Telecaller Leave (new)"><TcLeaveV2 /></ErrorBoundary>} />
           <Route path="/voice"                     element={<VoiceLogV2 />} />
           <Route path="/voice/evening"             element={<EveningVoiceV2 />} />
           {/* Phase 31K — dedicated follow-ups list. Sales sees their own;
