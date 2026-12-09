@@ -7,7 +7,7 @@
 //   leaderboard         = team_leaderboard_month via utils/teamLeaderboard (same as SalesDashboard)
 //   incentive card      = ProposedIncentiveCard (its own fetch)
 
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Loader2, Phone, ChevronRight } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -171,6 +171,7 @@ export default function TcDashboardV2() {
     })
   }, [profile?.id])
 
+  useEffect(() => { load() }, [load])   // first load; useAutoRefresh only refreshes on focus / own activity
   useAutoRefresh(load, { enabled: !!profile?.id, userId: profile?.id })
 
   const monthLabel = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
