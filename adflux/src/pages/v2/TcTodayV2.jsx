@@ -223,7 +223,8 @@ export default function TcTodayV2() {
       if (seen.has(l.id)) continue
       seen.add(l.id)
       if (l.stage === 'New' && !l.last_contact_at) out.push({ lead: l, g: 'new', why: `New lead · ${formatRelative(l.created_at)}` })
-      else if (l.heat === 'hot') out.push({ lead: l, g: 'int', why: 'Interested' })
+      // Owner 10 Dec 2026: Interested = Follow-up stage (Working) and hot, same rule as the Leads page.
+      else if (l.stage === 'Working' && l.heat === 'hot') out.push({ lead: l, g: 'int', why: 'Interested' })
       else out.push({ lead: l, g: 'old', why: l.last_contact_at ? `Try again · last call ${formatRelative(l.last_contact_at)}` : 'Try again' })
     }
     const rank = x => GROUP_ORDER.indexOf(x.g) + (skips.includes(x.lead.id) ? 10 : 0)
