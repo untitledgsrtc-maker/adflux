@@ -283,7 +283,7 @@ export default function TcTodayV2() {
       seen.add(l.id)
       const late = cb.follow_up_date < istTodayISO()
       const why = late
-        ? `Call-back was due ${cb.follow_up_date.split('-').reverse().slice(0, 2).join('/')}`
+        ? `Call-back was due ${new Date(cb.follow_up_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
         : (cb.follow_up_time ? `Promised ${time12(cb.follow_up_time)} call-back` : 'Call-back due today')
       out.push({ lead: l, g: 'cb', why, note: cb.note })
     }
@@ -326,7 +326,6 @@ export default function TcTodayV2() {
     <div className="tcn">
       <EveningWrapBanner />
       <MorningGreetGate />
-      <DaySummaryCard onCheckOut={doCheckOut} checkedOut={!!tcSession?.check_out_at} checkOutBusy={checkingOut} />
 
       <div className="dayline">
         <b className="num">{callsToday}</b>
@@ -400,6 +399,11 @@ export default function TcTodayV2() {
           <span>New leads will show up here.</span>
         </div>
       )}
+
+      {/* Evening report (self-gated to 7 PM+). Below the call card so Today reads like the design. */}
+      <div style={{ marginTop: 16 }}>
+        <DaySummaryCard onCheckOut={doCheckOut} checkedOut={!!tcSession?.check_out_at} checkOutBusy={checkingOut} />
+      </div>
 
       {/* Unchanged outcome box + the same after-save steps as TelecallerV2. */}
       <PostCallOutcomeModal
