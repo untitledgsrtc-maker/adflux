@@ -108,7 +108,7 @@ export default function TcLeadsV2() {
               const label = LABEL(l)
               return (
                 <div key={l.id} className="row tap" role="button" tabIndex={0}
-                  onClick={() => navigate(`/leads/${l.id}`)} onKeyDown={e => { if (e.key === 'Enter') navigate(`/leads/${l.id}`) }}>
+                  onClick={() => navigate(`/tc/lead/${l.id}`)} onKeyDown={e => { if (e.key === 'Enter') navigate(`/tc/lead/${l.id}`) }}>
                   <div className={`ini ${INI[label] || 't-old'}`} style={{ width: 44, height: 44, fontSize: 15 }}>{initials(l.name || l.company)}</div>
                   <div className="tx">
                     <b className="hd">{l.heat && <i className={`hdot h-${l.heat}`} />}<span>{l.name || l.company || l.phone || 'Lead'}</span></b>

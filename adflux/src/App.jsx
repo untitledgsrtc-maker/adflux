@@ -112,6 +112,7 @@ const TcLeadsV2 = lazyWithRetry(() => import('./pages/v2/TcLeadsV2'))
 const TcQuotesV2 = lazyWithRetry(() => import('./pages/v2/TcQuotesV2'))
 const TcRenewalsV2 = lazyWithRetry(() => import('./pages/v2/TcRenewalsV2'))
 const TcWhatsAppV2 = lazyWithRetry(() => import('./pages/v2/TcWhatsAppV2'))
+const TcLeadV2 = lazyWithRetry(() => import('./pages/v2/TcLeadV2'))
 import ErrorBoundary, { reloadToNewVersion } from './components/v2/ErrorBoundary'
 const VoiceLogV2 = lazyWithRetry(() => import('./pages/v2/VoiceLogV2'))
 const FollowUpsV2 = lazyWithRetry(() => import('./pages/v2/FollowUpsV2'))
@@ -603,6 +604,7 @@ export default function App() {
           <Route path="/tc/quotes"                 element={<ErrorBoundary label="Telecaller Quotes (new)"><TcQuotesV2 /></ErrorBoundary>} />
           <Route path="/tc/renewals"               element={<ErrorBoundary label="Telecaller Renewals (new)"><TcRenewalsV2 /></ErrorBoundary>} />
           <Route path="/tc/whatsapp"               element={<ErrorBoundary label="Telecaller WhatsApp (new)"><TcWhatsAppV2 /></ErrorBoundary>} />
+          <Route path="/tc/lead/:id"               element={<ErrorBoundary label="Telecaller Lead (new)"><TcLeadV2 /></ErrorBoundary>} />
           <Route path="/voice"                     element={<VoiceLogV2 />} />
           <Route path="/voice/evening"             element={<EveningVoiceV2 />} />
           {/* Phase 31K — dedicated follow-ups list. Sales sees their own;

@@ -149,7 +149,7 @@ export default function TcFollowUpsV2() {
               <span className="mic">{busy ? <Loader2 size={16} strokeWidth={1.6} className="spin" /> : <Check size={16} strokeWidth={1.6} />}</span><b>Mark done</b>
             </button>
             {sheet?.lead && (
-              <button type="button" className="row mrow" disabled={busy} onClick={() => navigate(`/leads/${sheet.lead.id}`)}>
+              <button type="button" className="row mrow" disabled={busy} onClick={() => navigate(`/tc/lead/${sheet.lead.id}`)}>
                 <span className="mic"><ExternalLink size={16} strokeWidth={1.6} /></span><b>Open lead</b>
               </button>
             )}

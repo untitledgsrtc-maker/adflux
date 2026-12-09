@@ -229,3 +229,26 @@
 .tcn .inc .tier b { font-size: 13px; font-weight: 700; white-space: nowrap; }
 
 .tcn .menu .row .cnt { font-size: 13px; font-weight: 600; color: var(--tcn-muted); }
+
+/* Lead page (design lead()). */
+.tcn .lhead { display: flex; gap: 14px; align-items: center; margin: 4px 0 16px; min-width: 0; }
+.tcn .lhead > div:last-child { min-width: 0; }
+.tcn .lhead h2 { font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.tcn .lhead p { font-size: 14px; color: var(--tcn-muted); margin-top: 2px; overflow-wrap: anywhere; }
+.tcn .cta:disabled { opacity: .55; cursor: default; filter: none; transform: none; }
+.tcn .lacts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 14px; }
+.tcn .lacts button { height: 48px; border-radius: var(--v2-r); background: var(--v2-bg-1); border: 1px solid var(--v2-line); font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 0 6px; }
+.tcn .lacts button:hover { background: var(--v2-bg-2); }
+.tcn .nextfu { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: var(--v2-r); background: var(--tint-warning); border: 1px solid var(--tint-warning-bd, rgba(245,158,11,.3)); margin-bottom: 16px; }
+.tcn .nextfu > svg { color: var(--v2-amber); flex: none; }
+.tcn .nextfu > div { min-width: 0; }
+.tcn .nextfu b { display: block; font-size: 15px; }
+.tcn .nextfu span { font-size: 13px; color: var(--tcn-muted); overflow-wrap: anywhere; }
+.tcn .ldet { margin-top: 14px; background: var(--v2-bg-1); border: 1px solid var(--v2-line); border-radius: var(--v2-r); padding: 0 14px 6px; }
+.tcn .ldet summary { list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 52px; font-weight: 600; cursor: pointer; }
+.tcn .ldet summary::-webkit-details-marker { display: none; }
+.tcn .ldet summary:focus-visible { outline: 2px solid var(--v2-yellow); outline-offset: 2px; border-radius: 6px; }
+.tcn .ldet[open] summary .chev { transform: rotate(90deg); }
+.tcn .ldet .kv b { overflow-wrap: anywhere; min-width: 0; }
+.tcn .add-t { color: var(--v2-blue) !important; font-family: inherit !important; }
+.tcn .menu .row .cnt.on { color: var(--danger); }
