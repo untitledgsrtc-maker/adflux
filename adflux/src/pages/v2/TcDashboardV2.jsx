@@ -47,16 +47,19 @@ async function leadsById(ids) {
 async function sheetRows(k, uid) {
   const today = istTodayISO()
   if (k === 'cb') {
-    const { data, error } = await supabase.from('follow_ups').select('id, follow_up_date, follow_up_time, lead_id')
+    const { data, error } = await supabase.from('follow_ups').select('id, follow_up_date, follow_up_time, lead_id, quote_id')
       .eq('assigned_to', uid).eq('is_done', false).gte('follow_up_date', istTodayPlusDays(-7)).lte('follow_up_date', today)
       .order('follow_up_date', { ascending: true }).order('follow_up_time', { ascending: true, nullsFirst: true }).limit(200)
     const L = await leadsById((data || []).map(f => f.lead_id))
+    // payment follow-ups carry a quote, not a lead: name them by the client
+    const qIds = [...new Set((data || []).filter(f => !f.lead_id && f.quote_id).map(f => f.quote_id))]
+    const Q = qIds.length ? Object.fromEntries(((await supabase.from('quotes').select('id, client_name, client_company').in('id', qIds)).data || []).map(q => [q.id, q])) : {}
     const seen = new Set(); const rows = []
     for (const f of data || []) {
       const id = f.lead_id || f.id
       if (seen.has(id)) continue; seen.add(id)
       const late = f.follow_up_date < today
-      rows.push({ key: f.id, name: L[f.lead_id]?.name || 'Lead', lead: L[f.lead_id], sub: `Due ${late ? dayLabel(f.follow_up_date) : ''}${late && f.follow_up_time ? ', ' : ''}${timeLabel(f.follow_up_time) || (late ? '' : 'today')}${late ? ' · late' : ''}` })
+      rows.push({ key: f.id, name: L[f.lead_id]?.name || Q[f.quote_id]?.client_name || Q[f.quote_id]?.client_company || 'Payment follow-up', lead: L[f.lead_id], quoteId: f.lead_id ? null : f.quote_id, sub: `Due ${late ? dayLabel(f.follow_up_date) : ''}${late && f.follow_up_time ? ', ' : ''}${timeLabel(f.follow_up_time) || (late ? '' : 'today')}${late ? ' · late' : ''}` })
     }
     return { rows: rows.slice(0, SHOW), error }
   }
