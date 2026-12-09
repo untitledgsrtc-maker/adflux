@@ -7,7 +7,7 @@
 // upload) open the full lead page /leads/:id, which stays as it is.
 
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Phone, MessageCircle, FileText, MoreHorizontal, Clock, Repeat, Plus, StickyNote, CalendarDays,
   Presentation, Mail, Contact, Share2, PhoneOff, ChevronRight, Loader2, MapPin, Trash2,
@@ -41,7 +41,7 @@ function ago(iso) {
 }
 // Call notes are saved as 'Call · Call later — cna'; the row title already says the outcome, so show only what they said.
 function said(n) {
-  const t = String(n || '').replace(/^Call\s*·[^—]*—\s*/, '').trim()
+  const t = String(n || '').replace(/^Call\s*·\s*[^—·]*[—·]?\s*/, '').trim()   // 'Call · Label — words' or 'Call · Label · words'
   return t && t !== n?.trim() ? `\u201C${t}\u201D` : t
 }
 // 919725629500 -> 97256 29500 (as the design shows numbers)
@@ -60,6 +60,8 @@ function dueLabel(d, t) {
 export default function TcLeadV2() {
   const { id } = useParams()
   const profile = useAuthStore(s => s.profile)
+  const location = useLocation()
+  const tpl = location.state?.tpl || null   // template picked on WhatsApp > Templates
   const navigate = useNavigate()
   const [lead, setLead] = useState(null)
   const [hist, setHist] = useState([])
@@ -95,6 +97,13 @@ export default function TcLeadV2() {
     setHist(rows); setFu(f.data?.[0] || null); setScore(sc.data?.score ?? null)
   }
   useEffect(() => { load() /* eslint-disable-next-line */ }, [id])
+  // came from WhatsApp > Templates > Use: open the send box once the lead is loaded
+  useEffect(() => {
+    if (!tpl || lead?.id !== id) return
+    if (!lead.wa_opt_out) setWaOpen(true)
+    navigate(location.pathname, { replace: true, state: { tplOnce: tpl } })   // open once: not again on refresh / back
+    /* eslint-disable-next-line */
+  }, [tpl?.id, lead?.id])
   useAutoRefresh(load, { enabled: !!profile?.id, userId: profile?.id })
   const { quickLogCall, callModals } = useTcCallChain({ onSaved: load })
 
@@ -130,7 +139,7 @@ export default function TcLeadV2() {
     setWaOpen(true)
   }
 
-  const bar = <TcBar title="Lead" sub={lead ? [STAGE_LABELS[lead.stage] || lead.stage, HEAT[lead.heat]].filter(Boolean).join(' · ') : ''} back={['/tc/leads', 'Back to My leads']} />
+  const bar = <TcBar title="Lead" sub={lead ? [STAGE_LABELS[lead.stage] || lead.stage, HEAT[lead.heat]].filter(Boolean).join(' · ') : ''} back={['/tc/leads', 'Back to My leads']} backToHistory />
   if (err) return <div className="tcn pg">{bar}<div className="err">{err}<button type="button" onClick={load}>Try again</button></div></div>
   if (!lead) return <div className="tcn pg">{bar}<div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /></div></div>
 
@@ -206,7 +215,7 @@ export default function TcLeadV2() {
           <button type="button" className="signout" style={{ marginTop: 12 }} onClick={remove}><Trash2 size={16} strokeWidth={1.6} />Delete lead</button>
         </div>
       </Modal>
-      <WhatsAppSendModal open={waOpen} lead={lead} onClose={() => setWaOpen(false)} onSent={() => { setWaOpen(false); load() }} />
+      <WhatsAppSendModal open={waOpen} lead={lead} initialTemplateId={(tpl || location.state?.tplOnce)?.id} onClose={() => setWaOpen(false)} onSent={() => { setWaOpen(false); load() }} />
       {logType && (
         <LogActivityModal lead={lead} type="note" focusFollowup={logType === 'followup'}
           onClose={() => setLogType(null)} onSaved={() => { setLogType(null); load() }} />

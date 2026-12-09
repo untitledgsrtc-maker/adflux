@@ -7,7 +7,7 @@
 // Design labels -> stages: Interested = Working + hot, Follow-up = Working not hot.
 
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Loader2, Search, Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -36,6 +36,8 @@ const inr = n => Number(n || 0).toLocaleString('en-IN')
 
 export default function TcLeadsV2() {
   const navigate = useNavigate()
+  const tpl = useLocation().state?.tpl || null   // from WhatsApp > Templates > Use
+  const openLead = id => navigate(`/tc/lead/${id}`, tpl ? { state: { tpl } } : undefined)
   const profile = useAuthStore(s => s.profile)
   const [f, setF] = useState('All')
   const [q, setQ] = useState('')
@@ -86,6 +88,7 @@ export default function TcLeadsV2() {
   return (
     <div className="tcn pg">
       <TcBar title="My leads" />
+      {tpl && <div className="tplbar" role="status"><span>Pick a lead to send <b>{tpl.name}</b></span><button type="button" onClick={() => navigate('/tc/leads', { replace: true })}>Cancel</button></div>}
       <label className="search">
         <Search size={18} strokeWidth={1.6} />
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or phone" aria-label="Search leads" />
@@ -101,7 +104,7 @@ export default function TcLeadsV2() {
           </button>
         ))}
       </div>
-      {err ? <div className="err" role="alert">Could not load leads: {err}<button type="button" onClick={() => loadRows(0)}>Try again</button></div>
+      {err ? <div className="err" role="alert">Could not load leads: {err}<button type="button" onClick={() => { loadCounts(); loadRows(0) }}>Try again</button></div>
         : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
         : rows.length === 0 ? <div className="list"><div className="done"><b>No leads here</b><span>Try another filter{term ? ' or search' : ''}.</span></div></div>
         : <div className="list">
@@ -109,7 +112,7 @@ export default function TcLeadsV2() {
               const label = LABEL(l)
               return (
                 <div key={l.id} className="row tap" role="button" tabIndex={0}
-                  onClick={() => navigate(`/tc/lead/${l.id}`)} onKeyDown={e => { if (e.key === 'Enter') navigate(`/tc/lead/${l.id}`) }}>
+                  onClick={() => openLead(l.id)} onKeyDown={e => { if (e.key === 'Enter') openLead(l.id) }}>
                   <div className={`ini ${INI[label] || 't-old'}`} style={{ width: 44, height: 44, fontSize: 15 }}>{initials(l.name || l.company)}</div>
                   <div className="tx">
                     <b className="hd">{l.heat && <i className={`hdot h-${l.heat}`} />}<span>{l.name || l.company || l.phone || 'Lead'}</span></b>

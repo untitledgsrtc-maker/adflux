@@ -7,7 +7,7 @@
 // The new page shows one row per lead, so each action runs on all that lead's open rows.
 
 import { supabase } from '../lib/supabase'
-import { istTodayISO } from './istDate'
+import { istTodayISO, istNowPlusHoursDateTime } from './istDate'
 import { confirmDialog } from '../components/v2/ConfirmDialog'
 import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from './scheduleFollowUpAlarm'
 
@@ -65,6 +65,22 @@ export function snoozeDate(followUpDate) {
   d.setDate(d.getDate() + 1)
   if (d.getDay() === 0) d.setDate(d.getDate() + 1)  // Sun -> Mon
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// Design 'Snooze 1 hour': every row moves to now + 1 hour (IST). Late at night that would
+// land after midnight, so it goes to the next workday 11:00 instead (as the outcome sheet does).
+export async function snoozeOneHour(rows) {
+  const today = istTodayISO()
+  const t = istNowPlusHoursDateTime(1)
+  const to = t.date === today ? t : { date: snoozeDate(today), time: '11:00' }
+  const { error } = await supabase.from('follow_ups').update({ follow_up_date: to.date, follow_up_time: to.time }).in('id', rows.map(r => r.id))
+  if (error) throw error
+  for (const row of rows) {
+    cancelFollowUpAlarm(row.id)
+      .then(() => scheduleFollowUpAlarm({ ...row, follow_up_date: to.date, follow_up_time: to.time }))
+      .catch(() => {})
+  }
+  return to
 }
 
 // Each row moves by the FollowUpsV2 rule; returns the new date of the first row.

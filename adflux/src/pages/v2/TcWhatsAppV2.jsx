@@ -31,7 +31,7 @@ export default function TcWhatsAppV2() {
   const navigate = useNavigate()
   const [tab, setTab] = useState('chats')
   const [chats, setChats] = useState(null)
-  const [previews, setPreviews] = useState({})
+  const [previews, setPreviews] = useState({})   // conversation id -> { text, unread }
   const [tpls, setTpls] = useState(null)
   const [err, setErr] = useState('')
   const [tick, setTick] = useState(0)
@@ -48,14 +48,27 @@ export default function TcWhatsAppV2() {
       ])
       if (off) return
       if (c.error) { setErr(c.error.message); return }
-      setErr(''); setChats(c.data || []); setTpls(t.data || [])
+      setErr(''); setChats(c.data || []); setTpls(t.error ? { error: t.error.message } : (t.data || []))
       const ids = (c.data || []).map(r => r.id)
       if (!ids.length) return
-      const { data: pm } = await supabase.from('whatsapp_messages').select('conversation_id, body, type, at')
-        .in('conversation_id', ids).order('at', { ascending: false }).limit(200)
+      const by = {}
+      const add = list => { for (const m of list || []) (by[m.conversation_id] ||= []).push(m) }
+      const sel = 'conversation_id, body, type, at, direction'
+      const { data: pm } = await supabase.from('whatsapp_messages').select(sel)
+        .in('conversation_id', ids).order('at', { ascending: false }).limit(500)
+      add(pm)
+      // a busy chat can fill the batch: fetch the last few for any chat it left out
+      const missing = ids.filter(id => !by[id])
+      if (missing.length) (await Promise.all(missing.map(id => supabase.from('whatsapp_messages').select(sel)
+        .eq('conversation_id', id).order('at', { ascending: false }).limit(10)))).forEach(r => add(r.data))
       if (off) return
       const map = {}
-      for (const m of pm || []) if (!map[m.conversation_id]) map[m.conversation_id] = m.body || `[${m.type || 'media'}]`
+      for (const id of ids) {
+        const list = by[id] || []
+        if (!list.length) continue
+        const firstOut = list.findIndex(m => m.direction === 'out')
+        map[id] = { text: list[0].body || `[${list[0].type || 'media'}]`, unread: firstOut === -1 ? list.length : firstOut }
+      }
       setPreviews(map)
     })()
     return () => { off = true }
@@ -73,23 +86,24 @@ export default function TcWhatsAppV2() {
             {chats.length === 0 ? <div className="list"><div className="row"><div className="tx"><span>No chats assigned to you yet.</span></div></div></div>
               : <div className="list">{chats.map(c => {
                   const name = c.customer_name || fmtPhone(c.customer_wa_id)
-                  const unread = c.last_message_direction === 'in'
+                  const unread = c.last_message_direction === 'in' ? Math.max(1, previews[c.id]?.unread || 1) : 0
                   const open = () => navigate(`/campaigns/inbox?c=${c.id}`)
                   return (
                     <div key={c.id} className="row tap" role="link" tabIndex={0} onClick={open} onKeyDown={e => { if (e.key === 'Enter') open() }}>
                       <div className="ini t-int" style={{ width: 44, height: 44, fontSize: 15 }}>{initials(name)}</div>
-                      <div className="tx"><b>{name}</b><span className="one">{previews[c.id] || '…'}</span></div>
-                      <div className="rt">{when(c.last_message_at || c.last_inbound_at)}{unread && <><br /><span className="unread" aria-label="New message">1</span></>}</div>
+                      <div className="tx"><b>{name}</b><span className="one">{previews[c.id]?.text || '…'}</span></div>
+                      <div className="rt">{when(c.last_message_at || c.last_inbound_at)}{unread > 0 && <><br /><span className="unread" aria-label={`${unread} new`}>{unread > 9 ? '9+' : unread}</span></>}</div>
                     </div>
                   )
                 })}</div>}
             <p className="lead-in" style={{ marginTop: 12 }}>You can reply freely within 24 hours of their last message. After that, send a template.</p>
           </>
+        : tpls.error ? <div className="err" role="alert">Could not load templates: {tpls.error}<button type="button" onClick={() => setTick(t => t + 1)}>Try again</button></div>
         : tpls.length === 0 ? <div className="list"><div className="row"><div className="tx"><span>No templates yet.</span></div></div></div>
         : <div className="list">{tpls.map(t => (
             <div key={t.id} className="row">
               <div className="tx"><b>{t.name}</b><span style={{ whiteSpace: 'normal', display: 'block' }}>{t.body}</span></div>
-              <button type="button" className="sec" style={{ width: 64, height: 40, flex: 'none' }} onClick={() => navigate('/tc/leads')} aria-label={`Use ${t.name}: pick a lead`}>Use</button>
+              <button type="button" className="sec" style={{ width: 64, height: 40, flex: 'none' }} onClick={() => navigate('/tc/leads', { state: { tpl: { id: t.id, name: t.name } } })} aria-label={`Use ${t.name}: pick a lead`}>Use</button>
             </div>
           ))}</div>}
     </div>

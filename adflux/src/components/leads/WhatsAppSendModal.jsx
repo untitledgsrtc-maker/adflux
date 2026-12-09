@@ -36,7 +36,7 @@ function renderTemplate(body, ctx) {
     .replaceAll('{company_name}', ctx.company_name || 'Untitled Advertising')
 }
 
-export default function WhatsAppSendModal({ open, lead, onClose, onSent }) {
+export default function WhatsAppSendModal({ open, lead, onClose, onSent, initialTemplateId }) {
   const profile = useAuthStore(s => s.profile)
   const [templates, setTemplates] = useState([])
   const [selectedId, setSelectedId] = useState(null)
@@ -64,7 +64,7 @@ export default function WhatsAppSendModal({ open, lead, onClose, onSent }) {
         if (cancelled) return
         if (error) { setErr(error.message); setLoading(false); return }
         setTemplates(data || [])
-        const first = (data || [])[0]
+        const first = (data || []).find(t => t.id === initialTemplateId) || (data || [])[0]
         if (first) {
           setSelectedId(first.id)
           setBody(renderTemplate(first.body, makeCtx(lead, profile)))
@@ -72,7 +72,7 @@ export default function WhatsAppSendModal({ open, lead, onClose, onSent }) {
         setLoading(false)
       })
     return () => { cancelled = true }
-  }, [open, lead?.id, profile?.id])
+  }, [open, lead?.id, profile?.id, initialTemplateId])
 
   const ctx = useMemo(() => makeCtx(lead, profile), [lead, profile])
 

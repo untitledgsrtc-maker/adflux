@@ -11,6 +11,8 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import TcBar from '../../components/tc/TcBar'
+import useTcCallChain from '../../hooks/useTcCallChain'
+import { dialPhone } from '../../utils/openExternal'
 import '../../styles/tc-new.css'
 
 const inr = n => Math.round(Number(n) || 0).toLocaleString('en-IN')
@@ -24,16 +26,27 @@ export default function TcRenewalsV2() {
   const [err, setErr] = useState('')
   const [tick, setTick] = useState(0)
   const today = istTodayISO()
+  const [leads, setLeads] = useState({})
+  const { quickLogCall, callModals } = useTcCallChain({ onSaved: () => setTick(t => t + 1) })
 
   useEffect(() => {
     if (!profile?.id) return
     let off = false
     supabase.from('quotes')
-      .select('id, quote_number, client_name, client_phone, campaign_end_date, total_amount')
+      .select('id, quote_number, client_name, client_phone, campaign_end_date, total_amount, lead_id')
       .eq('status', 'won').eq('created_by', profile.id)
       .gte('campaign_end_date', today).lte('campaign_end_date', istTodayPlusDays(60))
       .order('campaign_end_date', { ascending: true })
-      .then(({ data, error }) => { if (off) return; if (error) setErr(error.message); else { setErr(''); setRows(data || []) } })
+      .then(async ({ data, error }) => {
+        if (off) return
+        if (error) { setErr(error.message); return }
+        setErr(''); setRows(data || [])
+        const ids = [...new Set((data || []).map(q => q.lead_id).filter(Boolean))]
+        if (!ids.length) return
+        const { data: ls } = await supabase.from('leads')
+          .select('id, name, phone, email, notes, company, city, segment, stage, source, heat, last_contact_at, do_not_call, wa_opt_out, qualified_at').in('id', ids)
+        if (!off) setLeads(Object.fromEntries((ls || []).map(l => [l.id, l])))
+      })
     return () => { off = true }
   }, [profile?.id, today, tick])
 
@@ -52,7 +65,7 @@ export default function TcRenewalsV2() {
                 <div className="row">
                   <div className="tx"><b>{q.client_name || 'Client'}</b><span>{q.quote_number} · {left === 0 ? 'ends today' : `${left} day${left === 1 ? '' : 's'} left`}</span></div>
                   <div className="rt"><b className="num">₹{inr(q.total_amount)}</b>Ends {endLabel(q.campaign_end_date)}</div>
-                  {phone && <a className="callmini" href={`tel:+${phone.length === 10 ? '91' + phone : phone}`} aria-label={`Call ${q.client_name || 'client'}`}><Phone size={18} strokeWidth={1.6} /></a>}
+                  {(leads[q.lead_id]?.phone || phone) && <button type="button" className="callmini" onClick={() => (leads[q.lead_id] ? quickLogCall(leads[q.lead_id]) : dialPhone(phone))} aria-label={`Call ${q.client_name || 'client'}`}><Phone size={18} strokeWidth={1.6} /></button>}
                 </div>
                 <div style={{ padding: '0 14px' }}>
                   <button type="button" className="sec renew-btn" onClick={() => navigate(`/quotes/renew/${q.id}`)} aria-label={`Make renewal quote for ${q.client_name || 'client'}`}>Make renewal quote</button>
@@ -60,6 +73,7 @@ export default function TcRenewalsV2() {
               </div>
             )
           })}</div>}
+      {callModals}
     </div>
   )
 }

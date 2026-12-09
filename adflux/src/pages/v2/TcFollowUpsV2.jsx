@@ -15,7 +15,7 @@ import useAutoRefresh from '../../hooks/useAutoRefresh'
 import useTcCallChain from '../../hooks/useTcCallChain'
 import Modal from '../../components/v2/primitives/Modal'
 import { pushToast } from '../../components/v2/Toast'
-import { markFollowUpsDone, snoozeFollowUps } from '../../utils/tcFollowUpActions'
+import { markFollowUpsDone, snoozeOneHour } from '../../utils/tcFollowUpActions'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import TcBar from '../../components/tc/TcBar'
 import { dialPhone } from '../../utils/openExternal'
@@ -101,8 +101,8 @@ export default function TcFollowUpsV2() {
         const ok = await markFollowUpsDone(item.rows, { userId: profile.id, name: item.name, phone: item.phone })
         if (ok) { setSheet(null); pushToast('Follow-up closed.', 'success'); load() }
       } else {
-        const d = await snoozeFollowUps(item.rows)
-        setSheet(null); pushToast(`Moved to ${dayMonth(d)}.`, 'success'); load()
+        const to = await snoozeOneHour(item.rows)
+        setSheet(null); pushToast(to.date === today ? `Moved to ${time12(to.time)}.` : `Moved to ${dayMonth(to.date)}, ${time12(to.time)}.`, 'success'); load()
       }
     } catch (e) {
       pushToast(`Could not save: ${e.message || e}`, 'danger')
@@ -144,7 +144,7 @@ export default function TcFollowUpsV2() {
               <span className="mic"><Phone size={16} strokeWidth={1.6} /></span><b>Call now</b>
             </button>
             <button type="button" className="row mrow" disabled={busy} onClick={() => act('snooze')}>
-              <span className="mic"><Clock size={16} strokeWidth={1.6} /></span><b>Snooze to next day</b>
+              <span className="mic"><Clock size={16} strokeWidth={1.6} /></span><b>Snooze 1 hour</b>
             </button>
             <button type="button" className="row mrow" disabled={busy} onClick={() => act('done')}>
               <span className="mic">{busy ? <Loader2 size={16} strokeWidth={1.6} className="spin" /> : <Check size={16} strokeWidth={1.6} />}</span><b>Mark done</b>

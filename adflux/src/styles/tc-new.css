@@ -280,3 +280,10 @@
 .tcn .kv span { overflow-wrap: anywhere; }
 .tcn .muted-note { margin: 0; font-size: 13px; color: var(--tcn-muted); }
 .tcn { --tcn-violet: #8B5CF6; }
+
+/* My leads: 'pick a lead for this template' strip (WhatsApp > Templates > Use) */
+.tcn .tplbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 14px; margin-bottom: 12px; border: 1px solid var(--v2-line); border-radius: var(--v2-r-sm, 10px); background: var(--v2-bg-1); font-size: 14px; color: var(--v2-ink-1); }
+.tcn .tplbar b { color: var(--v2-ink-0); }
+.tcn .tplbar button { flex: none; min-height: 44px; padding: 0 12px; border-radius: var(--v2-r-sm, 10px); color: var(--v2-ink-0); font-weight: 600; }
+.tcn .tplbar button:hover { background: var(--v2-bg-2); }
+.tcn .tplbar button:focus-visible { outline: 2px solid var(--v2-yellow, #FFE600); outline-offset: 2px; }

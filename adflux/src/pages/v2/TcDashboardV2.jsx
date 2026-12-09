@@ -13,7 +13,7 @@ import { Loader2, Phone, ChevronRight } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
-import { istTodayISO, istTodayPlusDays, istCurrentMonthYM } from '../../utils/istDate'
+import { istTodayISO, istCurrentMonthYM } from '../../utils/istDate'
 import { fetchTeamLeaderboard } from '../../utils/teamLeaderboard'
 import ProposedIncentiveCard from '../../components/incentives/ProposedIncentiveCard'
 import TcBar from '../../components/tc/TcBar'
@@ -48,15 +48,15 @@ async function sheetRows(k, uid) {
   const today = istTodayISO()
   if (k === 'cb') {
     const { data, error } = await supabase.from('follow_ups').select('id, follow_up_date, follow_up_time, lead_id, quote_id')
-      .eq('assigned_to', uid).eq('is_done', false).gte('follow_up_date', istTodayPlusDays(-7)).lte('follow_up_date', today)
-      .order('follow_up_date', { ascending: true }).order('follow_up_time', { ascending: true, nullsFirst: true }).limit(200)
+      .eq('assigned_to', uid).eq('is_done', false).lte('follow_up_date', today)
+      .order('follow_up_date', { ascending: true }).order('follow_up_time', { ascending: true, nullsFirst: true }).limit(1000)
     const L = await leadsById((data || []).map(f => f.lead_id))
     // payment follow-ups carry a quote, not a lead: name them by the client
     const qIds = [...new Set((data || []).filter(f => !f.lead_id && f.quote_id).map(f => f.quote_id))]
     const Q = qIds.length ? Object.fromEntries(((await supabase.from('quotes').select('id, client_name, client_company').in('id', qIds)).data || []).map(q => [q.id, q])) : {}
     const seen = new Set(); const rows = []
     for (const f of data || []) {
-      const id = f.lead_id || f.id
+      const id = f.lead_id || f.quote_id || f.id   // one per lead / quote, as the Follow-ups page
       if (seen.has(id)) continue; seen.add(id)
       const late = f.follow_up_date < today
       rows.push({ key: f.id, name: L[f.lead_id]?.name || Q[f.quote_id]?.client_name || Q[f.quote_id]?.client_company || 'Payment follow-up', lead: L[f.lead_id], quoteId: f.lead_id ? null : f.quote_id, sub: `Due ${late ? dayLabel(f.follow_up_date) : ''}${late && f.follow_up_time ? ', ' : ''}${timeLabel(f.follow_up_time) || (late ? '' : 'today')}${late ? ' · late' : ''}` })
@@ -82,18 +82,18 @@ async function sheetRows(k, uid) {
       sub: k === 'wk' ? `Handed over ${dayLabel(istDay(l.sales_ready_at))}` : l.last_contact_at ? `Last call ${dayLabel(istDay(l.last_contact_at))}` : 'New · not called' })) }
   }
   if (k === 'qc') {
-    const { data, error } = await supabase.from('quotes').select('id, client_name, client_company, total_amount, updated_at, lead_id')
+    const { data, error } = await supabase.from('quotes').select('id, client_name, client_company, total_amount, updated_at, lead_id, segment')
       .eq('created_by', uid).eq('status', 'sent').lt('updated_at', new Date(Date.now() - 3 * 864e5).toISOString()).order('updated_at', { ascending: true }).limit(SHOW)
     const L = await leadsById((data || []).map(r => r.lead_id))
-    return { error, rows: (data || []).map(r => ({ key: r.id, quoteId: r.id, name: r.client_name || r.client_company || 'Quote', lead: L[r.lead_id], sub: `${inr(r.total_amount)} · sent ${dayLabel(istDay(r.updated_at))}` })) }
+    return { error, rows: (data || []).map(r => ({ key: r.id, quoteId: r.id, govt: r.segment === 'GOVERNMENT', name: r.client_name || r.client_company || 'Quote', lead: L[r.lead_id], sub: `${inr(r.total_amount)} · sent ${dayLabel(istDay(r.updated_at))}` })) }
   }
   // pc: won, money still owed (same rule as my_chase_counts: approved or not-yet-reviewed payments count)
-  const { data, error } = await supabase.from('quotes').select('id, client_name, client_company, total_amount, won_at, lead_id, payments(amount_received, approval_status)')
+  const { data, error } = await supabase.from('quotes').select('id, client_name, client_company, total_amount, won_at, lead_id, segment, payments(amount_received, approval_status)')
     .eq('created_by', uid).eq('status', 'won').gt('total_amount', 0).order('won_at', { ascending: false, nullsFirst: false }).limit(500)
   const owe = (data || []).map(r => ({ r, paid: (r.payments || []).filter(p => !p.approval_status || p.approval_status === 'approved').reduce((a, p) => a + (Number(p.amount_received) || 0), 0) }))
     .filter(x => x.paid < Number(x.r.total_amount)).slice(0, SHOW)
   const L = await leadsById(owe.map(x => x.r.lead_id))
-  return { error, rows: owe.map(({ r, paid }) => ({ key: r.id, quoteId: r.id, name: r.client_name || r.client_company || 'Quote', lead: L[r.lead_id], sub: `${inr(r.total_amount)} won · ${paid > 0 ? 'part paid' : 'not paid'}` })) }
+  return { error, rows: owe.map(({ r, paid }) => ({ key: r.id, quoteId: r.id, govt: r.segment === 'GOVERNMENT', name: r.client_name || r.client_company || 'Quote', lead: L[r.lead_id], sub: `${inr(r.total_amount)} won · ${paid > 0 ? 'part paid' : 'not paid'}` })) }
 }
 
 export default function TcDashboardV2() {
@@ -128,7 +128,8 @@ export default function TcDashboardV2() {
       realCalls(supabase.from('call_logs').select('id', head).eq('user_id', uid).gte('call_at', dayStart)),
       realCalls(supabase.from('call_logs').select('id', head).eq('user_id', uid).eq('outcome', 'connected').gte('call_at', dayStart)),
       supabase.from('daily_targets').select('min_calls, min_connect_pct').eq('user_id', uid).is('effective_to', null).maybeSingle(),
-      supabase.from('follow_ups').select('lead_id, id').eq('assigned_to', uid).eq('is_done', false).gte('follow_up_date', istTodayPlusDays(-7)).lte('follow_up_date', today).limit(500),
+      // same rule as the Follow-ups Today tab (all overdue + today, one per lead / quote), where 'See all' lands
+      supabase.from('follow_ups').select('lead_id, quote_id, id').eq('assigned_to', uid).eq('is_done', false).lte('follow_up_date', today).limit(1000),
       supabase.from('leads').select('id', head).eq('telecaller_id', uid).gte('sales_ready_at', `${weekStart}T00:00:00`),
       supabase.from('leads').select('id', head).eq('telecaller_id', uid).not('stage', 'in', CLOSED),
       supabase.rpc('my_chase_counts'),
@@ -154,7 +155,7 @@ export default function TcDashboardV2() {
       target: Number(tgt.data?.min_calls) || 50,
       connAim: Number(tgt.data?.min_connect_pct) || 30,
       tiles: {
-        cb: new Set((cbs.data || []).map(r => r.lead_id || r.id)).size,
+        cb: new Set((cbs.data || []).map(r => r.lead_id || r.quote_id || r.id)).size,
         con: conn.count || 0,
         wk: worked.count || 0,
         q: queue.count || 0,
@@ -251,7 +252,7 @@ export default function TcDashboardV2() {
             : !sheet?.rows ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /></div>
             : !sheet.rows.length ? <div className="done"><b>Nothing here</b><span>Nothing in this list right now.</span></div>
             : <div className="list">{sheet.rows.map(r => {
-                const to = r.lead ? `/tc/lead/${r.lead.id}` : r.quoteId ? `/quotes/${r.quoteId}` : null
+                const to = r.lead ? `/tc/lead/${r.lead.id}` : r.quoteId ? `/${r.govt ? 'proposal' : 'quotes'}/${r.quoteId}` : null
                 const open = () => { if (!to) return; setSheet(null); navigate(to) }
                 return (
                   <div key={r.key} className="row tap" role="button" tabIndex={0} onClick={open} onKeyDown={e => { if (e.key === 'Enter') open() }}>
