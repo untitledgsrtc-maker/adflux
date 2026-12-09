@@ -1,0 +1,45 @@
+/* New telecaller pages (design: _design_reference/telecaller_minimal.html).
+   Scoped to .tcn so nothing else in the app changes. */
+.tcn { --tcn-line-2: rgba(148,163,184,.28); --tcn-muted: var(--v2-ink-1); max-width: 520px; margin: 0 auto; color: var(--v2-ink-0); }
+.tcn .num { font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-variant-numeric: tabular-nums; }
+.tcn button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.tcn button:focus-visible { outline: 2px solid var(--v2-yellow, #FFE600); outline-offset: 2px; }
+
+.tcn .dayline { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--v2-line); border-radius: var(--v2-r); background: var(--v2-bg-1); }
+.tcn .dayline b { font-size: 18px; }
+.tcn .dayline span { font-size: 13px; color: var(--tcn-muted); }
+.tcn .track { flex: 1; height: 6px; border-radius: 999px; background: var(--v2-bg-2); overflow: hidden; }
+.tcn .track i { display: block; height: 100%; border-radius: 999px; background: var(--v2-blue); transition: width .4s; }
+
+.tcn .alertrow { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: var(--v2-r); border: 1px solid var(--tcn-line-2); background: var(--v2-bg-1); font-size: 13px; line-height: 1.35; }
+.tcn .alertrow .tx { flex: 1; min-width: 0; }
+.tcn .alertrow .tx b { display: block; font-size: 14px; }
+.tcn .alertrow .tx span { color: var(--tcn-muted); }
+.tcn .alertrow.rose { border-color: var(--v2-tint-danger-bd); }
+.tcn .alertrow.amber { border-color: var(--v2-tint-warning-bd); }
+.tcn .alertrow button { min-height: 44px; padding: 0 12px; border-radius: var(--v2-r-sm); border: 1px solid var(--tcn-line-2); font-weight: 600; font-size: 13px; flex: none; }
+.tcn .alertrow button:hover { background: var(--v2-bg-2); }
+
+.tcn .focus { margin-top: 14px; background: var(--v2-bg-1); border: 1px solid var(--v2-line); border-radius: var(--v2-r-lg); padding: 16px; box-shadow: var(--v2-shadow-card); }
+.tcn .tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; }
+.tcn .t-cb  { background: var(--v2-tint-warning); color: var(--v2-amber); }
+.tcn .t-new { background: var(--v2-tint-blue);    color: var(--v2-blue); }
+.tcn .t-int { background: var(--v2-tint-success); color: var(--v2-green); }
+.tcn .t-old { background: var(--v2-bg-2);         color: var(--tcn-muted); }
+.tcn .focus .head { display: flex; gap: 12px; align-items: center; margin: 12px 0 10px; }
+.tcn .focus h2 { font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-size: 22px; font-weight: 600; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.tcn .focus .meta { font-size: 13px; color: var(--tcn-muted); margin-top: 2px; }
+.tcn .ini { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-weight: 700; font-size: 17px; flex: none; }
+.tcn .info { font-size: 13px; color: var(--v2-ink-0); background: var(--v2-bg-2); border-radius: var(--v2-r-sm); padding: 10px 12px; margin-bottom: 8px; display: flex; gap: 8px; align-items: flex-start; }
+.tcn .info svg { color: var(--tcn-muted); margin-top: 1px; flex: none; }
+.tcn .cta { width: 100%; height: 56px; border-radius: var(--v2-r); background: var(--v2-yellow, #FFE600); color: var(--v2-yellow-ink); font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 10px; transition: transform .12s; }
+.tcn .cta:hover { filter: brightness(.95); }
+.tcn .cta:active { transform: scale(.98); }
+.tcn .linkbtn { width: 100%; height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--tcn-muted); font-weight: 600; font-size: 14px; }
+.tcn .linkbtn:hover { color: var(--v2-ink-0); }
+.tcn .done { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 16px; }
+.tcn .done .ok { color: var(--v2-green); }
+.tcn .done span { color: var(--tcn-muted); font-size: 13px; }
+.tcn .err { margin-top: 12px; padding: 12px 14px; border-radius: var(--v2-r); border: 1px solid var(--v2-tint-danger-bd); background: var(--v2-tint-danger); font-size: 13px; display: flex; gap: 10px; align-items: center; }
+.tcn .err button { margin-left: auto; min-height: 44px; padding: 0 12px; border-radius: var(--v2-r-sm); border: 1px solid var(--tcn-line-2); font-weight: 600; }
+.tcn .spin { animation: spin 1s linear infinite; }

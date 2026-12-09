@@ -101,6 +101,8 @@ const OpsFixV2 = lazyWithRetry(() => import('./pages/v2/OpsFixV2'))
 const MessagesV2 = lazyWithRetry(() => import('./pages/v2/MessagesV2'))
 const PushDebugV2 = lazyWithRetry(() => import('./pages/v2/PushDebugV2'))
 const TelecallerV2 = lazyWithRetry(() => import('./pages/v2/TelecallerV2'))
+// Telecaller redesign step 1 — new Today page beside /telecaller (switch later).
+const TcTodayV2 = lazyWithRetry(() => import('./pages/v2/TcTodayV2'))
 import ErrorBoundary, { reloadToNewVersion } from './components/v2/ErrorBoundary'
 const VoiceLogV2 = lazyWithRetry(() => import('./pages/v2/VoiceLogV2'))
 const FollowUpsV2 = lazyWithRetry(() => import('./pages/v2/FollowUpsV2'))
@@ -582,6 +584,7 @@ export default function App() {
               gated inside PushDebugV2 itself. */}
           <Route path="/push-debug"                element={<PushDebugV2 />} />
           <Route path="/telecaller"                element={<ErrorBoundary label="Telecaller Today"><TelecallerV2 /></ErrorBoundary>} />
+          <Route path="/tc/today"                  element={<ErrorBoundary label="Telecaller Today (new)"><TcTodayV2 /></ErrorBoundary>} />
           <Route path="/voice"                     element={<VoiceLogV2 />} />
           <Route path="/voice/evening"             element={<EveningVoiceV2 />} />
           {/* Phase 31K — dedicated follow-ups list. Sales sees their own;
