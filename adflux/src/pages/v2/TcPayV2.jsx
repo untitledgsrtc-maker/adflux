@@ -78,7 +78,7 @@ export default function TcPayV2() {
       }
       setD({
         cur: cur.data || {}, prev: prev.data || {},
-        hist: hist.data || [], weekly: weekly.data || null,
+        hist: hist.data || [], weekly: Array.isArray(weekly.data) ? (weekly.data[0] || null) : (weekly.data || null),
         sales: sales.data || [], sip: sip.data || null, sett: sett.data || null,
         camps: camps.data || [], pipe, offer: offer?.data || null, months6,
       })
