@@ -43,9 +43,9 @@ function cleanPhone(raw) {
 const QUEUE_EXCLUDED = '("Won","Lost","QuoteSent","Negotiating","MeetingScheduled")'
 const GROUP_ORDER = ['cb', 'new', 'int', 'old']
 const INI_TONE = {
-  cb:  ['var(--v2-tint-warning)', 'var(--v2-amber)'],
-  new: ['var(--v2-tint-blue)', 'var(--v2-blue)'],
-  int: ['var(--v2-tint-success)', 'var(--v2-green)'],
+  cb:  ['var(--tint-warning)', 'var(--v2-amber)'],
+  new: ['var(--tint-blue)', 'var(--v2-blue)'],
+  int: ['var(--tint-success)', 'var(--v2-green)'],
   old: ['var(--v2-bg-2)', 'var(--v2-ink-1)'],
 }
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'

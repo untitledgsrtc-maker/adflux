@@ -15,16 +15,16 @@
 .tcn .alertrow .tx { flex: 1; min-width: 0; }
 .tcn .alertrow .tx b { display: block; font-size: 14px; }
 .tcn .alertrow .tx span { color: var(--tcn-muted); }
-.tcn .alertrow.rose { border-color: var(--v2-tint-danger-bd); }
-.tcn .alertrow.amber { border-color: var(--v2-tint-warning-bd); }
+.tcn .alertrow.rose { border-color: var(--tint-danger-bd); }
+.tcn .alertrow.amber { border-color: var(--tint-warning-bd); }
 .tcn .alertrow button { min-height: 44px; padding: 0 12px; border-radius: var(--v2-r-sm); border: 1px solid var(--tcn-line-2); font-weight: 600; font-size: 13px; flex: none; }
 .tcn .alertrow button:hover { background: var(--v2-bg-2); }
 
 .tcn .focus { margin-top: 14px; background: var(--v2-bg-1); border: 1px solid var(--v2-line); border-radius: var(--v2-r-lg); padding: 16px; box-shadow: var(--v2-shadow-card); }
 .tcn .tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; }
-.tcn .t-cb  { background: var(--v2-tint-warning); color: var(--v2-amber); }
-.tcn .t-new { background: var(--v2-tint-blue);    color: var(--v2-blue); }
-.tcn .t-int { background: var(--v2-tint-success); color: var(--v2-green); }
+.tcn .t-cb  { background: var(--tint-warning); color: var(--v2-amber); }
+.tcn .t-new { background: var(--tint-blue);    color: var(--v2-blue); }
+.tcn .t-int { background: var(--tint-success); color: var(--v2-green); }
 .tcn .t-old { background: var(--v2-bg-2);         color: var(--tcn-muted); }
 .tcn .focus .head { display: flex; gap: 12px; align-items: center; margin: 12px 0 10px; }
 .tcn .focus h2 { font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-size: 22px; font-weight: 600; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
@@ -40,7 +40,7 @@
 .tcn .done { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 16px; }
 .tcn .done .ok { color: var(--v2-green); }
 .tcn .done span { color: var(--tcn-muted); font-size: 13px; }
-.tcn .err { margin-top: 12px; padding: 12px 14px; border-radius: var(--v2-r); border: 1px solid var(--v2-tint-danger-bd); background: var(--v2-tint-danger); font-size: 13px; display: flex; gap: 10px; align-items: center; }
+.tcn .err { margin-top: 12px; padding: 12px 14px; border-radius: var(--v2-r); border: 1px solid var(--tint-danger-bd); background: var(--tint-danger); font-size: 13px; display: flex; gap: 10px; align-items: center; }
 .tcn .err button { margin-left: auto; min-height: 44px; padding: 0 12px; border-radius: var(--v2-r-sm); border: 1px solid var(--tcn-line-2); font-weight: 600; }
 .tcn .spin { animation: spin 1s linear infinite; }
 
