@@ -19,7 +19,9 @@ const OUTCOME = {
 }
 const time = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).replace(/\b(am|pm)\b/, s => s.toUpperCase())
 const dur = s => { s = Number(s) || 0; return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s` : `${s}s` }
-const isTapOnly = r => /^tel-tap audit/i.test(r.notes || '')
+// Row written when the Call button is tapped; the phone's own call record (if the app read it) is a separate row.
+const isTap = r => /^tel-tap audit/i.test(r.notes || '')
+const last10 = p => String(p || '').replace(/\D/g, '').slice(-10)
 
 export default function TcCallsV2() {
   const profile = useAuthStore(s => s.profile)
@@ -49,7 +51,9 @@ export default function TcCallsV2() {
 
   const groups = useMemo(() => {
     const dayOf = r => new Date(r.call_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-    const all = rows || []
+    // Show a call once: drop the tap row when the phone also recorded a call to that number within 15 min.
+    const real = (rows || []).filter(r => !isTap(r))
+    const all = (rows || []).filter(r => !isTap(r) || !real.some(x => last10(x.client_phone) === last10(r.client_phone) && Math.abs(new Date(x.call_at) - new Date(r.call_at)) < 15 * 60000))
     const t = all.filter(r => dayOf(r) === today)
     return {
       today: t.filter(r => r.direction !== 'missed'),
@@ -58,7 +62,9 @@ export default function TcCallsV2() {
     }
   }, [rows, today, yday])
 
-  const counted = groups.today.filter(r => !isTapOnly(r)).length
+  // Same rule as the Today page's calls number (TelecallerV2 Phase 114.1): 10s+, lead-tied, not missed.
+  const counted = (rows || []).filter(r => Number(r.duration_seconds) >= 10 && r.lead_id && r.direction !== 'missed'
+    && new Date(r.call_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) === today).length
   const list = groups[tab]
   const tabs = [['today', `Today · ${counted}`], ['missed', `Missed · ${groups.missed.length}`], ['yday', 'Yesterday']]
 
@@ -72,21 +78,18 @@ export default function TcCallsV2() {
         : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
         : list.length === 0 ? <div className="list"><div className="row"><div className="tx"><span>{tab === 'missed' ? 'No missed calls today.' : 'No calls yet.'}</span></div></div></div>
         : <div className="list">{list.map(r => {
-            const dim = isTapOnly(r)
             const name = r.lead?.name || r.client_phone || 'Unknown number'
             const sub = r.direction === 'missed' ? 'Missed · call them back'
-              : dim ? 'Tap only, not dialled'
-              : `${dur(r.duration_seconds)} · ${OUTCOME[r.outcome] || (r.direction === 'incoming' ? 'Incoming' : 'Called')}`
+              : [Number(r.duration_seconds) > 0 && dur(r.duration_seconds), OUTCOME[r.outcome] || (r.direction === 'incoming' ? 'Incoming' : 'Called')].filter(Boolean).join(' · ')
             const open = r.lead_id ? () => navigate(`/leads/${r.lead_id}`) : undefined
             return (
-              <div key={r.id} className={`row${dim ? ' dim' : ''}${open ? ' tap' : ''}`} onClick={open} role={open ? 'link' : undefined}
+              <div key={r.id} className={`row${open ? ' tap' : ''}`} onClick={open} role={open ? 'link' : undefined}
                 tabIndex={open ? 0 : undefined} onKeyDown={open ? e => { if (e.key === 'Enter') open() } : undefined}>
                 <span className="time num">{time(r.call_at)}</span>
                 <div className="tx"><b>{name}</b><span>{sub}</span></div>
               </div>
             )
           })}</div>}
-      <p className="lead-in" style={{ marginTop: 12 }}>Faded rows: the Call button was tapped but the phone did not dial. They do not count.</p>
     </div>
   )
 }
