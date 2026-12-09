@@ -426,6 +426,7 @@ const MOBILE_NAV_TELECALLER = [
 
 // Telecaller redesign frame: on the new /tc pages the side menu opens the new page where one exists.
 const TC_NEW_PATH = {
+  '/dashboard': '/tc/dashboard',
   '/telecaller': '/tc/today', '/follow-ups': '/tc/followups', '/leads': '/tc/leads', '/quotes': '/tc/quotes',
   '/campaigns/inbox': '/tc/whatsapp', '/renewal-tools': '/tc/renewals', '/my-performance': '/tc/pay', '/calls': '/tc/calls',
 }

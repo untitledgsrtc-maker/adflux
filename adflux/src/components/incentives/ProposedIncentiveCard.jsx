@@ -205,7 +205,7 @@ export default function ProposedIncentiveCard({ compact = false, variant, onOpen
   if (profile?.team_role === 'sales_manager') return null
 
   if (!data) {
-    if (variant === 'tc') return null
+    if (variant === 'tc' || variant === 'tcdash') return null
     // Skeleton — same height as the real card so layout doesn't jump.
     if (compact) {
       return (
@@ -381,6 +381,27 @@ export default function ProposedIncentiveCard({ compact = false, variant, onOpen
           <span className="tier"><span className="track"><i style={{ width: `${slabPct}%` }} /></span><b><span className="num">₹{fmt(slabRemaining)}</span> to next tier</b></span>
         )}
       </button>
+    )
+  }
+
+  // Telecaller Dashboard (design: telecaller_minimal.html incentive()): same three tabs + numbers as below, new look.
+  if (variant === 'tcdash') {
+    return (
+      <div className="inc">
+        <span className="top"><span className="lbl">Proposed incentive</span>
+          {slabHasProgress && <span className="state"><Sparkles size={14} strokeWidth={1.6} />{onTrack ? 'On track' : 'Behind'}</span>}
+        </span>
+        <div className="mseg" role="tablist">
+          {[['forecast', 'Forecast'], ['pending', 'Pending'], ['earned', 'Earned']].map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
+          ))}
+        </div>
+        <span className="val num"><Money value={p.value} /></span>
+        <span className="sub">{p.sub}</span>
+        {slabHasProgress && slabPct < 100 && slabRemaining > 0 && (
+          <span className="tier"><span className="track"><i style={{ width: `${slabPct}%` }} /></span><b><span className="num">₹{fmt(slabRemaining)}</span> to next tier</b></span>
+        )}
+      </div>
     )
   }
 

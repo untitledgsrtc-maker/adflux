@@ -284,7 +284,7 @@ export default function TcTodayV2() {
       <TcBar eye="Telecaller console" title={greetingFor(profile)} />
       <div className="tcn-grid">
       <div className="tcn-main">
-      <ProposedIncentiveCard variant="tc" onOpen={() => navigate('/tc/pay')} />
+      <ProposedIncentiveCard variant="tc" onOpen={() => navigate('/tc/dashboard')} />
       <div className="dayline">
         <b className="num">{callsToday}</b>
         <span>of {callTarget} calls today</span>

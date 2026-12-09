@@ -254,3 +254,29 @@
 .tcn .menu .row .cnt.on { color: var(--danger); }
 @media (max-width: 360px) { .tcn .lacts button { font-size: 13px; gap: 4px; } }
 .tcn .lacts button svg { flex: none; }
+/* Telecaller Dashboard (design: telecaller_minimal.html dash()) */
+.tcn .inc .mseg { display: inline-flex; background: rgba(15,23,42,.30); border-radius: 999px; padding: 3px; margin-top: 12px; max-width: 100%; }
+.tcn .inc .mseg button { height: 44px; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.78); }
+.tcn .inc .mseg button.on { background: #fff; color: #1e3a8a; }
+.tcn .inc .mseg button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tcn .inc .sub { display: block; font-size: 13px; color: rgba(255,255,255,.85); line-height: 1.4; margin-bottom: 4px; }
+.tcn .hero { position: relative; overflow: hidden; margin-bottom: 12px; padding: 16px 18px 14px; border-radius: var(--v2-r-lg); background: linear-gradient(160deg, var(--v2-bg-2) 0%, var(--v2-bg-1) 100%); border: 1px solid var(--v2-line); }
+.tcn .hero .lbl { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tcn-muted); }
+.tcn .hero .big { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
+.tcn .hero .big b { font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-size: 42px; font-weight: 700; line-height: 1; }
+.tcn .hero .big span { font-size: 15px; color: var(--tcn-muted); }
+.tcn .hero .big em { margin-left: auto; font-style: normal; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--tint-success-bg, rgba(16,185,129,.16)); color: var(--v2-green); }
+.tcn .hero .big em.low { background: var(--tint-warning-bg, rgba(245,158,11,.16)); color: var(--v2-amber); }
+.tcn .hero .track i { background: var(--v2-yellow, #FFE600); }
+.tcn .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.tcn .tile { background: var(--v2-bg-1); border: 1px solid var(--v2-line); border-radius: var(--v2-r); padding: 10px 11px; text-align: left; min-height: 64px; cursor: pointer; }
+.tcn .tile:hover { border-color: var(--tcn-line-2); }
+.tcn .tile:focus-visible { outline: 2px solid var(--v2-yellow, #FFE600); outline-offset: 2px; }
+.tcn .tile b { display: block; font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-size: 20px; font-weight: 600; }
+.tcn .tile span { font-size: 12px; color: var(--tcn-muted); font-weight: 600; overflow-wrap: anywhere; }
+.tcn .tile.warn b, .tcn .stat b.amber { color: var(--v2-amber); }
+.tcn .kv .pbar { display: flex; align-items: center; gap: 8px; }
+.tcn .kv .pbar i { display: inline-block; height: 8px; border-radius: 999px; }
+.tcn .kv span { overflow-wrap: anywhere; }
+.tcn .muted-note { margin: 0; font-size: 13px; color: var(--tcn-muted); }
+.tcn { --tcn-violet: #8B5CF6; }
