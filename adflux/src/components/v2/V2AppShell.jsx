@@ -424,6 +424,12 @@ const MOBILE_NAV_TELECALLER = [
   { to: '/quotes',            label: 'Quotes',         icon: FileText },
 ]
 
+// Telecaller redesign frame: on the new /tc pages the side menu opens the new page where one exists.
+const TC_NEW_PATH = {
+  '/telecaller': '/tc/today', '/follow-ups': '/tc/followups', '/leads': '/tc/leads', '/quotes': '/tc/quotes',
+  '/campaigns/inbox': '/tc/whatsapp', '/renewal-tools': '/tc/renewals', '/my-performance': '/tc/pay', '/calls': '/tc/calls',
+}
+
 // Telecaller redesign frame: on the new /tc pages the bottom bar opens the new pages.
 const MOBILE_NAV_TC_NEW = [
   { to: '/tc/today',          label: 'Today',          icon: Sun },
@@ -700,7 +706,7 @@ export function V2AppShell() {
     isAccounts     ? ACCOUNTS_NAV :
     isOps          ? (profile?.role === 'operation_head' ? OPS_HEAD_NAV : OPS_EXEC_NAV) :
     isStaff        ? STAFF_NAV :
-    isTelecaller   ? TELECALLER_NAV :
+    isTelecaller   ? (onTc ? TELECALLER_NAV.map(n => (TC_NEW_PATH[n.to] ? { ...n, to: TC_NEW_PATH[n.to] } : n)) : TELECALLER_NAV) :
     isAgency       ? AGENCY_NAV :
                      SALES_NAV
   // Mobile bottom nav — telecaller + agency get tighter nav rows.

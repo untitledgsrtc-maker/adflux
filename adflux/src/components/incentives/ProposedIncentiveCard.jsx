@@ -378,7 +378,7 @@ export default function ProposedIncentiveCard({ compact = false, variant, onOpen
         </span>
         <span className="val num"><Money value={forecast.incentive} /></span>
         {slabHasProgress && slabPct < 100 && slabRemaining > 0 && (
-          <span className="tier"><span className="track"><i style={{ width: `${slabPct}%` }} /></span><b><span className="num">{slabRemainingLabel}</span> to next tier</b></span>
+          <span className="tier"><span className="track"><i style={{ width: `${slabPct}%` }} /></span><b><span className="num">₹{fmt(slabRemaining)}</span> to next tier</b></span>
         )}
       </button>
     )

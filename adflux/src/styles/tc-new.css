@@ -227,3 +227,5 @@
 .tcn .inc .tier .track { background: rgba(15,23,42,.30); height: 7px; }
 .tcn .inc .tier .track i { background: #fff; }
 .tcn .inc .tier b { font-size: 13px; font-weight: 700; white-space: nowrap; }
+
+.tcn .menu .row .cnt { font-size: 13px; font-weight: 600; color: var(--tcn-muted); }
