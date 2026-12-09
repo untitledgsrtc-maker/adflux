@@ -13,6 +13,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { formatRelative } from '../../utils/formatters'
+import TcBar from '../../components/tc/TcBar'
 import '../../styles/tc-new.css'
 
 const PAGE = 50
@@ -83,7 +84,7 @@ export default function TcLeadsV2() {
 
   return (
     <div className="tcn pg">
-      <div className="ttl"><h1>My leads</h1></div>
+      <TcBar title="My leads" />
       <label className="search">
         <Search size={18} strokeWidth={1.6} />
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or phone" aria-label="Search leads" />

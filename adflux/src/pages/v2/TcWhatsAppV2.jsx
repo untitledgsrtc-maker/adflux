@@ -12,6 +12,7 @@ import { Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
+import TcBar from '../../components/tc/TcBar'
 import '../../styles/tc-new.css'
 
 const dayOf = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
@@ -62,7 +63,7 @@ export default function TcWhatsAppV2() {
 
   return (
     <div className="tcn pg">
-      <div className="ttl"><h1>WhatsApp</h1></div>
+      <TcBar title="WhatsApp" back={['/tc/me', 'Back to Me']} />
       <div className="seg" role="tablist" aria-label="Chats or templates">
         {[['chats', 'Chats'], ['tpl', 'Templates']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>

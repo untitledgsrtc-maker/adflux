@@ -25,6 +25,9 @@ import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { pushToast } from '../../components/v2/Toast'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import { REST_NOTE_PREFIX } from '../../utils/tcTries'
+import TcBar from '../../components/tc/TcBar'
+import ProposedIncentiveCard from '../../components/incentives/ProposedIncentiveCard'
+import { greetingFor } from '../../components/v2/V2AppShell'
 import '../../styles/tc-new.css'
 
 const QUEUE_EXCLUDED = '("Won","Lost","QuoteSent","Negotiating","MeetingScheduled")'
@@ -278,8 +281,10 @@ export default function TcTodayV2() {
       <EveningWrapBanner />
       <MorningGreetGate />
 
+      <TcBar eye="Telecaller console" title={greetingFor(profile)} />
       <div className="tcn-grid">
       <div className="tcn-main">
+      <ProposedIncentiveCard variant="tc" onOpen={() => navigate('/tc/pay')} />
       <div className="dayline">
         <b className="num">{callsToday}</b>
         <span>of {callTarget} calls today</span>

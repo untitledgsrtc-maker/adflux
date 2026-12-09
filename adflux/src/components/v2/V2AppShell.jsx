@@ -424,6 +424,14 @@ const MOBILE_NAV_TELECALLER = [
   { to: '/quotes',            label: 'Quotes',         icon: FileText },
 ]
 
+// Telecaller redesign frame: on the new /tc pages the bottom bar opens the new pages.
+const MOBILE_NAV_TC_NEW = [
+  { to: '/tc/today',          label: 'Today',          icon: Sun },
+  { to: '/tc/followups',      label: 'Follow-ups',     icon: ClockIcon },
+  { to: '/tc/leads',          label: 'Leads',          icon: Inbox },
+  { to: '/tc/quotes',         label: 'Quotes',         icon: FileText },
+]
+
 // Phase 61 — 4 thumb-zone tabs for managers. Lead with team, then the
 // rep workflow they still own day-to-day.
 const MOBILE_NAV_MANAGER = [
@@ -676,6 +684,8 @@ export function V2AppShell() {
   // (role='telecaller' + team_role='sales_manager') gets MANAGER_NAV
   // instead of TELECALLER_NAV.
   const isTelecaller = profile?.team_role === 'telecaller'
+  // Telecaller redesign: /tc pages draw their own top bar + incentive card (TcBar, TcTodayV2).
+  const onTc = isTelecaller && location.pathname.startsWith('/tc/')
   const isAgency     = profile?.role === 'agency'
   const isHR         = profile?.role === 'hr'   // Phase 109 — HR login
   const isAccounts   = profile?.role === 'accounts'   // Phase 182 — Accounts login
@@ -705,7 +715,7 @@ export function V2AppShell() {
     isAccounts     ? ACCOUNTS_NAV :
     isOps          ? (profile?.role === 'operation_head' ? MOBILE_NAV_OPS_HEAD : MOBILE_NAV_OPS_EXEC) :
     isStaff        ? STAFF_NAV :
-    isTelecaller   ? MOBILE_NAV_TELECALLER :
+    isTelecaller   ? (onTc ? MOBILE_NAV_TC_NEW : MOBILE_NAV_TELECALLER) :
     isAgency       ? AGENCY_NAV :
                      MOBILE_NAV_SALES
   // Phase 193 — a per-user viewer (e.g. a plain telecaller the owner grants
@@ -893,7 +903,7 @@ export function V2AppShell() {
 
       {/* ─── Main ─────────────────────────────────────── */}
       <main className="v2d-main">
-        <header className="v2d-topbar">
+        <header className="v2d-topbar" style={onTc ? { display: 'none' } : undefined}>
           <button
             className="v2d-hamburger"
             onClick={() => setDrawerOpen(true)}
@@ -1001,7 +1011,7 @@ export function V2AppShell() {
             </button>
           )}
 
-          <NotificationPanel />
+          {!onTc && <NotificationPanel />}
 
           <div
             className="v2d-me"
@@ -1145,6 +1155,7 @@ export function V2AppShell() {
             && !isOps /* Ops redesign 2026-08-27 — no sales incentive card on ops pages */
             && !isStaff /* Phase 365 — no sales incentive card for creative / office staff */
             && !isOfficeAdmin /* Phase 391 */
+            && !onTc /* telecaller redesign: Today shows the small card itself */
             && !location.pathname.startsWith('/quotes/')
             && location.pathname !== '/quotes/new' && (
             <div style={{ marginBottom: 0 }}>

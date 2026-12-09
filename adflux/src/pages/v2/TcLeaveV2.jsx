@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { RequestLeaveModal } from '../../components/leads/RepDayTools'
 import { toastSuccess } from '../../components/v2/Toast'
+import TcBar from '../../components/tc/TcBar'
 import '../../styles/tc-new.css'
 
 const TYPE = { personal: 'Personal', sick: 'Sick', casual: 'Casual', emergency: 'Emergency' }
@@ -40,7 +41,7 @@ export default function TcLeaveV2() {
 
   return (
     <div className="tcn pg">
-      <div className="ttl"><h1>My Leave</h1></div>
+      <TcBar title="My Leave" back={['/tc/pay', 'Back to My Pay']} />
       <button type="button" className="sec" style={{ width: '100%', marginBottom: 12 }} onClick={() => setOpen(true)}>
         <Plus size={16} strokeWidth={1.6} />Request leave
       </button>

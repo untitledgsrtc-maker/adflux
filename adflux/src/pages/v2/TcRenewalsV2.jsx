@@ -10,6 +10,7 @@ import { Loader2, Phone } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
+import TcBar from '../../components/tc/TcBar'
 import '../../styles/tc-new.css'
 
 const inr = n => Math.round(Number(n) || 0).toLocaleString('en-IN')
@@ -38,7 +39,7 @@ export default function TcRenewalsV2() {
 
   return (
     <div className="tcn pg">
-      <div className="ttl"><h1>Renewals</h1></div>
+      <TcBar title="Renewals" back={['/tc/me', 'Back to Me']} />
       <p className="lead-in">Your campaigns ending in the next 60 days. Call, then make the renewal quote.</p>
       {err ? <div className="err" role="alert">Could not load renewals: {err}<button type="button" onClick={() => setTick(t => t + 1)}>Try again</button></div>
         : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>

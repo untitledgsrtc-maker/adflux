@@ -7,6 +7,7 @@
 import { useNavigate } from 'react-router-dom'
 import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, CalendarDays, ChevronRight, LogOut } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
+import TcBar from '../../components/tc/TcBar'
 import '../../styles/tc-new.css'
 
 const ITEMS = [
@@ -23,7 +24,7 @@ export default function TcMeV2() {
   const { profile, signOut } = useAuth()
   return (
     <div className="tcn pg">
-      <div className="ttl"><h1>Me</h1><span>{profile?.name || ''}{profile?.name ? ' · ' : ''}Telecaller</span></div>
+      <TcBar title="Me" sub={`${profile?.name ? profile.name + ' · ' : ''}Telecaller`} back={['/tc/today', 'Back to Today']} />
       <div className="list menu">
         {ITEMS.map(([Icon, label, to]) => (
           <button key={to} type="button" className="row" onClick={() => navigate(to)}>

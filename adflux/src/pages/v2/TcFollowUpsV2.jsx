@@ -17,6 +17,7 @@ import Modal from '../../components/v2/primitives/Modal'
 import { pushToast } from '../../components/v2/Toast'
 import { markFollowUpsDone, snoozeFollowUps } from '../../utils/tcFollowUpActions'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
+import TcBar from '../../components/tc/TcBar'
 import '../../styles/tc-new.css'
 
 function time12(t) {
@@ -112,7 +113,7 @@ export default function TcFollowUpsV2() {
 
   return (
     <div className="tcn pg">
-      <div className="ttl"><h1>Follow-ups</h1></div>
+      <TcBar title="Follow-ups" />
       <div className="seg" role="tablist">
         {TABS.map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>

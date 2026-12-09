@@ -45,7 +45,7 @@ function daysBetween(a, b) {
 // `compact` to render a 36px strip with a bold ₹ number on the left,
 // tabs on the right, no gradient. Default (no prop) renders the
 // original full card — kept for /scorecard deep view.
-export default function ProposedIncentiveCard({ compact = false }) {
+export default function ProposedIncentiveCard({ compact = false, variant, onOpen }) {
   const { profile } = useAuth()
   const [data, setData] = useState(null)
   const [tab, setTab] = useState('forecast')
@@ -205,6 +205,7 @@ export default function ProposedIncentiveCard({ compact = false }) {
   if (profile?.team_role === 'sales_manager') return null
 
   if (!data) {
+    if (variant === 'tc') return null
     // Skeleton — same height as the real card so layout doesn't jump.
     if (compact) {
       return (
@@ -367,6 +368,21 @@ export default function ProposedIncentiveCard({ compact = false }) {
   // only — shows whether the rep is currently above 50 % of the
   // earned threshold. Cheap motivation cue; no new data.
   const onTrack = slabHasProgress && slabPct >= 50
+
+  // Telecaller redesign (design: telecaller_minimal.html Today card): forecast only, no tabs; tap opens details.
+  if (variant === 'tc') {
+    return (
+      <button type="button" className="inc" onClick={onOpen} aria-label="Open incentive details">
+        <span className="top"><span className="lbl">Incentive this month</span>
+          {slabHasProgress && <span className="state"><Sparkles size={14} strokeWidth={1.6} />{onTrack ? 'On track' : 'Behind'}</span>}
+        </span>
+        <span className="val num"><Money value={forecast.incentive} /></span>
+        {slabHasProgress && slabPct < 100 && slabRemaining > 0 && (
+          <span className="tier"><span className="track"><i style={{ width: `${slabPct}%` }} /></span><b><span className="num">{slabRemainingLabel}</span> to next tier</b></span>
+        )}
+      </button>
+    )
+  }
 
   return (
     <div className="v2-incentive">

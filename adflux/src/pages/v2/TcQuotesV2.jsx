@@ -12,6 +12,7 @@ import { Loader2, Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
+import TcBar from '../../components/tc/TcBar'
 import '../../styles/tc-new.css'
 
 // Copy of QuotesV2.computeBalance.
@@ -73,7 +74,7 @@ export default function TcQuotesV2() {
 
   return (
     <div className="tcn pg">
-      <div className="ttl"><h1>My quotes</h1></div>
+      <TcBar title="My quotes" />
       {err ? <div className="err" role="alert">Could not load quotes: {err}<button type="button" onClick={load}>Try again</button></div>
         : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
         : <>

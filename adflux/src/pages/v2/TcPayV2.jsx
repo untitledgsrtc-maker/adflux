@@ -19,6 +19,7 @@ import { openExternalUrl } from '../../utils/openExternal'
 import { RequestLeaveModal } from '../../components/leads/RepDayTools'
 import SalarySlipsCard from '../../components/incentives/SalarySlipsCard'
 import { toastSuccess } from '../../components/v2/Toast'
+import TcBar from '../../components/tc/TcBar'
 import '../../styles/tc-new.css'
 
 const inr = n => '₹' + new Intl.NumberFormat('en-IN').format(Math.round(Number(n) || 0))
@@ -141,7 +142,7 @@ export default function TcPayV2() {
 
   return (
     <div className="tcn pg-wide">
-      <div className="ttl"><h1>My Pay</h1><span>{monthName(nowYm)}</span></div>
+      <TcBar title="My Pay" sub={monthName(nowYm)} back={['/tc/me', 'Back to Me']} />
       <div className="pay-cols">
         <div>
           <div className="panel">

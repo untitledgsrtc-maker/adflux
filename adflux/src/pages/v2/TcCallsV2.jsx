@@ -11,6 +11,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
+import TcBar from '../../components/tc/TcBar'
 import '../../styles/tc-new.css'
 
 const OUTCOME = {
@@ -95,7 +96,7 @@ export default function TcCallsV2() {
 
   return (
     <div className="tcn pg">
-      <div className="ttl"><h1>My Calls</h1></div>
+      <TcBar title="My Calls" back={['/tc/me', 'Back to Me']} />
       <div className="seg" role="tablist" aria-label="Which calls">
         {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
