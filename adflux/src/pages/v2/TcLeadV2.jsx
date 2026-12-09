@@ -101,7 +101,9 @@ export default function TcLeadV2() {
   useEffect(() => {
     if (!tpl || lead?.id !== id) return
     if (!lead.wa_opt_out) setWaOpen(true)
-    navigate(location.pathname, { replace: true, state: { tplOnce: tpl } })   // open once: not again on refresh / back
+    // open once: drop the template from the browser entry so a refresh / back does not reopen it.
+    // (window.history, not navigate(): a router navigation remounts this page and closes the box)
+    window.history.replaceState({ ...window.history.state, usr: null }, '')
     /* eslint-disable-next-line */
   }, [tpl?.id, lead?.id])
   useAutoRefresh(load, { enabled: !!profile?.id, userId: profile?.id })
@@ -215,7 +217,7 @@ export default function TcLeadV2() {
           <button type="button" className="signout" style={{ marginTop: 12 }} onClick={remove}><Trash2 size={16} strokeWidth={1.6} />Delete lead</button>
         </div>
       </Modal>
-      <WhatsAppSendModal open={waOpen} lead={lead} initialTemplateId={(tpl || location.state?.tplOnce)?.id} onClose={() => setWaOpen(false)} onSent={() => { setWaOpen(false); load() }} />
+      <WhatsAppSendModal open={waOpen} lead={lead} initialTemplateId={tpl?.id} onClose={() => setWaOpen(false)} onSent={() => { setWaOpen(false); load() }} />
       {logType && (
         <LogActivityModal lead={lead} type="note" focusFollowup={logType === 'followup'}
           onClose={() => setLogType(null)} onSaved={() => { setLogType(null); load() }} />
