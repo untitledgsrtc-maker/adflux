@@ -627,7 +627,7 @@ export default function TelecallerV2() {
     }
     supabase
       .from('quotes')
-      .select('id, quote_number, ref_number, total_amount, status, media_type, created_at')
+      .select('id, quote_number, total_amount, status, media_type, created_at')
       .eq('lead_id', leadId)
       .order('created_at', { ascending: false })
       .limit(1)
@@ -902,7 +902,7 @@ export default function TelecallerV2() {
               >
                 <FileText size={14} />
                 <span style={{ fontWeight: 600 }}>
-                  Last quote · {lastQuote.quote_number || lastQuote.ref_number || lastQuote.id.slice(0, 8)}
+                  Last quote · {lastQuote.quote_number || lastQuote.id.slice(0, 8)}
                 </span>
                 <span style={{ opacity: 0.5 }}>·</span>
                 <span style={{ fontWeight: 600 }}>{formatCurrency(lastQuote.total_amount || 0)}</span>

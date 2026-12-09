@@ -28,6 +28,7 @@ import UserAvatar from '../../components/common/UserAvatar'
 import { thisMonthISO, initials, todayISO } from '../../utils/formatters'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { wonDate } from '../../utils/wonDate'
+import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 // Phase 31O — V2AppShell mounts ProposedIncentiveCard now; this file
 // no longer needs the import.
 import '../../styles/v2.css'
@@ -69,11 +70,15 @@ export default function SalesDashboardV2() {
       supabase.from('payments')
         .select('id, amount_received, approval_status, rejection_reason, created_at, received_by, quote_id')
         .eq('received_by', uid),
+      // Phase 805.2: same rule as the Today page tile (TelecallerV2 Truth 2):
+      // due today + 7 days overdue, IST, one per lead.
       supabase.from('follow_ups')
-        .select('id')
+        .select('id, lead_id')
         .eq('assigned_to', uid)
         .eq('is_done', false)
-        .lte('follow_up_date', new Date().toISOString().slice(0, 10)),
+        .gte('follow_up_date', istTodayPlusDays(-7))
+        .lte('follow_up_date', istTodayISO())
+        .limit(500),
       supabase.from('monthly_sales_data')
         .select('*').eq('staff_id', uid).eq('month_year', monthKey).maybeSingle(),
       supabase.from('monthly_sales_data')
@@ -244,7 +249,7 @@ export default function SalesDashboardV2() {
     const sentQuotes = quotes.filter(q => q.status === 'sent')
     const quotesSent = sentQuotes.length
     const quotesSentValue = sentQuotes.reduce((s, q) => s + (Number(q.total_amount) || 0), 0)
-    const todoCount  = followups.length
+    const todoCount  = new Set(followups.map(r => r.lead_id || r.id)).size
 
     // Outstanding — mirror admin dashboard + QuotesV2 computeBalance so
     // the rep KPI matches the Outstanding column on the Quotes list.

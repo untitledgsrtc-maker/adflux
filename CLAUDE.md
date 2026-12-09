@@ -91,3 +91,7 @@ v2.css: at 441-860 px the Home page's own bottom bar (.v2-nav, 440 px cap) left 
 ## 805.1 · Telecaller Home page shows her own phone menu (09-12-2026)
 
 Owner call: SalesDashboard (phone Home) no longer draws its sales bottom menu when `profile.team_role === 'telecaller'` (the same test V2AppShell uses for MOBILE_NAV_TELECALLER), so a telecaller on /dashboard sees Today / Follow-ups / Leads / Quotes. Sales + agency unchanged; Renuka (sales_manager) goes to the admin dashboard, unaffected. Telecaller loses only the Create Quote button on Home (new quote still from Quotes); Perf + Offer stay in her side menu. Guardian: PASS after switching the test from role to team_role.
+
+## 805.2 · Rima audit fixes: Last quote line + one follow-up count (09-12-2026)
+
+TelecallerV2 "Last quote" lookup selected `quotes.ref_number` (not a column) -> 400 on every lead, line never showed; dropped it. Home "Follow-ups due" (SalesDashboard phone + SalesDashboardDesktop) now uses the Today-tile rule (TelecallerV2 Truth 2): open follow_ups due today + 7 days overdue, IST, one per lead (was raw rows, UTC date, no lower bound: Rima 31 vs Today 21). Desktop gets its own count query (its follow-up list is limit 6, action list unchanged). Guardian: P1 on the first desktop try (filtered the limit-6 list), fixed. NOT fixed, owner call: Rima's signed hr_offers row has incentive_sales_multiplier 0.2 (pay profile = 5), so My Offer shows target Rs 3,600 instead of Rs 90,000; code is right, data needs a decision.

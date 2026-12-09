@@ -23,6 +23,7 @@ import { calculateIncentive, calculateStreak } from '../../utils/incentiveCalc'
 import { buildSettlementMap } from '../../utils/settlement'
 import UserAvatar from '../../components/common/UserAvatar'
 import { initials, formatCompact, todayISO } from '../../utils/formatters'
+import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import { thisMonth } from '../../utils/period'
 import { wonDate } from '../../utils/wonDate'
 import { PeriodPicker } from '../../components/v2/PeriodPicker'
@@ -72,7 +73,7 @@ export default function SalesDashboardDesktop() {
     // row falls back to defaults instead of erroring the whole load.
     const todayDate = new Date().toISOString().slice(0, 10)
 
-    const [qRes, pRes, fRes, msRes, histRes, profRes, settingsRes, dtRes, fDoneRes] = await Promise.all([
+    const [qRes, pRes, fRes, msRes, histRes, profRes, settingsRes, dtRes, fDoneRes, fDueRes] = await Promise.all([
       supabase.from('quotes')
         .select('id, quote_number, client_name, client_company, subtotal, total_amount, status, revenue_type, created_at, updated_at, won_at, created_by, campaign_start_date, campaign_end_date')
         .eq('created_by', uid)
@@ -84,7 +85,7 @@ export default function SalesDashboardDesktop() {
         .select('id, notes, follow_up_date, quote_id')
         .eq('assigned_to', uid)
         .eq('is_done', false)
-        .lte('follow_up_date', new Date().toISOString().slice(0, 10))
+        .lte('follow_up_date', istTodayISO())
         .order('follow_up_date', { ascending: true })
         .limit(6),
       // Fetch ALL monthly_sales_data rows the period touches (not just
@@ -116,6 +117,16 @@ export default function SalesDashboardDesktop() {
         .eq('is_done', true)
         .gte('done_at', `${todayDate}T00:00:00`)
         .lte('done_at', `${todayDate}T23:59:59`),
+      // Phase 805.2: KPI count, same rule as the Today page tile (due today
+      // + 7 days overdue, IST, one per lead). The limit(6) list above is
+      // only for the action list.
+      supabase.from('follow_ups')
+        .select('id, lead_id')
+        .eq('assigned_to', uid)
+        .eq('is_done', false)
+        .gte('follow_up_date', istTodayPlusDays(-7))
+        .lte('follow_up_date', istTodayISO())
+        .limit(500),
     ])
 
     const quotes = qRes.data || []
@@ -304,7 +315,7 @@ export default function SalesDashboardDesktop() {
     const sentQuotes       = quotes.filter(q => q.status === 'sent')
     const quotesSent       = sentQuotes.length
     const quotesSentValue  = sentQuotes.reduce((s, q) => s + (Number(q.total_amount) || 0), 0)
-    const todoCount        = followups.length
+    const todoCount        = new Set((fDueRes.data || []).map(f => f.lead_id || f.id)).size
 
     const recent = [...quotes]
       .sort((a, b) => (b.updated_at || b.created_at || '').localeCompare(a.updated_at || a.created_at || ''))
