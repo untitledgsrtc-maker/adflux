@@ -253,3 +253,4 @@
 .tcn .add-t { color: var(--v2-blue) !important; font-family: inherit !important; }
 .tcn .menu .row .cnt.on { color: var(--danger); }
 @media (max-width: 360px) { .tcn .lacts button { font-size: 13px; gap: 4px; } }
+.tcn .lacts button svg { flex: none; }
