@@ -87,3 +87,7 @@ MondayMeetingV2: one-on-one cards start with NEITHER "No issue" nor "Has an issu
 ## 805 · One bottom menu on the phone Home page (09-12-2026)
 
 v2.css: at 441-860 px the Home page's own bottom bar (.v2-nav, 440 px cap) left the app-shell phone menu (.v2d-mnav) showing on both sides, so telecallers (Rima) and sales/agency saw two menus on /dashboard. The bar is now full width up to 860 px (items stay 440 px centred), so it covers the shell menu as it already did on normal phones. CSS only; no change at 440 px and below or above 860 px. Guardian PASS. Not changed: on a phone a telecaller's Home page shows the sales menu (Home/Quotes/Create Quote/Perf/Offer), not her own.
+
+## 805.1 · Telecaller Home page shows her own phone menu (09-12-2026)
+
+Owner call: SalesDashboard (phone Home) no longer draws its sales bottom menu when `profile.team_role === 'telecaller'` (the same test V2AppShell uses for MOBILE_NAV_TELECALLER), so a telecaller on /dashboard sees Today / Follow-ups / Leads / Quotes. Sales + agency unchanged; Renuka (sales_manager) goes to the admin dashboard, unaffected. Telecaller loses only the Create Quote button on Home (new quote still from Quotes); Perf + Offer stay in her side menu. Guardian: PASS after switching the test from role to team_role.

@@ -398,11 +398,15 @@ export default function SalesDashboardV2() {
         </div>
       </div>
 
-      <BottomNav active="home" onNew={() => navigate('/quotes/new')} onNav={(k) => {
-        if (k === 'quotes') navigate('/quotes')
-        if (k === 'perf')   navigate('/my-performance')
-        if (k === 'offer')  navigate('/my-offer')
-      }} />
+      {/* Phase 805.1: telecallers (same team_role test as V2AppShell) keep the app-shell menu (Today /
+          Follow-ups / Leads / Quotes) instead of this sales menu covering it. */}
+      {profile?.team_role !== 'telecaller' && (
+        <BottomNav active="home" onNew={() => navigate('/quotes/new')} onNav={(k) => {
+          if (k === 'quotes') navigate('/quotes')
+          if (k === 'perf')   navigate('/my-performance')
+          if (k === 'offer')  navigate('/my-offer')
+        }} />
+      )}
     </div>
   )
 }
