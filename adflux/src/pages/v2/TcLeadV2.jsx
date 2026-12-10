@@ -72,7 +72,6 @@ export default function TcLeadV2() {
   const [lead, setLead] = useState(null)
   const [hist, setHist] = useState([])
   const [fu, setFu] = useState(null)
-  const [score, setScore] = useState(null)
   const [chance, setChance] = useState(null)
   const [whyOpen, setWhyOpen] = useState(false)
   const [allHist, setAllHist] = useState(false)
@@ -89,12 +88,11 @@ export default function TcLeadV2() {
     // a failed background refresh keeps the loaded lead (and the call outcome box) on screen
     if (error || !l) { if (lead?.id !== id || !l && !error) setErr(error?.message || 'This lead could not be found.'); return }
     setErr(''); setLead(l)
-    const [a, s, q, f, sc, cl, ps, qb, hx] = await Promise.all([
+    const [a, s, q, f, cl, ps, qb, hx] = await Promise.all([
       supabase.from('lead_activities').select('id, activity_type, outcome, notes, created_at').eq('lead_id', id).neq('activity_type', 'status_change').order('created_at', { ascending: false }).limit(40),
       supabase.from('lead_stage_log').select('id, old_stage, new_stage, lost_reason, changed_at').eq('lead_id', id).order('changed_at', { ascending: false }).limit(40),
       supabase.from('quotes').select('id, quote_number, created_at, created_by, sales_person_name, total_amount').eq('lead_id', id).order('created_at', { ascending: false }).limit(10),
       supabase.from('follow_ups').select('follow_up_date, follow_up_time, note').eq('lead_id', id).eq('is_done', false).order('follow_up_date').order('follow_up_time').limit(1),
-      supabase.from('lead_scores').select('score').eq('lead_id', id).maybeSingle(),
       // own rows (RLS); fallback when the Phase 807 lookup returns null
       supabase.from('call_logs').select('duration_seconds, call_at, direction').eq('lead_id', id).gte('duration_seconds', 10).order('call_at', { ascending: false }).limit(200),
       supabase.from('presentation_sessions').select('id, duration_seconds, ended_at').eq('lead_id', id).order('ended_at', { ascending: false }).limit(20),
@@ -128,7 +126,7 @@ export default function TcLeadV2() {
       { id: 'added', t: 'lead_added', at: l.created_at, title: 'Lead added', d: l.source ? `From ${l.source}` : '' },
     ].filter(r => r.at).sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
     if (run !== runRef.current) return
-    setHist(rows); setFu(f.data?.[0] || null); setScore(sc.data?.score ?? null)
+    setHist(rows); setFu(f.data?.[0] || null)
     const acts = a.data || [], calls = callRows.filter(c => c.direction !== 'missed')
     const calOut = acts.filter(r => r.activity_type === 'call' && r.outcome)
     const weekAgo = Date.now() - 7 * 864e5
@@ -238,7 +236,7 @@ export default function TcLeadV2() {
             <div className="bc">
               <button type="button" className="bc-head" aria-expanded={whyOpen} onClick={() => setWhyOpen(o => !o)}>
                 <span className="bc-ring" style={{ '--p': chance.score, '--c': BAND[chance.band] }}><b className="num">{chance.score}</b></span>
-                <span className="bc-t"><b>Buying chance {chance.score} · {chance.band}</b><span style={{ color: chance.score <= 25 && chance.parts.some(x => x.key === 'notint') || lead.stage === 'Lost' ? 'var(--v2-rose)' : undefined }}>{chance.tip}</span></span>
+                <span className="bc-t"><b>Buying chance {chance.score} · {chance.band}</b><span style={{ color: chance.score <= 25 && chance.parts.some(x => x.key === 'notint') || lead.stage === 'Lost' ? 'var(--v2-rose)' : undefined }}>{chance.tip}</span><span style={{ display: 'block', color: 'var(--v2-ink-2)' }}>Chance this lead buys. Tap to {whyOpen ? 'hide' : 'see'} why.</span></span>
                 <ChevronDown size={16} strokeWidth={1.6} className="chev" />
               </button>
               {whyOpen && (
@@ -258,7 +256,6 @@ export default function TcLeadV2() {
               {kv('Company', lead.company)}{kv('Email', lead.email)}{kv('Industry', lead.industry)}
               {kv('Created', new Date(lead.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }))}
               {kv('Segment', lead.segment === 'GOVERNMENT' ? 'Government' : 'Private')}
-              {score != null && kv('Follow-up score', <span className="num">{score}</span>)}
               <button type="button" className="linkbtn" onClick={() => navigate(`/leads/${lead.id}`)}>Edit details on the full lead page</button>
             </details>
           </div>
