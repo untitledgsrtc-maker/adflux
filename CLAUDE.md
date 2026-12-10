@@ -119,3 +119,7 @@ TcTodayV2: a never-called New lead's automatic first-call follow-up read "Promis
 ## 812 · Buying chance ring on the Today next-call card (10-12-2026)
 
 TcTodayV2 next-call card: initials circle replaced by the Buying chance ring (owner: "where is ring"). Shared `src/utils/leadChances.js` (`fetchLeadChances`, `BAND_COLOR`) now used by Today + Leads list; hooks sit above the loading early-return. Rule going forward: wherever a single lead is the subject of a card (list row, next-call card), show the ring, not initials. Not added: Follow-ups rows (they lead with the due time; owner call), WhatsApp / outcome sheets.
+
+## 813 · Buying chance ring on Follow-ups rows (10-12-2026)
+
+TcFollowUpsV2: 36 px ring (`.bc-ring.xs`) between the due time and the name; scores fetched per open tab, 200 ids per lookup, re-fetched on every reload (Today card too, keyed on its data, not the 30 s clock) so a call just made counts. 813.1: quote follow-ups saved without `lead_id` score via `quotes.lead_id` (KUSH KADADARA case); stage is unknown for those, so a Lost quote-lead would not drop to 0 (edge, accepted). Checked live: 162 of 162 Tomorrow rows scored, no sideways scroll at 412 px. Pre-existing data gap, not fixed: some quote follow-ups have no lead_id, so their Call button dials directly instead of opening the outcome chain.
