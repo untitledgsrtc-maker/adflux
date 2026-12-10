@@ -385,6 +385,15 @@ function RequireOps({ children, execToHome }) {
   return <Navigate to="/dashboard" replace />
 }
 
+// Telecaller redesign step 7 (10 Dec 2026): Rima's test day. She sees the new pages, even when the
+// app reopens on the old Today page after an update. Remove both uses at the switch (step 8).
+const TC_TEST_USER = '058b3000-7630-4112-a01f-c42e7e24b6e8'
+function OldTcToday() {
+  const { profile } = useAuth()
+  if (profile?.id === TC_TEST_USER) return <Navigate to="/tc/today" replace />
+  return <TelecallerV2 />
+}
+
 function RootRedirect() {
   const { user, profile, loading } = useAuth()
   if (loading) return <LoadingScreen />
@@ -429,7 +438,7 @@ function RootRedirect() {
   if (teamRole === 'sales_manager')               return <Navigate to="/manager" replace />
   // Telecaller redesign step 7 (10 Dec 2026): Rima's test day, she opens the app on the new pages.
   // Remove this line at the switch (step 8), when every telecaller lands on /tc/today.
-  if (teamRole === 'telecaller' && profile?.id === '058b3000-7630-4112-a01f-c42e7e24b6e8') return <Navigate to="/tc/today" replace />
+  if (teamRole === 'telecaller' && profile?.id === TC_TEST_USER) return <Navigate to="/tc/today" replace />
   if (teamRole === 'telecaller')                  return <Navigate to="/telecaller" replace />
   if (teamRole === 'sales' || role === 'sales')   return <Navigate to="/work" replace />
   // Phase 101.B — agency now lands on /dashboard (DashboardV2
@@ -597,7 +606,7 @@ export default function App() {
               tooling (Send test push, registered devices list) is
               gated inside PushDebugV2 itself. */}
           <Route path="/push-debug"                element={<PushDebugV2 />} />
-          <Route path="/telecaller"                element={<ErrorBoundary label="Telecaller Today"><TelecallerV2 /></ErrorBoundary>} />
+          <Route path="/telecaller"                element={<ErrorBoundary label="Telecaller Today"><OldTcToday /></ErrorBoundary>} />
           <Route path="/tc/today"                  element={<ErrorBoundary label="Telecaller Today (new)"><TcTodayV2 /></ErrorBoundary>} />
           <Route path="/tc/pay"                    element={<ErrorBoundary label="Telecaller My Pay (new)"><TcPayV2 /></ErrorBoundary>} />
           <Route path="/tc/me"                     element={<ErrorBoundary label="Telecaller Me (new)"><TcMeV2 /></ErrorBoundary>} />
