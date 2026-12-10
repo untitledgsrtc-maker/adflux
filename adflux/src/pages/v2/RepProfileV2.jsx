@@ -266,6 +266,38 @@ function TadaSwitchCard({ user, canEdit, onSaved }) {
   )
 }
 
+// Phase 817 - Sales Head switch. set_sales_head moves the head's title, menu, score
+// (team average), pay override and team in one step; see supabase_phase817_set_sales_head.sql.
+function SalesHeadCard({ user, canEdit, onSaved }) {
+  const isHead = user.team_role === 'sales_manager'
+  const [saving, setSaving] = useState(false)
+  async function toggle() {
+    const ok = await confirmDialog({
+      title: isHead ? 'Remove as Sales Head?' : 'Make Sales Head?',
+      message: isHead
+        ? `${user.name} becomes Sr. Sales Executive. Their team reports to the owner. From tomorrow their score counts their own meetings.`
+        : `${user.name} gets the Sales Head menu and title. Private and both-segment sales and telecallers with no head move under them. From tomorrow their score is their team's average.`,
+      confirmLabel: isHead ? 'Remove' : 'Make head',
+    })
+    if (!ok) return
+    setSaving(true)
+    const { data, error } = await supabase.rpc('set_sales_head', { p_user_id: user.id, p_on: !isHead })
+    setSaving(false)
+    if (error) { toastError(error, 'Could not change Sales Head.'); return }
+    toastSuccess(`Done. ${data || 0} people moved.`)
+    onSaved()
+  }
+  return (
+    <SectionCard title="Sales Head" sub={isHead ? 'This person is the Sales Head.' : 'Not a Sales Head.'}>
+      {canEdit && (
+        <button type="button" className="btn btn-ghost" disabled={saving} onClick={toggle} style={{ minHeight: 44 }}>
+          {saving ? 'Saving...' : isHead ? 'Remove as Sales Head' : 'Make Sales Head'}
+        </button>
+      )}
+    </SectionCard>
+  )
+}
+
 // Change salary from a month (Phase 780 set_salary_from_month). Months already paid are
 // not offered; the database refuses them too.
 function SalaryInlineForm({ userId, current, lastPaidYm, onCancel, onSaved }) {
@@ -1057,6 +1089,9 @@ export default function RepProfileV2() {
       </SectionCard>
       {canViewPage && (
         <TadaSwitchCard user={user} canEdit={isAdmin || (isHR && !['admin', 'co_owner'].includes(user.role))} onSaved={loadAll} />
+      )}
+      {canViewPage && user.role === 'sales' && user.is_active !== false && (
+        <SalesHeadCard user={user} canEdit={isAdmin || isHR} onSaved={loadAll} />
       )}
       {user.role === 'staff' && <WorkProfileV2 embedded userId={user.id} />}
       {/* Sales KPI sections do not apply to Work staff / ops / HR / accounts */}
