@@ -70,7 +70,11 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
 
   // Bottom panel (design): Esc closes, page behind does not scroll. Tapping outside does nothing,
   // so a stray tap can't lose the outcome (the old box had closeOnBackdrop off too).
-  const closeRef = useRef(onClose); closeRef.current = onClose
+  // X and Esc slide the panel down before closing (saves close straight away, the toast takes over).
+  const [closing, setClosing] = useState(false)
+  const closeRef = useRef(null)
+  const closingRef = useRef(false)
+  closeRef.current = () => { if (closingRef.current) return; closingRef.current = true; setClosing(true); setTimeout(() => { closingRef.current = false; setClosing(false); onClose?.() }, 160) }
   const sheetRef = useRef(null)
   useEffect(() => {
     if (!open) return
@@ -126,11 +130,11 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
   const back = to => <button type="button" className="back" onClick={() => setView(to)} disabled={saving}><ChevronLeft size={16} strokeWidth={1.6} />Back</button>
 
   return (
-    <div className="tc-veil">
+    <div className={`tc-veil${closing ? ' tc-closing' : ''}`}>
       <div ref={sheetRef} tabIndex={-1} className="tcn outsheet tc-sheet" role="dialog" aria-modal="true" aria-label="How did it go?">
         <div className="sheet-top">
           <span className="grab" aria-hidden="true" />
-          <button type="button" className="sheet-x" aria-label="Close" disabled={saving} onClick={() => onClose?.()}><X size={18} strokeWidth={1.6} /></button>
+          <button type="button" className="sheet-x" aria-label="Close" disabled={saving || closing} onClick={() => closeRef.current()}><X size={18} strokeWidth={1.6} /></button>
         </div>
         {view === 'main' && <>
           {who}

@@ -158,6 +158,7 @@ export default function useTcCallChain({ onSaved } = {}) {
         stage={waPrompt?.stage}
         lead={waPrompt?.lead}
         profile={profile}
+        variant="tc"
         onClose={() => setWaPrompt(null)}
       />
       <ReassignSuggestModal

@@ -349,3 +349,21 @@
 @media (prefers-reduced-motion: reduce) { .tcn.tc-sheet { animation: none; } }
 /* Today: Nurture check-in card */
 .tcn .t-nurture { background: rgba(139, 92, 246, .16); color: var(--tcn-violet); }
+
+/* WhatsApp panel after a call (TcWhatsAppSheet) + closing slide-down for both panels */
+.tcn .opt.wa-pri { border-color: var(--v2-yellow, #FFE600); }
+.tcn .wa-msg { display: flex; gap: 8px; align-items: flex-start; background: var(--v2-bg-0); border: 1px solid var(--v2-line); border-radius: var(--v2-r-sm, 10px); padding: 10px 12px; font-size: 13px; color: var(--tcn-muted); margin: -2px 0 6px; }
+.tcn .wa-msg > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tcn .wa-msg .linkbtn { width: auto; height: auto; min-height: 44px; margin: -10px -4px -10px 0; padding: 0 4px; color: var(--v2-blue); flex: none; }
+.tcn .wa-links { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.tcn .wa-links .linkbtn { width: auto; min-height: 44px; padding: 0 6px; }
+.tcn .linkbtn:disabled { opacity: .5; cursor: default; }
+.tcn .wa-note { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--tcn-muted); margin: 4px 0 8px; }
+.tcn .wa-warn { color: var(--v2-amber); }
+.tcn .wa-err { color: var(--v2-rose); }
+.tcn .wa-edit { width: 100%; box-sizing: border-box; background: var(--v2-bg-0); border: 1.5px solid var(--v2-yellow, #FFE600); border-radius: var(--v2-r-sm, 10px); color: var(--v2-ink-0); font: inherit; font-size: 15px; line-height: 1.5; padding: 12px; margin-bottom: 12px; resize: vertical; }
+.tc-veil.tc-closing { pointer-events: none; animation: tc-fade-out .16s ease-in forwards; }
+.tc-veil.tc-closing .tcn.tc-sheet { animation: tc-sheet-down .16s ease-in forwards; }
+@keyframes tc-sheet-down { to { transform: translateY(100%); } }
+@keyframes tc-fade-out { to { background: rgba(2, 6, 23, 0); } }
+@media (prefers-reduced-motion: reduce) { .tc-veil.tc-closing, .tc-veil.tc-closing .tcn.tc-sheet { animation: none; } }

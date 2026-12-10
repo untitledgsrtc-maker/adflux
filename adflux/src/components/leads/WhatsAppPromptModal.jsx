@@ -18,11 +18,14 @@
 // Phone normalization, OCR placeholder fill, and segment→media
 // mapping all happen here so callers stay simple.
 
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { X, MessageCircle, MessageSquare, Loader2, Building2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { openExternalUrl } from '../../utils/openExternal'
 import { phoneToWaJidOrNull as cleanPhone } from '../../utils/phone'
+import { toastSuccess } from '../v2/Toast'
+// Lazy: sales pages that use this box never download the telecaller panel.
+const TcWhatsAppSheet = lazy(() => import('../tc/TcWhatsAppSheet'))
 
 function mediaFor(segment) {
   // Locked at app level — Govt uses Auto Hood + GSRTC LED; Private
@@ -30,7 +33,8 @@ function mediaFor(segment) {
   return segment === 'GOVERNMENT' ? 'outdoor hoardings' : 'LED screens'
 }
 
-export default function WhatsAppPromptModal({ open, stage, lead, profile, onClose }) {
+// variant="tc": telecaller-page look (TcWhatsAppSheet). Same logic; sales pages keep the default box.
+export default function WhatsAppPromptModal({ open, stage, lead, profile, onClose, variant }) {
   const [body, setBody] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -148,6 +152,7 @@ export default function WhatsAppPromptModal({ open, stage, lead, profile, onClos
         return
       }
       if (out.warning) { setSendError(out.detail || out.warning); return }
+      if (variant === 'tc') { toastSuccess(`Sent to ${lead?.name || 'the lead'} from the company number.`); onClose?.(); return }
       setSentOk(true)
       setTimeout(() => onClose?.(), 1200)
     } catch (e) {
@@ -178,6 +183,14 @@ export default function WhatsAppPromptModal({ open, stage, lead, profile, onClos
     openExternalUrl(url)
     onClose?.()
   }
+
+  if (variant === 'tc') return (
+    <Suspense fallback={null}><TcWhatsAppSheet
+      lead={lead} body={body} setBody={setBody} loading={loading} error={error} optedOut={optedOut}
+      sending={sending} sendError={sendError} canSendFromCompany={canSendFromCompany}
+      onSendMine={send} onSendCompany={sendFromCompany} onSendSms={sendSms} onClose={onClose}
+    /></Suspense>
+  )
 
   return (
     <div className="lead-modal-back" onClick={(e) => { if (e.target === e.currentTarget) onClose?.() }}>
