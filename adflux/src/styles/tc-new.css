@@ -287,3 +287,33 @@
 .tcn .tplbar button { flex: none; min-height: 44px; padding: 0 12px; border-radius: var(--v2-r-sm, 10px); color: var(--v2-ink-0); font-weight: 600; }
 .tcn .tplbar button:hover { background: var(--v2-bg-2); }
 .tcn .tplbar button:focus-visible { outline: 2px solid var(--v2-yellow, #FFE600); outline-offset: 2px; }
+
+/* My leads: Leads added line chart (brand guideline, Charts chapter) */
+.tcn .lc-ans { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: -4px 0 12px; }
+.tcn .lc-ans span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.tcn .lc-up { color: var(--v2-green); }
+.tcn .lc-down { color: var(--v2-amber); }
+.tcn .lc-seg { margin-bottom: 10px; }
+.tcn .chart.lc { overflow: visible; }
+.tcn .lc .lc-line { fill: none; stroke: var(--v2-yellow, #FFE600); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; animation: lc-draw .6s ease-out both; }
+.tcn .lc .lc-area { animation: lc-fade .6s ease-out both; }
+.tcn .lc .lc-prev { fill: none; stroke: var(--v2-ink-2); stroke-width: 1.5; stroke-linejoin: round; }
+.tcn .lc .lc-dot { fill: var(--v2-yellow, #FFE600); stroke: var(--v2-bg-1); stroke-width: 2; }
+.tcn .lc .lc-glow { fill: var(--v2-yellow, #FFE600); opacity: .22; }
+.tcn .lc .lc-guide { stroke: var(--v2-ink-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.tcn .lc .lc-pill rect { fill: var(--v2-bg-2); stroke: var(--tcn-line-2); }
+.tcn .lc .lc-pill text { font: 600 12px var(--v2-display, 'Space Grotesk', sans-serif); fill: var(--v2-ink-0); }
+.tcn .lc .lc-hit { fill: transparent; cursor: pointer; }
+.tcn .lc .lc-hit:hover { fill: var(--v2-ink-0); fill-opacity: .04; }
+.tcn .lc .lc-skel { fill: var(--v2-bg-2); animation: lc-pulse 1.2s ease-in-out infinite; }
+.tcn .lc-legend { grid-template-columns: 1fr 1fr; }
+.tcn .lc-hint { margin: 10px 0 0; font-size: 13px; }
+.tcn .lc-more { height: 44px; margin-top: 4px; }
+.tcn .lc-table { max-height: 320px; overflow-y: auto; }
+.tcn .lc-table .kv { width: 100%; min-height: 44px; }
+.tcn .lc-table .kv:hover, .tcn .lc-table .kv.on { background: var(--v2-bg-2); }
+.tcn .lc-table .kv.on b { color: var(--v2-yellow, #FFE600); }
+@keyframes lc-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes lc-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lc-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .tcn .lc .lc-line, .tcn .lc .lc-area, .tcn .lc .lc-skel { animation: none; } }

@@ -14,7 +14,7 @@ import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { formatRelative } from '../../utils/formatters'
 import TcBar from '../../components/tc/TcBar'
-import LeadsCollectedChart from '../../components/leads/LeadsCollectedChart'
+import TcLeadsChart from '../../components/tc/TcLeadsChart'
 import '../../styles/tc-new.css'
 
 const PAGE = 50
@@ -99,7 +99,7 @@ export default function TcLeadsV2() {
         <Search size={18} strokeWidth={1.6} />
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or phone" aria-label="Search leads" />
       </label>
-      <LeadsCollectedChart onDayClick={setDay} />
+      <TcLeadsChart day={day} onDay={setDay} />
       {day && <div className="tplbar" role="status"><span>Leads added on <b>{new Date(day + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</b></span><button type="button" onClick={() => setDay('')}>Show all</button></div>}
       <div className="sh" style={{ marginTop: 0 }}>
         <b>Your leads</b>
