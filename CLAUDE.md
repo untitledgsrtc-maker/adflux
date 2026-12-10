@@ -103,3 +103,7 @@ TelecallerV2 "Last quote" lookup selected `quotes.ref_number` (not a column) -> 
 ## 808 · Weekly "picked up" counts real calls only (10-12-2026)
 
 Owner OK (ends the section 68 hold): `tc_weekly_stats` (canonical `adflux/db/functions/tc_weekly_stats.sql`, APPLIED live) now counts a call only if >= 10 s, not missed, on a lead, the same rule as TC Dashboard. Before, the 0-second tel-tap audit rows were in the total: Rima 150/861 = 17% on My Pay vs 48% on Dashboard; now 100/210 = 48% on My Pay, My Performance and Dashboard. Display only (no pay function reads it); quotes + qualified counts unchanged.
+
+## 809 · Telecaller desktop menu 12 -> 6; My Leave merged into My Pay (10-12-2026)
+
+V2AppShell `TC_DESK_NAV` (every telecaller, every page): Today, Follow-ups, Leads, Quotes, Dashboard, Me; old TELECALLER_NAV now unused, TC_NEW_PATH removed. Clients + My Offer off the menu (pages still open by link). My Pay shows leave history (last 50) under Request leave; Me lists "My Pay & Leave", My Leave entry gone (/tc/leave route kept). Guardian: no frozen contract broken. Checked live on the emulator (phone Me page + 1280 px menu).
