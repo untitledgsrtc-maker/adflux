@@ -130,7 +130,7 @@ export default function TcTodayV2() {
         .maybeSingle(),
       // Every open call-back due up to today, same rows as the Follow-ups page (owner 10 Dec 2026: was 30 rows, 7 days).
       supabase.from('follow_ups')
-        .select('id, follow_up_date, follow_up_time, note, lead_id, leads(id, name, phone, email, company, city, segment, stage, qualified_at, source, heat, last_contact_at, do_not_call, wa_opt_out)')
+        .select('id, follow_up_date, follow_up_time, note, lead_id, leads(id, name, phone, email, company, city, segment, stage, qualified_at, source, heat, last_contact_at, do_not_call, wa_opt_out, created_at, notes)')
         .eq('assigned_to', profile.id)
         .eq('is_done', false)
         .lte('follow_up_date', today)
@@ -267,6 +267,13 @@ export default function TcTodayV2() {
       const why = late
         ? `Call-back was due ${new Date(cb.follow_up_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
         : (cb.follow_up_time ? `Promised ${time12(cb.follow_up_time)} call-back` : 'Call-back due today')
+      // Every new lead gets an automatic 'first call (5 min)' follow-up, so a fresh never-called
+      // lead arrives here, not in the leads loop below: give it the urgent card.
+      const age = now - Date.parse(l.created_at)
+      if (l.stage === 'New' && !l.last_contact_at && age >= 0 && age < FRESH_MS) {
+        out.push({ lead: l, g: 'fresh', age, why: `New lead · ${formatRelative(l.created_at)}`, note: l.notes })
+        continue
+      }
       const dueAt = !late && cb.follow_up_time ? Date.parse(`${cb.follow_up_date}T${String(cb.follow_up_time).slice(0, 5)}:00+05:30`) : NaN
       out.push({ lead: l, g: dueAt <= now + DUE_SOON_MS ? 'cbnow' : 'cb', why, note: cb.note })
     }
