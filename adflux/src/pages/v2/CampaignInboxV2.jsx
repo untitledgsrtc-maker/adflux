@@ -1015,17 +1015,20 @@ export default function CampaignInboxV2() {
                                       style={{ maxWidth: 220, maxHeight: 260, borderRadius: 8, display: 'block', marginBottom: m.body ? 6 : 0 }} />
                                   </a>
                                 )
+                                // The server appends "(attachment: <name>)" to the logged text;
+                                // show that name on the link and drop the repeat from the body below.
+                                const docName = (m.body || '').match(/\n*\(attachment: ([^)]+)\)\s*$/)?.[1]
                                 return (
                                   <a href={src} target="_blank" rel="noreferrer" style={{
-                                    display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: m.body ? 6 : 0,
+                                    display: 'flex', width: 'fit-content', alignItems: 'center', gap: 6, marginBottom: m.body ? 8 : 0,
                                     color: 'var(--v2-yellow, #FFE600)', fontSize: 12.5, textDecoration: 'underline',
                                   }}>
-                                    <FileText size={14} strokeWidth={1.6} /> Open attachment
+                                    <FileText size={14} strokeWidth={1.6} /> {docName || 'Open attachment'}
                                   </a>
                                 )
                               })()}
                               {m.body
-                                ? m.body
+                                ? ((/^https?:\/\//i.test(m.media_url || '') || m.media_id) ? m.body.replace(/\n*\(attachment: [^)]+\)\s*$/, '') : m.body)
                                 : (!m.media_url && !m.media_id && <em style={{ opacity: 0.7 }}>[{m.type || 'media'}]</em>)}
                             </div>
                             <div style={{
