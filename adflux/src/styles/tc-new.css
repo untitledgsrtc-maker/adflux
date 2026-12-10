@@ -427,6 +427,8 @@
 .tcn .bc-ring b { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--v2-bg-1); font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-size: 17px; font-weight: 600; }
 .tcn .bc-ring.sm { width: 44px; height: 44px; }
 .tcn .bc-ring.sm b { width: 36px; height: 36px; font-size: 15px; }
+.tcn .bc-ring.xs { width: 36px; height: 36px; }
+.tcn .bc-ring.xs b { width: 29px; height: 29px; font-size: 13px; }
 .tcn .bc-t { flex: 1; min-width: 0; }
 .tcn .bc-t b { display: block; font-size: 15px; font-weight: 600; }
 .tcn .bc-t span { font-size: 13px; color: var(--v2-green); }

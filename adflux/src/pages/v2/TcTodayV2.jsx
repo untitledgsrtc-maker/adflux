@@ -336,11 +336,11 @@ export default function TcTodayV2() {
   const nextLead = queue[0]?.lead
   const nextId = nextLead?.id
   useEffect(() => {
-    if (!nextId || chance[nextId]) return
+    if (!nextId) return
     let live = true
     fetchLeadChances([{ id: nextId, stage: nextLead.stage }]).then(c => { if (live) setChance(p => ({ ...p, ...c })) })
     return () => { live = false }
-  }, [nextId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nextId, callbacks, leads]) // eslint-disable-line react-hooks/exhaustive-deps
   const nc = nextId ? chance[nextId] : null
 
   if (loading) {

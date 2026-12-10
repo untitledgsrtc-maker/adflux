@@ -18,6 +18,7 @@ import { pushToast } from '../../components/v2/Toast'
 import { markFollowUpsDone, snoozeOneHour } from '../../utils/tcFollowUpActions'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import TcBar from '../../components/tc/TcBar'
+import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
 import { dialPhone } from '../../utils/openExternal'
 import '../../styles/tc-new.css'
 
@@ -85,6 +86,23 @@ export default function TcFollowUpsV2() {
     return out
   }, [rows, today, tomorrow])
 
+  // Buying chance ring per row (Phase 813): re-fetched for the open tab on every reload (so a call just made counts), 200 per lookup
+  const [chance, setChance] = useState({})
+  const list = groups[tab]
+  useEffect(() => {
+    const need = list.map(x => x.lead).filter(l => l?.id)
+    if (!need.length) return
+    let live = true
+    ;(async () => {
+      for (let i = 0; i < need.length && live; i += 200) {
+        const part = need.slice(i, i + 200)
+        const got = await fetchLeadChances(part)
+        if (live) setChance(p => ({ ...p, ...got }))
+      }
+    })()
+    return () => { live = false }
+  }, [list]) // eslint-disable-line react-hooks/exhaustive-deps
+
   function call(item) {
     if (item.lead) return quickLogCall(item.lead)
     const p = String(item.phone || '').replace(/\D/g, '')
@@ -109,7 +127,6 @@ export default function TcFollowUpsV2() {
     } finally { setBusy(false) }
   }
 
-  const list = groups[tab]
   const TABS = [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week']]
 
   return (
@@ -129,6 +146,10 @@ export default function TcFollowUpsV2() {
             <div key={item.key} className="row tap" role="button" tabIndex={0}
               onClick={() => setSheet(item)} onKeyDown={e => { if (e.key === 'Enter') setSheet(item) }}>
               <span className={`time${item.late ? ' late' : ''}`}>{item.when}</span>
+              {(() => { const c = item.lead?.id ? chance[item.lead.id] : null; return (
+                <span className="bc-ring xs" style={{ '--p': c?.score || 0, '--c': c ? BAND_COLOR[c.band] : 'var(--v2-line)' }}
+                  aria-label={c ? `Buying chance ${c.score}, ${c.band}` : 'Buying chance not shown'}><b className="num">{c ? c.score : ''}</b></span>
+              ) })()}
               <div className="tx"><b>{item.name}</b><span className="one">{item.late ? 'Overdue · ' : ''}{item.note || (item.rows.length > 1 ? `${item.rows.length} follow-ups open` : 'Follow up')}</span></div>
               <button type="button" className="callmini" aria-label={`Call ${item.name}`} onClick={e => { e.stopPropagation(); call(item) }}>
                 <Phone size={18} strokeWidth={1.6} />
