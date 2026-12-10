@@ -13,6 +13,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { formatRelative } from '../../utils/formatters'
+import { buyingChance } from '../../utils/buyingChance'
 import TcBar from '../../components/tc/TcBar'
 import TcLeadsChart from '../../components/tc/TcLeadsChart'
 import '../../styles/tc-new.css'
@@ -31,8 +32,7 @@ const FILTERS = [
 const LABEL = l => l.stage === 'Working' ? (l.heat === 'hot' ? 'Interested' : 'Follow-up')
   : l.stage === 'QuoteSent' ? 'Quote sent' : l.stage
 const TAG = { New: 't-new', Interested: 't-int', 'Follow-up': 't-cb', 'Quote sent': 't-vi', Nurture: 't-old', Won: 't-int', Lost: 't-ni' }
-const INI = { New: 't-new', Interested: 't-int', 'Quote sent': 't-int', 'Follow-up': 't-cb' }
-const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
+const BAND = { Hot: 'var(--v2-green)', Warm: 'var(--v2-amber)', Cold: 'var(--v2-rose)' }   // same as the lead page ring
 const inr = n => Number(n || 0).toLocaleString('en-IN')
 
 export default function TcLeadsV2() {
@@ -48,6 +48,7 @@ export default function TcLeadsV2() {
   const [counts, setCounts] = useState({})
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [chance, setChance] = useState({})   // lead id -> buyingChance(), filled after the rows show (Phase 810)
   const [day, setDay] = useState('')   // Leads Collected bar tap: 'YYYY-MM-DD' (IST day) or ''
 
   useEffect(() => { const t = setTimeout(() => setTerm(q.trim()), 350); return () => clearTimeout(t) }, [q])
@@ -85,6 +86,20 @@ export default function TcLeadsV2() {
     setErr('')
     setRows(prev => (from === 0 ? data : [...(prev || []), ...data]))
     setMore((data || []).length === size)
+    loadChance(data || [])
+  }
+
+  // one lookup per page of rows; the score rules live in utils/buyingChance (same as the lead page)
+  async function loadChance(list) {
+    if (!list.length) return
+    const { data } = await supabase.rpc('get_leads_chance_facts', { p_ids: list.map(l => l.id) })
+    if (!data) return
+    const stage = Object.fromEntries(list.map(l => [l.id, l.stage]))
+    const next = {}
+    for (const r of data) next[r.lead_id] = buyingChance({ stage: stage[r.lead_id], quotes: r.quotes, interested: r.interested,
+      longestTalkSec: r.longest_talk, talkedLast7d: r.talked_7d, email: r.email, present: r.present, wa: r.wa,
+      noAnswers: r.no_answers, notInterested: r.not_interested })
+    setChance(prev => ({ ...prev, ...next }))
   }
 
   useEffect(() => { setRows(null); loadRows(0) /* eslint-disable-next-line */ }, [profile?.id, f, term, day])
@@ -105,6 +120,7 @@ export default function TcLeadsV2() {
         <b>Your leads</b>
         <button type="button" className="add" onClick={() => navigate('/leads/new')}><Plus size={14} strokeWidth={1.6} />New lead</button>
       </div>
+      <p className="lead-in">The number in the ring is the chance the lead buys, out of 100. Open a lead to see why.</p>
       <div className="chips">
         {FILTERS.map(([k]) => (
           <button key={k} type="button" className={`chip${f === k ? ' on' : ''}`} aria-pressed={f === k} onClick={() => setF(k)}>
@@ -121,9 +137,12 @@ export default function TcLeadsV2() {
               return (
                 <div key={l.id} className="row tap" role="button" tabIndex={0}
                   onClick={() => openLead(l.id)} onKeyDown={e => { if (e.key === 'Enter') openLead(l.id) }}>
-                  <div className={`ini ${INI[label] || 't-old'}`} style={{ width: 44, height: 44, fontSize: 15 }}>{initials(l.name || l.company)}</div>
+                  {(() => { const c = chance[l.id]; return (
+                    <span className="bc-ring sm" style={{ '--p': c?.score || 0, '--c': c ? BAND[c.band] : 'var(--v2-line)' }}
+                      aria-label={c ? `Buying chance ${c.score}, ${c.band}` : 'Buying chance loading'}><b className="num">{c ? c.score : ''}</b></span>
+                  ) })()}
                   <div className="tx">
-                    <b className="hd">{l.heat && <i className={`hdot h-${l.heat}`} />}<span>{l.name || l.company || l.phone || 'Lead'}</span></b>
+                    <b className="hd"><span>{l.name || l.company || l.phone || 'Lead'}</span></b>
                     <span className={`tag sm ${TAG[label] || 't-old'}`}>{label}</span>
                   </div>
                   <div className="rt">{formatRelative(l.last_contact_at || l.created_at)}</div>
