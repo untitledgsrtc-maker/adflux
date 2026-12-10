@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Phone, MessageCircle, FileText, MoreHorizontal, Clock, Repeat, Plus, StickyNote, CalendarDays,
-  Presentation, Mail, Contact, Share2, PhoneOff, ChevronRight, ChevronDown, Pencil, Loader2, MapPin, Trash2, Lock,
+  Presentation, Mail, Contact, Share2, PhoneOff, ChevronRight, ChevronDown, Pencil, Loader2, MapPin, Trash2, Eye,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -89,7 +89,7 @@ export default function TcLeadV2() {
     // a failed background refresh keeps the loaded lead (and the call outcome box) on screen
     if (error || !l) { if (lead?.id !== id || !l && !error) setErr(error?.message || 'This lead could not be found.'); return }
     setErr(''); setLead(l)
-    const [a, s, q, f, sc, cl, ps] = await Promise.all([
+    const [a, s, q, f, sc, cl, ps, qb] = await Promise.all([
       supabase.from('lead_activities').select('id, activity_type, outcome, notes, created_at').eq('lead_id', id).neq('activity_type', 'status_change').order('created_at', { ascending: false }).limit(40),
       supabase.from('lead_stage_log').select('id, old_stage, new_stage, lost_reason, changed_at').eq('lead_id', id).order('changed_at', { ascending: false }).limit(40),
       supabase.from('quotes').select('id, quote_number, created_at, created_by, sales_person_name, total_amount').eq('lead_id', id).order('created_at', { ascending: false }).limit(10),
@@ -98,7 +98,13 @@ export default function TcLeadV2() {
       // RLS: a telecaller sees only her own calls and presentations for this lead
       supabase.from('call_logs').select('duration_seconds, call_at, direction').eq('lead_id', id).gte('duration_seconds', 10).order('call_at', { ascending: false }).limit(200),
       supabase.from('presentation_sessions').select('id, duration_seconds, ended_at').eq('lead_id', id).order('ended_at', { ascending: false }).limit(20),
+      // quotes another rep made on HER lead: read-only for the lead's current owner (Phase 344 RPCs)
+      supabase.rpc('get_lead_quotes_brief', { p_lead_id: id }),
     ])
+    const ownIds = new Set((q.data || []).map(r => r.id))
+    const others = await Promise.all((qb.data || []).filter(b => !ownIds.has(b.id)).slice(0, 10)
+      .map(b => supabase.rpc('get_lead_quote', { p_ref: b.id }).then(r => r.data)))
+    const quotes = [...(q.data || []), ...others.filter(Boolean)]
     const st = n => STAGE_LABELS[n] || n
     // shortcut: a call row and its call log are matched by time (within 10 min); there is no id link between them
     const talk = at => { const c = (cl.data || []).find(c => c.direction !== 'missed' && Math.abs(Date.parse(c.call_at) - Date.parse(at)) < 6e5); return c ? mmss(c.duration_seconds) : null }
@@ -108,9 +114,9 @@ export default function TcLeadV2() {
         d: [said(r.notes), r.activity_type === 'call' && talk(r.created_at)].filter(Boolean).join(' · ') })),
       ...(s.data || []).map(r => ({ id: 's' + r.id, t: 'status_change', at: r.changed_at, title: 'Stage changed',
         d: `${r.old_stage ? st(r.old_stage) + ' to ' : ''}${st(r.new_stage)}${r.lost_reason ? ' · ' + r.lost_reason : ''}` })),
-      ...(q.data || []).map(r => {
+      ...quotes.map(r => {
         const mine = r.created_by === profile?.id || ['admin', 'co_owner'].includes(profile?.role)
-        return { id: 'q' + r.id, t: 'quote', at: r.created_at, quoteId: r.id, lockedBy: mine ? null : (r.sales_person_name || 'someone else'),
+        return { id: 'q' + r.id, t: 'quote', at: r.created_at, quoteId: r.id, madeBy: mine ? null : (r.sales_person_name || 'someone else'),
           title: mine || !r.sales_person_name ? 'Quote made' : `Quote made · by ${r.sales_person_name}`,
           d: [r.quote_number, r.total_amount ? formatCurrency(r.total_amount) : null].filter(Boolean).join(' · ') }
       }),
@@ -124,7 +130,7 @@ export default function TcLeadV2() {
     const weekAgo = Date.now() - 7 * 864e5
     setChance(buyingChance({
       stage: l.stage,
-      quotes: (q.data || []).length,
+      quotes: quotes.length,
       interested: calOut.some(r => r.outcome === 'positive'),
       longestTalkSec: Math.max(0, ...calls.map(c => c.duration_seconds || 0)),
       talkedLast7d: calls.some(c => Date.parse(c.call_at) >= weekAgo) || calOut.some(r => r.outcome !== 'no_answer' && Date.parse(r.created_at) >= weekAgo),
@@ -261,11 +267,11 @@ export default function TcLeadV2() {
               const body = <>
                 <span className="mic"><Icon size={16} strokeWidth={1.6} /></span>
                 <div className="tx"><b>{r.title}</b>{r.d && <span className="one">{r.d}</span>}
-                  {r.lockedBy && <em className="tcl-lock"><Lock size={14} strokeWidth={1.6} />Made by {r.lockedBy}. Ask {r.lockedBy} to open it.</em>}</div>
+                  {r.madeBy && <em className="tcl-lock"><Eye size={14} strokeWidth={1.6} />Made by {r.madeBy}. You can view it, not change it.</em>}</div>
                 <div className="rt">{ago(r.at)}</div>
               </>
               return r.quoteId
-                ? <button type="button" className="row tcl-q" key={r.id} onClick={() => r.lockedBy ? pushToast(`Made by ${r.lockedBy}. Ask ${r.lockedBy} to open it.`, 'info') : navigate(`/quotes/${r.quoteId}`)}>{body}</button>
+                ? <button type="button" className="row tcl-q" key={r.id} onClick={() => navigate(`/quotes/${r.quoteId}`)}>{body}</button>
                 : <div className="row" key={r.id}>{body}</div>
             })}
           </div>
