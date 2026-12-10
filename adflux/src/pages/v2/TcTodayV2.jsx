@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Phone, MessageSquare, ChevronRight, CheckCircle2, Loader2, AlertTriangle, Clock } from 'lucide-react'
+import { Phone, MessageSquare, ChevronRight, CheckCircle2, AlertTriangle, Clock } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { formatRelative } from '../../utils/formatters'
@@ -58,6 +58,28 @@ function istTime12(iso) {
   try {
     return new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true })
   } catch { return '' }
+}
+
+// Calls-today number counts up to the new value (skipped when the phone asks for less motion).
+function useCountUp(value) {
+  const [shown, setShown] = useState(value)
+  const prev = useRef(value)
+  useEffect(() => {
+    const from = prev.current; prev.current = value
+    if (from === value || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShown(value); return }
+    const t0 = performance.now(); let raf
+    const step = t => { const k = Math.min(1, (t - t0) / 400); setShown(Math.round(from + (value - from) * k)); if (k < 1) raf = requestAnimationFrame(step) }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [value])
+  return shown
+}
+
+// "Call within 5 min" bar: fills smoothly to the 5-minute mark instead of jumping every 30 s.
+// Start point is frozen at mount (keyed by lead), so re-renders don't restart it.
+function FreshBar({ age }) {
+  const [start] = useState(() => ({ w0: Math.min(100, age / FRESH_GOAL_MS * 100), rem: Math.max(0, FRESH_GOAL_MS - age) }))
+  return <i className="smooth" style={{ width: `${Math.min(100, age / FRESH_GOAL_MS * 100)}%`, '--w0': `${start.w0}%`, animationDuration: `${start.rem}ms` }} />
 }
 
 // 'today', 'yesterday' or '8 Dec' (India time), for "Quote waiting since ...".
@@ -303,6 +325,8 @@ export default function TcTodayV2() {
       .sort((a, b) => a.r - b.r || a.i - b.i)
   }, [callbacks, leads, skips, now])
 
+  const shownCalls = useCountUp(callsToday)
+
   function skip(lead) {
     const next = [...skips.filter(id => id !== lead.id), lead.id]
     setSkips(next)
@@ -312,10 +336,14 @@ export default function TcTodayV2() {
 
   if (loading) {
     return (
-      <div className="tcn">
-        <div className="focus done" aria-live="polite">
-          <Loader2 size={22} strokeWidth={1.6} className="spin" />
-          <span>Loading your list…</span>
+      <div className="tcn" aria-busy="true">
+        <span className="sr-only" role="status">Loading your list…</span>
+        <div className="skel skel-bar" aria-hidden="true" />
+        <div className="skel skel-row" aria-hidden="true" />
+        <div className="focus skel-card" aria-hidden="true">
+          <div className="skel skel-tag" />
+          <div className="skel-head"><div className="skel skel-ini" /><div className="skel skel-name" /></div>
+          <div className="skel skel-cta" />
         </div>
       </div>
     )
@@ -335,7 +363,7 @@ export default function TcTodayV2() {
       <div className="tcn-main">
       <ProposedIncentiveCard variant="tc" onOpen={() => navigate('/tc/dashboard')} />
       <div className="dayline">
-        <b className="num">{callsToday}</b>
+        <b className="num">{shownCalls}</b>
         <span>of {callTarget} calls today</span>
         <div className="track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Calls done today">
           <i style={{ width: `${pct}%` }} />
@@ -372,7 +400,7 @@ export default function TcTodayV2() {
 
       {next ? (
         <>
-          <div className={`focus${next.g === 'fresh' ? ' urgent' : ''}`}>
+          <div key={next.lead.id} className={`focus${next.g === 'fresh' ? ' urgent' : ''}`}>
             <span className={`tag t-${next.tag || next.g}`}>{next.g === 'fresh' && <i className="live-dot" aria-hidden="true" />}{next.why}</span>
             <div className="head">
               <div className="ini" style={{ background: INI_TONE[next.g][0], color: INI_TONE[next.g][1] }}>{initials(next.lead.name || next.lead.company)}</div>
@@ -387,7 +415,7 @@ export default function TcTodayV2() {
               return (
                 <div className="urg-timer" role="status">
                   <Clock size={16} strokeWidth={1.6} />Call within 5 min
-                  <span className="tr"><i style={{ width: `${Math.min(100, next.age / FRESH_GOAL_MS * 100)}%` }} /></span>
+                  <span className="tr"><FreshBar key={next.lead.id} age={next.age} /></span>
                   {left > 0 ? `${left} min left` : `waiting ${mins} min`}
                 </div>
               )

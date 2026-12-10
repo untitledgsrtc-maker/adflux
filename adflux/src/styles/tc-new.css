@@ -367,3 +367,25 @@
 @keyframes tc-sheet-down { to { transform: translateY(100%); } }
 @keyframes tc-fade-out { to { background: rgba(2, 6, 23, 0); } }
 @media (prefers-reduced-motion: reduce) { .tc-veil.tc-closing, .tc-veil.tc-closing .tcn.tc-sheet { animation: none; } }
+
+/* Today page motion (animations 2-7): card slides in, new lead drops in, smooth 5-min bar, loading placeholders */
+.tcn .focus { animation: tc-card-in .26s ease-out; }
+.tcn .focus.urgent { animation: tc-drop-in .32s ease-out; }
+.tcn .focus.done, .tcn .focus.skel-card { animation: none; }
+@keyframes tc-card-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes tc-drop-in { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
+.tcn .urg-timer .tr i.smooth { transition: none; animation: tc-fill linear forwards; }
+@keyframes tc-fill { from { width: var(--w0); } to { width: 100%; } }
+.tcn .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tcn .skel { border-radius: var(--v2-r-sm, 10px); background: linear-gradient(90deg, var(--v2-bg-2) 25%, var(--v2-bg-1) 50%, var(--v2-bg-2) 75%); background-size: 200% 100%; animation: tc-shimmer 1.2s linear infinite; }
+.tcn .skel-bar { height: 150px; border-radius: var(--v2-r-lg); margin-top: 14px; }
+.tcn .skel-row { height: 56px; border-radius: var(--v2-r-lg); margin-top: 14px; }
+.tcn .skel-tag { width: 150px; height: 26px; border-radius: 999px; }
+.tcn .skel-head { display: flex; gap: 12px; align-items: center; margin: 14px 0; }
+.tcn .skel-ini { width: 52px; height: 52px; border-radius: 14px; flex: none; }
+.tcn .skel-name { flex: 1; max-width: 220px; height: 24px; }
+.tcn .skel-cta { height: 56px; border-radius: var(--v2-r); }
+@keyframes tc-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .tcn .focus, .tcn .focus.urgent, .tcn .urg-timer .tr i.smooth, .tcn .skel { animation: none; }
+}
