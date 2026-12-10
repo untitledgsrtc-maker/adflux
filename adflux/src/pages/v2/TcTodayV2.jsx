@@ -26,6 +26,7 @@ import { pushToast } from '../../components/v2/Toast'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import { REST_NOTE_PREFIX } from '../../utils/tcTries'
 import TcBar from '../../components/tc/TcBar'
+import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
 import ProposedIncentiveCard from '../../components/incentives/ProposedIncentiveCard'
 import { greetingFor } from '../../components/v2/V2AppShell'
 import '../../styles/tc-new.css'
@@ -37,15 +38,6 @@ const GROUP_ORDER = ['cbnow', 'fresh', 'cb', 'new', 'int', 'old']
 const FRESH_MS = 30 * 60000        // a never-called new lead is urgent for its first 30 min
 const FRESH_GOAL_MS = 5 * 60000    // "call within 5 min"
 const DUE_SOON_MS = 15 * 60000     // a promised call-back within 15 min counts as due now
-const INI_TONE = {
-  cbnow: ['var(--tint-warning)', 'var(--v2-amber)'],
-  fresh: ['var(--tint-danger)', 'var(--v2-rose)'],
-  cb:  ['var(--tint-warning)', 'var(--v2-amber)'],
-  new: ['var(--tint-blue)', 'var(--v2-blue)'],
-  int: ['var(--tint-success)', 'var(--v2-green)'],
-  old: ['var(--v2-bg-2)', 'var(--v2-ink-1)'],
-}
-const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
 
 // "15:30:00" -> "3:30 PM"
 function time12(t) {
@@ -339,6 +331,18 @@ export default function TcTodayV2() {
     pushToast(`${lead.name || 'Lead'} moved to the end of your list.`)
   }
 
+  // Buying chance ring on the next-call card (Phase 812), same score as the lead page
+  const [chance, setChance] = useState({})
+  const nextLead = queue[0]?.lead
+  const nextId = nextLead?.id
+  useEffect(() => {
+    if (!nextId || chance[nextId]) return
+    let live = true
+    fetchLeadChances([{ id: nextId, stage: nextLead.stage }]).then(c => { if (live) setChance(p => ({ ...p, ...c })) })
+    return () => { live = false }
+  }, [nextId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const nc = nextId ? chance[nextId] : null
+
   if (loading) {
     return (
       <div className="tcn" aria-busy="true">
@@ -408,7 +412,8 @@ export default function TcTodayV2() {
           <div key={next.lead.id} className={`focus${next.g === 'fresh' ? ' urgent' : ''}`}>
             <span className={`tag t-${next.tag || next.g}`}>{next.g === 'fresh' && <i className="live-dot" aria-hidden="true" />}{next.why}</span>
             <div className="head">
-              <div className="ini" style={{ background: INI_TONE[next.g][0], color: INI_TONE[next.g][1] }}>{initials(next.lead.name || next.lead.company)}</div>
+              <span className="bc-ring" style={{ '--p': nc?.score || 0, '--c': nc ? BAND_COLOR[nc.band] : 'var(--v2-line)' }}
+                aria-label={nc ? `Buying chance ${nc.score}, ${nc.band}` : 'Buying chance loading'}><b className="num">{nc ? nc.score : ''}</b></span>
               <div style={{ minWidth: 0 }}>
                 <h2>{next.lead.name || next.lead.company || 'Lead'}</h2>
                 <div className="meta">{[next.lead.company, next.lead.city].filter(Boolean).join(' · ')}</div>

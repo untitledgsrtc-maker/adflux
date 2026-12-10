@@ -13,7 +13,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { formatRelative } from '../../utils/formatters'
-import { buyingChance } from '../../utils/buyingChance'
+import { fetchLeadChances, BAND_COLOR as BAND } from '../../utils/leadChances'
 import TcBar from '../../components/tc/TcBar'
 import TcLeadsChart from '../../components/tc/TcLeadsChart'
 import '../../styles/tc-new.css'
@@ -32,7 +32,6 @@ const FILTERS = [
 const LABEL = l => l.stage === 'Working' ? (l.heat === 'hot' ? 'Interested' : 'Follow-up')
   : l.stage === 'QuoteSent' ? 'Quote sent' : l.stage
 const TAG = { New: 't-new', Interested: 't-int', 'Follow-up': 't-cb', 'Quote sent': 't-vi', Nurture: 't-old', Won: 't-int', Lost: 't-ni' }
-const BAND = { Hot: 'var(--v2-green)', Warm: 'var(--v2-amber)', Cold: 'var(--v2-rose)' }   // same as the lead page ring
 const inr = n => Number(n || 0).toLocaleString('en-IN')
 
 export default function TcLeadsV2() {
@@ -89,16 +88,8 @@ export default function TcLeadsV2() {
     loadChance(data || [])
   }
 
-  // one lookup per page of rows; the score rules live in utils/buyingChance (same as the lead page)
   async function loadChance(list) {
-    if (!list.length) return
-    const { data } = await supabase.rpc('get_leads_chance_facts', { p_ids: list.map(l => l.id) })
-    if (!data) return
-    const stage = Object.fromEntries(list.map(l => [l.id, l.stage]))
-    const next = {}
-    for (const r of data) next[r.lead_id] = buyingChance({ stage: stage[r.lead_id], quotes: r.quotes, interested: r.interested,
-      longestTalkSec: r.longest_talk, talkedLast7d: r.talked_7d, email: r.email, present: r.present, wa: r.wa,
-      noAnswers: r.no_answers, notInterested: r.not_interested })
+    const next = await fetchLeadChances(list)
     setChance(prev => ({ ...prev, ...next }))
   }
 
