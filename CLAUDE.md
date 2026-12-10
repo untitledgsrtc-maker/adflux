@@ -111,3 +111,7 @@ V2AppShell `TC_DESK_NAV` (every telecaller, every page): Today, Follow-ups, Lead
 ## 810 · Buying chance ring on every TC Leads row (10-12-2026)
 
 TcLeadsV2: each row shows the Buying chance ring (replaces initials circle; unexplained heat dot removed) + a one-line meaning above the list. Facts come from new read-only `get_leads_chance_facts(uuid[])` (SQL `adflux/supabase_phase810_leads_chance_facts.sql`, APPLIED live; owner/admin gated, max 200 ids, ~110 ms per page of 50); the score itself stays in `utils/buyingChance.js` so list and lead page cannot disagree. Checked: 12 of 12 list scores equal the lead page on Rima's leads (APK + 1280 px). Display only, never feeds pay.
+
+## 811 · Today page cards say what they mean (10-12-2026)
+
+TcTodayV2: a never-called New lead's automatic first-call follow-up read "Promised 7:38 PM call-back" once older than 30 min; now "New lead, not called yet · <age>", auto-scheduled note hidden. CoachActions: title uses the real count ("Your 2 actions", was always 3); tip shows "Based on your last 28 days, as of <date>" (tip facts are 28-day, refreshed weekly, so they differ from month tiles). DaySummaryCard (shared with sales): "Collected · month" renamed "Won · month" (it is won quotes; Cash in = payments), conversion labelled "by value" (also in the WhatsApp text); GPS uptime / GPS off / KM hidden for telecallers (no location tracked; WhatsApp text already hid them). Guardian PASS. Checked live in the APK as Rima.
