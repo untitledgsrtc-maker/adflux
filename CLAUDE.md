@@ -115,3 +115,7 @@ TcLeadsV2: each row shows the Buying chance ring (replaces initials circle; unex
 ## 811 · Today page cards say what they mean (10-12-2026)
 
 TcTodayV2: a never-called New lead's automatic first-call follow-up read "Promised 7:38 PM call-back" once older than 30 min; now "New lead, not called yet · <age>", auto-scheduled note hidden. CoachActions: title uses the real count ("Your 2 actions", was always 3); tip shows "Based on your last 28 days, as of <date>" (tip facts are 28-day, refreshed weekly, so they differ from month tiles). DaySummaryCard (shared with sales): "Collected · month" renamed "Won · month" (it is won quotes; Cash in = payments), conversion labelled "by value" (also in the WhatsApp text); GPS uptime / GPS off / KM hidden for telecallers (no location tracked; WhatsApp text already hid them). Guardian PASS. Checked live in the APK as Rima.
+
+## 812 · Buying chance ring on the Today next-call card (10-12-2026)
+
+TcTodayV2 next-call card: initials circle replaced by the Buying chance ring (owner: "where is ring"). Shared `src/utils/leadChances.js` (`fetchLeadChances`, `BAND_COLOR`) now used by Today + Leads list; hooks sit above the loading early-return. Rule going forward: wherever a single lead is the subject of a card (list row, next-call card), show the ring, not initials. Not added: Follow-ups rows (they lead with the due time; owner call), WhatsApp / outcome sheets.
