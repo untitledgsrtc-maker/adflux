@@ -147,7 +147,9 @@ export default function useTcCallChain({ onSaved } = {}) {
           }
           if (!lead.wa_opt_out) {
             const { data } = await supabase.from('leads').select('stage').eq('id', lead.id).maybeSingle()
-            setTimeout(() => setWaPrompt({ stage: data?.stage || lead.stage || 'post_call', lead }), 200)
+            // Not answered gets its own 'tried calling you' message (owner 10 Dec 2026); stage text would be wrong.
+            const stage = outcome === 'no_answer' ? 'no_answer' : (data?.stage || lead.stage || 'post_call')
+            setTimeout(() => setWaPrompt({ stage, lead }), 200)
           }
         }}
       />

@@ -10,7 +10,7 @@
 //   open        — visibility toggle
 //   stage       — message_templates.stage key:
 //                 'post_meeting' | 'post_call' | 'New' | 'Working' |
-//                 'QuoteSent' | 'Nurture' | 'Won' | 'Lost'
+//                 'QuoteSent' | 'Nurture' | 'Won' | 'Lost' | 'no_answer' (/tc only)
 //   lead        — { name, company, phone, segment, city }
 //   profile     — { name } (rep)
 //   onClose     — close callback
@@ -47,6 +47,7 @@ export default function WhatsAppPromptModal({ open, stage, lead, profile, onClos
   // enforces the same gate, this only avoids showing a button that would 403.
   const canSendFromCompany =
     !!lead?.id && ['telecaller', 'admin', 'co_owner'].includes(profile?.role)
+    && stage !== 'no_answer'   // no Meta-approved 'not answered' template yet; server would refuse
 
   useEffect(() => {
     if (!open || !stage) return

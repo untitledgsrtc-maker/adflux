@@ -2113,6 +2113,7 @@ function DocumentsTab() {
 const TEMPLATE_STAGES = [
   { key: 'post_meeting', label: 'After meeting',   desc: 'Sent when a meeting is saved' },
   { key: 'post_call',    label: 'After call',      desc: 'Sent when a call is logged' },
+  { key: 'no_answer',    label: 'Not answered',    desc: 'Sent after a call nobody picked up' },
   { key: 'New',          label: 'New lead',        desc: 'First contact intro' },
   { key: 'Working',      label: 'Follow-up',       desc: 'After first meeting, before quote' },
   { key: 'QuoteSent',    label: 'Quote chase',     desc: 'Pushing the proposal' },
