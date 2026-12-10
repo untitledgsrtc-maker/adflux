@@ -60,18 +60,20 @@ function istTime12(iso) {
   } catch { return '' }
 }
 
-// Calls-today number counts up to the new value (skipped when the phone asks for less motion).
-function useCountUp(value) {
+// Calls-today number counts up when it changes after a call. The first loaded value shows
+// at once (no count from 0 on page open); skipped when the phone asks for less motion.
+function useCountUp(value, ready) {
   const [shown, setShown] = useState(value)
-  const prev = useRef(value)
+  const prev = useRef(null)
   useEffect(() => {
+    if (!ready) return
     const from = prev.current; prev.current = value
-    if (from === value || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShown(value); return }
+    if (from === null || from === value || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShown(value); return }
     const t0 = performance.now(); let raf
     const step = t => { const k = Math.min(1, (t - t0) / 400); setShown(Math.round(from + (value - from) * k)); if (k < 1) raf = requestAnimationFrame(step) }
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
-  }, [value])
+  }, [value, ready])
   return shown
 }
 
@@ -325,7 +327,7 @@ export default function TcTodayV2() {
       .sort((a, b) => a.r - b.r || a.i - b.i)
   }, [callbacks, leads, skips, now])
 
-  const shownCalls = useCountUp(callsToday)
+  const shownCalls = useCountUp(callsToday, !loading)
 
   function skip(lead) {
     const next = [...skips.filter(id => id !== lead.id), lead.id]
