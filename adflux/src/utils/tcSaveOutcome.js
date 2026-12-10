@@ -42,7 +42,7 @@ export function nurtureCheckInDate() {
 // follow: null = no new follow-up, else { date: 'YYYY-MM-DD', time: 'HH:MM' | '', note }
 // Returns true when the core write worked.
 // note: extra words after the outcome on the call's history line; doneMsg: the success toast.
-export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, follow, note: extraNote, doneMsg }) {
+export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, follow, note: extraNote, doneMsg, onSettled }) {
   if (!userId || !lead?.id) { toastError(new Error('not signed in'), 'Could not save call outcome. Sign in again.'); return false }
   const label = OUTCOME_LABEL[outcome] || outcome
   const note = [`Call · ${label}`, extraNote].filter(Boolean).join(' · ')
@@ -140,6 +140,8 @@ export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, 
       console.warn('[tc-outcome] background write failed:', e?.message || e)
       toastError(e, 'Some follow-up writes failed — refresh to recheck.')
     }
+    // the page reloaded before these writes landed (stage change, follow-ups); reload once more
+    onSettled?.()
   })()
   return true
 }

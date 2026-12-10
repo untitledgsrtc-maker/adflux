@@ -42,7 +42,7 @@ function timeOptions() {
 }
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
 
-export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose, onSaved }) {
+export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose, onSaved, onSettled }) {
   const profile = useAuthStore(s => s.profile)
   const [view, setView] = useState('main')   // main | int | times
   const [timesFor, setTimesFor] = useState('busy')
@@ -97,7 +97,7 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
     }
     savingRef.current = true
     setSaving(true)
-    const ok = await saveTcOutcome({ lead, pendingActivityId, userId: profile?.id, outcome, follow, ...opts })
+    const ok = await saveTcOutcome({ lead, pendingActivityId, userId: profile?.id, outcome, follow, onSettled, ...opts })
     setSaving(false)
     savingRef.current = false
     if (ok) onSaved?.({ outcome, ...extra })

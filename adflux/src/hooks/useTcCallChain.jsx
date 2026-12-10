@@ -116,6 +116,7 @@ export default function useTcCallChain({ onSaved } = {}) {
         open={postCallOpen}
         lead={callLead}
         pendingActivityId={pendingActivityId}
+        onSettled={() => onSaved?.()}
         onClose={() => {
           setPostCallOpen(false)
           setPendingActivityId(null)
