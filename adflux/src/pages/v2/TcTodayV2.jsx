@@ -74,7 +74,7 @@ function useCountUp(value, ready) {
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
   }, [value, ready])
-  return shown
+  return prev.current === null ? value : shown  // first loaded render: real value, no 0 flash
 }
 
 // "Call within 5 min" bar: fills smoothly to the 5-minute mark instead of jumping every 30 s.
