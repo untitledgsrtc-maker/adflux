@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lead page, minimal: phone + desktop (design sample)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E18;--card:#121a2b;--card2:#1a2438;--line:#243049;--line2:#2f3d5a;--ink:#f1f5f9;--ink2:#cbd5e1;--muted:#94a3b8;--yellow:#FFE600;--yink:#0f172a;
+--green:#22c55e;--gsoft:rgba(34,197,94,.14);--amber:#F59E0B;--asoft:rgba(245,158,11,.12);--rose:#f43f5e;--rsoft:rgba(244,63,94,.12);--blue:#60a5fa;--bsoft:rgba(59,130,246,.14);
+--sans:'DM Sans',system-ui,sans-serif;--display:'Space Grotesk',system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#05070d;color:var(--ink);font:15px/1.45 var(--sans);min-height:100vh;display:flex;gap:32px;justify-content:center;align-items:flex-start;padding:24px;flex-wrap:wrap}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-family:var(--display)}
+/* phone */
+.phone{width:390px;height:min(844px,calc(100vh - 48px));min-height:600px;background:var(--bg);border:1px solid var(--line);border-radius:32px;position:relative;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.scroll{position:absolute;inset:0;overflow-y:auto;padding:16px 16px 100px;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.icb{width:44px;height:44px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;color:var(--ink2);transition:background .15s}
+.icb:hover{background:var(--card2)}
+.bar .who{flex:1}.bar b{display:block;font:600 18px var(--display)}.bar span{font-size:13px;color:var(--muted)}
+/* entrance */
+.in{opacity:0;transform:translateY(12px);animation:up .5s var(--ease) forwards}
+@keyframes up{to{opacity:1;transform:none}}
+.lhead{display:flex;gap:14px;align-items:center;margin:4px 0 14px}
+.ini{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font:700 17px var(--display);background:var(--bsoft);color:var(--blue);flex:none}
+.lhead h2{font:600 20px var(--display)}.lhead p{font-size:14px;color:var(--muted)}
+.chips{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.chip{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--card2);color:var(--ink2);transition:background .3s,color .3s}
+.chip.a{background:var(--asoft);color:var(--amber)}.chip.b{background:var(--bsoft);color:var(--blue)}.chip.g{background:var(--gsoft);color:var(--green)}.chip.r{background:var(--rsoft);color:var(--rose)}
+.cta{width:100%;height:56px;border-radius:14px;background:var(--yellow);color:var(--yink);font:700 17px var(--sans);display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .12s,filter .15s}
+.cta:hover{filter:brightness(.95)}.cta:active{transform:scale(.97)}.cta svg.i{width:18px;height:18px}
+.lacts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 14px}
+.lacts button{height:46px;border-radius:14px;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:14px;transition:background .15s,transform .12s}
+.lacts button:hover{background:var(--card2)}.lacts button:active{transform:scale(.96)}
+.nextfu{display:flex;gap:12px;align-items:center;padding:14px;border-radius:14px;background:var(--asoft);border:1px solid rgba(245,158,11,.3);margin-bottom:12px;transition:all .4s var(--ease)}
+.nextfu>svg.i{width:18px;height:18px;color:var(--amber)}.nextfu b{display:block}.nextfu span{font-size:13px;color:var(--muted)}
+.nextfu.flash{animation:flash 1s}
+@keyframes flash{0%{box-shadow:0 0 0 0 rgba(255,230,0,.6)}100%{box-shadow:0 0 0 14px rgba(255,230,0,0)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+/* score */
+.score{display:flex;gap:14px;align-items:center;width:100%;text-align:left}
+.ring{position:relative;width:64px;height:64px;flex:none}
+.ring circle.v{transition:stroke-dashoffset 1s var(--ease),stroke .6s}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:600 20px var(--display)}
+.score .t{flex:1}.score .t b{display:block;font-size:15px}.score .t span{font-size:13px;color:var(--muted)}
+.score .chev{transition:transform .3s var(--ease);color:var(--muted)}
+.score[aria-expanded=true] .chev{transform:rotate(180deg)}
+.tip{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--gsoft);color:var(--green);font-size:13px;font-weight:600;display:flex;gap:8px;align-items:center;transition:opacity .3s}
+.parts{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s var(--ease)}
+.parts.open{grid-template-rows:1fr}.parts>div{overflow:hidden}
+.why{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.why:first-child{margin-top:10px}.why b{font-family:var(--display)}.pl{color:var(--green)}.mi{color:var(--rose)}
+.why.new{animation:hl 1.6s}
+@keyframes hl{0%{background:rgba(255,230,0,.18)}100%{background:transparent}}
+.lbl{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.lbl button{color:var(--blue);text-transform:none;letter-spacing:0;font-size:13px;min-height:32px}
+.note{font-size:14px;color:var(--ink2)}
+details.det summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:600;cursor:pointer}
+details.det summary::-webkit-details-marker{display:none}
+details.det summary svg{transition:transform .3s var(--ease);color:var(--muted)}
+details.det[open] summary svg{transform:rotate(180deg)}
+details.det[open] .kvs{animation:up .35s var(--ease)}
+.kv{display:flex;justify-content:space-between;padding:9px 0;font-size:14px;border-top:1px solid var(--line)}
+.kv span{color:var(--muted)}.kv b{font-family:var(--display);font-weight:600}.add{color:var(--blue)!important;font-family:var(--sans)!important}
+.sh{display:flex;justify-content:space-between;align-items:center;margin:16px 2px 8px;font-weight:600}.sh span{color:var(--muted)}
+.filt{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto;scrollbar-width:none}
+.filt button{font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap;min-height:34px;transition:all .2s}
+.filt button[aria-pressed=true]{background:var(--ink);color:var(--yink);border-color:var(--ink)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.row{display:flex;gap:12px;align-items:center;padding:12px 14px;min-height:60px;width:100%;text-align:left;transition:background .15s}
+.row+.row{border-top:1px solid var(--line)}
+button.row:hover{background:var(--card2)}
+.row.enter{animation:rowin .6s var(--ease)}
+@keyframes rowin{0%{opacity:0;transform:translateY(-10px);background:rgba(255,230,0,.15)}60%{opacity:1;transform:none}100%{background:transparent}}
+.mic{width:36px;height:36px;border-radius:10px;background:var(--card2);display:grid;place-items:center;color:var(--ink2);flex:none}
+.mic.g{background:var(--gsoft);color:var(--green)}.mic.r{background:var(--rsoft);color:var(--rose)}.mic.b{background:var(--bsoft);color:var(--blue)}
+.row .tx{flex:1;min-width:0}.row .tx b{display:block;font-size:15px;font-weight:600}.row .tx span{font-size:13px;color:var(--muted)}
+.row .rt{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap}
+.lock{display:flex;gap:6px;align-items:center;font-style:normal;font-size:12px;color:var(--muted);margin-top:3px}.lock svg.i{width:13px;height:13px}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:14px}
+.nav{position:absolute;left:12px;right:12px;bottom:12px;height:64px;border-radius:20px;background:rgba(18,26,43,.94);backdrop-filter:blur(8px);border:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;text-align:center;font:600 11px var(--sans);color:var(--muted);letter-spacing:.05em;z-index:5}
+.nav{text-transform:uppercase}
+.nav svg.i{display:block;margin:0 auto 4px;width:18px;height:18px}.nav .on{color:var(--yellow)}
+/* sheets */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:24px 24px 0 0;border-top:1px solid var(--line2);padding:10px 16px 22px;transform:translateY(105%);transition:transform .38s var(--ease);z-index:21;max-height:86%;overflow-y:auto}
+.sheet.on{transform:none}
+.grab{width:40px;height:4px;border-radius:9px;background:var(--line2);margin:0 auto 12px}
+.sheet h4{font:600 18px var(--display);margin-bottom:4px}.sheet .sub{font-size:13px;color:var(--muted);margin-bottom:14px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opt{min-height:64px;border-radius:14px;border:1.5px solid var(--line2);padding:10px 12px;text-align:left;display:flex;gap:10px;align-items:center;transition:all .18s}
+.opt:hover{background:var(--card2)}.opt:active{transform:scale(.97)}
+.opt b{display:block;font-size:14px}.opt small{font-size:12px;color:var(--muted)}
+.opt[aria-pressed=true]{border-color:var(--yellow);background:rgba(255,230,0,.16);box-shadow:0 0 0 1px var(--yellow)}
+.opt .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.step{margin-top:16px;animation:up .35s var(--ease)}
+.step .lbl{margin-bottom:8px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line2);font-size:14px;font-weight:600;transition:all .18s}
+.pill[aria-pressed=true]{border-color:var(--yellow);background:rgba(255,230,0,.08);color:var(--yellow)}
+textarea{width:100%;min-height:70px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);color:var(--ink);font:15px var(--sans);padding:10px 12px;resize:none}
+textarea:focus{outline:2px solid var(--yellow);outline-offset:0;border-color:transparent}
+.save{margin-top:16px}.cta:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.mrow{display:flex;gap:12px;align-items:center;width:100%;min-height:52px;padding:0 4px;border-radius:12px;text-align:left;font-weight:600}
+.mrow:hover{background:var(--card2)}.mrow.danger{color:var(--rose)}
+.tpl{display:block;width:100%;text-align:left;padding:12px;border-radius:14px;border:1.5px solid var(--line2);margin-bottom:8px;transition:all .18s}
+.tpl[aria-pressed=true]{border-color:var(--green);background:var(--gsoft)}
+.tpl b{display:block;font-size:14px}.tpl span{font-size:13px;color:var(--muted)}
+.wa{background:var(--green);color:#04130a}
+/* calling overlay */
+.calling{position:absolute;inset:0;background:linear-gradient(180deg,#0d1424,#05070d);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;pointer-events:none;transition:opacity .3s}
+.calling.on{opacity:1;pointer-events:auto}
+.pulse{width:96px;height:96px;border-radius:50%;background:var(--gsoft);display:grid;place-items:center;color:var(--green);position:relative}
+.pulse::before,.pulse::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--green);animation:ping 1.6s infinite}
+.pulse::after{animation-delay:.8s}
+@keyframes ping{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.8);opacity:0}}
+.pulse svg.i{width:34px;height:34px}
+.calling h3{font:600 22px var(--display);margin-top:18px}.calling p{color:var(--muted);font-size:14px}
+.timer{font:600 28px var(--display);color:var(--ink);margin-top:6px}
+.endc{margin-top:28px;width:68px;height:68px;border-radius:50%;background:var(--rose);display:grid;place-items:center;color:#fff;transition:transform .12s}
+.endc:active{transform:scale(.92)}.endc svg.i{width:26px;height:26px;transform:rotate(135deg)}
+.calling small{color:var(--muted);font-size:12px;margin-top:10px}
+/* toast */
+.toast{position:absolute;left:16px;right:16px;bottom:88px;background:var(--ink);color:var(--yink);border-radius:14px;padding:12px 14px;font-weight:600;font-size:14px;display:flex;gap:10px;align-items:center;transform:translateY(20px);opacity:0;transition:all .3s var(--ease);z-index:40;pointer-events:none}
+.toast.on{transform:none;opacity:1}
+/* side notes */
+.notes{width:330px;color:var(--ink2);font-size:14px;position:sticky;top:24px}
+.notes h3{font:600 18px var(--display);color:var(--ink);margin-bottom:10px}
+.notes li{margin:0 0 8px 18px}.notes .no{color:var(--muted)}
+.notes .reset{margin-top:14px;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line2);font-weight:600}
+.notes .reset:hover{background:var(--card)}
+
+.chips[hidden]{display:none}
+.sw{display:inline-flex;padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--line);margin-bottom:18px}
+.sw button{min-height:36px;padding:0 16px;border-radius:999px;font-weight:600;color:var(--muted);transition:all .2s}
+.sw button[aria-pressed=true]{background:var(--yellow);color:var(--yink)}
+.ring{width:48px;height:48px}.ring svg{width:48px;height:48px}.ring b{font-size:16px}
+.score .t b{font-size:14px}.score .t span{color:var(--green)}
+.note-l{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;font-size:14px;color:var(--ink2);padding-bottom:10px;border-bottom:1px solid var(--line)}
+.note-l svg{margin-top:2px;color:var(--muted)}
+.more-h{width:100%;min-height:44px;margin-top:8px;border-radius:12px;color:var(--blue);font-weight:600;font-size:14px}
+.more-h:hover{background:var(--card)}
+
+/* desktop */
+.phone.desk{width:min(1280px,calc(100vw - 48px));border-radius:16px}
+body:has(.desk){flex-direction:column;align-items:center}
+body:has(.desk) .notes{position:static;width:min(1280px,calc(100vw - 48px))}
+/* desktop: app-style side menu + top bar, header row with actions, history + side column */
+.desk .scroll{padding:0 28px 28px 248px}
+.desk .bar{height:60px;margin:0 -28px 20px;padding:0 28px;border-bottom:1px solid var(--line)}
+.desk .bar .icb{width:36px;height:36px}
+.desk .nav{left:0;top:0;bottom:0;right:auto;width:220px;height:auto;border-radius:0;border:0;border-right:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;gap:2px;padding:18px 12px;text-align:left;font:600 14px var(--sans);letter-spacing:0;text-transform:none}
+.desk .nav::before{content:"Untitled";font:700 18px var(--display);color:var(--ink);padding:4px 12px 18px}
+.desk .nav>div{display:flex;align-items:center;gap:12px;height:42px;padding:0 12px;border-radius:10px;cursor:pointer;text-transform:none}
+.desk .nav>div:hover{background:var(--card2);color:var(--ink)}
+.desk .nav>div.on{background:rgba(255,230,0,.12)}
+.desk .nav svg.i{margin:0;width:16px;height:16px}
+#deskWrap{display:none}
+.desk #deskWrap{display:block}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:18px 20px;margin-bottom:16px;background:var(--card);border:1px solid var(--line);border-radius:16px;flex-wrap:wrap}
+.dhead .lhead{margin:0}
+.dacts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dacts .cta{width:auto;height:44px;padding:0 24px;font-size:15px}
+.dacts .lacts{display:flex;margin:0;gap:8px}
+.dacts .lacts button{height:44px;padding:0 16px}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.dmain .sh{margin:0 2px 8px}
+.dmain .row{padding:14px 18px}
+.dside .nextfu,.dside .card{margin-bottom:12px}
+.desk .sheet{left:50%;right:auto;bottom:auto;top:50%;width:460px;border-radius:20px;border:1px solid var(--line2);transform:translate(-50%,-46%) scale(.97);opacity:0;pointer-events:none;transition:transform .28s var(--ease),opacity .22s}
+.desk .sheet.on{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}
+.desk .grab{display:none}
+.desk .toast{left:auto;right:24px;bottom:24px;width:360px}
+
+.tcs{padding:10px 18px 22px}
+.tcs .sheet-top{position:relative;height:28px;margin-bottom:4px}.tcs .grab{display:block;width:42px;height:5px;margin:0 auto}
+.sheet-x{position:absolute;right:-6px;top:-4px;width:44px;height:44px;display:grid;place-items:center;color:var(--muted);border-radius:999px}.sheet-x:hover{color:var(--ink)}
+.who2{display:flex;gap:12px;align-items:center;margin-bottom:16px}.who2 b{font:600 18px var(--display);display:block}.who2 span{font-size:13px;color:var(--muted)}
+.tcs h5{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.tcs [data-v]{animation:up .25s var(--ease)}
+.lo{width:100%;display:flex;align-items:center;gap:14px;padding:14px;border-radius:14px;margin-bottom:10px;text-align:left;background:var(--card);border:1.5px solid var(--line);transition:border-color .15s,transform .12s}
+.lo:hover{border-color:var(--line2)}.lo:active{transform:scale(.985)}
+.lo .oi{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none}.lo .oi svg.i{width:22px;height:22px}
+.lo .ot{flex:1;min-width:0}.lo b{display:block;font-size:17px;font-weight:600}.lo .ot span{font-size:13px;color:var(--muted)}
+.lo .chv{color:var(--muted);width:18px;height:18px}
+.o-na .oi{background:var(--card2);color:var(--ink2)}.o-ni .oi{background:var(--rsoft);color:var(--rose)}
+.o-in .oi,.o-wa .oi{background:var(--gsoft);color:var(--green)}.o-in{border-color:rgba(34,197,94,.45)}
+.o-q .oi{background:rgba(255,230,0,.14);color:var(--ink)}.o-cb .oi{background:var(--bsoft);color:var(--blue)}
+.lkrow{display:flex;gap:10px;margin-top:2px}
+.lk{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid var(--line);border-radius:10px;color:var(--muted);font-weight:600;font-size:14px}
+.lk:hover{border-color:var(--line2);color:var(--ink)}.lk-nu{color:#8B5CF6}
+.lknote{text-align:center;font-size:12px;color:var(--muted);margin:8px 0 0}
+.bk{display:inline-flex;align-items:center;gap:4px;height:36px;color:var(--muted);font-weight:600;font-size:14px;margin-bottom:6px}.bk:hover{color:var(--ink)}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tbtn{height:56px;border-radius:10px;background:var(--card);border:1.5px solid var(--line);font-weight:600;font-size:15px}.tbtn small{display:block;font-size:12px;color:var(--muted);font-weight:500}.tbtn:hover{border-color:var(--yellow)}
+.fl{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.tin{width:100%;height:50px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;padding:0 14px;margin-bottom:10px;color-scheme:dark}
+
+/* presentation: same as the app's /present screen (deck + bottom bar + follow-up) */
+.pv{position:absolute;inset:0;z-index:35;background:var(--bg);display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:scale(.98);transition:opacity .25s,transform .25s var(--ease)}
+.pv.on{opacity:1;pointer-events:auto;transform:none}
+.deck{flex:1;min-height:0;background:#0a0a0c}
+.deck{position:relative;overflow:hidden;background:radial-gradient(120% 80% at 80% 0%,rgba(255,230,0,.10),transparent 60%),#0a0a0c}
+.sl{position:absolute;inset:0;padding:40px 28px;display:flex;flex-direction:column;justify-content:center;gap:14px;opacity:0;transform:translateX(24px);transition:opacity .35s,transform .35s var(--ease);pointer-events:none}
+.sl.on{opacity:1;transform:none}
+.sl small{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--yellow)}
+.sl h2{font:700 30px/1.15 var(--display)}
+.sl p{font-size:15px;color:var(--ink2);max-width:520px}
+.desk .sl{padding:60px 80px}.desk .sl h2{font-size:48px}.desk .sl p{font-size:18px}
+.pcount{font-size:13px;color:var(--muted);min-width:42px;text-align:center;align-self:center}
+.pbar{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--card);border-top:1px solid var(--line)}
+.pnav{width:40px;height:40px;border-radius:10px;border:1px solid var(--line2);display:grid;place-items:center;flex:none}
+.pnav:hover{background:var(--card2)}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--rose)}
+.live svg{animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.35}}
+.pclock{font-size:18px;font-weight:600}
+.pslides{display:flex;gap:6px}
+.pend{margin-left:auto;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:10px;background:var(--yellow);color:var(--yink);font-weight:700;font-size:14px}
+.pend .pl,.live .pl{display:none}.pend .ps{display:inline}
+.desk .pbar{gap:12px;padding:10px 14px}
+.desk .pend{padding:0 18px}.desk .pend .pl,.desk .live .pl{display:inline}.desk .pend .ps{display:none}
+.pv.on ~ .toast{bottom:76px}
+.fuv{position:absolute;inset:0;background:rgba(2,6,23,.72);display:none;align-items:center;justify-content:center;padding:20px;z-index:2}
+.fuv.on{display:flex;animation:up .25s var(--ease)}
+.fub{max-width:420px;width:100%;background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:20px}
+.fuh{display:flex;align-items:center;gap:10px;margin-bottom:8px;color:var(--green)}.fuh svg.i{width:22px;height:22px}
+.fuh h3{font-size:17px;font-weight:700;color:var(--ink)}
+.fub p{font-size:14px;color:var(--muted);margin-bottom:16px;line-height:1.5}
+.fbtn{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:14px;margin-bottom:10px}
+.fbtn:hover{background:var(--card2)}
+.fbtn.wa{background:var(--green);color:#04130a;border:0}.fbtn.y{background:var(--yellow);color:var(--yink);border:0}
+.fbtn.ghost{color:var(--muted)}
+.frow{display:flex;gap:10px}.frow .fbtn{margin:0}
+.ferr{color:var(--rose);font-size:13px;min-height:18px;margin:-4px 0 8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style></head><body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></symbol>
+<symbol id="wa" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+<symbol id="dots" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="rep" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+<symbol id="inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="phoneoff" viewBox="0 0 24 24"><path d="M10.7 13.3a16 16 0 0 0 3.4 2.6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-3.3-2.7m-2.3-3.1A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8"/><path d="M22 2 2 22"/></symbol>
+<symbol id="calclock" viewBox="0 0 24 24"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5"/><circle cx="16" cy="16" r="6"/><path d="M16 14v2l1 1"/></symbol>
+<symbol id="radio" viewBox="0 0 24 24"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="note" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol>
+<symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="present" viewBox="0 0 24 24"><path d="M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3M7 21l5-5 5 5"/></symbol>
+</defs></svg>
+
+<div class="phone" id="dev">
+  <div class="scroll" id="scroll">
+    <div class="bar in"><button class="icb" aria-label="Back" onclick="toast('Back to My leads')"><svg class="i"><use href="#back"/></svg></button><div class="who"><b>Lead</b><span id="barSub">Follow-up · Warm</span></div><button class="icb" aria-label="Notifications" onclick="toast('No new notifications')"><svg class="i"><use href="#bell"/></svg></button></div>
+
+    <div id="deskWrap"><div class="dhead"><div id="dhL"></div><div class="dacts" id="dhA"></div></div><div class="dgrid"><div class="dmain" id="dMain"></div><div class="dside" id="dSide"></div></div></div>
+    <div class="cols"><div class="lcol">
+    <div class="lhead in" style="animation-delay:.05s"><div class="ini">MS</div><div><h2>Mehul Shah</h2><p>Shreeji Motors · <span class="num">90000 12345</span> · Rajkot</p>
+      <div class="chips" id="chips" hidden></div></div></div>
+
+    <button class="cta in" style="animation-delay:.1s" onclick="startCall()"><svg class="i"><use href="#phone"/></svg>Call</button>
+    <div class="lacts in" style="animation-delay:.14s">
+      <button onclick="openSheet('wa')"><svg class="i"><use href="#wa"/></svg>WhatsApp</button>
+      <button onclick="toast('Opens the quote maker with Mehul filled in')"><svg class="i"><use href="#file"/></svg>Quote</button>
+      <button onclick="openSheet('more')"><svg class="i"><use href="#dots"/></svg>More</button>
+    </div>
+
+    <div class="nextfu in" id="nextfu" style="animation-delay:.18s"><svg class="i"><use href="#clock"/></svg><div><b id="fuT">Call back today, 4:30 PM</b><span id="fuS">Said: call after lunch</span></div></div>
+
+    <div class="card in" id="scoreCard" style="animation-delay:.22s">
+      <button class="score" id="scoreBtn" aria-expanded="false" aria-controls="parts" onclick="toggleParts()">
+        <div class="ring"><svg viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="28" fill="none" stroke="var(--line)" stroke-width="6"/><circle class="v" id="ringV" cx="32" cy="32" r="28" fill="none" stroke="var(--amber)" stroke-width="6" stroke-linecap="round" stroke-dasharray="175.9" stroke-dashoffset="175.9" transform="rotate(-90 32 32)"/></svg><b id="scoreN" class="num">0</b></div>
+        <div class="t"><b id="scoreT">Buying chance</b><span id="scoreS">Tap to see why</span></div>
+        <svg class="i chev"><use href="#chev"/></svg>
+      </button>
+      <span id="tip" hidden><span id="tipT"></span></span>
+      <div class="parts" id="parts"><div id="partsIn"></div></div>
+    </div>
+
+    <div class="card in" id="infoCard" style="animation-delay:.26s;padding:12px 14px 2px">
+      <button class="note-l" onclick="toast('Edit note')"><svg class="i"><use href="#note"/></svg><span>Owns 2 showrooms. Wants LED near the bus stand before Diwali offers.</span></button>
+      <details class="det"><summary>Details<svg class="i"><use href="#chev"/></svg></summary>
+        <div class="kvs">
+          <div class="kv"><span>Company</span><b>Shreeji Motors</b></div>
+          <div class="kv"><span>Contact</span><b>Mehul Shah</b></div>
+          <div class="kv"><span>City</span><b>Rajkot</b></div>
+          <div class="kv"><span>Email</span><button class="add" onclick="toast('Add email')">Add</button></div>
+          <div class="kv"><span>Source</span><b>Field Meeting</b></div>
+          <div class="kv"><span>Created</span><b>2 Dec 2026</b></div>
+          <div class="kv" style="padding-bottom:12px"><span>Tried calling</span><b id="tries">3 times</b></div>
+        </div>
+      </details>
+    </div>
+
+    </div><div class="rcol">
+    <div class="sh in" style="animation-delay:.34s"><b>History</b><span id="hCount"></span></div>
+    <div class="list in" id="hist" style="animation-delay:.38s"></div>
+    <button class="more-h in" id="moreH" style="animation-delay:.4s" onclick="showAll=!showAll;renderHist()"></button>
+    </div></div>
+  </div>
+
+  <div class="nav"><div><svg class="i"><use href="#sun"/></svg>Today</div><div><svg class="i"><use href="#clock"/></svg>Follow-ups</div><div class="on"><svg class="i"><use href="#inbox"/></svg>Leads</div><div><svg class="i"><use href="#file"/></svg>Quotes</div></div>
+
+  <div class="calling" id="calling" role="dialog" aria-label="Calling">
+    <div class="pulse"><svg class="i"><use href="#phone"/></svg></div>
+    <h3>Mehul Shah</h3><p>Calling <span class="num">90000 12345</span></p>
+    <div class="timer" id="timer">0:00</div>
+    <button class="endc" aria-label="End call" onclick="endCall()"><svg class="i"><use href="#phone"/></svg></button>
+    <small>Sample: tap the red button to end the call</small>
+  </div>
+
+  <div class="scrim" id="scrim" onclick="closeSheet()"></div>
+
+  <div class="sheet tcs" id="sh-outcome" role="dialog" aria-label="How did it go?">
+    <div class="sheet-top"><span class="grab"></span><button class="sheet-x" aria-label="Close" onclick="closeSheet()"><svg class="i"><use href="#x"/></svg></button></div>
+    <div class="who2"><div class="ini" style="width:48px;height:48px;font-size:16px">MS</div><div><b>Mehul Shah</b><span><span class="num">90000 12345</span> · call ended</span></div></div>
+    <div data-v="main">
+      <h5>How did it go?</h5>
+      <button class="lo o-na" onclick="outSave('noans')"><span class="oi"><svg class="i"><use href="#phoneoff"/></svg></span><span class="ot"><b>Not answered</b><span id="triesLine">Try 4 of 5. We call again tomorrow.</span></span></button>
+      <button class="lo o-ni" onclick="outSave('not')"><span class="oi"><svg class="i"><use href="#x"/></svg></span><span class="ot"><b>Not interested</b><span>Lead closes</span></span></button>
+      <button class="lo o-in" onclick="outView('int')"><span class="oi"><svg class="i"><use href="#check"/></svg></span><span class="ot"><b>Interested</b><span>Choose the next step</span></span><svg class="i chv"><use href="#right"/></svg></button>
+      <div class="lkrow"><button class="lk" onclick="timesFor='busy';outView('times')"><svg class="i"><use href="#clock"/></svg>Busy, call me later</button><button class="lk lk-nu" onclick="outSave('maybe')"><svg class="i"><use href="#calclock"/></svg>Maybe later</button></div>
+      <p class="lknote">Maybe later = not now, we call again in 30 days.</p>
+    </div>
+    <div data-v="int" hidden>
+      <button class="bk" onclick="outView('main')"><svg class="i"><use href="#back"/></svg>Back</button>
+      <h5>Interested. What next?</h5>
+      <button class="lo o-q" onclick="outSave('quote')"><span class="oi"><svg class="i"><use href="#file"/></svg></span><span class="ot"><b>Send a quote</b><span>Form opens with the lead filled in</span></span><svg class="i chv"><use href="#right"/></svg></button>
+      <button class="lo o-wa" onclick="outSave('wa')"><span class="oi"><svg class="i"><use href="#wa"/></svg></span><span class="ot"><b>Send details on WhatsApp</b><span>Rate card and photos</span></span></button>
+      <button class="lo o-cb" onclick="timesFor='int';outView('times')"><span class="oi"><svg class="i"><use href="#clock"/></svg></span><span class="ot"><b>Call back at a time</b><span>Pick when</span></span><svg class="i chv"><use href="#right"/></svg></button>
+    </div>
+    <div data-v="times" hidden>
+      <button class="bk" onclick="outView(timesFor==='int'?'int':'main')"><svg class="i"><use href="#back"/></svg>Back</button>
+      <h5 id="timesH">Busy. When to call?</h5>
+      <div class="tgrid"><button class="tbtn" onclick="outSave('cb','in 2 hours')">In 2 hours<small>6:30 PM</small></button><button class="tbtn" onclick="outSave('cb','tomorrow, 11:00 AM')">Tomorrow<small>11:00 AM</small></button><button class="tbtn" onclick="outSave('cb','Monday, 11:00 AM')">Monday<small>11:00 AM</small></button></div>
+      <label class="fl" for="tpick">Or pick a time</label>
+      <input class="tin" id="tpick" type="datetime-local" oninput="$('cbSave').disabled=!this.value">
+      <button class="cta" id="cbSave" style="height:52px;font-size:16px" disabled onclick="outSave('cb','on the time picked')">Save call-back</button>
+    </div>
+  </div>
+
+  <div class="sheet" id="sh-wa" role="dialog" aria-label="Send WhatsApp">
+    <div class="grab"></div>
+    <h4>Send WhatsApp</h4><p class="sub">Pick a message. You can change the text before it goes.</p>
+    <button class="tpl" aria-pressed="false" data-t="Rate card"><b>Rate card</b><span>Hi Mehul, sharing our LED rates for Rajkot as discussed...</span></button>
+    <button class="tpl" aria-pressed="false" data-t="Follow-up"><b>Follow-up</b><span>Hi Mehul, just checking if you had a look at the quote...</span></button>
+    <button class="tpl" aria-pressed="false" data-t="Presentation"><b>Company presentation</b><span>Hi Mehul, here is a short look at our work across Gujarat...</span></button>
+    <button class="cta wa save" id="waSend" disabled onclick="sendWa()"><svg class="i"><use href="#wa"/></svg>Send</button>
+  </div>
+
+  <div class="sheet" id="sh-more" role="dialog" aria-label="More">
+    <div class="grab"></div>
+    <h4 style="margin-bottom:10px">More</h4>
+    <button class="mrow" onclick="moreDo('Note added')"><span class="mic"><svg class="i"><use href="#note"/></svg></span>Add a note</button>
+    <button class="mrow" onclick="moreDo('Follow-up set')"><span class="mic"><svg class="i"><use href="#cal"/></svg></span>Set a follow-up</button>
+    <button class="mrow" onclick="closeSheet();openPresent()"><span class="mic"><svg class="i"><use href="#present"/></svg></span>Show presentation</button>
+    <button class="mrow" onclick="moreDo('Email sent',1)"><span class="mic"><svg class="i"><use href="#mail"/></svg></span>Send email</button>
+    <button class="mrow" onclick="moreDo('Marked do not call')"><span class="mic"><svg class="i"><use href="#ban"/></svg></span>Do not call</button>
+    <button class="mrow danger" onclick="moreDo('Asks to confirm before deleting')"><span class="mic r"><svg class="i"><use href="#trash"/></svg></span>Delete lead</button>
+  </div>
+
+  <div class="pv" id="pv" role="dialog" aria-label="Presentation">
+    <div class="deck" id="deck"><div class="sl on"><small>Untitled Advertising</small><h2>AI-verified digital out-of-home advertising in GSRTC bus stations.</h2><p>Sample slides. In the app the real GSRTC deck opens here.</p></div><div class="sl"><small>The opportunity</small><h2>Your audience is already waiting.</h2><p>Bus-station passengers wait 15 to 40 minutes with nothing to look at. Your ad fills that time.</p></div><div class="sl"><small>The network</small><h2>20 cities. 264 screens. One network.</h2><p>Every screen sits inside a GSRTC concourse.</p></div><div class="sl"><small>Live proof</small><h2>See exactly who's watching.</h2><p>A live console shows footfall and verified plays as they happen.</p></div><div class="sl"><small>How it works</small><h2>One creative. 264 screens. Proof every Monday.</h2><p>Send one file. We schedule it across the network and email the report.</p></div><div class="sl"><small>Let's talk</small><h2>Get your brand on the screens.</h2><p>Pick your stations, get a quote, go live this month.</p></div></div>
+    <div class="pbar">
+      <button class="pnav" aria-label="Back to lead" onclick="endPresent()"><svg class="i"><use href="#back"/></svg></button>
+      <span class="live"><svg class="i"><use href="#radio"/></svg><span class="pl">Presenting</span></span>
+      <span class="pclock num" id="pClock">0:00</span>
+      <span class="pslides"><span class="pcount num" id="pCount">1 / 6</span><button class="pnav" aria-label="Previous slide" onclick="deckKey('ArrowLeft')"><svg class="i"><use href="#back"/></svg></button><button class="pnav" aria-label="Next slide" onclick="deckKey('ArrowRight')"><svg class="i"><use href="#right"/></svg></button></span>
+      <button class="pend" onclick="endPresent()"><svg class="i"><use href="#stop"/></svg><span class="pl">End Presentation</span><span class="ps">End</span></button>
+    </div>
+    <div class="fuv" id="fuv">
+      <div class="fub">
+        <div class="fuh"><svg class="i"><use href="#wa"/></svg><h3>Follow up with the customer</h3></div>
+        <div id="fuMain">
+          <p>Send a follow-up from the company: a WhatsApp thank-you with the GSRTC LED brochure, or the pitch by email.</p>
+          <button class="fbtn wa" onclick="presDone('wa')"><svg class="i"><use href="#wa"/></svg>WhatsApp thank-you + brochure</button>
+          <button class="fbtn" onclick="$('fuMain').hidden=true;$('fuMail').hidden=false;$('fuTo').focus()"><svg class="i"><use href="#mail"/></svg>Email the GSRTC pitch</button>
+          <button class="fbtn ghost" onclick="presDone('skip')">Skip</button>
+        </div>
+        <div id="fuMail" hidden>
+          <p>Email the GSRTC LED pitch to the customer.</p>
+          <label class="fl" for="fuTo">Send to</label>
+          <input class="tin" id="fuTo" type="email" placeholder="name@company.com">
+          <div class="ferr" id="fuErr"></div>
+          <div class="frow"><button class="fbtn ghost" onclick="$('fuMail').hidden=true;$('fuMain').hidden=false">Back</button><button class="fbtn y" onclick="presMail()"><svg class="i"><use href="#mail"/></svg>Send email</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"><svg class="i"><use href="#check"/></svg><span id="toastT"></span></div>
+</div>
+
+<div class="notes">
+  <div class="sw" role="group" aria-label="View"><button aria-pressed="true" onclick="view(0,this)">Phone</button><button aria-pressed="false" onclick="view(1,this)">Desktop</button></div>
+  <h3>What got lighter</h3>
+  <ul>
+    <li>Stage and Hot/Warm/Cold only in the top line (chips removed).</li>
+    <li>Score is one row: ring, number, and the next step. Tap for reasons.</li>
+    <li>Notes and Details in one card. Note shown, rest folded.</li>
+    <li>History: last 4 on the phone, "Show all" for the rest. No filter chips.</li>
+    <li>Kept: big Call button, 3 actions, call-back box.</li>
+    <li><b>More, Show presentation</b>: the slides open full screen with a timer, like the app. End it to get the WhatsApp / email follow-up.</li>
+  </ul>
+  <h3 style="margin-top:16px">Desktop</h3>
+  <ul><li>Same menu as the desktop app (left). Top: who + Call and actions in one row. Middle: full history. Right: call-back, score with reasons, note and details open.</li>
+  <li>Side menu instead of the bottom bar. Pop-ups open in the centre, not from the bottom.</li></ul>
+  <h3 style="margin-top:16px">Sample only</h3>
+  <ul class="no"><li>Made-up lead. Nothing saves.</li></ul>
+  <button class="reset" onclick="location.reload()">Reset the sample</button>
+</div>
+
+<script>
+const $ = id => document.getElementById(id)
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches
+// what the client did -> points (from the buying-chance design)
+const RULES = {
+  start:      ['Start', 10],
+  quote:      ['Quote made', 30],
+  revised:    ['Quote revised (2 or more)', 10],
+  interested: ['Said interested on a call', 20],
+  talk3:      ['Talked 3 min or more', 15],
+  talk1:      ['Talked 1 to 3 min', 8],
+  recent:     ['Spoke in the last 7 days', 10],
+  email:      ['Email sent', 10],
+  present:    ['Presentation shown', 10],
+  wa:         ['WhatsApp sent', 5],
+  notreached: ['Not reached 3 or more times', -15],
+  notint:     ['Said not interested', -30],
+}
+const S = { quote:1, revised:1, talk1:1, wa:1, notreached:0, recent:0, interested:0, talk3:0, email:0, present:0, notint:0, tries:3, stage:'Follow-up' }
+let fresh = null
+let hist = [
+  { t:'quote', ic:'file', cls:'b', title:'Quote made · by Brijesh', d:'UA-2026-0599 · ₹35,400', at:'20 Nov', lock:'Made by Brijesh. Ask Brijesh to open it.' },
+  { t:'call', ic:'phone', title:'Call · Call later', d:'"call after lunch" · 1 min 40 s', at:'19 Nov' },
+  { t:'wa', ic:'wa', cls:'g', title:'WhatsApp sent', d:'Rate card', at:'14 Nov' },
+  { t:'quote', ic:'file', cls:'b', title:'Quote made', d:'UA-2026-0563 · ₹28,000', at:'12 Nov', open:1 },
+  { t:'call', ic:'phone', title:'Call · Call later', d:'"send rates first" · 2 min 05 s', at:'11 Nov' },
+  { t:'status', ic:'rep', title:'Stage changed', d:'New to Follow-up', at:'11 Nov' },
+  { t:'add', ic:'plus', title:'Lead added', d:'From Field Meeting', at:'10 Nov' },
+]
+
+function score(){
+  let s = RULES.start[1]
+  for (const k of Object.keys(RULES)) if (k!=='start' && S[k]) s += RULES[k][1]
+  if (S.talk3) s -= S.talk1 ? RULES.talk1[1] : 0 // 3 min replaces 1-3 min
+  if (S.stage === 'Lost') return 0
+  if (S.notint) s = Math.min(s, 25) // said no: never above Cold, whatever came before
+  return Math.max(0, Math.min(100, s))
+}
+function band(s){ return s>=60?['Hot','var(--green)','g']:s>=30?['Warm','var(--amber)','a']:['Cold','var(--rose)','r'] }
+function nextTip(){
+  if (S.notint) return 'They said no. Try again in 3 months.'
+  if (!S.interested) return 'Next: ask if they are interested. +20'
+  if (!S.talk3) return 'Next: a longer talk (3 min+). +15'
+  if (!S.email) return 'Next: send the quote by email. +10'
+  if (!S.present) return 'Next: show the presentation. +10'
+  return 'Ask for the go-ahead.'
+}
+let shown = 0
+function renderScore(){
+  const s = score(), [b, col, cls] = band(s)
+  const ring = $('ringV'); ring.style.stroke = col
+  ring.style.strokeDashoffset = 175.9 * (1 - s/100)
+  const from = shown, t0 = performance.now(), dur = RM ? 1 : 900
+  ;(function tick(now){ const p = Math.min(1, (now - t0) / dur); $('scoreN').textContent = Math.round(from + (s - from) * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(tick) })(t0)
+  shown = s
+  $('scoreT').textContent = `Buying chance ${s} · ${b}`
+  $('scoreS').textContent = nextTip()
+  $('tipT').textContent = nextTip()
+  $('tip').style.background = S.notint ? 'var(--rsoft)' : 'var(--gsoft)'; $('tip').style.color = S.notint ? 'var(--rose)' : 'var(--green)'
+  $('partsIn').innerHTML = Object.keys(RULES).filter(k => k==='start' || (S[k] && !(k==='talk1' && S.talk3))).map(k =>
+    `<div class="why${k===fresh?' new':''}"><span>${RULES[k][0]}</span><b class="${RULES[k][1]<0?'mi':'pl'}">${k==='start'?'':RULES[k][1]>0?'+':''}${k==='start'?RULES[k][1]:RULES[k][1].toString().replace('-','−')}</b></div>`).join('')
+  $('chips').innerHTML = `<span class="chip ${S.stage==='Nurture'?'':'a'}">${S.stage}</span><span class="chip ${cls}">${b}</span><span class="chip">Field Meeting</span>`
+  $('barSub').textContent = `${S.stage} · ${b}`
+  $('tries').textContent = `${S.tries} times`
+}
+function toggleParts(){ const o = $('parts').classList.toggle('open'); $('scoreBtn').setAttribute('aria-expanded', o) }
+
+let filter = 'all', showAll = false
+function renderHist(){
+  const desk = $('dev').classList.contains('desk')
+  const rows = (showAll || desk) ? hist : hist.slice(0, 4)
+  $('moreH').hidden = desk || hist.length <= 4
+  $('moreH').textContent = showAll ? 'Show less' : `Show all ${hist.length}`
+  $('hCount').textContent = hist.length
+  $('hist').innerHTML = rows.length ? rows.map((r,i) => {
+    const tag = r.lock || r.open ? 'button' : 'div'
+    const act = r.lock ? `onclick="toast('${r.lock}')"` : r.open ? `onclick="toast('Opens quote ${r.d.split(' ')[0]}')"` : ''
+    return `<${tag} class="row${r.enter?' enter':''}" ${act}><span class="mic ${r.cls||''}"><svg class="i"><use href="#${r.ic}"/></svg></span><div class="tx"><b>${r.title}</b><span>${r.d}</span>${r.lock?`<em class="lock"><svg class="i"><use href="#lock"/></svg>${r.lock}</em>`:''}</div><div class="rt">${r.at}${r.open?`<svg class="i" style="width:14px;height:14px;vertical-align:middle;margin-left:4px"><use href="#right"/></svg>`:''}</div></${tag}>`
+  }).join('') : `<div class="empty">Nothing here yet.</div>`
+  hist.forEach(r => delete r.enter)
+}
+function addHist(r){ r.enter = 1; r.at = 'Just now'; hist.unshift(r); renderHist() }
+
+let tt
+function toast(m){ $('toastT').textContent = m; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2200) }
+
+let open = null
+function openSheet(n){ closeSheet(true); open = n; $('scrim').classList.add('on'); $('sh-'+n).classList.add('on') }
+function closeSheet(quiet){ if (!open) return; $('sh-'+open).classList.remove('on'); $('scrim').classList.remove('on'); open = null }
+addEventListener('keydown', e => { if (e.key==='Escape') closeSheet() })
+
+// call flow
+let secs = 0, ti
+function startCall(){ secs = 0; $('timer').textContent = '0:00'; $('calling').classList.add('on'); ti = setInterval(() => { secs++; $('timer').textContent = `0:${String(secs).padStart(2,'0')}` }, 1000) }
+function endCall(){
+  clearInterval(ti); $('calling').classList.remove('on')
+  $('triesLine').textContent = S.tries + 1 >= 5 ? '5th try. Lead rests for a month.' : `Try ${S.tries + 1} of 5. We call again tomorrow.`
+  $('tpick').value = ''; $('cbSave').disabled = true
+  outView('main')
+  setTimeout(() => openSheet('outcome'), RM ? 0 : 350)
+}
+// the live "How did it go?" sheet: one tap saves, except Interested (next step) and Busy (pick a time)
+let timesFor = 'busy'
+function outView(v){
+  document.querySelectorAll('#sh-outcome [data-v]').forEach(d => d.hidden = d.dataset.v !== v)
+  if (v === 'times') $('timesH').textContent = timesFor === 'int' ? 'When to call back?' : 'Busy. When to call?'
+}
+function outSave(kind, when){
+  const talked = secs >= 10, len = talked ? (secs >= 20 ? '3 min 10 s' : '1 min 30 s') : ''
+  const isInt = kind === 'quote' || kind === 'wa' || (kind === 'cb' && timesFor === 'int')
+  fresh = null
+  if (kind === 'noans'){ S.tries++; if (S.tries >= 3) S.notreached = 1 }
+  else { S.recent = 1; S.notreached = 0; if (talked){ if (secs >= 20){ S.talk3 = 1; fresh = 'talk3' } else if (!S.talk1){ S.talk1 = 1; fresh = 'talk1' } } }
+  if (isInt){ S.interested = 1; fresh = 'interested' }
+  if (kind === 'wa' && !S.wa) S.wa = 1
+  if (kind === 'not'){ S.notint = 1; S.stage = 'Lost'; fresh = 'notint' }
+  if (kind === 'maybe') S.stage = 'Nurture'
+  if (kind !== 'noans' && !fresh) fresh = 'recent'
+  const label = { noans:'Not answered', not:'Not interested', maybe:'Maybe later', quote:'Interested', wa:'Interested', cb: isInt ? 'Interested' : 'Busy' }[kind]
+  const step = { quote:'quote next', wa:'details sent on WhatsApp', cb:`call back ${when}` }[kind]
+  addHist({ t:'call', ic:'phone', cls: isInt ? 'g' : kind === 'not' ? 'r' : '', title:`Call · ${label}`, d:[kind === 'noans' ? `try ${S.tries} of 5` : len, step].filter(Boolean).join(' · ') })
+  if (kind === 'wa') addHist({ t:'wa', ic:'wa', cls:'g', title:'WhatsApp sent', d:'Rate card and photos' })
+  const fu = $('nextfu'), T = {
+    noans: ['Call back tomorrow', `Not answered · try ${S.tries} of 5`],
+    not:   ['Lead closed', 'Said not interested'],
+    maybe: ['Check-in call in 30 days', 'Maybe later'],
+    quote: ['Call back tomorrow', 'Interested · check the quote'],
+    wa:    ['Call back tomorrow', 'Interested · sent details on WhatsApp'],
+    cb:    [`Call back ${when}`, label] }[kind]
+  $('fuT').textContent = T[0]; $('fuS').textContent = T[1]
+  fu.classList.remove('in', 'flash'); void fu.offsetWidth; fu.classList.add('flash')
+  closeSheet(); renderScore()
+  if (!$('parts').classList.contains('open') && fresh) toggleParts()
+  toast(kind === 'quote' ? 'Saved. Quote form opens next.' : kind === 'not' ? 'Saved. Lead closed.' : kind === 'maybe' ? 'Saved. Moved to Nurture.' : 'Saved.')
+}
+// presentation (same steps as the app: deck + timer, End, then follow-up)
+let pSecs = 0, pTi
+function openPresent(){
+  slide = 0; showSlide()
+  pSecs = 0; $('pClock').textContent = '0:00'; $('fuv').classList.remove('on'); $('fuMain').hidden = false; $('fuMail').hidden = true
+  $('pv').classList.add('on')
+  pTi = setInterval(() => { pSecs++; $('pClock').textContent = `${Math.floor(pSecs/60)}:${String(pSecs%60).padStart(2,'0')}` }, 1000)
+}
+let slide = 0
+function showSlide(){ const all = document.querySelectorAll('#deck .sl'); all.forEach((x, i) => x.classList.toggle('on', i === slide)); $('pCount').textContent = `${slide + 1} / ${all.length}` }
+function deckKey(k){ const n = document.querySelectorAll('#deck .sl').length; slide = Math.max(0, Math.min(n - 1, slide + (k === 'ArrowRight' ? 1 : -1))); showSlide() }
+addEventListener('keydown', e => { if ($('pv').classList.contains('on') && !$('fuv').classList.contains('on') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) deckKey(e.key) })
+function endPresent(){ clearInterval(pTi); $('fuv').classList.add('on') }
+function presDone(how){
+  const len = `${Math.floor(pSecs/60)} min ${String(pSecs%60).padStart(2,'0')} s`
+  fresh = S.present ? null : 'present'; S.present = 1
+  addHist({ t:'note', ic:'present', cls:'b', title:'Presentation shown', d:len })
+  if (how === 'wa'){ if (!S.wa) S.wa = 1; addHist({ t:'wa', ic:'wa', cls:'g', title:'WhatsApp sent', d:'Thank-you + GSRTC LED brochure' }) }
+  if (how === 'mail'){ fresh = fresh || (S.email ? null : 'email'); S.email = 1; addHist({ t:'note', ic:'mail', title:'Email sent', d:'GSRTC LED pitch' }) }
+  $('pv').classList.remove('on'); renderScore()
+  if (!$('parts').classList.contains('open')) toggleParts()
+  toast(how === 'wa' ? 'Thank-you sent to the customer.' : how === 'mail' ? 'Pitch emailed.' : `Presentation saved · ${len}`)
+}
+function presMail(){
+  const v = $('fuTo').value.trim()
+  if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(v)){ $('fuErr').textContent = 'Type a correct email address.'; return }
+  $('fuErr').textContent = ''; presDone('mail')
+}
+// whatsapp
+let tpl = null
+document.querySelectorAll('.tpl').forEach(b => b.onclick = () => { document.querySelectorAll('.tpl').forEach(x => x.setAttribute('aria-pressed', x===b)); tpl = b.dataset.t; $('waSend').disabled = false })
+function sendWa(){ fresh = S.wa ? null : 'wa'; S.wa = 1; if (tpl==='Presentation' && !S.present){ S.present = 1; fresh='present' } addHist({ t:'wa', ic:'wa', cls:'g', title:'WhatsApp sent', d:tpl }); closeSheet(); renderScore(); toast('WhatsApp sent') }
+function moreDo(m, email){
+  closeSheet()
+  if (email){ fresh = S.email ? null : 'email'; S.email = 1; addHist({ t:'note', ic:'mail', title:'Email sent', d:'Quote UA-2026-0563' }); renderScore() }
+  if (m==='Presentation sent'){ fresh = S.present ? null : 'present'; S.present = 1; addHist({ t:'note', ic:'present', title:'Presentation shown', d:'Company presentation' }); renderScore() }
+  toast(m)
+}
+// entrance fade runs once; moved pieces must not replay it
+document.querySelectorAll('.in').forEach(el => el.addEventListener('animationend', () => el.classList.remove('in'), { once: true }))
+// desktop: move the same pieces into a desktop layout (ids kept, so all the click logic is shared)
+const MOVES = [['.lhead','dhL'],['.lcol > .cta','dhA'],['.lacts','dhA'],['.rcol > .sh','dMain'],['#hist','dMain'],['#moreH','dMain'],['#nextfu','dSide'],['#scoreCard','dSide'],['#infoCard','dSide']]
+const homes = MOVES.map(([q]) => { const el = document.querySelector(q), m = document.createComment(q); el.parentNode.insertBefore(m, el); return [el, m] })
+function view(d, b){
+  document.querySelectorAll('.sw button').forEach(x => x.setAttribute('aria-pressed', x===b)); closeSheet()
+  document.querySelectorAll('.sheet').forEach(x => { x.style.transition = 'none'; setTimeout(() => x.style.transition = '', 60) })
+  document.querySelectorAll('#dev .in').forEach(el => el.classList.remove('in'))
+  homes.forEach(([el, m], i) => d ? $(MOVES[i][1]).appendChild(el) : m.parentNode.insertBefore(el, m.nextSibling))
+  $('dev').classList.toggle('desk', !!d)
+  const det = document.querySelector('details.det'); if (det) det.open = !!d
+  if (d && !$('parts').classList.contains('open')) toggleParts()
+  renderHist()
+}
+renderHist()
+setTimeout(renderScore, RM ? 0 : 450)
+</script>
+</body></html>

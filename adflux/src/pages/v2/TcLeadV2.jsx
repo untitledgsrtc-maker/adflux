@@ -3,14 +3,16 @@
 // Telecaller redesign - lead page (design: telecaller_minimal.html lead()). New address
 // /tc/lead/:id. Call uses the shared /tc call chain (useTcCallChain); WhatsApp, note,
 // follow-up and the flag switches reuse the old lead page's components and writes.
-// Tools the new page does not draw yet (meeting, presentation, email, visiting card,
-// upload) open the full lead page /leads/:id, which stays as it is.
+// Tools the new page does not draw yet (meeting, email, visiting card, upload) open the
+// full lead page /leads/:id, which stays as it is. Presentation opens /present/:id and
+// comes back here. Desktop (>=1000px): header row + history left, call-back / buying
+// chance / note + details right (design: tc_lead_page_minimal.html).
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Phone, MessageCircle, FileText, MoreHorizontal, Clock, Repeat, Plus, StickyNote, CalendarDays,
-  Presentation, Mail, Contact, Share2, PhoneOff, ChevronRight, Loader2, MapPin, Trash2,
+  Presentation, Mail, Contact, Share2, PhoneOff, ChevronRight, Loader2, MapPin, Trash2, Lock,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -24,13 +26,17 @@ import { STAGE_LABELS } from '../../hooks/useLeads'
 import { pushToast, toastError, toastSuccess } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
+import { formatCurrency } from '../../utils/formatters'
+import { buyingChance } from '../../utils/buyingChance'
 import '../../styles/tc-new.css'
 
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
 const PICKED = { positive: 'interested', negative: 'not interested', no_answer: 'not answered', callback: 'call later', neutral: 'maybe' }
 const TYPE = { call: 'Call', whatsapp: 'WhatsApp', meeting: 'Meeting', site_visit: 'Site visit', note: 'Note', email: 'Email', status_change: 'Stage changed', quote: 'Quote', lead_added: 'Lead added' }
-const ICON = { call: Phone, whatsapp: MessageCircle, meeting: MapPin, site_visit: MapPin, note: StickyNote, email: Mail, status_change: Repeat, quote: FileText, lead_added: Plus }
+const ICON = { presentation: Presentation, call: Phone, whatsapp: MessageCircle, meeting: MapPin, site_visit: MapPin, note: StickyNote, email: Mail, status_change: Repeat, quote: FileText, lead_added: Plus }
 const HEAT = { hot: 'Hot', warm: 'Warm', cold: 'Cold' }
+const BAND = { Hot: 'var(--v2-green)', Warm: 'var(--v2-amber)', Cold: 'var(--v2-rose)' }
+const mmss = s => `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`
 
 function ago(iso) {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000)
@@ -67,23 +73,31 @@ export default function TcLeadV2() {
   const [hist, setHist] = useState([])
   const [fu, setFu] = useState(null)
   const [score, setScore] = useState(null)
+  const [chance, setChance] = useState(null)
+  const [whyOpen, setWhyOpen] = useState(false)
+  const [allHist, setAllHist] = useState(false)
   const [err, setErr] = useState('')
   const [more, setMore] = useState(false)
   const [waOpen, setWaOpen] = useState(false)
   const [logType, setLogType] = useState(null)   // 'note' | 'followup'
   const [busy, setBusy] = useState(false)
 
+  const runRef = useRef(0)
   async function load() {
+    const run = ++runRef.current   // a slower older run must not overwrite a newer one
     const { data: l, error } = await supabase.from('leads').select('*').eq('id', id).maybeSingle()
     // a failed background refresh keeps the loaded lead (and the call outcome box) on screen
     if (error || !l) { if (lead?.id !== id || !l && !error) setErr(error?.message || 'This lead could not be found.'); return }
     setErr(''); setLead(l)
-    const [a, s, q, f, sc] = await Promise.all([
+    const [a, s, q, f, sc, cl, ps] = await Promise.all([
       supabase.from('lead_activities').select('id, activity_type, outcome, notes, created_at').eq('lead_id', id).neq('activity_type', 'status_change').order('created_at', { ascending: false }).limit(40),
       supabase.from('lead_stage_log').select('id, old_stage, new_stage, lost_reason, changed_at').eq('lead_id', id).order('changed_at', { ascending: false }).limit(40),
-      supabase.from('quotes').select('id, quote_number, created_at').eq('lead_id', id).order('created_at', { ascending: false }).limit(10),
+      supabase.from('quotes').select('id, quote_number, created_at, created_by, sales_person_name, total_amount').eq('lead_id', id).order('created_at', { ascending: false }).limit(10),
       supabase.from('follow_ups').select('follow_up_date, follow_up_time, note').eq('lead_id', id).eq('is_done', false).order('follow_up_date').order('follow_up_time').limit(1),
       supabase.from('lead_scores').select('score').eq('lead_id', id).maybeSingle(),
+      // RLS: a telecaller sees only her own calls and presentations for this lead
+      supabase.from('call_logs').select('duration_seconds, call_at, direction').eq('lead_id', id).gte('duration_seconds', 10).order('call_at', { ascending: false }).limit(200),
+      supabase.from('presentation_sessions').select('id, duration_seconds, ended_at').eq('lead_id', id).order('ended_at', { ascending: false }).limit(20),
     ])
     const st = n => STAGE_LABELS[n] || n
     const rows = [
@@ -91,12 +105,34 @@ export default function TcLeadV2() {
         title: r.activity_type === 'call' && PICKED[r.outcome] ? `Call · ${PICKED[r.outcome]}` : (TYPE[r.activity_type] || 'Activity'), d: said(r.notes) })),
       ...(s.data || []).map(r => ({ id: 's' + r.id, t: 'status_change', at: r.changed_at, title: 'Stage changed',
         d: `${r.old_stage ? st(r.old_stage) + ' to ' : ''}${st(r.new_stage)}${r.lost_reason ? ' · ' + r.lost_reason : ''}` })),
-      ...(q.data || []).map(r => ({ id: 'q' + r.id, t: 'quote', at: r.created_at, title: 'Quote made', d: r.quote_number })),
+      ...(q.data || []).map(r => {
+        const mine = r.created_by === profile?.id || ['admin', 'co_owner'].includes(profile?.role)
+        return { id: 'q' + r.id, t: 'quote', at: r.created_at, quoteId: r.id, lockedBy: mine ? null : (r.sales_person_name || 'someone else'),
+          title: mine || !r.sales_person_name ? 'Quote made' : `Quote made · by ${r.sales_person_name}`,
+          d: [r.quote_number, r.total_amount ? formatCurrency(r.total_amount) : null].filter(Boolean).join(' · ') }
+      }),
+      ...(ps.data || []).map(r => ({ id: 'p' + r.id, t: 'presentation', at: r.ended_at, title: 'Presentation shown', d: mmss(r.duration_seconds || 0) })),
       { id: 'added', t: 'lead_added', at: l.created_at, title: 'Lead added', d: l.source ? `From ${l.source}` : '' },
     ].filter(r => r.at).sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
+    if (run !== runRef.current) return
     setHist(rows); setFu(f.data?.[0] || null); setScore(sc.data?.score ?? null)
+    const acts = a.data || [], calls = (cl.data || []).filter(c => c.direction !== 'missed')
+    const calOut = acts.filter(r => r.activity_type === 'call' && r.outcome)
+    const weekAgo = Date.now() - 7 * 864e5
+    setChance(buyingChance({
+      stage: l.stage,
+      quotes: (q.data || []).length,
+      interested: calOut.some(r => r.outcome === 'positive'),
+      longestTalkSec: Math.max(0, ...calls.map(c => c.duration_seconds || 0)),
+      talkedLast7d: calls.some(c => Date.parse(c.call_at) >= weekAgo) || calOut.some(r => r.outcome !== 'no_answer' && Date.parse(r.created_at) >= weekAgo),
+      email: acts.some(r => r.activity_type === 'email'),
+      present: (ps.data || []).length > 0,
+      wa: acts.some(r => r.activity_type === 'whatsapp'),
+      noAnswers: calOut.filter(r => r.outcome === 'no_answer').length,
+      notInterested: calOut[0]?.outcome === 'negative',   // latest picked outcome is a no
+    }))
   }
-  useEffect(() => { load() /* eslint-disable-next-line */ }, [id])
+  useEffect(() => { load() /* eslint-disable-next-line */ }, [id, profile?.id])   // profile: quote lock needs her id
   // came from WhatsApp > Templates > Use: open the send box once the lead is loaded
   useEffect(() => {
     if (!tpl || lead?.id !== id) return
@@ -150,55 +186,89 @@ export default function TcLeadV2() {
     [StickyNote, 'Add a note', () => { setMore(false); setLogType('note') }],
     [CalendarDays, ...fullPage('Book a meeting')],
     [Clock, 'Set a follow-up', () => { setMore(false); setLogType('followup') }],
-    [Presentation, ...fullPage('Send presentation')],
+    [Presentation, 'Show presentation', () => { setMore(false); navigate(`/present/${lead.id}`, { state: { back: `/tc/lead/${lead.id}` } }) }],
     [Mail, ...fullPage('Send email')],
     [Contact, ...fullPage('Scan visiting card')],
     [Share2, ...fullPage('Upload a file')],
   ]
+  const desk = typeof window !== 'undefined' && window.matchMedia('(min-width: 1000px)').matches
   const kv = (k, v) => <div className="kv"><span>{k}</span>{v ? <b>{v}</b> : <b className="add-t">Add</b>}</div>
 
   return (
-    <div className="tcn pg">
+    <div className="tcn pg tcl">
       {bar}
-      <div className="lhead">
-        <div className="ini" style={{ background: 'var(--tint-blue)', color: 'var(--v2-blue)' }}>{initials(lead.name || lead.company)}</div>
-        <div><h2>{lead.name || lead.company || 'Lead'}</h2>
-          <p>{[lead.phone && <span className="num" key="p">{showPhone(lead.phone)}</span>, lead.city, lead.source].filter(Boolean).reduce((a, x, i) => i ? [...a, ' · ', x] : [x], [])}</p></div>
-      </div>
-      <button type="button" className="cta" onClick={() => quickLogCall(lead)} disabled={lead.do_not_call}>
-        <Phone size={18} strokeWidth={1.6} />{lead.do_not_call ? 'Do not call is on' : 'Call'}
-      </button>
-      <div className="lacts">
-        <button type="button" onClick={whatsapp}><MessageCircle size={16} strokeWidth={1.6} />WhatsApp</button>
-        <button type="button" onClick={quote}><FileText size={16} strokeWidth={1.6} />Quote</button>
-        <button type="button" onClick={() => setMore(true)} aria-label="More actions"><MoreHorizontal size={16} strokeWidth={1.6} />More</button>
-      </div>
-      {fu && (
-        <div className="nextfu"><Clock size={18} strokeWidth={1.6} />
-          <div><b>Call back {dueLabel(fu.follow_up_date, fu.follow_up_time?.slice(0, 5))}</b>{fu.note && <span>{fu.note}</span>}</div>
+      <div className="tcl-top">
+        <div className="lhead">
+          <div className="ini" style={{ background: 'var(--tint-blue)', color: 'var(--v2-blue)' }}>{initials(lead.name || lead.company)}</div>
+          <div><h2>{lead.name || lead.company || 'Lead'}</h2>
+            <p>{[lead.company && lead.name ? lead.company : null, lead.phone && <span className="num" key="p">{showPhone(lead.phone)}</span>, lead.city, lead.source].filter(Boolean).reduce((a, x, i) => i ? [...a, ' · ', x] : [x], [])}</p></div>
         </div>
-      )}
-      <div className="sh"><b>History</b><span>{Math.min(hist.length, 30)}</span></div>
-      <div className="list">
-        {hist.slice(0, 30).map(r => {
-          const Icon = ICON[r.t] || StickyNote
-          return (
-            <div className="row" key={r.id}>
-              <span className="mic"><Icon size={16} strokeWidth={1.6} /></span>
-              <div className="tx"><b>{r.title}</b>{r.d && <span className="one">{r.d}</span>}</div>
-              <div className="rt">{ago(r.at)}</div>
-            </div>
-          )
-        })}
+        <div className="tcl-acts">
+          <button type="button" className="cta" onClick={() => quickLogCall(lead)} disabled={lead.do_not_call}>
+            <Phone size={18} strokeWidth={1.6} />{lead.do_not_call ? 'Do not call is on' : 'Call'}
+          </button>
+          <div className="lacts">
+            <button type="button" onClick={whatsapp}><MessageCircle size={16} strokeWidth={1.6} />WhatsApp</button>
+            <button type="button" onClick={quote}><FileText size={16} strokeWidth={1.6} />Quote</button>
+            <button type="button" onClick={() => setMore(true)} aria-label="More actions"><MoreHorizontal size={16} strokeWidth={1.6} />More</button>
+          </div>
+        </div>
       </div>
-      <details className="ldet">
-        <summary>Details<ChevronRight size={16} strokeWidth={1.6} className="chev" /></summary>
-        {kv('Company', lead.company)}{kv('Email', lead.email)}{kv('Industry', lead.industry)}
-        {kv('Created', new Date(lead.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }))}
-        {kv('Segment', lead.segment === 'GOVERNMENT' ? 'Government' : 'Private')}
-        {score != null && kv('Lead score', <span className="num">{score}</span>)}
-        <button type="button" className="linkbtn" onClick={() => navigate(`/leads/${lead.id}`)}>Edit details on the full lead page</button>
-      </details>
+      <div className="tcl-grid">
+        <div className="tcl-side">
+          {fu && (
+            <div className="nextfu"><Clock size={18} strokeWidth={1.6} />
+              <div><b>Call back {dueLabel(fu.follow_up_date, fu.follow_up_time?.slice(0, 5))}</b>{fu.note && <span>{fu.note}</span>}</div>
+            </div>
+          )}
+          {chance && (
+            <div className="bc">
+              <button type="button" className="bc-head" aria-expanded={whyOpen} onClick={() => setWhyOpen(o => !o)}>
+                <span className="bc-ring" style={{ '--p': chance.score, '--c': BAND[chance.band] }}><b className="num">{chance.score}</b></span>
+                <span className="bc-t"><b>Buying chance {chance.score} · {chance.band}</b><span style={{ color: chance.score <= 25 && chance.parts.some(x => x.key === 'notint') || lead.stage === 'Lost' ? 'var(--v2-rose)' : undefined }}>{chance.tip}</span></span>
+                <ChevronRight size={16} strokeWidth={1.6} className="chev" />
+              </button>
+              {whyOpen && (
+                <div className="bc-why">
+                  <div><span>Start</span><b>10</b></div>
+                  {chance.parts.map(x => <div key={x.key}><span>{x.label}</span><b className={x.pts < 0 ? 'mi' : 'pl'}>{x.pts > 0 ? '+' : '\u2212'}{Math.abs(x.pts)}</b></div>)}
+                  {lead.stage === 'Lost' ? <div><span>Lead is lost, so the score is</span><b className="mi">0</b></div>
+                    : chance.parts.some(x => x.key === 'notint') && <div><span>Said no, so the score stops at</span><b className="mi">25</b></div>}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="tcl-info">
+            {lead.notes && <p className="tcl-note"><StickyNote size={16} strokeWidth={1.6} /><span>{lead.notes}</span></p>}
+            <details className="ldet" open={desk}>
+              <summary>Details<ChevronRight size={16} strokeWidth={1.6} className="chev" /></summary>
+              {kv('Company', lead.company)}{kv('Email', lead.email)}{kv('Industry', lead.industry)}
+              {kv('Created', new Date(lead.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }))}
+              {kv('Segment', lead.segment === 'GOVERNMENT' ? 'Government' : 'Private')}
+              {score != null && kv('Follow-up score', <span className="num">{score}</span>)}
+              <button type="button" className="linkbtn" onClick={() => navigate(`/leads/${lead.id}`)}>Edit details on the full lead page</button>
+            </details>
+          </div>
+        </div>
+        <div className="tcl-main">
+          <div className="sh"><b>History</b><span>{Math.min(hist.length, 30)}</span></div>
+          <div className={`list tcl-hist${allHist ? ' all' : ''}`}>
+            {hist.slice(0, 30).map(r => {
+              const Icon = ICON[r.t] || StickyNote
+              const body = <>
+                <span className="mic"><Icon size={16} strokeWidth={1.6} /></span>
+                <div className="tx"><b>{r.title}</b>{r.d && <span className="one">{r.d}</span>}</div>
+                {r.quoteId && r.lockedBy && <Lock size={14} strokeWidth={1.6} className="chev" />}
+                <div className="rt">{ago(r.at)}</div>
+              </>
+              return r.quoteId
+                ? <button type="button" className="row tcl-q" key={r.id} onClick={() => r.lockedBy ? pushToast(`Made by ${r.lockedBy}. Ask ${r.lockedBy} to open it.`, 'info') : navigate(`/quotes/${r.quoteId}`)}>{body}</button>
+                : <div className="row" key={r.id}>{body}</div>
+            })}
+          </div>
+          {!allHist && hist.length > 4 && <button type="button" className="viewall tcl-more" onClick={() => setAllHist(true)}>Show all {Math.min(hist.length, 30)}</button>}
+        </div>
+      </div>
 
       <Modal open={more} onClose={() => setMore(false)} title="More" size="sm">
         <div className="tcn">

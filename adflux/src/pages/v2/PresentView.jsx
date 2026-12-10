@@ -4,7 +4,7 @@
 // elapsed time to presentation_sessions, shown on the lead timeline + the rep's
 // My Performance log. Additive; touches no frozen sales contract (§45).
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { ArrowLeft, ChevronLeft, ChevronRight, Square, Loader2, Radio, MessageCircle, Mail } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -45,6 +45,8 @@ const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/
 export default function PresentView() {
   const { leadId } = useParams()
   const navigate = useNavigate()
+  // telecaller lead page passes where to come back to; everyone else returns to /leads/:id
+  const back = useLocation().state?.back
   const profile = useAuthStore((s) => s.profile)
 
   // Start (or resume) the session on mount.
@@ -130,8 +132,8 @@ export default function PresentView() {
   }, [leadId])
 
   const exit = useCallback(
-    () => navigate(leadId ? `/leads/${leadId}` : '/work'),
-    [leadId, navigate],
+    () => navigate(back || (leadId ? `/leads/${leadId}` : '/work')),
+    [back, leadId, navigate],
   )
 
   // End the presentation: log the time (unless it was an accidental <3s open).
@@ -445,7 +447,7 @@ export default function PresentView() {
         <MeetingWrapModal
           leadId={leadId}
           activityId={wrapAct.id}
-          onDone={() => navigate(leadId ? `/leads/${leadId}` : '/work', { replace: true })}
+          onDone={() => navigate(back || (leadId ? `/leads/${leadId}` : '/work'), { replace: true })}
         />
       )}
 
