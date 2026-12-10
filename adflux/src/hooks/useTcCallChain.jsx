@@ -138,16 +138,16 @@ export default function useTcCallChain({ onSaved } = {}) {
             } } })
             return
           }
-          // Step 4: the WhatsApp box opens only for "Send details on WhatsApp" (design has no prompt after other outcomes).
-          // Owner 10 Dec 2026: it comes before the reassign prompt, so the note "sent details on WhatsApp" stays true.
-          if (whatsapp && !lead.wa_opt_out) {
+          // Owner 10 Dec 2026: the WhatsApp box opens after EVERY outcome (old Telecaller page behaviour).
+          // "Send details on WhatsApp" skips the reassign prompt so its note stays true; otherwise the
+          // reassign prompt wins, as on the old page.
+          if (!whatsapp && profile?.id && outcome !== 'negative') {
+            const nudge = await checkReassignNudge(supabase, { leadId: lead.id, userId: profile.id })
+            if (nudge != null) { setReassignSuggest({ lead, count: nudge }); return }
+          }
+          if (!lead.wa_opt_out) {
             const { data } = await supabase.from('leads').select('stage').eq('id', lead.id).maybeSingle()
             setTimeout(() => setWaPrompt({ stage: data?.stage || lead.stage || 'post_call', lead }), 200)
-            return
-          }
-          if (profile?.id && outcome !== 'negative') {
-            const nudge = await checkReassignNudge(supabase, { leadId: lead.id, userId: profile.id })
-            if (nudge != null) setReassignSuggest({ lead, count: nudge })
           }
         }}
       />
