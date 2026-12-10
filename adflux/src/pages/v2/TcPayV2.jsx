@@ -7,7 +7,6 @@
 // staff_incentive_profiles, quotes/payments, hr_offers). Nothing is written.
 
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { Loader2, Plus, FileText } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -27,11 +26,11 @@ const ymShift = (ym, d) => { const [y, m] = ym.split('-').map(Number); const i =
 const monthName = (ym, style = 'long') => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-IN', { month: style, year: 'numeric', timeZone: 'UTC' }) }
 const monthShort = ym => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' }) }
 const pct = (a, b) => (b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0)
+const LEAVE_TYPE = { personal: 'Personal', sick: 'Sick', casual: 'Casual', emergency: 'Emergency' }
 const salaryFor = (uid, ym) => { const [y, m] = ym.split('-').map(Number); return supabase.rpc('compute_monthly_salary', { p_user_id: uid, p_year: y, p_month: m }) }
 
 export default function TcPayV2() {
   const profile = useAuthStore(s => s.profile)
-  const navigate = useNavigate()
   const { fetchMyOffer } = useOffers()
   const nowYm = istCurrentMonthYM()
   const [d, setD] = useState(null)
@@ -47,7 +46,7 @@ export default function TcPayV2() {
     const uid = profile.id
     const months6 = [-5, -4, -3, -2, -1, 0].map(k => ymShift(nowYm, k))
     ;(async () => {
-      const [cur, prev, hist, weekly, sales, sip, sett, camps, myQuotes, offer] = await Promise.all([
+      const [cur, prev, hist, weekly, sales, sip, sett, camps, myQuotes, offer, lv] = await Promise.all([
         salaryFor(uid, nowYm),
         salaryFor(uid, ymShift(nowYm, -1)),
         supabase.rpc('score_history', { p_user_id: uid, p_months_back: 6 }),
@@ -58,6 +57,7 @@ export default function TcPayV2() {
         supabase.from('quotes').select('id, quote_number, client_name, total_amount, campaign_end_date').eq('created_by', uid).eq('status', 'won').gte('campaign_end_date', istTodayISO()).order('campaign_end_date', { ascending: true }),
         supabase.from('quotes').select('id, status, revenue_type, subtotal').eq('created_by', uid),
         fetchMyOffer(),
+        supabase.from('leaves').select('id, leave_date, leave_type, status, is_half_day, is_paid_request').eq('user_id', uid).order('leave_date', { ascending: false }).limit(50),
       ])
       if (off) return
       if (cur.error) { setErr(cur.error.message); return }
@@ -81,7 +81,7 @@ export default function TcPayV2() {
         cur: cur.data || {}, prev: prev.data || {},
         hist: hist.data || [], weekly: Array.isArray(weekly.data) ? (weekly.data[0] || null) : (weekly.data || null),
         sales: sales.data || [], sip: sip.data || null, sett: sett.data || null,
-        camps: camps.data || [], pipe, offer: offer?.data || null, months6,
+        camps: camps.data || [], pipe, offer: offer?.data || null, months6, leaves: lv.data || [],
       })
     })().catch(e => { if (!off) setErr(e?.message || 'network error') })
     return () => { off = true }
@@ -232,10 +232,16 @@ export default function TcPayV2() {
             <div className="kv"><span>{monthName(nowYm, 'long').split(' ')[0]} so far</span><b>{Number(c.leave_days_unpaid) || 0} day{Number(c.leave_days_unpaid) === 1 ? '' : 's'}</b></div>
             {prevDays > 0 && <div className="kv"><span>{monthName(prevYm, 'long').split(' ')[0]} · {prevDays} unpaid day{prevDays === 1 ? '' : 's'}</span><b><span className="num">{inr(d.prev.unpaid_deduction)}</span> cut</b></div>}
             <p className="lead-in" style={{ margin: '8px 0 10px' }}>One unpaid day = salary ÷ 26 = <span className="num">{inr(perDay)}</span>.</p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="sec" style={{ flex: 1 }} onClick={() => setLeaveOpen(true)}><Plus size={16} strokeWidth={1.6} />Request leave</button>
-              <button type="button" className="sec" style={{ flex: 1 }} onClick={() => navigate('/tc/leave')}>All leave</button>
-            </div>
+            <button type="button" className="sec" style={{ width: '100%' }} onClick={() => setLeaveOpen(true)}><Plus size={16} strokeWidth={1.6} />Request leave</button>
+            {d.leaves.length > 0 && <div className="list" style={{ marginTop: 10 }}>{d.leaves.map(r => {
+              const tag = r.status === 'pending' ? ['Waiting', 't-cb'] : r.status === 'rejected' ? ['Not approved', 't-rose'] : r.is_paid_request ? ['Paid', 't-green'] : ['Unpaid', 't-old']
+              return (
+                <div key={r.id} className="row">
+                  <div className="tx"><b>{new Date(r.leave_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</b><span>{LEAVE_TYPE[r.leave_type] || 'Leave'}{r.is_half_day ? ' · half day' : ''}</span></div>
+                  <span className={`tag ${tag[1]}`}>{tag[0]}</span>
+                </div>
+              )
+            })}</div>}
           </div>
 
           <SalarySlipsCard key={`slip-${tick}`} />

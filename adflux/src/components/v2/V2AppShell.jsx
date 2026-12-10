@@ -87,7 +87,7 @@ import {
   TrendingUp, UserCircle2, UserPlus, Contact2, MapPin, Tv, FileBox,
   Inbox, Sparkles, Phone, Sun, Mic, Clock as ClockIcon, Wallet, Megaphone, MessageCircle,
   IndianRupee, GraduationCap, Activity, Gauge, Briefcase,
-  ClipboardList, Lightbulb, Calculator, HeartHandshake,
+  ClipboardList, Lightbulb, Calculator, HeartHandshake, UserRound,
 } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useQuoteStore } from '../../store/quoteStore'
@@ -425,11 +425,17 @@ const MOBILE_NAV_TELECALLER = [
 ]
 
 // Telecaller redesign frame: on the new /tc pages the side menu opens the new page where one exists.
-const TC_NEW_PATH = {
-  '/dashboard': '/tc/dashboard',
-  '/telecaller': '/tc/today', '/follow-ups': '/tc/followups', '/leads': '/tc/leads', '/quotes': '/tc/quotes',
-  '/campaigns/inbox': '/tc/whatsapp', '/renewal-tools': '/tc/renewals', '/my-performance': '/tc/pay', '/calls': '/tc/calls',
-}
+// Phase 809 (owner, 10 Dec 2026): telecaller desktop side menu = the phone's 4 tabs + Dashboard + Me
+// (WhatsApp, Renewals, My Work, My Pay & Leave, My Calls live on Me). Was 12 items. Clients + My Offer
+// dropped from the menu; their pages still open by link.
+const TC_DESK_NAV = [
+  { to: '/tc/today',     label: 'Today',      icon: Sun },
+  { to: '/tc/followups', label: 'Follow-ups', icon: ClockIcon },
+  { to: '/tc/leads',     label: 'Leads',      icon: Inbox },
+  { to: '/tc/quotes',    label: 'Quotes',     icon: FileText },
+  { to: '/tc/dashboard', label: 'Dashboard',  icon: LayoutDashboard },
+  { to: '/tc/me',        label: 'Me',         icon: UserRound },
+]
 
 // Telecaller redesign frame: on the new /tc pages the bottom bar opens the new pages.
 const MOBILE_NAV_TC_NEW = [
@@ -707,7 +713,7 @@ export function V2AppShell() {
     isAccounts     ? ACCOUNTS_NAV :
     isOps          ? (profile?.role === 'operation_head' ? OPS_HEAD_NAV : OPS_EXEC_NAV) :
     isStaff        ? STAFF_NAV :
-    isTelecaller   ? (onTc ? TELECALLER_NAV.map(n => (TC_NEW_PATH[n.to] ? { ...n, to: TC_NEW_PATH[n.to] } : n)) : TELECALLER_NAV) :
+    isTelecaller   ? TC_DESK_NAV :
     isAgency       ? AGENCY_NAV :
                      SALES_NAV
   // Mobile bottom nav — telecaller + agency get tighter nav rows.

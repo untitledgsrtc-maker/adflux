@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, CalendarDays, ChevronRight, LogOut } from 'lucide-react'
+import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, ChevronRight, LogOut } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { supabase } from '../../lib/supabase'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
@@ -17,9 +17,8 @@ const ITEMS = [
   [MessageCircle, 'WhatsApp', '/tc/whatsapp'],
   [Repeat, 'Renewals', '/tc/renewals'],
   [Briefcase, 'My Work', '/my-work'],
-  [TrendingUp, 'My Pay', '/tc/pay'],
+  [TrendingUp, 'My Pay & Leave', '/tc/pay'],
   [Phone, 'My Calls', '/tc/calls'],
-  [CalendarDays, 'My Leave', '/tc/leave'],
 ]
 
 export default function TcMeV2() {
