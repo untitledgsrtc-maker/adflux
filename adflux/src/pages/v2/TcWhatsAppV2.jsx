@@ -7,12 +7,13 @@
 // Templates tab: active whatsapp_templates, read only. Nothing here sends.
 
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import TcBar from '../../components/tc/TcBar'
+import TcChat from '../../components/tc/TcChat'
 import '../../styles/tc-new.css'
 
 const dayOf = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
@@ -29,6 +30,8 @@ const initials = s => String(s || '?').replace(/[^A-Za-z0-9 ]/g, '').trim().spli
 export default function TcWhatsAppV2() {
   const profile = useAuthStore(s => s.profile)
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const convId = params.get('c')
   const [tab, setTab] = useState('chats')
   const [chats, setChats] = useState(null)
   const [previews, setPreviews] = useState({})   // conversation id -> { text, unread }
@@ -37,7 +40,7 @@ export default function TcWhatsAppV2() {
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
-    if (!profile?.id) return
+    if (!profile?.id || convId) return   // chat open: the list loads when she comes back
     let off = false
     ;(async () => {
       const [c, t] = await Promise.all([
@@ -72,7 +75,10 @@ export default function TcWhatsAppV2() {
       setPreviews(map)
     })()
     return () => { off = true }
-  }, [profile?.id, tick])
+  }, [profile?.id, tick, convId])
+
+  // An open chat shows in the /tc look on this same page (was: the admin inbox).
+  if (convId) return <div className="tcn pg"><TcChat key={convId} convId={convId} /></div>
 
   return (
     <div className="tcn pg">
@@ -87,7 +93,7 @@ export default function TcWhatsAppV2() {
               : <div className="list">{chats.map(c => {
                   const name = c.customer_name || fmtPhone(c.customer_wa_id)
                   const unread = c.last_message_direction === 'in' ? Math.max(1, previews[c.id]?.unread || 1) : 0
-                  const open = () => navigate(`/campaigns/inbox?c=${c.id}`)
+                  const open = () => navigate(`/tc/whatsapp?c=${c.id}`)
                   return (
                     <div key={c.id} className="row tap" role="link" tabIndex={0} onClick={open} onKeyDown={e => { if (e.key === 'Enter') open() }}>
                       <div className="ini t-int" style={{ width: 44, height: 44, fontSize: 15 }}>{initials(name)}</div>
