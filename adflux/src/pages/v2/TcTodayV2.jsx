@@ -185,6 +185,26 @@ export default function TcTodayV2() {
   useEffect(() => { if (profile?.id) load() /* eslint-disable-next-line */ }, [profile?.id])
   useAutoRefresh(() => load(true), { enabled: !!profile?.id, pollSeconds: 20, userId: profile?.id })
 
+  // Owner 10 Dec 2026: a new lead given to her shows the moment it is created (not on the 20 s poll).
+  // INSERT only, filtered to her own rows (leads is already in the realtime publication).
+  const loadRef = useRef(load); loadRef.current = load
+  useEffect(() => {
+    if (!profile?.id) return
+    const seenNew = new Set()
+    const onNew = ({ new: l }) => {
+      if (!l || l.stage !== 'New' || seenNew.has(l.id)) return   // both filters can match one lead
+      seenNew.add(l.id)
+      loadRef.current(true)
+      pushToast(`New lead: ${l.name || l.company || l.phone || 'just came in'}`, 'info')
+      try { navigator.vibrate?.(200) } catch { /* not supported */ }
+    }
+    const ch = supabase.channel(`tc-new-leads-${profile.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'leads', filter: `telecaller_id=eq.${profile.id}` }, onNew)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'leads', filter: `assigned_to=eq.${profile.id}` }, onNew)
+      .subscribe()
+    return () => { supabase.removeChannel(ch) }
+  }, [profile?.id])
+
   // Phase 250 restore (copy of TelecallerV2): reopen the outcome box for a call
   // the app was killed during.
   const restoredRef = useRef(false)
