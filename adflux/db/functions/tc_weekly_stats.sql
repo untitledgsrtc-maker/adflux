@@ -22,8 +22,10 @@
 --   which is 00:00 IST regardless of the session timezone. 14 occurrences, nothing else changed.
 --
 -- LOCKED CONTRACTS (do not regress): week = ISO Monday..Sunday in IST; quotes counted when the
---   TC CREATED them OR owns the lead (Phase 149, LEFT JOIN); connect % = connected / all calls.
---   Connected-vs-qualified definitions are still the owner's open item (section 68).
+--   TC CREATED them OR owns the lead (Phase 149, LEFT JOIN); connect % = connected / REAL calls.
+--   Phase 808 (10 Dec 2026, owner OK): a call counts only if >= 10 s, not missed, on a lead - the
+--   same rule as the TC Dashboard. Before, 0-second tel-tap audit rows were in the total
+--   (Rima: 17% here vs 48% on Dashboard). Ends the section 68 hold.
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.tc_weekly_stats(p_user_id uuid, p_week_start date DEFAULT NULL::date)
@@ -59,20 +61,20 @@ BEGIN
         AND q.created_at >= (v_week_start::timestamp AT TIME ZONE 'Asia/Kolkata')
         AND q.created_at <  (v_week_end::timestamp AT TIME ZONE 'Asia/Kolkata')),
     v_targets_row.quote_t,
-    (SELECT COUNT(*)::int FROM public.call_logs cl WHERE cl.user_id = p_user_id AND cl.outcome='connected'
+    (SELECT COUNT(*)::int FROM public.call_logs cl WHERE cl.user_id = p_user_id AND cl.duration_seconds >= 10 AND (cl.direction IS NULL OR cl.direction <> 'missed') AND cl.lead_id IS NOT NULL AND cl.outcome='connected'
        AND cl.call_at >= (v_week_start::timestamp AT TIME ZONE 'Asia/Kolkata')
        AND cl.call_at <  (v_week_end::timestamp AT TIME ZONE 'Asia/Kolkata')),
-    (SELECT COUNT(*)::int FROM public.call_logs cl WHERE cl.user_id = p_user_id
+    (SELECT COUNT(*)::int FROM public.call_logs cl WHERE cl.user_id = p_user_id AND cl.duration_seconds >= 10 AND (cl.direction IS NULL OR cl.direction <> 'missed') AND cl.lead_id IS NOT NULL
        AND cl.call_at >= (v_week_start::timestamp AT TIME ZONE 'Asia/Kolkata')
        AND cl.call_at <  (v_week_end::timestamp AT TIME ZONE 'Asia/Kolkata')),
-    CASE WHEN (SELECT COUNT(*) FROM public.call_logs cl WHERE cl.user_id = p_user_id
+    CASE WHEN (SELECT COUNT(*) FROM public.call_logs cl WHERE cl.user_id = p_user_id AND cl.duration_seconds >= 10 AND (cl.direction IS NULL OR cl.direction <> 'missed') AND cl.lead_id IS NOT NULL
                 AND cl.call_at >= (v_week_start::timestamp AT TIME ZONE 'Asia/Kolkata')
                 AND cl.call_at <  (v_week_end::timestamp AT TIME ZONE 'Asia/Kolkata'))=0
       THEN 0::numeric
-      ELSE ROUND((SELECT COUNT(*) FROM public.call_logs cl WHERE cl.user_id=p_user_id AND cl.outcome='connected'
+      ELSE ROUND((SELECT COUNT(*) FROM public.call_logs cl WHERE cl.user_id=p_user_id AND cl.duration_seconds >= 10 AND (cl.direction IS NULL OR cl.direction <> 'missed') AND cl.lead_id IS NOT NULL AND cl.outcome='connected'
             AND cl.call_at >= (v_week_start::timestamp AT TIME ZONE 'Asia/Kolkata')
             AND cl.call_at <  (v_week_end::timestamp AT TIME ZONE 'Asia/Kolkata'))::numeric
-        / NULLIF((SELECT COUNT(*) FROM public.call_logs cl WHERE cl.user_id=p_user_id
+        / NULLIF((SELECT COUNT(*) FROM public.call_logs cl WHERE cl.user_id=p_user_id AND cl.duration_seconds >= 10 AND (cl.direction IS NULL OR cl.direction <> 'missed') AND cl.lead_id IS NOT NULL
             AND cl.call_at >= (v_week_start::timestamp AT TIME ZONE 'Asia/Kolkata')
             AND cl.call_at <  (v_week_end::timestamp AT TIME ZONE 'Asia/Kolkata'))::numeric,0) * 100, 1)
     END,

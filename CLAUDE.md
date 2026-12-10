@@ -99,3 +99,7 @@ TelecallerV2 "Last quote" lookup selected `quotes.ref_number` (not a column) -> 
 ## 807 · Lead owner sees all reps' calls + presentations; outcome reload fix (10-12-2026)
 
 `get_lead_history_extras(lead)` (SQL `supabase_phase807_lead_history_extras.sql`, APPLIED live): read-only, answers only for the lead's current owner (telecaller_id / assigned_to) or admin/co_owner; returns every rep's calls (>=10 s) and presentations. call_logs / presentation_sessions RLS NOT widened (her counts, connect rate and score stay her own). TcLeadV2 uses it, falls back to own rows. 807.1: telecaller pages reload a second time once the outcome's background writes finish (Not interested showed the old stage until refresh). Full test run on a test lead (all 5 outcomes, quote prefill, DNC, no-WhatsApp) on the Android emulator; test lead deleted, Rima's counters self-healed (calls 214, score 100%).
+
+## 808 · Weekly "picked up" counts real calls only (10-12-2026)
+
+Owner OK (ends the section 68 hold): `tc_weekly_stats` (canonical `adflux/db/functions/tc_weekly_stats.sql`, APPLIED live) now counts a call only if >= 10 s, not missed, on a lead, the same rule as TC Dashboard. Before, the 0-second tel-tap audit rows were in the total: Rima 150/861 = 17% on My Pay vs 48% on Dashboard; now 100/210 = 48% on My Pay, My Performance and Dashboard. Display only (no pay function reads it); quotes + qualified counts unchanged.
