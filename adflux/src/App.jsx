@@ -427,6 +427,9 @@ function RootRedirect() {
   // /telecaller. They can still reach /work or /telecaller from
   // their sidebar — the landing just defaults to the team view.
   if (teamRole === 'sales_manager')               return <Navigate to="/manager" replace />
+  // Telecaller redesign step 7 (10 Dec 2026): Rima's test day, she opens the app on the new pages.
+  // Remove this line at the switch (step 8), when every telecaller lands on /tc/today.
+  if (teamRole === 'telecaller' && profile?.id === '058b3000-7630-4112-a01f-c42e7e24b6e8') return <Navigate to="/tc/today" replace />
   if (teamRole === 'telecaller')                  return <Navigate to="/telecaller" replace />
   if (teamRole === 'sales' || role === 'sales')   return <Navigate to="/work" replace />
   // Phase 101.B — agency now lands on /dashboard (DashboardV2
