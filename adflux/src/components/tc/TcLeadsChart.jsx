@@ -13,7 +13,7 @@ import { istTodayISO } from '../../utils/istDate'
 const PERIODS = [7, 30, 90]
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10)
 const dayLabel = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-const niceMax = m => { for (const s of [5, 10, 20, 30, 50, 80, 100, 150, 200, 300, 500]) if (m <= s) return s; return Math.ceil(m / 100) * 100 }
+const niceMax = m => { for (const s of [4, 8, 12, 20, 40, 60, 80, 100, 120, 160, 200, 300, 400, 600, 800, 1000]) if (m <= s) return s; return Math.ceil(m / 400) * 400 }
 
 export default function TcLeadsChart({ day, onDay }) {
   const [period, setPeriod] = useState(30)
