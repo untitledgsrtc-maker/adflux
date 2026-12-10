@@ -7,12 +7,11 @@
 // Interested -> positive, Busy -> callback.
 
 import { useEffect, useRef, useState } from 'react'
-import { PhoneOff, X, Check, ChevronRight, ChevronLeft, Clock, FileText, MessageCircle, Loader2 } from 'lucide-react'
+import { PhoneOff, X, Check, ChevronRight, ChevronLeft, Clock, FileText, MessageCircle, Loader2, CalendarClock } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
-import Modal from '../v2/primitives/Modal'
 import { toastError } from '../v2/Toast'
-import { saveTcOutcome } from '../../utils/tcSaveOutcome'
+import { saveTcOutcome, nurtureCheckInDate } from '../../utils/tcSaveOutcome'
 import { snoozeDate } from '../../utils/tcFollowUpActions'
 import { currentTry, MAX_TRIES, REST_DAYS, REST_MARK, REST_NOTE_PREFIX } from '../../utils/tcTries'
 import { istTodayISO, istNowPlusHoursDateTime, istDayOf, istTodayPlusDays } from '../../utils/istDate'
@@ -39,7 +38,7 @@ function timeOptions() {
   if (now.time < '16:30') out.push({ k: 'eve', label: 'This evening', date: today, time: '17:00' })
   out.push({ k: 'next', label: nextDay === istNowPlusHoursDateTime(24).date ? 'Tomorrow' : weekday(nextDay), date: nextDay, time: '11:00' })
   if (mon !== nextDay) out.push({ k: 'mon', label: 'Monday', date: mon, time: '11:00' })
-  return out
+  return out.sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))   // clock order
 }
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
 
@@ -56,7 +55,7 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
   useEffect(() => {
     if (!open || !lead?.id) return
     setView('main'); setSaving(false); savingRef.current = false; setTries(null); setTriesError(false)
-    const s = istNowPlusHoursDateTime(3); setPick(`${s.date}T${s.time}`)
+    setPick(`${snoozeDate(istTodayISO())}T11:00`)   // next workday 11 AM: inside office hours
     let off = false
     supabase.from('lead_activities').select('outcome, notes, created_at')
       .eq('lead_id', lead.id).eq('activity_type', 'call').not('outcome', 'is', null)
@@ -68,6 +67,21 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
       })
     return () => { off = true }
   }, [open, lead?.id])
+
+  // Bottom panel (design): Esc closes, page behind does not scroll. Tapping outside does nothing,
+  // so a stray tap can't lose the outcome (the old box had closeOnBackdrop off too).
+  const closeRef = useRef(onClose); closeRef.current = onClose
+  const sheetRef = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const prevFocus = document.activeElement
+    sheetRef.current?.focus()
+    const onKey = e => { if (e.key === 'Escape' && !savingRef.current) closeRef.current?.() }
+    document.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; prevFocus?.focus?.() }
+  }, [open])
 
   if (!open || !lead) return null
 
@@ -97,6 +111,11 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
       { date: snoozeDate(istTodayPlusDays(REST_DAYS - 1)), time: '10:00', note: `${REST_NOTE_PREFIX} ${MAX_TRIES} tries not answered. Call again.` },
       {}, { note: REST_MARK, doneMsg: `${name}: ${MAX_TRIES} tries done. Resting for a month.` })
   }
+  function saveNurture() {
+    const name = lead.name || lead.company || 'Lead'
+    const when = new Date(`${nurtureCheckInDate()}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+    return save('nurture', null, {}, { doneMsg: `${name} moved to Nurture. Check-in call on ${when}.` })
+  }
   const tOutcome = timesFor === 'int' ? 'positive' : 'callback'
   const who = (
     <div className="who">
@@ -107,10 +126,15 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
   const back = to => <button type="button" className="back" onClick={() => setView(to)} disabled={saving}><ChevronLeft size={16} strokeWidth={1.6} />Back</button>
 
   return (
-    <Modal open onClose={() => !saving && onClose?.()} title="How did it go?" size="sm" closeOnBackdrop={false}>
-      <div className="tcn outsheet">
+    <div className="tc-veil">
+      <div ref={sheetRef} tabIndex={-1} className="tcn outsheet tc-sheet" role="dialog" aria-modal="true" aria-label="How did it go?">
+        <div className="sheet-top">
+          <span className="grab" aria-hidden="true" />
+          <button type="button" className="sheet-x" aria-label="Close" disabled={saving} onClick={() => onClose?.()}><X size={18} strokeWidth={1.6} /></button>
+        </div>
         {view === 'main' && <>
           {who}
+          <h4>How did it go?</h4>
           <button type="button" className="opt o-na" disabled={saving || tries == null} onClick={saveNoAnswer}>
             <span className="oi"><PhoneOff size={22} strokeWidth={1.6} /></span>
             <span className="ot"><b>Not answered</b><span>{triesError ? 'Could not check tries. Close and open again.' : tries == null ? 'Checking tries…' : tries >= MAX_TRIES ? `${MAX_TRIES}th try. Lead rests for a month.` : `Try ${tries} of ${MAX_TRIES}. We call again tomorrow.`}</span></span>
@@ -124,9 +148,16 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
             <span className="ot"><b>Interested</b><span>Choose the next step</span></span>
             <span className="chev"><ChevronRight size={18} strokeWidth={1.6} /></span>
           </button>
-          <button type="button" className="linkbtn" disabled={saving} onClick={() => { setTimesFor('busy'); setView('times') }}>
-            <Clock size={16} strokeWidth={1.6} />Busy, call me later
-          </button>
+          <div className="lkrow">
+            {/* Maybe later is hidden on a quote lead: it would drop the quote chase. */}
+            <button type="button" className="lk" disabled={saving} onClick={() => { setTimesFor('busy'); setView('times') }}>
+              <Clock size={16} strokeWidth={1.6} />Busy, call me later
+            </button>
+            {lead.stage !== 'QuoteSent' && <button type="button" className="lk lk-nu" disabled={saving} onClick={saveNurture}>
+              <CalendarClock size={16} strokeWidth={1.6} />Maybe later
+            </button>}
+          </div>
+          {lead.stage !== 'QuoteSent' && <p className="lknote">Maybe later = not now, we call again in 30 days.</p>}
         </>}
 
         {view === 'int' && <>
@@ -166,6 +197,6 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
           </button>
         </>}
       </div>
-    </Modal>
+    </div>
   )
 }

@@ -130,7 +130,7 @@ export default function TcTodayV2() {
         .maybeSingle(),
       // Every open call-back due up to today, same rows as the Follow-ups page (owner 10 Dec 2026: was 30 rows, 7 days).
       supabase.from('follow_ups')
-        .select('id, follow_up_date, follow_up_time, note, lead_id, leads(id, name, phone, email, company, city, segment, stage, qualified_at, source, heat, last_contact_at, do_not_call, wa_opt_out, created_at, notes)')
+        .select('id, follow_up_date, follow_up_time, note, lead_id, cadence_type, created_at, leads(id, name, phone, email, company, city, segment, stage, qualified_at, source, heat, last_contact_at, do_not_call, wa_opt_out, created_at, notes)')
         .eq('assigned_to', profile.id)
         .eq('is_done', false)
         .lte('follow_up_date', today)
@@ -163,13 +163,16 @@ export default function TcTodayV2() {
     } else {
       setLoadError(null)
       // Step 5: hide leads resting after 5 tries not answered (open rest follow-up dated after today).
+      // Same for a lead parked with Maybe later: hidden until its Nurture check-in comes due.
       const quoteRows = quoteRes.data || []   // a failed read only leaves them off, as before
       let rows = [...quoteRows, ...(leadsRes.data || [])]
       if (rows.length) {
-        const { data: rest } = await supabase.from('follow_ups').select('lead_id')
+        const { data: rest } = await supabase.from('follow_ups').select('lead_id, note, cadence_type, assigned_to')
           .in('lead_id', rows.map(l => l.id)).eq('is_done', false)
-          .gt('follow_up_date', today).like('note', `${REST_NOTE_PREFIX}%`)
-        const resting = new Set((rest || []).map(r => r.lead_id))
+          .gt('follow_up_date', today)
+        const resting = new Set((rest || [])
+          .filter(r => String(r.note || '').startsWith(REST_NOTE_PREFIX) || (r.cadence_type === 'nurture' && r.assigned_to === profile.id))
+          .map(r => r.lead_id))
         rows = rows.filter(l => !resting.has(l.id))
       }
       const waiting = rows.filter(l => l.stage === 'QuoteSent')
@@ -275,7 +278,11 @@ export default function TcTodayV2() {
         continue
       }
       const dueAt = !late && cb.follow_up_time ? Date.parse(`${cb.follow_up_date}T${String(cb.follow_up_time).slice(0, 5)}:00+05:30`) : NaN
-      out.push({ lead: l, g: dueAt <= now + DUE_SOON_MS ? 'cbnow' : 'cb', why, note: cb.note })
+      // Maybe later (Nurture) check-in: own violet tag so she pitches again, not chases.
+      const nurture = cb.cadence_type === 'nurture'
+      const parked = nurture ? new Date(cb.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) : ''
+      out.push({ lead: l, g: dueAt <= now + DUE_SOON_MS ? 'cbnow' : 'cb', tag: nurture ? 'nurture' : undefined,
+        why: nurture ? `Nurture check-in · parked ${parked}` : why, note: nurture ? undefined : cb.note })
     }
     for (const l of leads) {
       if (seen.has(l.id)) continue
@@ -292,7 +299,7 @@ export default function TcTodayV2() {
     }
     const rank = x => GROUP_ORDER.indexOf(x.g) + (skips.includes(x.lead.id) ? 10 : 0)
     return out
-      .map((x, i) => ({ ...x, i, why: skips.includes(x.lead.id) ? 'Skipped today · call later' : x.why, g: skips.includes(x.lead.id) ? 'old' : x.g, r: rank(x) }))
+      .map((x, i) => ({ ...x, i, why: skips.includes(x.lead.id) ? 'Skipped today · call later' : x.why, g: skips.includes(x.lead.id) ? 'old' : x.g, tag: skips.includes(x.lead.id) ? undefined : x.tag, r: rank(x) }))
       .sort((a, b) => a.r - b.r || a.i - b.i)
   }, [callbacks, leads, skips, now])
 
@@ -366,7 +373,7 @@ export default function TcTodayV2() {
       {next ? (
         <>
           <div className={`focus${next.g === 'fresh' ? ' urgent' : ''}`}>
-            <span className={`tag t-${next.g}`}>{next.g === 'fresh' && <i className="live-dot" aria-hidden="true" />}{next.why}</span>
+            <span className={`tag t-${next.tag || next.g}`}>{next.g === 'fresh' && <i className="live-dot" aria-hidden="true" />}{next.why}</span>
             <div className="head">
               <div className="ini" style={{ background: INI_TONE[next.g][0], color: INI_TONE[next.g][1] }}>{initials(next.lead.name || next.lead.company)}</div>
               <div style={{ minWidth: 0 }}>
@@ -394,7 +401,7 @@ export default function TcTodayV2() {
             <button type="button" className="linkbtn" onClick={() => skip(next.lead)}>Skip for now</button>
           </div>
           {next.g === 'fresh' && queue[1] && (
-            <div className="nextup"><span className={`tag t-${queue[1].g}`}>Next</span><span><b>{queue[1].lead.name || queue[1].lead.company || 'Lead'}</b> · {queue[1].why}</span></div>
+            <div className="nextup"><span className={`tag t-${queue[1].tag || queue[1].g}`}>Next</span><span><b>{queue[1].lead.name || queue[1].lead.company || 'Lead'}</b> · {queue[1].why}</span></div>
           )}
           {queue.length > 1 && (
             <button type="button" className="linkbtn" onClick={() => navigate('/tc/leads')}>

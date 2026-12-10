@@ -7,7 +7,9 @@
 //   a. capture open follow-up ids (before any stage change, Phase 97.3.1)
 //   b. call_logs outcome patch (positive/negative -> connected, callback -> callback_requested;
 //      no_answer leaves the tel-tap 'no_answer' row as it is) + duration patch
-//   c. stage: positive on New -> Working; negative -> Lost
+//   c. stage: positive on New -> Working; negative -> Lost; nurture (Maybe later) -> close old
+//      follow-ups FIRST, then stage -> Nurture (the stage trigger books the 30-day check-in;
+//      if it did not, e.g. already Nurture / Won / cadence paused, one is inserted here)
 //   d. close every open follow-up on the lead + cancel their alarms
 //   e. insert the next follow-up (if any) + schedule its alarm
 //   f. close open lead_tasks for (lead, me)
@@ -19,12 +21,22 @@ import { toastError, toastSuccess } from '../components/v2/Toast'
 import { fetchAndPatchCallDuration } from './callLogReader'
 import { getCallElapsed } from './callTimer'
 import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from './scheduleFollowUpAlarm'
+import { istTodayISO } from './istDate'
 
 export const OUTCOME_LABEL = {
   no_answer: 'Not answered',
   negative: 'Not interested',
   positive: 'Interested',
   callback: 'Busy, call later',
+  nurture: 'Maybe later',
+}
+
+// Date the 30-day check-in lands on (mirrors next_workday(today + 30): Sunday -> Monday).
+export function nurtureCheckInDate() {
+  const d = new Date(`${istTodayISO()}T00:00:00`)
+  d.setDate(d.getDate() + 30)
+  if (d.getDay() === 0) d.setDate(d.getDate() + 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 // follow: null = no new follow-up, else { date: 'YYYY-MM-DD', time: 'HH:MM' | '', note }
@@ -34,9 +46,12 @@ export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, 
   if (!userId || !lead?.id) { toastError(new Error('not signed in'), 'Could not save call outcome. Sign in again.'); return false }
   const label = OUTCOME_LABEL[outcome] || outcome
   const note = [`Call · ${label}`, extraNote].filter(Boolean).join(' · ')
+  // Maybe later is a connected call (she spoke to them); lead_activities has no 'nurture' value, so it
+  // saves as 'neutral' (as PostCallOutcomeModal does). The signal is stage -> Nurture.
+  const dbOutcome = outcome === 'nurture' ? 'neutral' : outcome
   const { error } = pendingActivityId
-    ? await supabase.from('lead_activities').update({ outcome, notes: note }).eq('id', pendingActivityId)
-    : await supabase.from('lead_activities').insert([{ lead_id: lead.id, activity_type: 'call', outcome, notes: note, created_by: userId }])
+    ? await supabase.from('lead_activities').update({ outcome: dbOutcome, notes: note }).eq('id', pendingActivityId)
+    : await supabase.from('lead_activities').insert([{ lead_id: lead.id, activity_type: 'call', outcome: dbOutcome, notes: note, created_by: userId }])
   if (error) { toastError(error, 'Could not save call outcome.'); return false }
   toastSuccess(doneMsg || 'Call outcome saved.')
 
@@ -47,7 +62,7 @@ export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, 
       if (earlySelErr) console.warn('[tc-outcome] early SELECT failed; alarm cancel may miss:', earlySelErr.message)
       const earlyClosingIds = Array.isArray(ids) ? ids : []
 
-      const clOutcome = outcome === 'positive' || outcome === 'negative' ? 'connected'
+      const clOutcome = outcome === 'positive' || outcome === 'negative' || outcome === 'nurture' ? 'connected'
         : outcome === 'callback' ? 'callback_requested' : null
       if (clOutcome) {
         const cutoff = new Date(Date.now() - 40 * 60 * 1000).toISOString()
@@ -74,11 +89,34 @@ export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, 
         if (stageErr) toastError(stageErr, 'Stage auto-flip to Lost failed (lead saved).')
       }
 
-      const { error: closeErr } = await supabase.from('follow_ups')
-        .update({ is_done: true, done_at: new Date().toISOString() })
-        .eq('lead_id', lead.id).eq('is_done', false)
-      if (closeErr) toastError(closeErr, 'Could not close the old follow-up — it may reappear; mark it done from Follow-ups.')
-      if (earlyClosingIds.length) Promise.allSettled(earlyClosingIds.map(r => cancelFollowUpAlarm(r.id)))
+      if (outcome === 'nurture') {
+        // Close first: the stage change below books the check-in, which must stay open.
+        const { error: closeErr } = await supabase.from('follow_ups')
+          .update({ is_done: true, done_at: new Date().toISOString() })
+          .eq('lead_id', lead.id).eq('is_done', false)
+        if (closeErr) toastError(closeErr, 'Could not close the old follow-up — it may reappear; mark it done from Follow-ups.')
+        if (earlyClosingIds.length) Promise.allSettled(earlyClosingIds.map(r => cancelFollowUpAlarm(r.id)))
+        let stageErr = null
+        if (!['Nurture', 'Won'].includes(lead.stage)) {
+          ;({ error: stageErr } = await supabase.from('leads').update({ stage: 'Nurture' }).eq('id', lead.id))
+          if (stageErr) toastError(stageErr, 'Could not move the lead to Nurture (call saved). Add a follow-up by hand.')
+        }
+        const { data: openFu } = await supabase.from('follow_ups').select('id')
+          .eq('lead_id', lead.id).eq('is_done', false).limit(1)
+        if (!stageErr && !openFu?.length) {
+          const { error: fuErr } = await supabase.from('follow_ups').insert([{
+            lead_id: lead.id, assigned_to: userId, follow_up_date: nurtureCheckInDate(), follow_up_time: '10:00',
+            note: 'Auto: 30-day check-in', is_done: false, cadence_type: lead.stage === 'Won' ? null : 'nurture',
+          }])
+          if (fuErr) toastError(fuErr, 'Could not book the 30-day check-in. Add a follow-up by hand.')
+        }
+      } else {
+        const { error: closeErr } = await supabase.from('follow_ups')
+          .update({ is_done: true, done_at: new Date().toISOString() })
+          .eq('lead_id', lead.id).eq('is_done', false)
+        if (closeErr) toastError(closeErr, 'Could not close the old follow-up — it may reappear; mark it done from Follow-ups.')
+        if (earlyClosingIds.length) Promise.allSettled(earlyClosingIds.map(r => cancelFollowUpAlarm(r.id)))
+      }
 
       if (follow?.date) {
         const fuRow = { lead_id: lead.id, assigned_to: userId, follow_up_date: follow.date, note: follow.note || `After call · ${label}`, is_done: false }

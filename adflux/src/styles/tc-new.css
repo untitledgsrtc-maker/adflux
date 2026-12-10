@@ -329,3 +329,23 @@
 .tcn .nextup b { color: var(--v2-ink-0); }
 @keyframes tc-pulse { 50% { opacity: .3; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .tcn .live-dot { animation: none; } }
+
+/* Outcome box as a bottom panel (approved design; owner 10 Dec 2026). Same z tier as Modal (9000). */
+.tc-veil { position: fixed; inset: 0; z-index: 9000; background: rgba(2, 6, 23, .55); display: flex; align-items: flex-end; justify-content: center; }
+.tcn.tc-sheet:focus { outline: none; }
+.tcn.tc-sheet { width: 100%; max-width: 480px; max-height: 88dvh; overflow-y: auto; background: var(--v2-bg-1); border: 1px solid var(--v2-line); border-bottom: 0; border-radius: 20px 20px 0 0; padding: 10px 18px calc(22px + env(safe-area-inset-bottom)); animation: tc-sheet-up .26s ease-out; }
+.tcn.tc-sheet .sheet-top { position: relative; height: 28px; margin-bottom: 4px; }
+.tcn.tc-sheet .grab { display: block; width: 42px; height: 5px; border-radius: 999px; background: var(--tcn-line-2); margin: 0 auto; }
+.tcn.tc-sheet .sheet-x { position: absolute; right: -6px; top: -4px; width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; color: var(--tcn-muted); cursor: pointer; border-radius: 999px; }
+.tcn.tc-sheet .sheet-x:hover { color: var(--v2-ink-0); }
+.tcn.tc-sheet .sheet-x:focus-visible, .tcn .lk:focus-visible { outline: 2px solid var(--v2-yellow, #FFE600); outline-offset: 2px; }
+.tcn .lkrow { display: flex; gap: 10px; margin-top: 2px; }
+.tcn .lk { flex: 1; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid var(--v2-line); border-radius: var(--v2-r-sm, 10px); background: none; color: var(--tcn-muted); font-weight: 600; font-size: 14px; cursor: pointer; }
+.tcn .lk:hover { border-color: var(--tcn-line-2); color: var(--v2-ink-0); }
+.tcn .lk:disabled { opacity: .5; cursor: default; }
+.tcn .lk-nu { color: var(--tcn-violet); }
+.tcn .lknote { text-align: center; font-size: 12px; color: var(--tcn-muted); margin: 8px 0 0; }
+@keyframes tc-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tcn.tc-sheet { animation: none; } }
+/* Today: Nurture check-in card */
+.tcn .t-nurture { background: rgba(139, 92, 246, .16); color: var(--tcn-violet); }
