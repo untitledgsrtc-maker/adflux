@@ -428,6 +428,10 @@ const MOBILE_NAV_TELECALLER = [
 // Phase 809 (owner, 10 Dec 2026): telecaller desktop side menu = the phone's 4 tabs + Dashboard + Me
 // (WhatsApp, Renewals, My Work, My Pay & Leave, My Calls live on Me). Was 12 items. Clients + My Offer
 // dropped from the menu; their pages still open by link.
+// Phase 815 (owner, 10 Dec 2026): only Rima (the new-page tester, same id as App.jsx TC_TEST_USER) gets the
+// new menu; Aayushi + Aarti keep the old one until all telecallers switch together (planned 11 Dec).
+// shortcut: one hard-coded id, remove this check at the full switch.
+const TC_NEW_MENU_USER = '058b3000-7630-4112-a01f-c42e7e24b6e8'
 const TC_DESK_NAV = [
   { to: '/tc/today',     label: 'Today',      icon: Sun },
   { to: '/tc/followups', label: 'Follow-ups', icon: ClockIcon },
@@ -713,7 +717,7 @@ export function V2AppShell() {
     isAccounts     ? ACCOUNTS_NAV :
     isOps          ? (profile?.role === 'operation_head' ? OPS_HEAD_NAV : OPS_EXEC_NAV) :
     isStaff        ? STAFF_NAV :
-    isTelecaller   ? TC_DESK_NAV :
+    isTelecaller   ? (profile?.id === TC_NEW_MENU_USER ? TC_DESK_NAV : TELECALLER_NAV) :
     isAgency       ? AGENCY_NAV :
                      SALES_NAV
   // Mobile bottom nav — telecaller + agency get tighter nav rows.
