@@ -107,3 +107,7 @@ Owner OK (ends the section 68 hold): `tc_weekly_stats` (canonical `adflux/db/fun
 ## 809 · Telecaller desktop menu 12 -> 6; My Leave merged into My Pay (10-12-2026)
 
 V2AppShell `TC_DESK_NAV` (every telecaller, every page): Today, Follow-ups, Leads, Quotes, Dashboard, Me; old TELECALLER_NAV now unused, TC_NEW_PATH removed. Clients + My Offer off the menu (pages still open by link). My Pay shows leave history (last 50) under Request leave; Me lists "My Pay & Leave", My Leave entry gone (/tc/leave route kept). Guardian: no frozen contract broken. Checked live on the emulator (phone Me page + 1280 px menu).
+
+## 810 · Buying chance ring on every TC Leads row (10-12-2026)
+
+TcLeadsV2: each row shows the Buying chance ring (replaces initials circle; unexplained heat dot removed) + a one-line meaning above the list. Facts come from new read-only `get_leads_chance_facts(uuid[])` (SQL `adflux/supabase_phase810_leads_chance_facts.sql`, APPLIED live; owner/admin gated, max 200 ids, ~110 ms per page of 50); the score itself stays in `utils/buyingChance.js` so list and lead page cannot disagree. Checked: 12 of 12 list scores equal the lead page on Rima's leads (APK + 1280 px). Display only, never feeds pay.
