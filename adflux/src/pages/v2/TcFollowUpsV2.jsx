@@ -46,7 +46,7 @@ export default function TcFollowUpsV2() {
   async function load() {
     if (!profile?.id) return
     const { data, error } = await supabase.from('follow_ups')
-      .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, lead:leads ( id, name, company, phone, email, segment, stage, qualified_at, do_not_call, wa_opt_out ), quote:quotes ( id, client_name, client_phone )')
+      .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, lead:leads ( id, name, company, phone, email, segment, stage, qualified_at, do_not_call, wa_opt_out ), quote:quotes ( id, client_name, client_phone, lead_id )')
       .eq('is_done', false).eq('assigned_to', profile.id)
       .lte('follow_up_date', weekEnd)
       .order('follow_up_date', { ascending: true })
@@ -73,6 +73,7 @@ export default function TcFollowUpsV2() {
       const d = first.follow_up_date
       const item = {
         key: first.id, rows: list, lead: first.lead,
+        scoreId: first.lead?.id || first.quote?.lead_id,   // quote follow-ups saved without lead_id still score via the quote's lead
         name: first.lead?.name || first.lead?.company || first.quote?.client_name || 'Lead',
         phone: first.lead?.phone || first.quote?.client_phone,
         note: first.note || first.lead?.company || '',
@@ -90,7 +91,7 @@ export default function TcFollowUpsV2() {
   const [chance, setChance] = useState({})
   const list = groups[tab]
   useEffect(() => {
-    const need = list.map(x => x.lead).filter(l => l?.id)
+    const need = list.filter(x => x.scoreId).map(x => ({ id: x.scoreId, stage: x.lead?.stage }))
     if (!need.length) return
     let live = true
     ;(async () => {
@@ -146,7 +147,7 @@ export default function TcFollowUpsV2() {
             <div key={item.key} className="row tap" role="button" tabIndex={0}
               onClick={() => setSheet(item)} onKeyDown={e => { if (e.key === 'Enter') setSheet(item) }}>
               <span className={`time${item.late ? ' late' : ''}`}>{item.when}</span>
-              {(() => { const c = item.lead?.id ? chance[item.lead.id] : null; return (
+              {(() => { const c = item.scoreId ? chance[item.scoreId] : null; return (
                 <span className="bc-ring xs" style={{ '--p': c?.score || 0, '--c': c ? BAND_COLOR[c.band] : 'var(--v2-line)' }}
                   aria-label={c ? `Buying chance ${c.score}, ${c.band}` : 'Buying chance not shown'}><b className="num">{c ? c.score : ''}</b></span>
               ) })()}
