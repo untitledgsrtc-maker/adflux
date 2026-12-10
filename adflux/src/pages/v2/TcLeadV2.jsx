@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Phone, MessageCircle, FileText, MoreHorizontal, Clock, Repeat, Plus, StickyNote, CalendarDays,
-  Presentation, Mail, Contact, Share2, PhoneOff, ChevronRight, Loader2, MapPin, Trash2, Lock,
+  Presentation, Mail, Contact, Share2, PhoneOff, ChevronRight, ChevronDown, Pencil, Loader2, MapPin, Trash2, Lock,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -31,7 +31,7 @@ import { buyingChance } from '../../utils/buyingChance'
 import '../../styles/tc-new.css'
 
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
-const PICKED = { positive: 'interested', negative: 'not interested', no_answer: 'not answered', callback: 'call later', neutral: 'maybe' }
+const PICKED = { positive: 'Interested', negative: 'Not interested', no_answer: 'Not answered', callback: 'Call later', neutral: 'Maybe' }
 const TYPE = { call: 'Call', whatsapp: 'WhatsApp', meeting: 'Meeting', site_visit: 'Site visit', note: 'Note', email: 'Email', status_change: 'Stage changed', quote: 'Quote', lead_added: 'Lead added' }
 const ICON = { presentation: Presentation, call: Phone, whatsapp: MessageCircle, meeting: MapPin, site_visit: MapPin, note: StickyNote, email: Mail, status_change: Repeat, quote: FileText, lead_added: Plus }
 const HEAT = { hot: 'Hot', warm: 'Warm', cold: 'Cold' }
@@ -100,9 +100,12 @@ export default function TcLeadV2() {
       supabase.from('presentation_sessions').select('id, duration_seconds, ended_at').eq('lead_id', id).order('ended_at', { ascending: false }).limit(20),
     ])
     const st = n => STAGE_LABELS[n] || n
+    // shortcut: a call row and its call log are matched by time (within 10 min); there is no id link between them
+    const talk = at => { const c = (cl.data || []).find(c => c.direction !== 'missed' && Math.abs(Date.parse(c.call_at) - Date.parse(at)) < 6e5); return c ? mmss(c.duration_seconds) : null }
     const rows = [
       ...(a.data || []).map(r => ({ id: r.id, t: r.activity_type, at: r.created_at,
-        title: r.activity_type === 'call' && PICKED[r.outcome] ? `Call · ${PICKED[r.outcome]}` : (TYPE[r.activity_type] || 'Activity'), d: said(r.notes) })),
+        title: r.activity_type === 'call' && PICKED[r.outcome] ? `Call · ${PICKED[r.outcome]}` : (TYPE[r.activity_type] || 'Activity'),
+        d: [said(r.notes), r.activity_type === 'call' && talk(r.created_at)].filter(Boolean).join(' · ') })),
       ...(s.data || []).map(r => ({ id: 's' + r.id, t: 'status_change', at: r.changed_at, title: 'Stage changed',
         d: `${r.old_stage ? st(r.old_stage) + ' to ' : ''}${st(r.new_stage)}${r.lost_reason ? ' · ' + r.lost_reason : ''}` })),
       ...(q.data || []).map(r => {
@@ -226,7 +229,7 @@ export default function TcLeadV2() {
               <button type="button" className="bc-head" aria-expanded={whyOpen} onClick={() => setWhyOpen(o => !o)}>
                 <span className="bc-ring" style={{ '--p': chance.score, '--c': BAND[chance.band] }}><b className="num">{chance.score}</b></span>
                 <span className="bc-t"><b>Buying chance {chance.score} · {chance.band}</b><span style={{ color: chance.score <= 25 && chance.parts.some(x => x.key === 'notint') || lead.stage === 'Lost' ? 'var(--v2-rose)' : undefined }}>{chance.tip}</span></span>
-                <ChevronRight size={16} strokeWidth={1.6} className="chev" />
+                <ChevronDown size={16} strokeWidth={1.6} className="chev" />
               </button>
               {whyOpen && (
                 <div className="bc-why">
@@ -239,9 +242,9 @@ export default function TcLeadV2() {
             </div>
           )}
           <div className="tcl-info">
-            {lead.notes && <p className="tcl-note"><StickyNote size={16} strokeWidth={1.6} /><span>{lead.notes}</span></p>}
+            {lead.notes && <p className="tcl-note"><Pencil size={16} strokeWidth={1.6} /><span>{lead.notes}</span></p>}
             <details className="ldet" open={desk}>
-              <summary>Details<ChevronRight size={16} strokeWidth={1.6} className="chev" /></summary>
+              <summary>Details<ChevronDown size={16} strokeWidth={1.6} className="chev" /></summary>
               {kv('Company', lead.company)}{kv('Email', lead.email)}{kv('Industry', lead.industry)}
               {kv('Created', new Date(lead.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }))}
               {kv('Segment', lead.segment === 'GOVERNMENT' ? 'Government' : 'Private')}
@@ -257,8 +260,8 @@ export default function TcLeadV2() {
               const Icon = ICON[r.t] || StickyNote
               const body = <>
                 <span className="mic"><Icon size={16} strokeWidth={1.6} /></span>
-                <div className="tx"><b>{r.title}</b>{r.d && <span className="one">{r.d}</span>}</div>
-                {r.quoteId && r.lockedBy && <Lock size={14} strokeWidth={1.6} className="chev" />}
+                <div className="tx"><b>{r.title}</b>{r.d && <span className="one">{r.d}</span>}
+                  {r.lockedBy && <em className="tcl-lock"><Lock size={14} strokeWidth={1.6} />Made by {r.lockedBy}. Ask {r.lockedBy} to open it.</em>}</div>
                 <div className="rt">{ago(r.at)}</div>
               </>
               return r.quoteId
