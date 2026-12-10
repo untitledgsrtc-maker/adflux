@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telecaller Today: new lead card (design)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-0:#0b1220; --bg-1:#111a2e; --bg-2:#1a2742; --line:#1f2b47; --line-2:rgba(148,163,184,.28);
+    --ink-0:#f5f7fb; --ink-1:#a9b3c7; --ink-2:#6a7590;
+    --yellow:#FFE600; --yellow-ink:#0f172a; --rose:#f43f5e; --amber:#f59e0b; --blue:#60a5fa; --green:#22c55e;
+    --t-rose:rgba(239,68,68,.14); --t-rose-bd:rgba(239,68,68,.40);
+    --t-amber:rgba(245,158,11,.14); --t-blue:rgba(59,130,246,.14); --t-blue-bd:rgba(59,130,246,.40);
+    --display:'Space Grotesk',sans-serif; --sans:'DM Sans',system-ui,sans-serif;
+  }
+  * { box-sizing:border-box }
+  body { margin:0; background:#060b16; color:var(--ink-0); font:14px/1.45 var(--sans); padding:28px 20px 60px }
+  h1 { font:600 24px var(--display); margin:0 0 6px }
+  .intro { color:var(--ink-1); max-width:900px; margin:0 0 26px }
+  .row { display:flex; gap:28px; flex-wrap:wrap; align-items:flex-start }
+  .col { width:375px; flex:none }
+  .cap { font:600 13px var(--display); letter-spacing:.04em; text-transform:uppercase; color:var(--ink-1); margin:0 0 4px }
+  .sub { font-size:13px; color:var(--ink-2); margin:0 0 12px; min-height:38px }
+  .phone { background:var(--bg-0); border:1px solid var(--line); border-radius:28px; padding:18px 16px 22px }
+  .bar { display:flex; align-items:center; gap:10px; margin-bottom:14px }
+  .av { width:40px; height:40px; border-radius:999px; background:var(--bg-2); display:grid; place-items:center; font:700 14px var(--display); color:var(--yellow) }
+  .bar b { font:600 20px var(--display); display:block; line-height:1.1 }
+  .bar span { font-size:13px; color:var(--ink-1) }
+
+  .focus { background:var(--bg-1); border:1px solid var(--line); border-radius:20px; padding:16px; position:relative }
+  .tag { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; padding:5px 10px; border-radius:999px }
+  .t-cb { background:var(--t-amber); color:var(--amber) }
+  .head { display:flex; gap:12px; align-items:center; margin:12px 0 10px }
+  .ini { width:52px; height:52px; border-radius:14px; display:grid; place-items:center; font:700 17px var(--display); flex:none }
+  .head h2 { font:600 22px var(--display); margin:0; line-height:1.2 }
+  .head .meta { font-size:13px; color:var(--ink-1); margin-top:2px }
+  .info { font-size:13px; background:var(--bg-2); border-radius:10px; padding:10px 12px; margin-bottom:8px; display:flex; gap:8px; align-items:flex-start }
+  .info svg { color:var(--ink-1); flex:none; margin-top:1px }
+  .cta { width:100%; height:56px; border:0; border-radius:14px; background:var(--yellow); color:var(--yellow-ink); font:700 17px var(--sans); display:flex; align-items:center; justify-content:center; gap:10px }
+  .link { text-align:center; color:var(--ink-1); font-weight:600; padding:12px 0 2px }
+  .more { text-align:center; color:var(--ink-1); font-weight:600; margin-top:14px; font-size:14px }
+  .nextup { margin-top:12px; padding:10px 12px; border:1px solid var(--line-2); border-radius:14px; display:flex; gap:10px; align-items:center; font-size:13px; color:var(--ink-1) }
+  .nextup b { color:var(--ink-0) }
+
+  /* NEW LEAD, urgent (option A, red as asked) */
+  .urgent { border:2px solid var(--rose); box-shadow:0 0 0 6px var(--t-rose), 0 10px 30px rgba(244,63,94,.12) }
+  .t-urg { background:var(--rose); color:#fff }
+  .dot { width:8px; height:8px; border-radius:999px; background:currentColor; animation:pulse 1.2s ease-in-out infinite }
+  .ini.urg { background:var(--t-rose); color:var(--rose) }
+  .timer { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--rose); margin:0 0 10px }
+  .timer .tr { flex:1; height:6px; border-radius:999px; background:var(--bg-2); overflow:hidden }
+  .timer .tr i { display:block; height:100%; width:40%; background:var(--rose); border-radius:999px }
+
+  /* NEW LEAD, option B (brand new-lead blue, loud) */
+  .loud { border:2px solid var(--blue); box-shadow:0 0 0 6px var(--t-blue) }
+  .t-blu { background:var(--blue); color:var(--yellow-ink) }
+  .ini.blu { background:var(--t-blue); color:var(--blue) }
+  .timer.b { color:var(--blue) } .timer.b .tr i { background:var(--blue) }
+
+  .order { background:var(--bg-1); border:1px solid var(--line); border-radius:20px; padding:16px }
+  .order h3 { font:600 16px var(--display); margin:0 0 4px }
+  .order p { color:var(--ink-1); font-size:13px; margin:0 0 12px }
+  .step { display:flex; gap:12px; padding:10px 0; border-top:1px solid var(--line) }
+  .step:first-of-type { border-top:0 }
+  .n { width:26px; height:26px; border-radius:999px; display:grid; place-items:center; font:700 13px var(--display); flex:none; background:var(--bg-2) }
+  .step b { display:block }
+  .step span { font-size:13px; color:var(--ink-1) }
+  .step.hl .n { background:var(--rose); color:#fff }
+  .was { font-size:13px; color:var(--ink-2); margin-top:12px; padding-top:10px; border-top:1px dashed var(--line-2) }
+  @keyframes pulse { 50% { opacity:.3; transform:scale(.7) } }
+  @media (prefers-reduced-motion: reduce) { .dot { animation:none } }
+</style>
+</head>
+<body>
+<h1>Today page: urgent card for a new lead</h1>
+<p class="intro">Design only. Nothing in the app is changed. Today every promised call-back comes before every new lead. So a lead that came in 2 minutes ago can wait behind 60+ call-backs. The change: a fresh new lead jumps in right after any call-back that is due now, with a card that looks urgent.</p>
+
+<div class="row">
+  <!-- 1 · now -->
+  <div class="col">
+    <p class="cap">1 · Today (now)</p>
+    <p class="sub">New lead came 2 min ago. It is not shown. It sits behind all call-backs.</p>
+    <div class="phone">
+      <div class="bar"><div class="av">R</div><div><b>Today</b><span>Thursday, 10 December</span></div></div>
+      <div class="focus">
+        <span class="tag t-cb">Promised 5:00 PM call-back</span>
+        <div class="head"><div class="ini" style="background:var(--t-amber);color:var(--amber)">LD</div><div><h2>Loans Dsa</h2><div class="meta">Ahmedabad</div></div></div>
+        <div class="info"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>After call · Busy, call later</div>
+        <button class="cta"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>Call now</button>
+        <div class="link">Skip for now</div>
+      </div>
+      <div class="more">63 more in your list ›</div>
+    </div>
+  </div>
+
+  <!-- 2 · option A red -->
+  <div class="col">
+    <p class="cap">2 · New lead card, red (as asked)</p>
+    <p class="sub">Red border + glow, live dot, "call within 5 min" bar. The call-back shows underneath as "Next".</p>
+    <div class="phone">
+      <div class="bar"><div class="av">R</div><div><b>Today</b><span>Thursday, 10 December</span></div></div>
+      <div class="focus urgent">
+        <span class="tag t-urg"><i class="dot"></i>New lead · 2 min ago</span>
+        <div class="head"><div class="ini urg">MS</div><div><h2>Mehta Sweets</h2><div class="meta">Vadodara · Facebook ad</div></div></div>
+        <div class="timer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Call within 5 min<span class="tr"><i></i></span>3 min left</div>
+        <div class="info"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Asked about LED screen near Alkapuri</div>
+        <button class="cta"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>Call now</button>
+        <div class="link">Skip for now</div>
+      </div>
+      <div class="nextup"><span class="tag t-cb">Next</span><span><b>Loans Dsa</b> · promised 5:00 PM call-back</span></div>
+      <div class="more">63 more in your list ›</div>
+    </div>
+  </div>
+
+  <!-- 3 · option B blue -->
+  <div class="col">
+    <p class="cap">3 · Same card, blue (my pick)</p>
+    <p class="sub">Same layout. Blue is the "new lead" colour already used on this page. Red in the app means "something is wrong".</p>
+    <div class="phone">
+      <div class="bar"><div class="av">R</div><div><b>Today</b><span>Thursday, 10 December</span></div></div>
+      <div class="focus loud">
+        <span class="tag t-blu"><i class="dot"></i>New lead · 2 min ago</span>
+        <div class="head"><div class="ini blu">MS</div><div><h2>Mehta Sweets</h2><div class="meta">Vadodara · Facebook ad</div></div></div>
+        <div class="timer b"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Call within 5 min<span class="tr"><i></i></span>3 min left</div>
+        <div class="info"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Asked about LED screen near Alkapuri</div>
+        <button class="cta"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>Call now</button>
+        <div class="link">Skip for now</div>
+      </div>
+      <div class="nextup"><span class="tag t-cb">Next</span><span><b>Loans Dsa</b> · promised 5:00 PM call-back</span></div>
+      <div class="more">63 more in your list ›</div>
+    </div>
+  </div>
+
+  <!-- 4 · order -->
+  <div class="col">
+    <p class="cap">4 · New order of calls</p>
+    <p class="sub">Where the new lead slots in "between the follow-ups".</p>
+    <div class="order">
+      <h3>Who is shown first</h3>
+      <p>Top to bottom. One card at a time, as now.</p>
+      <div class="step"><div class="n">1</div><div><b>Call-back due now</b><span>Promised time has come (or is within 15 min). A promise to the customer stays first.</span></div></div>
+      <div class="step hl"><div class="n">2</div><div><b>New lead, under 30 min old</b><span>Red / blue urgent card. Never called yet.</span></div></div>
+      <div class="step"><div class="n">3</div><div><b>Other call-backs</b><span>Later today, and ones from past days.</span></div></div>
+      <div class="step"><div class="n">4</div><div><b>Older new leads</b><span>Normal card, as now.</span></div></div>
+      <div class="step"><div class="n">5</div><div><b>Interested, then try again</b><span>No change.</span></div></div>
+      <div class="was">Now: 1 all call-backs, 2 all new leads, 3 interested, 4 try again.<br>After 30 min an uncalled lead drops to step 4, so the urgent card never gets stuck.</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

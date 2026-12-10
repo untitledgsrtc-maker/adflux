@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Phone, MessageSquare, ChevronRight, CheckCircle2, Loader2, AlertTriangle } from 'lucide-react'
+import { Phone, MessageSquare, ChevronRight, CheckCircle2, Loader2, AlertTriangle, Clock } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { formatRelative } from '../../utils/formatters'
@@ -31,8 +31,15 @@ import { greetingFor } from '../../components/v2/V2AppShell'
 import '../../styles/tc-new.css'
 
 const QUEUE_EXCLUDED = '("Won","Lost","QuoteSent","Negotiating","MeetingScheduled")'
-const GROUP_ORDER = ['cb', 'new', 'int', 'old']
+// Owner 10 Dec 2026 (design _design_reference/tc_new_lead_card.html, red card picked):
+// call-back due now -> new lead under 30 min (urgent red card) -> other call-backs -> older new -> interested -> try again.
+const GROUP_ORDER = ['cbnow', 'fresh', 'cb', 'new', 'int', 'old']
+const FRESH_MS = 30 * 60000        // a never-called new lead is urgent for its first 30 min
+const FRESH_GOAL_MS = 5 * 60000    // "call within 5 min"
+const DUE_SOON_MS = 15 * 60000     // a promised call-back within 15 min counts as due now
 const INI_TONE = {
+  cbnow: ['var(--tint-warning)', 'var(--v2-amber)'],
+  fresh: ['var(--tint-danger)', 'var(--v2-rose)'],
   cb:  ['var(--tint-warning)', 'var(--v2-amber)'],
   new: ['var(--tint-blue)', 'var(--v2-blue)'],
   int: ['var(--tint-success)', 'var(--v2-green)'],
@@ -78,6 +85,9 @@ export default function TcTodayV2() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
   const [skips, setSkips] = useState([])
+  // Clock for the queue: moves a new lead out of 'urgent' after 30 min and a call-back into 'due now'.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t) }, [])
   const [tcSession, setTcSession] = useState(null)
   const [checkingOut, setCheckingOut] = useState(false)
 
@@ -237,12 +247,17 @@ export default function TcTodayV2() {
       const why = late
         ? `Call-back was due ${new Date(cb.follow_up_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
         : (cb.follow_up_time ? `Promised ${time12(cb.follow_up_time)} call-back` : 'Call-back due today')
-      out.push({ lead: l, g: 'cb', why, note: cb.note })
+      const dueAt = !late && cb.follow_up_time ? Date.parse(`${cb.follow_up_date}T${String(cb.follow_up_time).slice(0, 5)}:00+05:30`) : NaN
+      out.push({ lead: l, g: dueAt <= now + DUE_SOON_MS ? 'cbnow' : 'cb', why, note: cb.note })
     }
     for (const l of leads) {
       if (seen.has(l.id)) continue
       seen.add(l.id)
-      if (l.stage === 'New' && !l.last_contact_at) out.push({ lead: l, g: 'new', why: `New lead · ${formatRelative(l.created_at)}` })
+      if (l.stage === 'New' && !l.last_contact_at) {
+        const age = now - Date.parse(l.created_at)
+        const fresh = age >= 0 && age < FRESH_MS
+        out.push({ lead: l, g: fresh ? 'fresh' : 'new', age, why: `New lead · ${formatRelative(l.created_at)}`, note: fresh ? l.notes : undefined })
+      }
       else if (l.stage === 'QuoteSent') out.push({ lead: l, g: 'int', why: `Quote waiting since ${sinceDay(l.quote?.created_at || l.updated_at)}` })
       // Owner 10 Dec 2026: Interested = Follow-up stage (Working) and hot, same rule as the Leads page.
       else if (l.stage === 'Working' && l.heat === 'hot') out.push({ lead: l, g: 'int', why: 'Interested' })
@@ -252,7 +267,7 @@ export default function TcTodayV2() {
     return out
       .map((x, i) => ({ ...x, i, why: skips.includes(x.lead.id) ? 'Skipped today · call later' : x.why, g: skips.includes(x.lead.id) ? 'old' : x.g, r: rank(x) }))
       .sort((a, b) => a.r - b.r || a.i - b.i)
-  }, [callbacks, leads, skips])
+  }, [callbacks, leads, skips, now])
 
   function skip(lead) {
     const next = [...skips.filter(id => id !== lead.id), lead.id]
@@ -323,8 +338,8 @@ export default function TcTodayV2() {
 
       {next ? (
         <>
-          <div className="focus">
-            <span className={`tag t-${next.g}`}>{next.why}</span>
+          <div className={`focus${next.g === 'fresh' ? ' urgent' : ''}`}>
+            <span className={`tag t-${next.g}`}>{next.g === 'fresh' && <i className="live-dot" aria-hidden="true" />}{next.why}</span>
             <div className="head">
               <div className="ini" style={{ background: INI_TONE[next.g][0], color: INI_TONE[next.g][1] }}>{initials(next.lead.name || next.lead.company)}</div>
               <div style={{ minWidth: 0 }}>
@@ -332,6 +347,17 @@ export default function TcTodayV2() {
                 <div className="meta">{[next.lead.company, next.lead.city].filter(Boolean).join(' · ')}</div>
               </div>
             </div>
+            {next.g === 'fresh' && (() => {
+              const mins = Math.floor(next.age / 60000)
+              const left = Math.ceil((FRESH_GOAL_MS - next.age) / 60000)
+              return (
+                <div className="urg-timer" role="status">
+                  <Clock size={16} strokeWidth={1.6} />Call within 5 min
+                  <span className="tr"><i style={{ width: `${Math.min(100, next.age / FRESH_GOAL_MS * 100)}%` }} /></span>
+                  {left > 0 ? `${left} min left` : `waiting ${mins} min`}
+                </div>
+              )
+            })()}
             {next.note && (
               <div className="info"><MessageSquare size={16} strokeWidth={1.6} /><span>{next.note}</span></div>
             )}
@@ -340,6 +366,9 @@ export default function TcTodayV2() {
             </button>
             <button type="button" className="linkbtn" onClick={() => skip(next.lead)}>Skip for now</button>
           </div>
+          {next.g === 'fresh' && queue[1] && (
+            <div className="nextup"><span className={`tag t-${queue[1].g}`}>Next</span><span><b>{queue[1].lead.name || queue[1].lead.company || 'Lead'}</b> · {queue[1].why}</span></div>
+          )}
           {queue.length > 1 && (
             <button type="button" className="linkbtn" onClick={() => navigate('/tc/leads')}>
               {queue.length - 1} more in your list <ChevronRight size={16} strokeWidth={1.6} />

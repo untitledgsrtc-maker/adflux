@@ -22,7 +22,8 @@
 
 .tcn .focus { margin-top: 14px; background: var(--v2-bg-1); border: 1px solid var(--v2-line); border-radius: var(--v2-r-lg); padding: 16px; box-shadow: var(--v2-shadow-card); }
 .tcn .tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; }
-.tcn .t-cb  { background: var(--tint-warning); color: var(--v2-amber); }
+.tcn .t-cb, .tcn .t-cbnow { background: var(--tint-warning); color: var(--v2-amber); }
+.tcn .t-fresh { background: var(--v2-rose); color: var(--v2-ink-0); }
 .tcn .t-new { background: var(--tint-blue);    color: var(--v2-blue); }
 .tcn .t-int { background: var(--tint-success); color: var(--v2-green); }
 .tcn .t-old { background: var(--v2-bg-2);         color: var(--tcn-muted); }
@@ -317,3 +318,14 @@
 @keyframes lc-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lc-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .tcn .lc .lc-line, .tcn .lc .lc-area, .tcn .lc .lc-skel { animation: none; } }
+
+/* Today: urgent card for a new lead under 30 min (owner 10 Dec 2026, red option) */
+.tcn .focus.urgent { border: 2px solid var(--v2-rose); box-shadow: 0 0 0 6px var(--tint-danger), var(--v2-shadow-card); }
+.tcn .live-dot { width: 8px; height: 8px; border-radius: 999px; background: currentColor; animation: tc-pulse 1.2s ease-in-out infinite; }
+.tcn .urg-timer { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--v2-rose); margin: 0 0 10px; }
+.tcn .urg-timer .tr { flex: 1; height: 6px; border-radius: 999px; background: var(--v2-bg-2); overflow: hidden; }
+.tcn .urg-timer .tr i { display: block; height: 100%; background: var(--v2-rose); border-radius: 999px; transition: width .4s; }
+.tcn .nextup { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--tcn-line-2); border-radius: var(--v2-r); display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--tcn-muted); }
+.tcn .nextup b { color: var(--v2-ink-0); }
+@keyframes tc-pulse { 50% { opacity: .3; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .tcn .live-dot { animation: none; } }
