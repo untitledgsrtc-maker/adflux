@@ -89,25 +89,29 @@ export default function TcLeadV2() {
     // a failed background refresh keeps the loaded lead (and the call outcome box) on screen
     if (error || !l) { if (lead?.id !== id || !l && !error) setErr(error?.message || 'This lead could not be found.'); return }
     setErr(''); setLead(l)
-    const [a, s, q, f, sc, cl, ps, qb] = await Promise.all([
+    const [a, s, q, f, sc, cl, ps, qb, hx] = await Promise.all([
       supabase.from('lead_activities').select('id, activity_type, outcome, notes, created_at').eq('lead_id', id).neq('activity_type', 'status_change').order('created_at', { ascending: false }).limit(40),
       supabase.from('lead_stage_log').select('id, old_stage, new_stage, lost_reason, changed_at').eq('lead_id', id).order('changed_at', { ascending: false }).limit(40),
       supabase.from('quotes').select('id, quote_number, created_at, created_by, sales_person_name, total_amount').eq('lead_id', id).order('created_at', { ascending: false }).limit(10),
       supabase.from('follow_ups').select('follow_up_date, follow_up_time, note').eq('lead_id', id).eq('is_done', false).order('follow_up_date').order('follow_up_time').limit(1),
       supabase.from('lead_scores').select('score').eq('lead_id', id).maybeSingle(),
-      // RLS: a telecaller sees only her own calls and presentations for this lead
+      // own rows (RLS); fallback when the Phase 807 lookup returns null
       supabase.from('call_logs').select('duration_seconds, call_at, direction').eq('lead_id', id).gte('duration_seconds', 10).order('call_at', { ascending: false }).limit(200),
       supabase.from('presentation_sessions').select('id, duration_seconds, ended_at').eq('lead_id', id).order('ended_at', { ascending: false }).limit(20),
       // quotes another rep made on HER lead: read-only for the lead's current owner (Phase 344 RPCs)
       supabase.rpc('get_lead_quotes_brief', { p_lead_id: id }),
+      // every rep's calls + presentations on this lead, for its current owner (Phase 807); own rows if it answers null
+      supabase.rpc('get_lead_history_extras', { p_lead_id: id }),
     ])
+    const callRows = hx.data?.calls || cl.data || []
+    const presRows = hx.data?.presentations || ps.data || []
     const ownIds = new Set((q.data || []).map(r => r.id))
     const others = await Promise.all((qb.data || []).filter(b => !ownIds.has(b.id)).slice(0, 10)
       .map(b => supabase.rpc('get_lead_quote', { p_ref: b.id }).then(r => r.data)))
     const quotes = [...(q.data || []), ...others.filter(Boolean)]
     const st = n => STAGE_LABELS[n] || n
     // shortcut: a call row and its call log are matched by time (within 10 min); there is no id link between them
-    const talk = at => { const c = (cl.data || []).find(c => c.direction !== 'missed' && Math.abs(Date.parse(c.call_at) - Date.parse(at)) < 6e5); return c ? mmss(c.duration_seconds) : null }
+    const talk = at => { const c = callRows.find(c => c.direction !== 'missed' && Math.abs(Date.parse(c.call_at) - Date.parse(at)) < 6e5); return c ? mmss(c.duration_seconds) : null }
     const rows = [
       ...(a.data || []).map(r => ({ id: r.id, t: r.activity_type, at: r.created_at,
         title: r.activity_type === 'call' && PICKED[r.outcome] ? `Call · ${PICKED[r.outcome]}` : (TYPE[r.activity_type] || 'Activity'),
@@ -120,12 +124,12 @@ export default function TcLeadV2() {
           title: mine || !r.sales_person_name ? 'Quote made' : `Quote made · by ${r.sales_person_name}`,
           d: [r.quote_number, r.total_amount ? formatCurrency(r.total_amount) : null].filter(Boolean).join(' · ') }
       }),
-      ...(ps.data || []).map(r => ({ id: 'p' + r.id, t: 'presentation', at: r.ended_at, title: 'Presentation shown', d: mmss(r.duration_seconds || 0) })),
+      ...presRows.map(r => ({ id: 'p' + r.id, t: 'presentation', at: r.ended_at, title: r.user_name && r.user_name !== profile?.name ? `Presentation shown · by ${r.user_name}` : 'Presentation shown', d: mmss(r.duration_seconds || 0) })),
       { id: 'added', t: 'lead_added', at: l.created_at, title: 'Lead added', d: l.source ? `From ${l.source}` : '' },
     ].filter(r => r.at).sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
     if (run !== runRef.current) return
     setHist(rows); setFu(f.data?.[0] || null); setScore(sc.data?.score ?? null)
-    const acts = a.data || [], calls = (cl.data || []).filter(c => c.direction !== 'missed')
+    const acts = a.data || [], calls = callRows.filter(c => c.direction !== 'missed')
     const calOut = acts.filter(r => r.activity_type === 'call' && r.outcome)
     const weekAgo = Date.now() - 7 * 864e5
     setChance(buyingChance({
@@ -135,7 +139,7 @@ export default function TcLeadV2() {
       longestTalkSec: Math.max(0, ...calls.map(c => c.duration_seconds || 0)),
       talkedLast7d: calls.some(c => Date.parse(c.call_at) >= weekAgo) || calOut.some(r => r.outcome !== 'no_answer' && Date.parse(r.created_at) >= weekAgo),
       email: acts.some(r => r.activity_type === 'email'),
-      present: (ps.data || []).length > 0,
+      present: presRows.length > 0,
       wa: acts.some(r => r.activity_type === 'whatsapp'),
       noAnswers: calOut.filter(r => r.outcome === 'no_answer').length,
       notInterested: calOut[0]?.outcome === 'negative',   // latest picked outcome is a no
