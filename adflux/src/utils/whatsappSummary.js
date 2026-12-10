@@ -165,9 +165,9 @@ export function formatDaySummaryText(d) {
     lines.push(`• Revisits:      ${revisitStr(a.revisit_tiers)}`)
   }
   lines.push(`• WhatsApp sent: ${a.whatsapp_sent ?? 0}`)
-  lines.push(`• Collected:     ${a.quotes_won ?? 0} · ${formatCurrency(a.quotes_won_amount || 0)} (this month)`)
+  lines.push(`• Won:           ${a.quotes_won ?? 0} · ${formatCurrency(a.quotes_won_amount || 0)} (this month)`)
   lines.push(`• Cash in:       ${a.cash_in_count ?? 0} · ${formatCurrency(a.cash_in_amount || 0)} (this month)`)
-  lines.push(`• Conversion:    ${a.quote_conversion_pct ?? 0}% (won ÷ sent, ₹)`)
+  lines.push(`• Conversion:    ${a.quote_conversion_pct ?? 0}% (won ÷ sent, by value)`)
   lines.push('')
 
   // TRACKING INTEGRITY

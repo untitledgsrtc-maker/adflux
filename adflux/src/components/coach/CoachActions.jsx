@@ -67,11 +67,11 @@ export default function CoachActions({ userId, role }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <Lightbulb size={16} strokeWidth={1.6} color="var(--v2-yellow, #FFE600)" />
         <div style={{ fontWeight: 700, fontSize: 14 }}>
-          Your 3 actions for {dayLabel || 'tomorrow'}
+          {actions.length ? `Your ${actions.length} ${actions.length === 1 ? 'action' : 'actions'}` : 'Your actions'} for {dayLabel || 'tomorrow'}
         </div>
       </div>
       <div style={{ fontSize: 12, color: 'var(--v2-ink-2, #94a3b8)', marginTop: 2 }}>
-        કાલના 3 કામ · checked automatically at night
+        {actions.length ? `કાલના ${actions.length} કામ` : 'કાલના કામ'} · checked automatically at night
       </div>
 
       {tip && (
@@ -81,6 +81,9 @@ export default function CoachActions({ userId, role }) {
           </div>
           <div style={{ fontSize: 14, lineHeight: 1.4, marginTop: 4, color: 'var(--v2-ink-0, #f1f5f9)' }}>{tip.en}</div>
           <div style={{ fontSize: 13, lineHeight: 1.4, marginTop: 2, color: 'var(--v2-ink-2, #94a3b8)' }}>{tip.gu}</div>
+          {tip.tip_date && <div style={{ fontSize: 12, marginTop: 6, color: 'var(--v2-ink-2, #94a3b8)' }}>
+            Based on your last 28 days, as of {new Date(`${tip.tip_date}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+          </div>}
         </div>
       )}
 

@@ -291,7 +291,10 @@ export default function TcTodayV2() {
       if (!l || seen.has(l.id) || ['Won', 'Lost'].includes(l.stage)) continue
       seen.add(l.id)
       const late = cb.follow_up_date < istTodayISO()
-      const why = late
+      // never-called new lead: its call-back is the app's automatic first call, not a promise she made
+      const neverCalled = l.stage === 'New' && !l.last_contact_at
+      const why = neverCalled ? `New lead, not called yet · ${formatRelative(l.created_at)}`
+        : late
         ? `Call-back was due ${new Date(cb.follow_up_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
         : (cb.follow_up_time ? `Promised ${time12(cb.follow_up_time)} call-back` : 'Call-back due today')
       // Every new lead gets an automatic 'first call (5 min)' follow-up, so a fresh never-called
@@ -306,7 +309,7 @@ export default function TcTodayV2() {
       const nurture = cb.cadence_type === 'nurture'
       const parked = nurture ? new Date(cb.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) : ''
       out.push({ lead: l, g: dueAt <= now + DUE_SOON_MS ? 'cbnow' : 'cb', tag: nurture ? 'nurture' : undefined,
-        why: nurture ? `Nurture check-in · parked ${parked}` : why, note: nurture ? undefined : cb.note })
+        why: nurture ? `Nurture check-in · parked ${parked}` : why, note: nurture || /^Auto-scheduled/.test(cb.note || '') ? undefined : cb.note })
     }
     for (const l of leads) {
       if (seen.has(l.id)) continue

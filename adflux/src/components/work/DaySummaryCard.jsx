@@ -347,7 +347,7 @@ export default function DaySummaryCard({
           />
           <Row
             icon={<BadgeCheck size={14} strokeWidth={1.6} />}
-            label="Collected · month"
+            label="Won · month"
             value={`${a.quotes_won || 0} · ${formatCurrency(a.quotes_won_amount || 0)}`}
             tone={(a.quotes_won || 0) > 0 ? 'success' : undefined}
           />
@@ -359,7 +359,7 @@ export default function DaySummaryCard({
           />
           <Row
             icon={<ChevronRight size={14} strokeWidth={1.6} />}
-            label="Conversion · won ÷ sent"
+            label="Won ÷ sent · by value"
             value={`${a.quote_conversion_pct || 0}%`}
           />
 
@@ -373,6 +373,8 @@ export default function DaySummaryCard({
           >
             Tracking integrity
           </div>
+          {/* telecallers work by phone in the office: no location is tracked, so GPS rows always read 0 */}
+          {!isTC && (<>
           <Row
             icon={<Satellite size={14} strokeWidth={1.6} />}
             label="GPS uptime"
@@ -384,6 +386,7 @@ export default function DaySummaryCard({
             value={`${t.gps_off_count || 0} times${t.gps_off_count > 0 ? ` · ${fmt(t.gps_off_duration_seconds)}` : ''}`}
             tone={gpsOffTone}
           />
+          </>)}
           <Row
             icon={(t.network_off_count || 0) > 0 ? <WifiOff size={14} strokeWidth={1.6} /> : <Wifi size={14} strokeWidth={1.6} />}
             label="Internet lost"
@@ -398,7 +401,7 @@ export default function DaySummaryCard({
               tone={fsTone}
             />
           )}
-          {t.km_traveled != null && (
+          {!isTC && t.km_traveled != null && (
             <Row
               icon={<MapIcon size={14} strokeWidth={1.6} />}
               label="KM traveled"
