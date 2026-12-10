@@ -14,6 +14,7 @@ import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { formatRelative } from '../../utils/formatters'
 import TcBar from '../../components/tc/TcBar'
+import LeadsCollectedChart from '../../components/leads/LeadsCollectedChart'
 import '../../styles/tc-new.css'
 
 const PAGE = 50
@@ -47,6 +48,7 @@ export default function TcLeadsV2() {
   const [counts, setCounts] = useState({})
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [day, setDay] = useState('')   // Leads Collected bar tap: 'YYYY-MM-DD' (IST day) or ''
 
   useEffect(() => { const t = setTimeout(() => setTerm(q.trim()), 350); return () => clearTimeout(t) }, [q])
 
@@ -55,6 +57,10 @@ export default function TcLeadsV2() {
     const raw = term.replace(/[,()%*]/g, ' ').trim()
     const s = /^[\d\s+-]+$/.test(raw) ? raw.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '') : raw   // phone typed with spaces
     if (s) x = x.or(`name.ilike.%${s}%,company.ilike.%${s}%,phone.ilike.%${s}%`)
+    if (day) {
+      const next = new Date(Date.parse(day + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10)
+      x = x.gte('created_at', `${day}T00:00:00+05:30`).lt('created_at', `${next}T00:00:00+05:30`)
+    }
     return x
   }
 
@@ -81,8 +87,8 @@ export default function TcLeadsV2() {
     setMore((data || []).length === size)
   }
 
-  useEffect(() => { setRows(null); loadRows(0) /* eslint-disable-next-line */ }, [profile?.id, f, term])
-  useEffect(() => { loadCounts() /* eslint-disable-next-line */ }, [profile?.id, term])
+  useEffect(() => { setRows(null); loadRows(0) /* eslint-disable-next-line */ }, [profile?.id, f, term, day])
+  useEffect(() => { loadCounts() /* eslint-disable-next-line */ }, [profile?.id, term, day])
   useAutoRefresh(() => { loadCounts(); loadRows(0, Math.max(PAGE, rows?.length || 0)) }, { enabled: !!profile?.id, userId: profile?.id })
 
   return (
@@ -93,6 +99,8 @@ export default function TcLeadsV2() {
         <Search size={18} strokeWidth={1.6} />
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or phone" aria-label="Search leads" />
       </label>
+      <LeadsCollectedChart onDayClick={setDay} />
+      {day && <div className="tplbar" role="status"><span>Leads added on <b>{new Date(day + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</b></span><button type="button" onClick={() => setDay('')}>Show all</button></div>}
       <div className="sh" style={{ marginTop: 0 }}>
         <b>Your leads</b>
         <button type="button" className="add" onClick={() => navigate('/leads/new')}><Plus size={14} strokeWidth={1.6} />New lead</button>
