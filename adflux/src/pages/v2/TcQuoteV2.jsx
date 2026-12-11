@@ -28,7 +28,7 @@ import { shareQuoteViaWhatsApp } from '../../utils/shareQuoteWhatsApp'
 import { openExternalUrl } from '../../utils/openExternal'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
-import Modal from '../../components/v2/primitives/Modal'
+import Modal from '../../components/tc/TcSheet'   // bottom sheet, same props as primitives/Modal
 import TcBar from '../../components/tc/TcBar'
 import { quoteDurationLabel, durationShort } from '../../utils/quoteDuration'
 import '../../styles/tc-new.css'

@@ -17,7 +17,7 @@ import {
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import TcBar from '../../components/tc/TcBar'
-import Modal from '../../components/v2/primitives/Modal'
+import Modal from '../../components/tc/TcSheet'   // bottom sheet, same props as primitives/Modal
 import WhatsAppSendModal from '../../components/leads/WhatsAppSendModal'
 import LogActivityModal from '../../components/leads/LogActivityModal'
 import useTcCallChain from '../../hooks/useTcCallChain'
@@ -230,7 +230,7 @@ export default function TcLeadV2() {
     setWaOpen(true)
   }
 
-  const bar = <TcBar title="Lead" sub={lead ? [STAGE_LABELS[lead.stage] || lead.stage, HEAT[lead.heat]].filter(Boolean).join(' · ') : ''} back={['/tc/leads', 'Back to My leads']} backToHistory />
+  const bar = <TcBar title="Lead" sub={lead ? [STAGE_LABELS[lead.stage] || lead.stage, chance?.band || HEAT[lead.heat]].filter(Boolean).join(' · ') : ''} back={['/tc/leads', 'Back to My leads']} backToHistory />
   if (err) return <div className="tcn pg">{bar}<div className="err">{err}<button type="button" onClick={load}>Try again</button></div></div>
   if (!lead) return <div className="tcn pg">{bar}<div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /></div></div>
 

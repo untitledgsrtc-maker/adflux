@@ -13,7 +13,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import useTcCallChain from '../../hooks/useTcCallChain'
-import Modal from '../../components/v2/primitives/Modal'
+import Modal from '../../components/tc/TcSheet'   // bottom sheet, same props as primitives/Modal
 import { pushToast } from '../../components/v2/Toast'
 import { markFollowUpsDone, snoozeOneHour } from '../../utils/tcFollowUpActions'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'

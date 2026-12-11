@@ -159,7 +159,8 @@ export default function useTcCallChain({ onSaved } = {}) {
               : outcome === 'negative' && cur !== 'Won' ? 'Lost'
               : outcome === 'positive' && cur === 'New' ? 'Working'
               : (cur || 'post_call')
-            setTimeout(() => setWaPrompt({ stage, lead }), 200)
+            // ring on the WhatsApp box reads the stage: a just-lost lead shows 0, not its old score
+            setTimeout(() => setWaPrompt({ stage, lead: stage === 'Lost' ? { ...lead, stage: 'Lost' } : lead }), 200)
           } else goToday()
         }}
       />

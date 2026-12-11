@@ -67,12 +67,15 @@ export function snoozeDate(followUpDate) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-// Design 'Snooze 1 hour': every row moves to now + 1 hour (IST). Late at night that would
-// land after midnight, so it goes to the next workday 11:00 instead (as the outcome sheet does).
+// Design 'Snooze 1 hour': every row moves to now + 1 hour (IST), kept inside office hours.
 export async function snoozeOneHour(rows) {
   const today = istTodayISO()
   const t = istNowPlusHoursDateTime(1)
-  const to = t.date === today ? t : { date: snoozeDate(today), time: '11:00' }
+  // Only inside office hours (10:00-19:30). Early morning -> today 11:00 (Sunday -> Monday); late -> next workday 11:00.
+  const sunday = new Date(`${today}T00:00:00`).getDay() === 0
+  const to = t.date === today && !sunday && t.time >= '10:00' && t.time <= '19:30' ? t
+    : t.date === today && t.time < '10:00' && !sunday ? { date: today, time: '11:00' }
+    : { date: snoozeDate(today), time: '11:00' }
   const { error } = await supabase.from('follow_ups').update({ follow_up_date: to.date, follow_up_time: to.time }).in('id', rows.map(r => r.id))
   if (error) throw error
   for (const row of rows) {

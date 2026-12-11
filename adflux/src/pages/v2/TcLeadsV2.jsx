@@ -16,6 +16,8 @@ import { formatRelative } from '../../utils/formatters'
 import { fetchLeadChances, BAND_COLOR as BAND } from '../../utils/leadChances'
 import TcBar from '../../components/tc/TcBar'
 import TcLeadsChart from '../../components/tc/TcLeadsChart'
+import TcLeadFormSheet from '../../components/tc/TcLeadFormSheet'
+import { toastSuccess } from '../../components/v2/Toast'
 import '../../styles/tc-new.css'
 
 const PAGE = 50
@@ -42,6 +44,7 @@ export default function TcLeadsV2() {
   const [f, setF] = useState('All')
   const [q, setQ] = useState('')
   const [term, setTerm] = useState('')
+  const [newOpen, setNewOpen] = useState(false)
   const [rows, setRows] = useState(null)
   const [more, setMore] = useState(false)
   const [counts, setCounts] = useState({})
@@ -105,11 +108,11 @@ export default function TcLeadsV2() {
         <Search size={18} strokeWidth={1.6} />
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or phone" aria-label="Search leads" />
       </label>
-      <TcLeadsChart day={day} onDay={setDay} />
+      {!term && <TcLeadsChart day={day} onDay={setDay} />}
       {day && <div className="tplbar" role="status"><span>Leads added on <b>{new Date(day + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</b></span><button type="button" onClick={() => setDay('')}>Show all</button></div>}
       <div className="sh" style={{ marginTop: 0 }}>
         <b>Your leads</b>
-        <button type="button" className="add" onClick={() => navigate('/leads/new')}><Plus size={14} strokeWidth={1.6} />New lead</button>
+        <button type="button" className="add" onClick={() => setNewOpen(true)}><Plus size={14} strokeWidth={1.6} />New lead</button>
       </div>
       <p className="lead-in">The number in the ring is the chance the lead buys, out of 100. Open a lead to see why.</p>
       <div className="chips">
@@ -142,6 +145,11 @@ export default function TcLeadsV2() {
             })}
             {more && <button type="button" className="more" disabled={busy} onClick={() => loadRows(rows.length)}>{busy ? 'Loading…' : 'Show more'}</button>}
           </div>}
+      <TcLeadFormSheet open={newOpen} onClose={() => setNewOpen(false)} onSaved={(id, existing) => {
+        setNewOpen(false)
+        if (!existing) toastSuccess('Lead saved.')
+        navigate(`/tc/lead/${id}`)   // a new lead has no contact yet, so it would sort last in the list
+      }} />
     </div>
   )
 }

@@ -17,7 +17,7 @@ import { istTodayISO, istCurrentMonthYM } from '../../utils/istDate'
 import { fetchTeamLeaderboard } from '../../utils/teamLeaderboard'
 import ProposedIncentiveCard from '../../components/incentives/ProposedIncentiveCard'
 import TcBar from '../../components/tc/TcBar'
-import Modal from '../../components/v2/primitives/Modal'
+import Modal from '../../components/tc/TcSheet'   // bottom sheet, same props as primitives/Modal
 import useTcCallChain from '../../hooks/useTcCallChain'
 import '../../styles/tc-new.css'
 
