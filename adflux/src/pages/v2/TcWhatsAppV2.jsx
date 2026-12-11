@@ -6,9 +6,9 @@
 // tapping one opens it in the existing inbox (?c=id), where replies are sent.
 // Templates tab: active whatsapp_templates, read only. Nothing here sends.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Search } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
@@ -25,6 +25,11 @@ function when(iso) {
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
 }
 const fmtPhone = w => { const d = String(w || '').replace(/\D/g, ''); return d.length === 12 && d.startsWith('91') ? `+91 ${d.slice(2, 7)} ${d.slice(7)}` : d ? `+${d}` : 'Unknown' }
+const windowOpen = iso => !!iso && new Date(iso).getTime() > Date.now()
+const NO_SRC = 'Not a lead yet'
+const UNKNOWN_SRC = 'Source not known'   // lead exists but its source is blank or not readable
+// Same filter rules as the admin inbox (CampaignInboxV2 Phase 258).
+const FILTERS = [['all', 'All'], ['reply', 'Reply'], ['open', 'Open'], ['needs', 'Needs template']]
 const initials = s => String(s || '?').replace(/[^A-Za-z0-9 ]/g, '').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
 
 export default function TcWhatsAppV2() {
@@ -38,6 +43,10 @@ export default function TcWhatsAppV2() {
   const [tpls, setTpls] = useState(null)
   const [err, setErr] = useState('')
   const [tick, setTick] = useState(0)
+  const [q, setQ] = useState('')
+  const [filt, setFilt] = useState('all')
+  const [src, setSrc] = useState('all')
+  const [srcOf, setSrcOf] = useState({})        // lead id -> source
 
   useEffect(() => {
     if (!profile?.id || convId) return   // chat open: the list loads when she comes back
@@ -54,6 +63,14 @@ export default function TcWhatsAppV2() {
       setErr(''); setChats(c.data || []); setTpls(t.error ? { error: t.error.message } : (t.data || []))
       const ids = (c.data || []).map(r => r.id)
       if (!ids.length) return
+      // Where each chat's lead came from (one small read, only on this page).
+      const leadIds = [...new Set((c.data || []).map(r => r.lead_id).filter(Boolean))]
+      if (leadIds.length) supabase.from('leads').select('id, source').in('id', leadIds).then(({ data, error }) => {
+        if (error) console.error('TC WhatsApp: lead sources', error)
+        if (off || !data) return
+        const m = {}; for (const l of data) m[l.id] = l.source || ''
+        setSrcOf(m)
+      })
       const by = {}
       const add = list => { for (const m of list || []) (by[m.conversation_id] ||= []).push(m) }
       const sel = 'conversation_id, body, type, at, direction'
@@ -77,6 +94,23 @@ export default function TcWhatsAppV2() {
     return () => { off = true }
   }, [profile?.id, tick, convId])
 
+  const srcFor = c => !c.lead_id ? NO_SRC : (srcOf[c.lead_id] || UNKNOWN_SRC)
+  const sources = useMemo(() => [...new Set((chats || []).map(srcFor))].sort(), [chats, srcOf])  // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => {
+    const sq = q.trim().toLowerCase(), dig = sq.replace(/\D/g, '')
+    return (chats || []).filter(c => {
+      const isOpen = windowOpen(c.window_expires_at)
+      if (filt === 'open' && !isOpen) return false
+      if (filt === 'needs' && isOpen) return false
+      if (filt === 'reply' && !(c.last_message_direction === 'in' && isOpen)) return false
+      if (src !== 'all' && srcFor(c) !== src) return false
+      if (!sq) return true
+      if (String(c.customer_name || '').toLowerCase().includes(sq)) return true
+      if (String(previews[c.id]?.text || '').toLowerCase().includes(sq)) return true
+      return dig.length >= 3 && String(c.customer_wa_id || '').replace(/\D/g, '').includes(dig)
+    })
+  }, [chats, previews, q, filt, src, srcOf])  // eslint-disable-line react-hooks/exhaustive-deps
+
   // An open chat shows in the /tc look on this same page (was: the admin inbox).
   if (convId) return <div className="tcn pg"><TcChat key={convId} convId={convId} /></div>
 
@@ -89,15 +123,28 @@ export default function TcWhatsAppV2() {
       {err ? <div className="err" role="alert">Could not load WhatsApp: {err}<button type="button" onClick={() => setTick(t => t + 1)}>Try again</button></div>
         : chats === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
         : tab === 'chats' ? <>
+            {chats.length > 0 && <>
+              <div className="search"><Search size={18} strokeWidth={1.6} aria-hidden="true" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, number or message" aria-label="Search chats" /></div>
+              <div className="chips" role="group" aria-label="Filter chats">
+                {FILTERS.map(([k, l]) => <button key={k} type="button" className={`chip${filt === k ? ' on' : ''}`} aria-pressed={filt === k} onClick={() => setFilt(k)}>{l}</button>)}
+              </div>
+              <label className="fl" htmlFor="tc-wa-src">Lead came from</label>
+              <select id="tc-wa-src" className="tin" value={src} onChange={e => setSrc(e.target.value)}>
+                <option value="all">All sources</option>
+                {sources.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </>}
             {chats.length === 0 ? <div className="list"><div className="row"><div className="tx"><span>No chats assigned to you yet.</span></div></div></div>
-              : <div className="list">{chats.map(c => {
+              : shown.length === 0 ? <div className="list"><div className="row"><div className="tx"><b>No chats found</b><span>{q ? `Nothing matches "${q}".` : 'No chats with this filter.'}</span></div><button type="button" className="sec" style={{ width: 'auto', padding: '0 14px', height: 44, flex: 'none' }} onClick={() => { setQ(''); setFilt('all'); setSrc('all') }}>Show all</button></div></div>
+              : <div className="list">{shown.map(c => {
                   const name = c.customer_name || fmtPhone(c.customer_wa_id)
                   const unread = c.last_message_direction === 'in' ? Math.max(1, previews[c.id]?.unread || 1) : 0
                   const open = () => navigate(`/tc/whatsapp?c=${c.id}`)
                   return (
                     <div key={c.id} className="row tap" role="link" tabIndex={0} onClick={open} onKeyDown={e => { if (e.key === 'Enter') open() }}>
                       <div className="ini t-int" style={{ width: 44, height: 44, fontSize: 15 }}>{initials(name)}</div>
-                      <div className="tx"><b>{name}</b><span className="one">{previews[c.id]?.text || '…'}</span></div>
+                      <div className="tx"><b>{name}</b><span className="one">{previews[c.id]?.text || '…'}</span>
+                        <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}><i className={`tag sm ${windowOpen(c.window_expires_at) ? 't-int' : 't-cb'}`} style={{ fontStyle: 'normal', whiteSpace: 'nowrap' }}>{windowOpen(c.window_expires_at) ? 'Open' : 'Needs template'}</i><i className="tag sm t-new" style={{ fontStyle: 'normal', whiteSpace: 'nowrap' }}>{srcFor(c)}</i></span></div>
                       <div className="rt">{when(c.last_message_at || c.last_inbound_at)}{unread > 0 && <><br /><span className="unread" aria-label={`${unread} new`}>{unread > 9 ? '9+' : unread}</span></>}</div>
                     </div>
                   )
