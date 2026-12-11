@@ -8,6 +8,8 @@
 .tcn .dayline { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--v2-line); border-radius: var(--v2-r); background: var(--v2-bg-1); }
 .tcn .dayline b { font-size: 18px; }
 .tcn .dayline span { font-size: 13px; color: var(--tcn-muted); }
+.tcn .dayline .tag { color: var(--v2-green); }
+.tcn .dayline.met .track i { background: var(--v2-green); }
 .tcn .track { flex: 1; height: 6px; border-radius: 999px; background: var(--v2-bg-2); overflow: hidden; }
 .tcn .track i { display: block; height: 100%; border-radius: 999px; background: var(--v2-blue); transition: width .4s; }
 

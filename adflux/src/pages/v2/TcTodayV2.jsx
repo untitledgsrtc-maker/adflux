@@ -371,9 +371,11 @@ export default function TcTodayV2() {
       <div className="tcn-grid">
       <div className="tcn-main">
       <ProposedIncentiveCard variant="tc" onOpen={() => navigate('/tc/dashboard')} />
-      <div className="dayline">
+      {/* Owner 11 Dec 2026 (Rima): green once the target is met; above it, say how many extra. */}
+      <div className={`dayline${callsToday >= callTarget ? ' met' : ''}`}>
         <b className="num">{shownCalls}</b>
-        <span>of {callTarget} calls today</span>
+        <span>{callsToday > callTarget ? `calls today · target ${callTarget}` : `of ${callTarget} calls today`}{callsToday < callTarget ? ` · ${callTarget - callsToday} to go` : callsToday === callTarget ? ' · target done' : ''}</span>
+        {callsToday > callTarget && <span className="tag sm t-int num" style={{ whiteSpace: 'nowrap' }}>+{callsToday - callTarget} extra</span>}
         <div className="track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Calls done today">
           <i style={{ width: `${pct}%` }} />
         </div>
@@ -410,7 +412,7 @@ export default function TcTodayV2() {
       {next ? (
         <>
           <div key={next.lead.id} className={`focus${next.g === 'fresh' ? ' urgent' : ''}`}>
-            <span className={`tag t-${next.tag || next.g}`}>{next.g === 'fresh' && <i className="live-dot" aria-hidden="true" />}{next.why}</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}><span className={`tag t-${next.tag || next.g}`}>{next.g === 'fresh' && <i className="live-dot" aria-hidden="true" />}{next.why}</span>{next.lead.source && <span className="tag t-new" style={{ whiteSpace: 'nowrap' }}>{next.lead.source}</span>}</div>
             <div className="head">
               <span className="bc-ring" style={{ '--p': nc?.score || 0, '--c': nc ? BAND_COLOR[nc.band] : 'var(--v2-line)' }}
                 aria-label={nc ? `Buying chance ${nc.score}, ${nc.band}` : 'Buying chance loading'}><b className="num">{nc ? nc.score : ''}</b></span>

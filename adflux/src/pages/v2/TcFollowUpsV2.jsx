@@ -46,7 +46,7 @@ export default function TcFollowUpsV2() {
   async function load() {
     if (!profile?.id) return
     const { data, error } = await supabase.from('follow_ups')
-      .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, lead:leads ( id, name, company, phone, email, segment, stage, qualified_at, do_not_call, wa_opt_out ), quote:quotes ( id, client_name, client_phone, lead_id )')
+      .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, lead:leads ( id, name, company, phone, email, segment, stage, qualified_at, do_not_call, wa_opt_out, source ), quote:quotes ( id, client_name, client_phone, lead_id )')
       .eq('is_done', false).eq('assigned_to', profile.id)
       .lte('follow_up_date', weekEnd)
       .order('follow_up_date', { ascending: true })
@@ -151,7 +151,7 @@ export default function TcFollowUpsV2() {
                 <span className="bc-ring xs" style={{ '--p': c?.score || 0, '--c': c ? BAND_COLOR[c.band] : 'var(--v2-line)' }}
                   aria-label={c ? `Buying chance ${c.score}, ${c.band}` : 'Buying chance not shown'}><b className="num">{c ? c.score : ''}</b></span>
               ) })()}
-              <div className="tx"><b>{item.name}</b><span className="one">{item.late ? 'Overdue · ' : ''}{item.note || (item.rows.length > 1 ? `${item.rows.length} follow-ups open` : 'Follow up')}</span></div>
+              <div className="tx"><b>{item.name}</b><span className="one">{item.late ? 'Overdue · ' : ''}{item.note || (item.rows.length > 1 ? `${item.rows.length} follow-ups open` : 'Follow up')}</span>{item.lead?.source && <span className="tag sm t-new" style={{ whiteSpace: 'nowrap' }}>{item.lead.source}</span>}</div>
               <button type="button" className="callmini" aria-label={`Call ${item.name}`} onClick={e => { e.stopPropagation(); call(item) }}>
                 <Phone size={18} strokeWidth={1.6} />
               </button>
