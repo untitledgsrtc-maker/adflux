@@ -24,11 +24,13 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { istTodayISO } from '../../utils/istDate'
 
+const TC_TEST_USER = '058b3000-7630-4112-a01f-c42e7e24b6e8'
+
 // Phase 103.F.1 — `message` = an admin push saved to admin_messages
 // (the rep can re-read it). Brand-yellow tint so it stands out as a
 // direct message from the office vs the system alerts.
-const KIND_ICON  = { message: MessageSquare, approval: CheckSquare, followup: Calendar, sla: AlertTriangle, dueAction: Clock, workNew: CheckSquare, workLate: AlertTriangle, workDeclined: AlertTriangle }
-const KIND_TINT  = { message: '#FFE600', approval: '#FBBF24', followup: '#60A5FA', sla: '#F87171', dueAction: '#C084FC', workNew: '#60A5FA', workLate: '#F87171', workDeclined: '#F87171' }
+const KIND_ICON  = { message: MessageSquare, approval: CheckSquare, followup: Calendar, sla: AlertTriangle, dueAction: Clock, workNew: CheckSquare, workLate: AlertTriangle, workDeclined: AlertTriangle, payRejected: AlertTriangle }
+const KIND_TINT  = { message: '#FFE600', approval: '#FBBF24', followup: '#60A5FA', sla: '#F87171', dueAction: '#C084FC', workNew: '#60A5FA', workLate: '#F87171', workDeclined: '#F87171', payRejected: '#F87171' }
 
 // Phase 93.8c (25 May 2026) — bell items are recomputed live from
 // source tables every open. No `notifications` table to mark-read
@@ -265,6 +267,24 @@ export default function NotificationPanel() {
         console.warn('[NotificationPanel] price approvals failed:', e?.message)
       }
     }
+    // My own payments the office rejected in the last 7 days (best effort, own rows, max 10).
+    if (profile?.id) {
+      try {
+        const { data: rej } = await supabase.from('payments')
+          .select('id, quote_id, amount_received, rejection_reason, decided_at, quotes(quote_number, client_company, client_name)')
+          .eq('received_by', profile.id).eq('approval_status', 'rejected')
+          .gte('decided_at', sinceTsIso)
+          .order('decided_at', { ascending: false }).limit(10)
+        ;(rej || []).forEach(r => list.push({
+          kind: 'payRejected', id: `prej:${r.id}:${r.decided_at}`,
+          title: `Payment rejected: \u20B9${Number(r.amount_received || 0).toLocaleString('en-IN')}`,
+          sub: [r.quotes?.client_company || r.quotes?.client_name || r.quotes?.quote_number, r.rejection_reason].filter(Boolean).join(' \u00B7 ') || 'Open the quote to record it again',
+          to: `/quotes/${r.quote_id}`, ts: r.decided_at,
+        }))
+      } catch (e) {
+        console.warn('[NotificationPanel] rejected payments failed:', e?.message)
+      }
+    }
     // Work module: tasks given to ME. New = not started and created in the last 3 days;
     // overdue = open and past due (last 14 days only, so the bell does not nag about stale items).
     // Best effort and own-scoped (a head can read every part, so assignee_id = me is required).
@@ -315,7 +335,7 @@ export default function NotificationPanel() {
     }
     // Sort: admin messages first (direct from the office), then SLA
     // (red), approvals, follow-ups, due actions.
-    const order = { message: 0, workDeclined: 0, workLate: 1, sla: 1, approval: 2, workNew: 2, followup: 3, dueAction: 4 }
+    const order = { message: 0, workDeclined: 0, payRejected: 0, workLate: 1, sla: 1, approval: 2, workNew: 2, followup: 3, dueAction: 4 }
     list.sort((a, b) => order[a.kind] - order[b.kind])
     setItems(list)
   }
@@ -356,9 +376,11 @@ export default function NotificationPanel() {
   const groups = useMemo(() => groupItems(visibleItems), [visibleItems])
   const count = groups.length
 
+  // Rima (new-page tester, same id as App.jsx TC_TEST_USER) opens a lead on her own /tc/lead page
+  const go = to => navigate(profile?.id === TC_TEST_USER ? String(to).replace(/^\/leads\/(?=[0-9a-f-]{36}$)/, '/tc/lead/') : to)
   function pick(item) {
     setOpen(false)
-    navigate(item.to)
+    go(item.to)
   }
 
   // Phase 93.13 (25 May 2026) — owner: "if i click on notofcatoon
@@ -375,7 +397,7 @@ export default function NotificationPanel() {
     setDismissed(next)
     saveDismissed(next)
     setOpen(false)
-    navigate(group.items[0].to)
+    go(group.items[0].to)
   }
 
   function markAllRead() {

@@ -12,6 +12,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { X, CreditCard, AlertTriangle, CheckCircle2, Clock } from 'lucide-react'
 import { formatCurrency, todayISO } from '../../utils/formatters'
+import { istTodayISO } from '../../utils/istDate'
 import { useAuthStore } from '../../store/authStore'
 import { PAYMENT_MODES } from '../../utils/constants'
 import PaymentProofField from './PaymentProofField'
@@ -171,6 +172,8 @@ export function PaymentModal({
         `Only ${formatCurrency(effectiveOutstanding)} is left to collect — adjust this amount or wait for admin to approve/reject the pending one.`
     }
     if (!form.payment_date) errs.payment_date = 'Date is required'
+    // an edit that keeps an older saved date (e.g. a post-dated cheque) is not blocked
+    else if (form.payment_date > istTodayISO() && !(isEdit && form.payment_date === initialPayment?.payment_date)) errs.payment_date = 'Date cannot be in the future'
     if (needsProof && !proof.file) {
       errs.proof = 'Attach the client\'s Google review screenshot or a testimonial video to add this payment.'
     }
@@ -519,6 +522,7 @@ export function PaymentModal({
                     type="date"
                     className={`form-input${errors.payment_date ? ' input-error' : ''}`}
                     value={form.payment_date}
+                    max={isEdit && initialPayment?.payment_date > istTodayISO() ? undefined : istTodayISO()}
                     onChange={e => set('payment_date', e.target.value)}
                   />
                   {errors.payment_date && (
