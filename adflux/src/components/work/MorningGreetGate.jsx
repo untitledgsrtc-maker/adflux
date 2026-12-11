@@ -48,7 +48,7 @@ export default function MorningGreetGate({ enabled = true }) {
   const mapped = String(profile?.whatsapp_number || '').replace(/\D/g, '').length >= 10
   const active = enabled && isRep && mapped
 
-  const bypassKey = profile?.id ? `greetGateBypass:${profile.id}:${istTodayISO()}` : null
+  const bypassKey = profile?.id ? `greetGateBypass2:${profile.id}:${istTodayISO()}` : null  // Phase 819: "2" re-shows the gate after the 11 Dec Vercel outage (skips made during it ignored)
   const [bypassed, setBypassed] = useState(false)
   const [greeted, setGreeted] = useState(null)   // null = unknown (no flash), true/false
   const [sent, setSent] = useState(false)        // tapped "Say good morning"
