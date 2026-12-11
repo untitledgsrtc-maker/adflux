@@ -113,7 +113,7 @@ export default function TcQuotesV2() {
           </div>
           <div className="sh">
             <b>Latest first</b>
-            <button type="button" className="add" onClick={() => navigate('/quotes/new')}><Plus size={14} strokeWidth={1.6} />New quote</button>
+            <button type="button" className="add" onClick={() => navigate(profile?.segment_access === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new')}><Plus size={14} strokeWidth={1.6} />New quote</button>
           </div>
           {shown.length === 0
             ? <div className="list"><div className="done"><b>No quotes here</b><span>Try another filter or search.</span></div></div>

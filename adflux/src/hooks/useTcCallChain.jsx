@@ -135,7 +135,7 @@ export default function useTcCallChain({ onSaved } = {}) {
           if (!lead?.id) return
           // Step 4: "Send a quote" opens the quote form with the lead filled in (same prefill as LeadDetailV2).
           if (quote) {
-            navigate('/quotes/new', { state: { prefill: {
+            navigate(lead.segment === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new', { state: { prefill: {
               client_name: lead.name || '', client_company: lead.company || '',
               client_phone: lead.phone || '', client_email: lead.email || '',
               client_address: '', client_notes: lead.notes || '',

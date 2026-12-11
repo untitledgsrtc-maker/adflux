@@ -220,7 +220,7 @@ export default function TcLeadV2() {
     finally { setBusy(false); sheetRef.current = false }
   }
   function quote() {
-    navigate('/quotes/new', { state: { prefill: {
+    navigate(lead.segment === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new', { state: { prefill: {
       client_name: lead.name, client_company: lead.company || '', client_phone: lead.phone || '', client_email: lead.email || '',
       client_address: '', client_notes: lead.notes || '', lead_id: lead.id, segment: lead.segment,
     } } })
