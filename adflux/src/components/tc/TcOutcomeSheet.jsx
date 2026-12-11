@@ -7,7 +7,7 @@
 // Interested -> positive, Busy -> callback.
 
 import { useEffect, useRef, useState } from 'react'
-import { PhoneOff, X, Check, ChevronRight, ChevronLeft, Clock, FileText, MessageCircle, Loader2, CalendarClock } from 'lucide-react'
+import { PhoneOff, X, CircleX, CircleCheck, ChevronRight, ChevronLeft, Clock, FileText, MessageCircle, Loader2, CalendarClock } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { toastError } from '../v2/Toast'
@@ -156,18 +156,18 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
             <span className="ot"><b>Not answered</b><span>{triesError ? 'Could not check tries. Close and open again.' : tries == null ? 'Checking tries…' : tries >= MAX_TRIES ? `${MAX_TRIES}th try. Lead rests for a month.` : `Try ${tries} of ${MAX_TRIES}. We call again tomorrow.`}</span></span>
           </button>
           <button type="button" className="opt o-ni" disabled={saving} onClick={() => save('negative', null, {}, { doneMsg: `${lead.name || lead.company || 'Lead'} closed as not interested.` })}>
-            <span className="oi"><X size={22} strokeWidth={1.6} /></span>
+            <span className="oi"><CircleX size={22} strokeWidth={1.6} /></span>
             <span className="ot"><b>Not interested</b><span>Lead closes</span></span>
           </button>
           <button type="button" className="opt o-in" disabled={saving} onClick={() => setView('int')}>
-            <span className="oi"><Check size={22} strokeWidth={1.6} /></span>
+            <span className="oi"><CircleCheck size={22} strokeWidth={1.6} /></span>
             <span className="ot"><b>Interested</b><span>Choose the next step</span></span>
             <span className="chev"><ChevronRight size={18} strokeWidth={1.6} /></span>
           </button>
           <div className="lkrow">
             {/* Maybe later is hidden on a quote lead: it would drop the quote chase. */}
             <button type="button" className="lk" disabled={saving} onClick={() => { setTimesFor('busy'); setView('times') }}>
-              <Clock size={16} strokeWidth={1.6} />Busy, call me later
+              <Clock size={16} strokeWidth={1.6} />Busy, call later
             </button>
             {lead.stage !== 'QuoteSent' && <button type="button" className="lk lk-nu" disabled={saving} onClick={saveNurture}>
               <CalendarClock size={16} strokeWidth={1.6} />Maybe later

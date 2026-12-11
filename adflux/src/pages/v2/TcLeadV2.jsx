@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Phone, MessageCircle, FileText, MoreHorizontal, Clock, Repeat, Plus, StickyNote, CalendarDays,
-  Presentation, Mail, Contact, Share2, ChevronRight, ChevronDown, Pencil, Loader2, MapPin, Trash2, Eye,
+  Presentation, Mail, Contact, Share2, ChevronRight, ChevronDown, Loader2, MapPin, Trash2, Eye, MessageSquare,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -32,7 +32,7 @@ import { scheduleFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
 import '../../styles/tc-new.css'
 
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
-const PICKED = { positive: 'Interested', negative: 'Not interested', no_answer: 'Not answered', callback: 'Call later', neutral: 'Maybe' }
+const PICKED = { positive: 'Interested', negative: 'Not interested', no_answer: 'Not answered', callback: 'Busy, call later', neutral: 'Maybe' }
 const TYPE = { call: 'Call', whatsapp: 'WhatsApp', meeting: 'Meeting', site_visit: 'Site visit', note: 'Note', email: 'Email', status_change: 'Stage changed', quote: 'Quote', lead_added: 'Lead added' }
 const ICON = { presentation: Presentation, call: Phone, whatsapp: MessageCircle, meeting: MapPin, site_visit: MapPin, note: StickyNote, email: Mail, status_change: Repeat, quote: FileText, lead_added: Plus }
 const HEAT = { hot: 'Hot', warm: 'Warm', cold: 'Cold' }
@@ -294,7 +294,7 @@ export default function TcLeadV2() {
             </div>
           )}
           <div className="tcl-info">
-            {lead.notes && <p className="tcl-note"><Pencil size={16} strokeWidth={1.6} /><span>{lead.notes}</span></p>}
+            {lead.notes && <p className="tcl-note"><MessageSquare size={16} strokeWidth={1.6} /><span>{lead.notes}</span></p>}
             <details className="ldet" open={desk}>
               <summary>Details<ChevronDown size={16} strokeWidth={1.6} className="chev" /></summary>
               {kv('Company', lead.company)}{kv('Email', lead.email)}{kv('Industry', lead.industry)}

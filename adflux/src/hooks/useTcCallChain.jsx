@@ -10,7 +10,7 @@
 //      render {callModals} once on the page.
 
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuthStore } from '../store/authStore'
 import TcOutcomeSheet from '../components/tc/TcOutcomeSheet'
@@ -33,6 +33,10 @@ export function cleanPhone(raw) {
 
 export default function useTcCallChain({ onSaved } = {}) {
   const navigate = useNavigate()
+  const location = useLocation()
+  // Design: after an outcome she lands on Today with the next lead. Done once the WhatsApp step ends,
+  // because the pop-ups live on the page that made the call.
+  const goToday = () => { if (location.pathname !== '/tc/today') navigate('/tc/today') }
   const profile = useAuthStore(s => s.profile)
   const [callLead, setCallLead] = useState(null)
   const [postCallOpen, setPostCallOpen] = useState(false)
@@ -156,7 +160,7 @@ export default function useTcCallChain({ onSaved } = {}) {
               : outcome === 'positive' && cur === 'New' ? 'Working'
               : (cur || 'post_call')
             setTimeout(() => setWaPrompt({ stage, lead }), 200)
-          }
+          } else goToday()
         }}
       />
       <WhatsAppPromptModal
@@ -165,7 +169,7 @@ export default function useTcCallChain({ onSaved } = {}) {
         lead={waPrompt?.lead}
         profile={profile}
         variant="tc"
-        onClose={() => setWaPrompt(null)}
+        onClose={() => { setWaPrompt(null); goToday() }}
       />
       <ReassignSuggestModal
         open={!!reassignSuggest}
@@ -175,13 +179,14 @@ export default function useTcCallChain({ onSaved } = {}) {
         onKeep={() => {
           if (reassignSuggest?.lead && profile?.id) dismissReassignNudge(profile.id, reassignSuggest.lead.id)
           setReassignSuggest(null)
+          goToday()
         }}
       />
       {reassignLead && (
         <ReassignModal
           lead={reassignLead}
-          onClose={() => setReassignLead(null)}
-          onSaved={() => { setReassignLead(null); onSaved?.() }}
+          onClose={() => { setReassignLead(null); goToday() }}
+          onSaved={() => { setReassignLead(null); onSaved?.(); goToday() }}
         />
       )}
     </>

@@ -483,3 +483,10 @@
 .tcn .tcl-sub { font-size: 14px; color: var(--tcn-muted); }
 .tcn .tcl-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tcn .tcl-err { color: var(--v2-rose); font-size: 13px; }
+
+/* Follow-ups row: time + source chips under the name (design fu) */
+.tcn .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.tcn .tags .tag.sm { margin-top: 0; }
+.tcn .rq { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; font-weight: 600; color: var(--v2-blue); background: none; border: 0; padding: 0; cursor: pointer; }
+.tcn .rq:hover { text-decoration: underline; }
+.tcn .rq:focus-visible { outline: 2px solid var(--v2-blue); outline-offset: 2px; border-radius: 6px; }

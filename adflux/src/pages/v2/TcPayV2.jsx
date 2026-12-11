@@ -235,7 +235,7 @@ export default function TcPayV2() {
             <p className="lead-in" style={{ margin: '8px 0 10px' }}>One unpaid day = salary ÷ 26 = <span className="num">{inr(perDay)}</span>.</p>
             <button type="button" className="sec" style={{ width: '100%' }} onClick={() => setLeaveOpen(true)}><Plus size={16} strokeWidth={1.6} />Request leave</button>
             {d.leaves.length > 0 && <div className="list" style={{ marginTop: 10 }}>{d.leaves.map(r => {
-              const tag = r.status === 'pending' ? ['Waiting', 't-cb'] : r.status === 'rejected' ? ['Not approved', 't-rose'] : r.is_paid_request ? ['Paid', 't-green'] : ['Unpaid', 't-old']
+              const tag = r.status === 'pending' ? ['Waiting for HR', 't-cb'] : r.status === 'rejected' ? ['Not approved', 't-rose'] : r.is_paid_request ? ['Paid', 't-green'] : ['Unpaid', 't-old']
               return (
                 <div key={r.id} className="row">
                   <div className="tx"><b>{new Date(r.leave_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</b><span>{LEAVE_TYPE[r.leave_type] || 'Leave'}{r.is_half_day ? ' · half day' : ''}</span></div>
@@ -267,7 +267,7 @@ export default function TcPayV2() {
 
       {leaveOpen && profile?.id && (
         <RequestLeaveModal userId={profile.id} onClose={() => setLeaveOpen(false)}
-          onSaved={() => { toastSuccess('Leave request submitted. Admin will approve.'); setLeaveOpen(false); setTick(t => t + 1) }} />
+          onSaved={() => { toastSuccess('Leave request sent. HR or admin will approve.'); setLeaveOpen(false); setTick(t => t + 1) }} />
       )}
     </div>
   )

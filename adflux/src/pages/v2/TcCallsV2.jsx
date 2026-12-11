@@ -16,11 +16,11 @@ import '../../styles/tc-new.css'
 
 const OUTCOME = {
   connected: 'Connected', no_answer: 'Not answered', busy: 'Busy', wrong_number: 'Wrong number',
-  callback_requested: 'Call back', sales_ready: 'Interested', already_client: 'Already a client', not_interested: 'Not interested',
+  callback_requested: 'Busy, call later', sales_ready: 'Interested', already_client: 'Already a client', not_interested: 'Not interested',
 }
 // What she picked in the outcome box (lead_activities.outcome). call_logs keeps 'connected' for both
 // Interested and Not interested (connect rate needs that), so the row label comes from here (owner 10 Dec 2026).
-const PICKED = { positive: 'Interested', negative: 'Not interested', no_answer: 'Not answered', callback: 'Call back', neutral: 'Maybe' }
+const PICKED = { positive: 'Interested', negative: 'Not interested', no_answer: 'Not answered', callback: 'Busy, call later', neutral: 'Maybe' }
 const time = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).replace(/\b(am|pm)\b/, s => s.toUpperCase())
 const dur = s => { s = Number(s) || 0; return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s` : `${s}s` }
 // Row written when the Call button is tapped; the phone's own call record (if the app read it) is a separate row.

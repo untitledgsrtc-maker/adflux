@@ -23,7 +23,7 @@ const TPLS = [
 ]
 const ATTACH_RE = /\n*\(attachment: ([^)]+)\)\s*$/   // server appends this to the logged text
 const dayOf = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-const timeOf = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })
+const timeOf = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase()
 function dayLabel(iso) {
   const d = dayOf(iso)
   if (d === istTodayISO()) return 'Today'

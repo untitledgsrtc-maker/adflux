@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, MessageCircle, MessageSquare, Building2, Loader2, ChevronLeft, Pencil } from 'lucide-react'
 
+import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
+
 const initials = s => String(s || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()
 
 export default function TcWhatsAppSheet({
@@ -11,6 +13,13 @@ export default function TcWhatsAppSheet({
   onSendMine, onSendCompany, onSendSms, onClose,
 }) {
   const [editing, setEditing] = useState(false)
+  const [chance, setChance] = useState(null)   // buying chance ring, as on the outcome box (design waBox)
+  useEffect(() => {
+    if (!lead?.id) return
+    let live = true
+    fetchLeadChances([{ id: lead.id, stage: lead.stage }]).then(m => { if (live) setChance(m[lead.id] || null) }).catch(() => {})
+    return () => { live = false }
+  }, [lead?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [closing, setClosing] = useState(false)
   const sheetRef = useRef(null)
   const sendingRef = useRef(sending); sendingRef.current = sending
@@ -54,7 +63,8 @@ export default function TcWhatsAppSheet({
           </button>
         </> : <>
           <div className="who">
-            <div className="ini t-int" style={{ width: 48, height: 48, fontSize: 16 }}>{initials(name)}</div>
+            {chance ? <span className="bc-ring sm" style={{ '--p': chance.score, '--c': BAND_COLOR[chance.band] }} aria-label={`Buying chance ${chance.score}, ${chance.band}`}><b className="num">{chance.score}</b></span>
+              : <div className="ini t-int" style={{ width: 48, height: 48, fontSize: 16 }}>{initials(name)}</div>}
             <div><b>{name}</b><span>Call saved</span></div>
           </div>
           <h4>Send on WhatsApp?</h4>
@@ -84,7 +94,7 @@ export default function TcWhatsAppSheet({
           {sendError && <p className="wa-note wa-err" role="alert">{String(sendError).replace(/\.\s*$/, '')}. You can still send it from My WhatsApp.</p>}
 
           <div className="wa-links">
-            {!optedOut && <button type="button" className="linkbtn" disabled={mineOff} onClick={onSendSms}><MessageSquare size={15} strokeWidth={1.6} />Send SMS instead</button>}
+            {!optedOut && <button type="button" className="linkbtn" disabled={mineOff} onClick={onSendSms}><MessageSquare size={16} strokeWidth={1.6} />Send SMS instead</button>}
             <button type="button" className="linkbtn" disabled={sending} onClick={() => closeRef.current()}>{optedOut ? 'Close' : 'Skip'}</button>
           </div>
         </>}

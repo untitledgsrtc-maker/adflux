@@ -146,12 +146,12 @@ export default function TcFollowUpsV2() {
         : <div className="list">{list.map(item => (
             <div key={item.key} className="row tap" role="button" tabIndex={0}
               onClick={() => setSheet(item)} onKeyDown={e => { if (e.key === 'Enter') setSheet(item) }}>
-              <span className={`time${item.late ? ' late' : ''}`}>{item.when}</span>
               {(() => { const c = item.scoreId ? chance[item.scoreId] : null; return (
                 <span className="bc-ring xs" style={{ '--p': c?.score || 0, '--c': c ? BAND_COLOR[c.band] : 'var(--v2-line)' }}
                   aria-label={c ? `Buying chance ${c.score}, ${c.band}` : 'Buying chance not shown'}><b className="num">{c ? c.score : ''}</b></span>
               ) })()}
-              <div className="tx"><b>{item.name}</b><span className="one">{item.late ? 'Overdue · ' : ''}{item.note || (item.rows.length > 1 ? `${item.rows.length} follow-ups open` : 'Follow up')}</span>{item.lead?.source && <span className="tag sm t-new" style={{ whiteSpace: 'nowrap' }}>{item.lead.source}</span>}</div>
+              <div className="tx"><b>{item.name}</b><span className="one">{item.note || (item.rows.length > 1 ? `${item.rows.length} follow-ups open` : 'Follow up')}</span>
+                <span className="tags"><span className={`tag sm ${item.late ? 't-rose' : 't-cb'}`}><Clock size={14} strokeWidth={1.6} />{item.late ? 'Overdue · ' : ''}{item.when}</span>{item.lead?.source && <span className="tag sm t-new" style={{ whiteSpace: 'nowrap' }}>{item.lead.source}</span>}</span></div>
               <button type="button" className="callmini" aria-label={`Call ${item.name}`} onClick={e => { e.stopPropagation(); call(item) }}>
                 <Phone size={18} strokeWidth={1.6} />
               </button>

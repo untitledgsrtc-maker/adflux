@@ -52,7 +52,7 @@ export default function TcLeaveV2() {
         : <div className="list">{rows.map(r => {
             const pending = r.status === 'pending'
             const rejected = r.status === 'rejected'
-            const tag = pending ? ['Waiting', 't-cb'] : rejected ? ['Not approved', 't-rose'] : r.is_paid_request ? ['Paid', 't-green'] : ['Unpaid', 't-old']
+            const tag = pending ? ['Waiting for HR', 't-cb'] : rejected ? ['Not approved', 't-rose'] : r.is_paid_request ? ['Paid', 't-green'] : ['Unpaid', 't-old']
             return (
               <div key={r.id} className="row">
                 <div className="tx"><b>{fmt(r.leave_date)}</b><span>{TYPE[r.leave_type] || label(r.leave_type) || 'Leave'}{r.is_half_day ? ' · half day' : ''}</span></div>
@@ -62,7 +62,7 @@ export default function TcLeaveV2() {
           })}</div>}
       {open && profile?.id && (
         <RequestLeaveModal userId={profile.id} onClose={() => setOpen(false)}
-          onSaved={() => { toastSuccess('Leave request submitted. Admin will approve.'); setOpen(false); setTick(t => t + 1) }} />
+          onSaved={() => { toastSuccess('Leave request sent. HR or admin will approve.'); setOpen(false); setTick(t => t + 1) }} />
       )}
     </div>
   )
