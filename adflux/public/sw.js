@@ -162,8 +162,25 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   // Take over open pages on first install.
-  event.waitUntil(self.clients.claim())
+  event.waitUntil(Promise.all([self.clients.claim(), dropHtmlAssets()]))
 })
+
+// Phase 829: a precache fetch that ran mid-deploy got the SPA index.html (200) for a .js file and kept
+// it forever (same hashed URL is never re-fetched), crashing that page. Drop such entries; workbox
+// then loads them from the network and the next install stores the real file.
+async function dropHtmlAssets() {
+  try {
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('workbox-precache')) continue
+      const cache = await caches.open(name)
+      for (const req of await cache.keys()) {
+        if (!/\.(js|css)(\?|$)/.test(req.url)) continue
+        const res = await cache.match(req)
+        if ((res?.headers.get('content-type') || '').includes('text/html')) await cache.delete(req)
+      }
+    }
+  } catch { /* never block activation */ }
+}
 
 
 // ─── PUSH (Phase 33R/W) ─────────────────────────────────────────────

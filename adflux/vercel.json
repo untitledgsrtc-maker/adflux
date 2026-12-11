@@ -13,7 +13,7 @@
       "destination": "/api/pdf/:ref"
     },
     {
-      "source": "/((?!api/|pdf/).*)",
+      "source": "/((?!api/|pdf/|assets/).*)",
       "destination": "/"
     }
   ],
