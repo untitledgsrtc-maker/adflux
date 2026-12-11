@@ -78,15 +78,14 @@ export default function TcQuotesV2() {
     .filter(q => !t || [q.client_name, q.client_company, q.quote_number].some(v => (v || '').toLowerCase().includes(t))) : []
   const open = q => navigate(q.segment === 'GOVERNMENT' ? `/proposal/${q.id}` : `/tc/quote/${q.id}`)
 
-  // Ring for the rows on screen (lookup takes 200 ids max). The quote status stands in for the
-  // lead stage, so a won quote shows 100 and a lost one 0 (design quotes()).
+  // Ring for the open rows on screen (lookup takes 200 ids max); won / lost rows need no lookup.
   const page = shown.slice(0, 200)
-  const leadKey = [...new Set(page.map(q => q.lead_id).filter(Boolean))].join(',')
+  const leadKey = [...new Set(page.filter(q => q.status !== 'won' && q.status !== 'lost').map(q => q.lead_id).filter(Boolean))].join(',')
   useEffect(() => {
     if (!leadKey) return
     let live = true
     const stage = {}
-    for (const q of page) if (q.lead_id && !stage[q.lead_id]) stage[q.lead_id] = q.status === 'won' ? 'Won' : q.status === 'lost' ? 'Lost' : 'QuoteSent'
+    for (const q of page) if (q.lead_id && !stage[q.lead_id] && q.status !== 'won' && q.status !== 'lost') stage[q.lead_id] = 'QuoteSent'
     fetchLeadChances(Object.entries(stage).map(([id, st]) => ({ id, stage: st }))).then(c => { if (live) setChance(p => ({ ...p, ...c })) })
     return () => { live = false }
   }, [leadKey, rows]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -120,7 +119,8 @@ export default function TcQuotesV2() {
             ? <div className="list"><div className="done"><b>No quotes here</b><span>Try another filter or search.</span></div></div>
             : <div className="list">{page.map(q => {
                 const [label, tone] = TAG[q.status] || [q.status, 't-old']
-                const c = q.lead_id ? chance[q.lead_id] : null
+                // design: a won quote reads 100, a lost one 0 (the shared score has no Won rule)
+                const c = q.status === 'won' ? { score: 100, band: 'Hot' } : q.status === 'lost' ? { score: 0, band: 'Cold' } : (q.lead_id ? chance[q.lead_id] : null)
                 const b = q.status === 'won' ? computeBalance(q) : null
                 return (
                   <div key={q.id} className="row tap" role="button" tabIndex={0} onClick={() => open(q)} onKeyDown={e => { if (e.key === 'Enter') open(q) }}>

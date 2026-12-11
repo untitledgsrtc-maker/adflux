@@ -213,12 +213,6 @@ export default function TcQuoteV2() {
         </span></div>
       )}
 
-      {!viewOnly && <IncentiveForecastCard quote={quote} />}
-      <OpsLivePhotos quote={quote} profile={profile} refreshKey={opsKey} />
-      {!viewOnly && <OpsPhotoRequestButton quote={quote} profile={profile} onRequested={() => setOpsKey(k => k + 1)} />}
-      {quote.status === 'won' && !viewOnly && (
-        <button type="button" className="sec" style={{ width: '100%', margin: '12px 0' }} onClick={() => navigate(`/quotes/renew/${quote.id}`)}><Repeat size={16} strokeWidth={1.6} />Create renewal quote</button>
-      )}
 
       <div className="lacts">
         <button type="button" disabled={busy || sendLocked} onClick={onWhatsApp}><MessageCircle size={16} strokeWidth={1.6} />WhatsApp</button>
@@ -262,6 +256,12 @@ export default function TcQuoteV2() {
           onDelete={viewOnly ? undefined : async pid => { const { error } = await deletePayment(pid); if (error) toastError(error, 'Could not delete the payment.'); else fetchPayments() }} />
       )}
 
+      {!viewOnly && <IncentiveForecastCard quote={quote} />}
+      <OpsLivePhotos quote={quote} profile={profile} refreshKey={opsKey} />
+      {!viewOnly && <OpsPhotoRequestButton quote={quote} profile={profile} onRequested={() => setOpsKey(k => k + 1)} />}
+      {quote.status === 'won' && !viewOnly && (
+        <button type="button" className="sec" style={{ width: '100%', margin: '12px 0' }} onClick={() => navigate(`/quotes/renew/${quote.id}`)}><Repeat size={16} strokeWidth={1.6} />Create renewal quote</button>
+      )}
       <div className="sh" style={{ marginTop: 16 }}><b>Client</b></div>
       <div className="panel">
         {[['Company', quote.client_company], ['Phone', quote.client_phone], ['Email', quote.client_email], ['Address', quote.client_address], ['GSTIN', quote.client_gst]]
