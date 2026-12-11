@@ -153,6 +153,7 @@ export default function TcQuoteFormV2() {
       const payload = kind === 'led' ? { ...base, duration_months: months(dur), media_type: 'LED_OTHER' }
         : { ...base, duration_months: 1, media_type: 'OTHER_MEDIA', proposal_date: istTodayISO() }
       const { data, error } = await createQuote(payload, rows)
+      if (error?.code === '23514' && kind === 'other') { toastError(null, 'Other media quotes cannot be saved yet. Ask admin to switch them on.'); return }   // shortcut: until supabase_phase830_other_media_allowed.sql runs
       if (error) { toastError(error, 'Could not save the quote.'); return }
       toastSuccess(held ? `Saved. A price is below ₹${PRICE_FLOOR} a screen, so admin must approve before you can send it.` : 'Quote saved as draft.')
       navigate(`/tc/quote/${data.id}`, { replace: true })
