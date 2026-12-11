@@ -28,6 +28,7 @@ import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import { formatCurrency } from '../../utils/formatters'
 import { buyingChance } from '../../utils/buyingChance'
+import { scheduleFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
 import '../../styles/tc-new.css'
 
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
@@ -80,6 +81,10 @@ export default function TcLeadV2() {
   const [waOpen, setWaOpen] = useState(false)
   const [logType, setLogType] = useState(null)   // 'note' | 'followup'
   const [busy, setBusy] = useState(false)
+  const [edit, setEdit] = useState(null)   // { company, email, city, industry } while the Edit details sheet is open
+  const [meet, setMeet] = useState(null)   // { date, time, note } while the Book a meeting sheet is open
+  const [sheetErr, setSheetErr] = useState('')
+  const sheetRef = useRef(false)           // same-tick double-tap latch (CLAUDE.md section 47)
 
   const runRef = useRef(0)
   async function load() {
@@ -181,6 +186,39 @@ export default function TcLeadV2() {
     toastSuccess('Lead deleted.')
     navigate('/tc/leads')
   }
+  async function saveDetails() {
+    if (sheetRef.current) return
+    const v = Object.fromEntries(Object.entries(edit).map(([k, x]) => [k, String(x || '').trim()]))
+    if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) { setSheetErr('Check the email address.'); return }
+    sheetRef.current = true; setBusy(true)
+    const patch = { company: v.company || null, email: v.email || null, city: v.city || null, industry: v.industry || null, updated_at: new Date().toISOString() }
+    try {
+      // .select: a write the database quietly refuses returns no row, not an error
+      const { data, error } = await supabase.from('leads').update(patch).eq('id', lead.id).select('id')
+      if (error || !data?.length) { setSheetErr('Could not save. ' + (error?.message || 'You may not be allowed to change this lead.')); return }
+      setLead(x => ({ ...x, ...patch })); setEdit(null); toastSuccess('Details saved.')
+    } catch (e) { setSheetErr('Could not save. Check the internet and try again.') }
+    finally { setBusy(false); sheetRef.current = false }
+  }
+  // Same two writes as the after-call box's Meeting choice (PostCallOutcomeModal): an open follow-up for the
+  // booked time + a 'Meeting scheduled' timeline row, which the meeting counters and score leave out (section 33).
+  async function saveMeeting() {
+    if (sheetRef.current) return
+    const { date, time } = meet, note = meet.note.trim()
+    if (!date || !time) { setSheetErr('Pick the date and time.'); return }
+    if (date < istTodayISO() || (date === istTodayISO() && time <= new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))) { setSheetErr('That time has already gone. Pick a later time.'); return }
+    sheetRef.current = true; setBusy(true)
+    try {
+    const fuRes = await supabase.from('follow_ups').insert([{ lead_id: lead.id, assigned_to: profile?.id, follow_up_date: date, follow_up_time: time, note: `Meeting \u2014 ${note || 'booked from lead page'}`, is_done: false }]).select('id, is_done')
+    const fu = Array.isArray(fuRes.data) ? fuRes.data[0] : fuRes.data
+    if (fuRes.error) { setSheetErr('Could not book. ' + fuRes.error.message); return }
+    const { error: aErr } = await supabase.from('lead_activities').insert([{ lead_id: lead.id, activity_type: 'meeting', outcome: null, notes: `Meeting scheduled \u00B7 ${date} ${time}${note ? ' \u2014 ' + note : ''}`, created_by: profile?.id }])
+    if (aErr) toastError(aErr, 'Meeting booked, but the history line did not save.')
+    if (fu?.id && !fu.is_done) scheduleFollowUpAlarm({ id: fu.id, lead_id: lead.id, lead_name: lead.name || 'Lead', follow_up_date: date, follow_up_time: time, note: `Meeting \u2014 ${note || 'booked from lead page'}` }).catch(() => {})
+    setMeet(null); toastSuccess(fu?.is_done ? 'This lead is closed, so no meeting reminder was set.' : 'Meeting booked.'); load()
+    } catch (e) { setSheetErr('Could not book. Check the internet and try again.') }
+    finally { setBusy(false); sheetRef.current = false }
+  }
   function quote() {
     navigate('/quotes/new', { state: { prefill: {
       client_name: lead.name, client_company: lead.company || '', client_phone: lead.phone || '', client_email: lead.email || '',
@@ -199,7 +237,7 @@ export default function TcLeadV2() {
   const fullPage = label => [label, () => { setMore(false); navigate(`/leads/${lead.id}`) }]
   const MORE = [
     [StickyNote, 'Add a note', () => { setMore(false); setLogType('note') }],
-    [CalendarDays, ...fullPage('Book a meeting')],
+    [CalendarDays, 'Book a meeting', () => { setMore(false); setSheetErr(''); setMeet({ date: istTodayPlusDays(1), time: '11:00', note: '' }) }],
     [Clock, 'Set a follow-up', () => { setMore(false); setLogType('followup') }],
     [Presentation, 'Show presentation', () => { setMore(false); navigate(`/present/${lead.id}`, { state: { back: `/tc/lead/${lead.id}` } }) }],
     [Mail, ...fullPage('Send email')],
@@ -262,7 +300,8 @@ export default function TcLeadV2() {
               {kv('Company', lead.company)}{kv('Email', lead.email)}{kv('Industry', lead.industry)}
               {kv('Created', new Date(lead.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }))}
               {kv('Segment', lead.segment === 'GOVERNMENT' ? 'Government' : 'Private')}
-              <button type="button" className="linkbtn" onClick={() => navigate(`/leads/${lead.id}`)}>Edit details on the full lead page</button>
+              <button type="button" className="linkbtn" onClick={() => { setSheetErr(''); setEdit({ company: lead.company || '', email: lead.email || '', city: lead.city || '', industry: lead.industry || '' }) }}>Edit details</button>
+              <button type="button" className="linkbtn" onClick={() => navigate(`/leads/${lead.id}`)}>Change name or phone on the full lead page</button>
             </details>
             <div className="list tcl-flags">
               {[['Do not call', 'Call button turns off for everyone', 'do_not_call'], ['No WhatsApp', 'Client asked for no WhatsApp', 'wa_opt_out']].map(([label, sub, f]) => (
@@ -304,6 +343,28 @@ export default function TcLeadV2() {
           </div>
           <button type="button" className="signout" style={{ marginTop: 12 }} onClick={remove}><Trash2 size={16} strokeWidth={1.6} />Delete lead</button>
         </div>
+      </Modal>
+      <Modal open={!!edit} onClose={() => !busy && setEdit(null)} title="Edit details" size="sm">
+        {edit && <div className="tcn tcl-sheet">
+          {[['company', 'Company'], ['email', 'Email'], ['city', 'City'], ['industry', 'Industry']].map(([k, l]) => (
+            <div key={k}><label className="fl" htmlFor={`tcl-${k}`}>{l}</label>
+              <input id={`tcl-${k}`} className="tin" type={k === 'email' ? 'email' : 'text'} value={edit[k]} onChange={e => setEdit(x => ({ ...x, [k]: e.target.value }))} /></div>
+          ))}
+          {sheetErr && <p className="tcl-err" role="alert">{sheetErr}</p>}
+          <button type="button" className="cta" disabled={busy} onClick={saveDetails}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Save'}</button>
+        </div>}
+      </Modal>
+      <Modal open={!!meet} onClose={() => !busy && setMeet(null)} title="Book a meeting" size="sm">
+        {meet && <div className="tcn tcl-sheet">
+          <p className="tcl-sub">A sales rep meets the client. You book the time.</p>
+          <div className="tcl-duo">
+            <div><label className="fl" htmlFor="tcl-md">Date</label><input id="tcl-md" className="tin" type="date" min={istTodayISO()} value={meet.date} onChange={e => setMeet(x => ({ ...x, date: e.target.value }))} /></div>
+            <div><label className="fl" htmlFor="tcl-mt">Time</label><input id="tcl-mt" className="tin" type="time" value={meet.time} onChange={e => setMeet(x => ({ ...x, time: e.target.value }))} /></div>
+          </div>
+          <div><label className="fl" htmlFor="tcl-mn">Note (optional)</label><input id="tcl-mn" className="tin" placeholder="e.g. Meet at their shop" value={meet.note} onChange={e => setMeet(x => ({ ...x, note: e.target.value }))} /></div>
+          {sheetErr && <p className="tcl-err" role="alert">{sheetErr}</p>}
+          <button type="button" className="cta" disabled={busy} onClick={saveMeeting}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Book meeting'}</button>
+        </div>}
       </Modal>
       <WhatsAppSendModal open={waOpen} lead={lead} initialTemplateId={tpl?.id} onClose={() => setWaOpen(false)} onSent={() => { setWaOpen(false); load() }} />
       {logType && (

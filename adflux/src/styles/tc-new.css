@@ -477,3 +477,9 @@
 .tcn .switch.on { background: var(--v2-yellow); }
 .tcn .switch.on::after { transform: translateX(18px); background: var(--v2-bg-0); }
 @media (prefers-reduced-motion: reduce) { .tcn .switch, .tcn .switch::after { transition: none; } }
+
+/* Batch 3: Edit details + Book a meeting sheets on the lead page */
+.tcn.tcl-sheet { display: grid; gap: 12px; }
+.tcn .tcl-sub { font-size: 14px; color: var(--tcn-muted); }
+.tcn .tcl-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tcn .tcl-err { color: var(--v2-rose); font-size: 13px; }
