@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Phone, MessageCircle, FileText, MoreHorizontal, Clock, Repeat, Plus, StickyNote, CalendarDays,
-  Presentation, Mail, Contact, Share2, PhoneOff, ChevronRight, ChevronDown, Pencil, Loader2, MapPin, Trash2, Eye,
+  Presentation, Mail, Contact, Share2, ChevronRight, ChevronDown, Pencil, Loader2, MapPin, Trash2, Eye,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -170,6 +170,10 @@ export default function TcLeadV2() {
   }
   async function remove() {
     setMore(false)
+    // a quote keeps its lead: the database would only blank quotes.lead_id, leaving the quote with no lead
+    const { count, error: qErr } = await supabase.from('quotes').select('id', { count: 'exact', head: true }).eq('lead_id', lead.id)
+    if (qErr) { toastError(qErr, 'Could not check this lead\'s quotes. Try again.'); return }
+    if (count || hist.some(r => r.t === 'quote')) { pushToast('This lead has a quote, so it cannot be deleted. Mark it Lost instead.', 'danger'); return }
     const ok = await confirmDialog({ title: 'Delete this lead?', message: `Permanently delete "${lead.name || lead.company || 'this lead'}" and all its history. This cannot be undone.`, confirmLabel: 'Delete', danger: true })
     if (!ok) return
     const { error } = await supabase.from('leads').delete().eq('id', lead.id)
@@ -184,7 +188,7 @@ export default function TcLeadV2() {
     } } })
   }
   function whatsapp() {
-    if (lead.wa_opt_out) { pushToast(`${lead.name || 'This lead'} asked for no WhatsApp. Turn it off under More first.`, 'danger'); return }
+    if (lead.wa_opt_out) { pushToast(`${lead.name || 'This lead'} asked for no WhatsApp. Turn off No WhatsApp on this page first.`, 'danger'); return }
     setWaOpen(true)
   }
 
@@ -210,7 +214,9 @@ export default function TcLeadV2() {
       {bar}
       <div className="tcl-top">
         <div className="lhead">
-          <div className="ini" style={{ background: 'var(--tint-blue)', color: 'var(--v2-blue)' }}>{initials(lead.name || lead.company)}</div>
+          {chance
+            ? <span className="bc-ring" style={{ '--p': chance.score, '--c': BAND[chance.band] }} aria-label={`Buying chance ${chance.score}`}><b className="num">{chance.score}</b></span>
+            : <div className="ini" style={{ background: 'var(--tint-blue)', color: 'var(--v2-blue)' }}>{initials(lead.name || lead.company)}</div>}
           <div><h2>{lead.name || lead.company || 'Lead'}</h2>
             <p>{[lead.company && lead.name ? lead.company : null, lead.phone && <span className="num" key="p">{showPhone(lead.phone)}</span>, lead.city, lead.source].filter(Boolean).reduce((a, x, i) => i ? [...a, ' · ', x] : [x], [])}</p></div>
         </div>
@@ -258,6 +264,13 @@ export default function TcLeadV2() {
               {kv('Segment', lead.segment === 'GOVERNMENT' ? 'Government' : 'Private')}
               <button type="button" className="linkbtn" onClick={() => navigate(`/leads/${lead.id}`)}>Edit details on the full lead page</button>
             </details>
+            <div className="list tcl-flags">
+              {[['Do not call', 'Call button turns off for everyone', 'do_not_call'], ['No WhatsApp', 'Client asked for no WhatsApp', 'wa_opt_out']].map(([label, sub, f]) => (
+                <button type="button" key={f} className="row tcl-flag" disabled={busy} onClick={() => setFlag(f)} role="switch" aria-checked={!!lead[f]}>
+                  <span className="tx"><b>{label}</b><span>{sub}</span></span><span className={`switch${lead[f] ? ' on' : ''}`} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         <div className="tcl-main">
@@ -286,11 +299,6 @@ export default function TcLeadV2() {
             {MORE.map(([Icon, label, fn]) => (
               <button type="button" key={label} className="row mrow" onClick={fn}>
                 <span className="mic"><Icon size={16} strokeWidth={1.6} /></span><b>{label}</b><ChevronRight size={16} strokeWidth={1.6} className="chev" />
-              </button>
-            ))}
-            {[[PhoneOff, 'Do not call', 'do_not_call'], [MessageCircle, 'No WhatsApp', 'wa_opt_out']].map(([Icon, label, f]) => (
-              <button type="button" key={f} className="row mrow" disabled={busy} onClick={() => setFlag(f)} role="switch" aria-checked={!!lead[f]}>
-                <span className="mic"><Icon size={16} strokeWidth={1.6} /></span><b>{label}</b><span className={`cnt${lead[f] ? ' on' : ''}`}>{lead[f] ? 'On' : 'Off'}</span>
               </button>
             ))}
           </div>

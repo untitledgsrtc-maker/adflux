@@ -462,3 +462,18 @@
   .tcn .tcl-side .nextfu, .tcn .tcl-info { margin: 0; }
   .tcn .tcl-more { display: none; }
 }
+
+/* Batch 1 (sample sync): Do not call / No WhatsApp switches on the lead page */
+.tcn .tcl-flags { margin-top: 12px; }
+.tcn .tcl-flag { width: 100%; text-align: left; min-height: 56px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.tcn .tcl-flag .tx { flex: 1; min-width: 0; }
+.tcn .tcl-flag .tx b { display: block; font-size: 14px; }
+.tcn .tcl-flag .tx span { display: block; font-size: 13px; color: var(--tcn-muted); }
+.tcn .tcl-flag:hover { background: var(--v2-bg-2); }
+.tcn .tcl-flag:disabled { opacity: .5; cursor: default; }
+.tcn .tcl-flag:focus-visible { outline: 2px solid var(--v2-yellow); outline-offset: -2px; }
+.tcn .switch { width: 46px; height: 28px; border-radius: 999px; background: var(--tcn-line-2); position: relative; flex: none; transition: background .2s; }
+.tcn .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--v2-ink-0); transition: transform .2s; }
+.tcn .switch.on { background: var(--v2-yellow); }
+.tcn .switch.on::after { transform: translateX(18px); background: var(--v2-bg-0); }
+@media (prefers-reduced-motion: reduce) { .tcn .switch, .tcn .switch::after { transition: none; } }

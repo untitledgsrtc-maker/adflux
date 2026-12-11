@@ -13,7 +13,7 @@ import { toastSuccess } from '../../components/v2/Toast'
 import TcBar from '../../components/tc/TcBar'
 import '../../styles/tc-new.css'
 
-const TYPE = { personal: 'Personal', sick: 'Sick', casual: 'Casual', emergency: 'Emergency' }
+const TYPE = { personal: 'Personal', sick: 'Sick', vacation: 'Vacation', bereavement: 'Bereavement', other: 'Other', casual: 'Casual', emergency: 'Emergency' }
 const fmt = iso => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 const label = s => String(s || '').replace(/_/g, ' ').replace(/^./, ch => ch.toUpperCase())
 

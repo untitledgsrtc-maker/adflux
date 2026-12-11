@@ -15,6 +15,7 @@ import { saveTcOutcome, nurtureCheckInDate } from '../../utils/tcSaveOutcome'
 import { snoozeDate } from '../../utils/tcFollowUpActions'
 import { currentTry, MAX_TRIES, REST_DAYS, REST_MARK, REST_NOTE_PREFIX } from '../../utils/tcTries'
 import { istTodayISO, istNowPlusHoursDateTime, istDayOf, istTodayPlusDays } from '../../utils/istDate'
+import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
 import '../../styles/tc-new.css'
 
 function time12(t) {
@@ -51,6 +52,7 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
   const [pick, setPick] = useState('')
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
+  const [chance, setChance] = useState(null)   // buying-chance ring; initials until it loads
 
   useEffect(() => {
     if (!open || !lead?.id) return
@@ -67,6 +69,14 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
       })
     return () => { off = true }
   }, [open, lead?.id])
+  // display only, read in parallel: the outcome buttons never wait for it
+  useEffect(() => {
+    if (!open || !lead?.id) return
+    setChance(null)
+    let off = false
+    fetchLeadChances([{ id: lead.id, stage: lead.stage }]).then(m => { if (!off) setChance(m[lead.id] || null) }).catch(() => {})
+    return () => { off = true }
+  }, [open, lead?.id, lead?.stage])
 
   // Bottom panel (design): Esc closes, page behind does not scroll. Tapping outside does nothing,
   // so a stray tap can't lose the outcome (the old box had closeOnBackdrop off too).
@@ -123,7 +133,9 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
   const tOutcome = timesFor === 'int' ? 'positive' : 'callback'
   const who = (
     <div className="who">
-      <div className="ini t-cb" style={{ width: 48, height: 48, fontSize: 16 }}>{initials(lead.name || lead.company)}</div>
+      {chance
+        ? <span className="bc-ring sm" style={{ '--p': chance.score, '--c': BAND_COLOR[chance.band] }} aria-label={`Buying chance ${chance.score}`}><b className="num">{chance.score}</b></span>
+        : <div className="ini t-cb" style={{ width: 48, height: 48, fontSize: 16 }}>{initials(lead.name || lead.company)}</div>}
       <div><b>{lead.name || lead.company || 'Lead'}</b><span>{lead.phone || ''} · call ended</span></div>
     </div>
   )

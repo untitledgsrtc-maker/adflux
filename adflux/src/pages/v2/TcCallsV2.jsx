@@ -104,10 +104,12 @@ export default function TcCallsV2() {
         : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
         : list.length === 0 ? <div className="list"><div className="row"><div className="tx"><span>{tab === 'missed' ? 'No missed calls today.' : 'No calls yet.'}</span></div></div></div>
         : <div className="list">{list.map(r => {
-            const name = r.lead?.name || r.client_phone || 'Unknown number'
-            const sub = r.direction === 'missed' ? 'Missed · call them back'
+            const unknown = !r.lead_id   // a call to a number that is not one of her leads
+            const name = r.lead?.name || (unknown ? 'Unknown number' : r.client_phone) || 'Unknown number'
+            const base = r.direction === 'missed' ? 'Missed · call them back'
               : isTap(r) ? 'Tapped, not dialled · does not count'
               : [Number(r.duration_seconds) > 0 && dur(r.duration_seconds), pickedFor(r) || OUTCOME[r.outcome] || (r.direction === 'incoming' ? 'Incoming' : 'Called')].filter(Boolean).join(' · ')
+            const sub = unknown ? [r.client_phone, base, 'not one of your leads'].filter(Boolean).join(' · ') : base
             const open = r.lead_id ? () => navigate(`/tc/lead/${r.lead_id}`) : undefined
             return (
               <div key={r.id} className={`row${open ? ' tap' : ''}${isTap(r) ? ' dim' : ''}`} onClick={open} role={open ? 'link' : undefined}

@@ -26,7 +26,8 @@ const ymShift = (ym, d) => { const [y, m] = ym.split('-').map(Number); const i =
 const monthName = (ym, style = 'long') => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-IN', { month: style, year: 'numeric', timeZone: 'UTC' }) }
 const monthShort = ym => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' }) }
 const pct = (a, b) => (b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0)
-const LEAVE_TYPE = { personal: 'Personal', sick: 'Sick', casual: 'Casual', emergency: 'Emergency' }
+// every type the leave form saves (RepDayTools LEAVE_TYPES) plus older ones
+const LEAVE_TYPE = { personal: 'Personal', sick: 'Sick', vacation: 'Vacation', bereavement: 'Bereavement', other: 'Other', casual: 'Casual', emergency: 'Emergency' }
 const salaryFor = (uid, ym) => { const [y, m] = ym.split('-').map(Number); return supabase.rpc('compute_monthly_salary', { p_user_id: uid, p_year: y, p_month: m }) }
 
 export default function TcPayV2() {
