@@ -52,6 +52,9 @@ import { OpsPhotoRequestButton, OpsLivePhotos } from '../components/ops/OpsPhoto
 import { formatCurrency, formatDate, formatPhone, todayISO } from '../utils/formatters'
 import { STATUS_LABELS } from '../utils/constants'
 
+// Rima (telecaller new-page tester, same id as App.jsx TC_TEST_USER) opens a lead on her own /tc/lead page
+const TC_TEST_USER = '058b3000-7630-4112-a01f-c42e7e24b6e8'
+
 // Phase 344 - true when the loaded quote is the one the URL asks for (uuid, any case,
 // or quote_number). Stops a stale store entry from rendering/redirecting for a different id.
 const sameQuote = (q, ref) => !!q && (String(q.id).toLowerCase() === String(ref).toLowerCase() || q.quote_number === ref)
@@ -544,7 +547,7 @@ export default function QuoteDetail() {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {/* Phase 627 — jump to the lead this quote belongs to (owner ask). */}
           {quote?.lead_id && (
-            <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/leads/${quote.lead_id}`)}
+            <button className="btn btn-ghost btn-sm" onClick={() => navigate(`${profile?.id === TC_TEST_USER ? '/tc/lead' : '/leads'}/${quote.lead_id}`)}
               title="Open the lead for this quote">
               <UserRound size={15} strokeWidth={1.6} /> Open lead
             </button>
