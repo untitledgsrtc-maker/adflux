@@ -118,7 +118,7 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
   // (next workday after today + 30 days, so it drops off her lists until then).
   function saveNoAnswer() {
     if (tries < MAX_TRIES) {
-      return save('no_answer', { date: nextDay, time: '', note: `Not answered · try ${tries} of ${MAX_TRIES}` })
+      return save('no_answer', { date: nextDay, time: '', note: `Not answered · try ${tries} of ${MAX_TRIES}` }, {}, { doneMsg: `Try ${tries} of ${MAX_TRIES} saved. Back tomorrow.` })
     }
     const name = lead.name || lead.company || 'Lead'
     return save('no_answer',
@@ -155,7 +155,7 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
             <span className="oi"><PhoneOff size={22} strokeWidth={1.6} /></span>
             <span className="ot"><b>Not answered</b><span>{triesError ? 'Could not check tries. Close and open again.' : tries == null ? 'Checking tries…' : tries >= MAX_TRIES ? `${MAX_TRIES}th try. Lead rests for a month.` : `Try ${tries} of ${MAX_TRIES}. We call again tomorrow.`}</span></span>
           </button>
-          <button type="button" className="opt o-ni" disabled={saving} onClick={() => save('negative', null)}>
+          <button type="button" className="opt o-ni" disabled={saving} onClick={() => save('negative', null, {}, { doneMsg: `${lead.name || lead.company || 'Lead'} closed as not interested.` })}>
             <span className="oi"><X size={22} strokeWidth={1.6} /></span>
             <span className="ot"><b>Not interested</b><span>Lead closes</span></span>
           </button>
@@ -200,7 +200,7 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
           <h4>{timesFor === 'int' ? 'When to call back?' : 'Busy. When to call?'}</h4>
           <div className="tgrid">
             {timeOptions().map(o => (
-              <button key={o.k} type="button" className="tbtn" disabled={saving} onClick={() => save(tOutcome, { date: o.date, time: o.time })}>
+              <button key={o.k} type="button" className="tbtn" disabled={saving} onClick={() => save(tOutcome, { date: o.date, time: o.time }, {}, { doneMsg: `Call-back booked: ${o.label}, ${time12(o.time)}` })}>
                 {o.label}<small>{time12(o.time)}</small>
               </button>
             ))}
@@ -208,7 +208,7 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
           <label className="fl" htmlFor="tc-tpick">Or pick a time</label>
           <input className="tin" id="tc-tpick" type="datetime-local" value={pick} onChange={e => setPick(e.target.value)} />
           <button type="button" className="cta" style={{ height: 52, fontSize: 16 }} disabled={saving || !pick}
-            onClick={() => { const [d, t] = pick.split('T'); save(tOutcome, { date: d, time: (t || '').slice(0, 5) }) }}>
+            onClick={() => { const [d, t] = pick.split('T'); save(tOutcome, { date: d, time: (t || '').slice(0, 5) }, {}, { doneMsg: `Call-back booked: ${new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${time12((t || '').slice(0, 5))}` }) }}>
             {saving ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Save call-back'}
           </button>
         </>}

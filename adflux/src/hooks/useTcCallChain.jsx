@@ -149,7 +149,12 @@ export default function useTcCallChain({ onSaved } = {}) {
           if (!lead.wa_opt_out) {
             const { data } = await supabase.from('leads').select('stage').eq('id', lead.id).maybeSingle()
             // Not answered gets its own 'tried calling you' message (owner 10 Dec 2026); stage text would be wrong.
-            const stage = outcome === 'no_answer' ? 'no_answer' : outcome === 'nurture' ? 'Nurture' : (data?.stage || lead.stage || 'post_call')
+            // Lost / Working are set by saveTcOutcome in the background, so the read above can still show the old stage.
+            const cur = data?.stage || lead.stage
+            const stage = outcome === 'no_answer' ? 'no_answer' : outcome === 'nurture' ? 'Nurture'
+              : outcome === 'negative' && cur !== 'Won' ? 'Lost'
+              : outcome === 'positive' && cur === 'New' ? 'Working'
+              : (cur || 'post_call')
             setTimeout(() => setWaPrompt({ stage, lead }), 200)
           }
         }}

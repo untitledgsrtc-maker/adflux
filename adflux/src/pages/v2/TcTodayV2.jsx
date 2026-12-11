@@ -46,9 +46,16 @@ function time12(t) {
   if (Number.isNaN(h)) return ''
   return `${h % 12 || 12}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
+// 'Yesterday ' / '9 Dec ' before the time when the call was not today (India date)
+function istDayLabel(iso) {
+  const d = new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  if (d === istTodayISO()) return ''
+  if (d === istTodayPlusDays(-1)) return 'Yesterday '
+  return new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ' '
+}
 function istTime12(iso) {
   try {
-    return new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true })
+    return new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase()
   } catch { return '' }
 }
 
@@ -395,7 +402,7 @@ export default function TcTodayV2() {
         <div className="alertrow amber">
           <div className="tx">
             <b>{pendingCount} call{pendingCount > 1 ? 's' : ''} need{pendingCount > 1 ? '' : 's'} an outcome</b>
-            <span>{firstPending.lead?.name || firstPending.lead?.company || 'Lead'} · {istTime12(firstPending.created_at)}</span>
+            <span>{firstPending.lead?.name || firstPending.lead?.company || 'Lead'} · {istDayLabel(firstPending.created_at)}{istTime12(firstPending.created_at)}</span>
           </div>
           <button type="button" onClick={() => openOutcome(firstPending.lead, firstPending.activityId)}>Set outcome</button>
         </div>
