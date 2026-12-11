@@ -5,14 +5,16 @@
 // Same rows as QuotesV2 for a telecaller (no extra filter, RLS decides), same rules:
 // "To collect" = QuotesV2 computeBalance 'due' sum; "Win rate" = won ₹ / sent ₹
 // (Phase 277, drafts excluded). Keep identical to QuotesV2 until the switch (step 8).
+// Batch 6: search, Buying chance ring per row, Paid / due line, rows open /tc/quote/:id.
 
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Loader2, Plus } from 'lucide-react'
+import { Loader2, Plus, Search } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import TcBar from '../../components/tc/TcBar'
+import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
 import '../../styles/tc-new.css'
 
 // Copy of QuotesV2.computeBalance.
@@ -40,13 +42,15 @@ export default function TcQuotesV2() {
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState('')
   const [f, setF] = useState('All')
+  const [term, setTerm] = useState('')
+  const [chance, setChance] = useState({})
 
   async function load() {
     if (!profile?.id) return
     const out = []
     for (let from = 0; ; from += 1000) {
       const { data, error } = await supabase.from('quotes')
-        .select('id, quote_number, client_name, client_company, total_amount, status, segment, created_at, payments(amount_received, approval_status)')
+        .select('id, lead_id, quote_number, client_name, client_company, total_amount, status, segment, created_at, payments(amount_received, approval_status)')
         .order('created_at', { ascending: false }).range(from, from + 999)
       if (error) { setErr(error.message); return }
       out.push(...data)
@@ -69,8 +73,23 @@ export default function TcQuotesV2() {
     return { due, dueN, win: sent > 0 ? Math.round((won / sent) * 100) : 0 }
   }, [rows])
 
-  const shown = rows ? rows.filter(FILTERS.find(x => x[0] === f)[1]) : []
-  const open = q => navigate(q.segment === 'GOVERNMENT' ? `/proposal/${q.id}` : `/quotes/${q.id}`)
+  const t = term.trim().toLowerCase()
+  const shown = rows ? rows.filter(FILTERS.find(x => x[0] === f)[1])
+    .filter(q => !t || [q.client_name, q.client_company, q.quote_number].some(v => (v || '').toLowerCase().includes(t))) : []
+  const open = q => navigate(q.segment === 'GOVERNMENT' ? `/proposal/${q.id}` : `/tc/quote/${q.id}`)
+
+  // Ring for the rows on screen (lookup takes 200 ids max). The quote status stands in for the
+  // lead stage, so a won quote shows 100 and a lost one 0 (design quotes()).
+  const page = shown.slice(0, 200)
+  const leadKey = [...new Set(page.map(q => q.lead_id).filter(Boolean))].join(',')
+  useEffect(() => {
+    if (!leadKey) return
+    let live = true
+    const stage = {}
+    for (const q of page) if (q.lead_id && !stage[q.lead_id]) stage[q.lead_id] = q.status === 'won' ? 'Won' : q.status === 'lost' ? 'Lost' : 'QuoteSent'
+    fetchLeadChances(Object.entries(stage).map(([id, st]) => ({ id, stage: st }))).then(c => { if (live) setChance(p => ({ ...p, ...c })) })
+    return () => { live = false }
+  }, [leadKey, rows]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="tcn pg">
@@ -82,6 +101,10 @@ export default function TcQuotesV2() {
             <div className="stat"><span>To collect</span><b className="num">{lakh(stats.due)}</b><small>{stats.dueN} quote{stats.dueN === 1 ? '' : 's'}</small></div>
             <div className="stat"><span>Win rate</span><b className="num">{stats.win}%</b><small>of money sent</small></div>
           </div>
+          <label className="search">
+            <Search size={18} strokeWidth={1.6} />
+            <input value={term} onChange={e => setTerm(e.target.value)} placeholder="Search client or quote number" aria-label="Search quotes" />
+          </label>
           <div className="chips">
             {FILTERS.map(([k, fn]) => (
               <button key={k} type="button" className={`chip${f === k ? ' on' : ''}`} aria-pressed={f === k} onClick={() => setF(k)}>
@@ -94,12 +117,16 @@ export default function TcQuotesV2() {
             <button type="button" className="add" onClick={() => navigate('/quotes/new')}><Plus size={14} strokeWidth={1.6} />New quote</button>
           </div>
           {shown.length === 0
-            ? <div className="list"><div className="done"><b>No quotes here</b><span>Try another filter.</span></div></div>
-            : <div className="list">{shown.slice(0, 200).map(q => {
+            ? <div className="list"><div className="done"><b>No quotes here</b><span>Try another filter or search.</span></div></div>
+            : <div className="list">{page.map(q => {
                 const [label, tone] = TAG[q.status] || [q.status, 't-old']
+                const c = q.lead_id ? chance[q.lead_id] : null
+                const b = q.status === 'won' ? computeBalance(q) : null
                 return (
                   <div key={q.id} className="row tap" role="button" tabIndex={0} onClick={() => open(q)} onKeyDown={e => { if (e.key === 'Enter') open(q) }}>
-                    <div className="tx"><b>{q.client_name || q.client_company || 'Client'}</b><span className="one">{q.quote_number} · {dayMonth(q.created_at)}</span></div>
+                    <span className="bc-ring xs" style={{ '--p': c?.score || 0, '--c': c ? BAND_COLOR[c.band] : 'var(--v2-line)' }} aria-label={c ? `Buying chance ${c.score}` : 'Buying chance not known'}><b className="num">{c ? c.score : '-'}</b></span>
+                    <div className="tx"><b>{q.client_name || q.client_company || 'Client'}</b><span className="one">{q.quote_number} · {dayMonth(q.created_at)}</span>
+                      {b && b.kind !== 'none' && <span className="one" style={{ color: b.kind === 'paid' ? 'var(--v2-green)' : 'var(--v2-amber)' }}>{b.kind === 'paid' ? 'Paid' : `₹${inr(b.amount)} due`}</span>}</div>
                     <div className="rt"><b className="num">₹{inr(q.total_amount)}</b><span className={`tag sm ${tone}`} style={{ display: 'inline-flex', padding: '2px 8px', marginTop: 4 }}>{label}</span></div>
                   </div>
                 )

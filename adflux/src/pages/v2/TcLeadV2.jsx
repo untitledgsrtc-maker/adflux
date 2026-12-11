@@ -324,7 +324,7 @@ export default function TcLeadV2() {
                 <div className="rt">{ago(r.at)}</div>
               </>
               return r.quoteId
-                ? <button type="button" className="row tcl-q" key={r.id} onClick={() => navigate(`/quotes/${r.quoteId}`)}>{body}</button>
+                ? <button type="button" className="row tcl-q" key={r.id} onClick={() => navigate(`/tc/quote/${r.quoteId}`)}>{body}</button>
                 : <div className="row" key={r.id}>{body}</div>
             })}
           </div>

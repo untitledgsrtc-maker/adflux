@@ -394,7 +394,7 @@ export default function TcTodayV2() {
             <b>Payment rejected</b>
             <span>{rejected.rejection_reason ? `Admin: "${rejected.rejection_reason}"` : 'Admin sent this back — check the payment.'}</span>
           </div>
-          <button type="button" onClick={() => navigate(`/quotes/${rejected.quote_id}`)}>Re-record</button>
+          <button type="button" onClick={() => navigate(`/tc/quote/${rejected.quote_id}`)}>Re-record</button>
         </div>
       )}
 

@@ -1,0 +1,328 @@
+// src/pages/v2/TcQuoteV2.jsx
+//
+// Telecaller redesign batch 6 - one quote (design: telecaller_minimal.html quote()).
+// New address /tc/quote/:id beside the shared QuoteDetail (unchanged). Same data and the
+// same saves as QuoteDetail: useQuotes / usePayments, the Phase 360 price gate, the shared
+// PaymentModal / WonPaymentModal / FollowUpList, shareQuoteViaWhatsApp. The status, won and
+// PDF handlers are copies of QuoteDetail's: keep them identical until the switch.
+// Not here yet: Copy quote, email, the "What happened" timeline (the lead page has history).
+
+import { useEffect, useRef, useState } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { Loader2, MessageCircle, Download, Pencil, Trash2, Repeat, Contact, ChevronRight, X, CircleCheck, CreditCard, Info } from 'lucide-react'
+import { useAuth } from '../../hooks/useAuth'
+import { useQuotes } from '../../hooks/useQuotes'
+import { usePayments } from '../../hooks/usePayments'
+import { useQuoteApprovals } from '../../hooks/useQuoteApprovals'
+import { quotePriceState, isSendLocked, isPriceGatedQuote, lowLines, PRICE_FLOOR } from '../../utils/quotePriceGate'
+import { supabase } from '../../lib/supabase'
+import { downloadQuotePDFHtml as downloadQuotePDF, uploadQuotePDFHtml as uploadQuotePDF } from '../../components/quotes/QuotePDFHtml'
+import { downloadOtherMediaPdf } from '../../components/quotes/OtherMediaQuotePDF'
+import { PaymentModal } from '../../components/payments/PaymentModal'
+import { PaymentHistory } from '../../components/payments/PaymentHistory'
+import { WonPaymentModal } from '../../components/payments/WonPaymentModal'
+import IncentiveForecastCard from '../../components/quotes/IncentiveForecastCard'
+import { FollowUpList } from '../../components/followups/FollowUpList'
+import { OpsPhotoRequestButton, OpsLivePhotos } from '../../components/ops/OpsPhotoRequest'
+import { shareQuoteViaWhatsApp } from '../../utils/shareQuoteWhatsApp'
+import { openExternalUrl } from '../../utils/openExternal'
+import { toastError, toastSuccess } from '../../components/v2/Toast'
+import { confirmDialog } from '../../components/v2/ConfirmDialog'
+import Modal from '../../components/v2/primitives/Modal'
+import TcBar from '../../components/tc/TcBar'
+import { quoteDurationLabel, durationShort } from '../../utils/quoteDuration'
+import '../../styles/tc-new.css'
+
+const inr = n => Math.round(Number(n) || 0).toLocaleString('en-IN')
+const dayMonth = d => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
+const TAG = { draft: ['Draft', 't-old'], sent: ['Sent', 't-vi'], negotiating: ['Talking', 't-cb'], won: ['Won', 't-int'], lost: ['Lost', 't-ni'] }
+const LOST_WHY = ['Price too high', 'Chose another company', 'No budget now', 'No need now', 'Could not reach them']
+
+export default function TcQuoteV2() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { isAdmin, profile } = useAuth()
+  const { fetchQuoteById, updateQuoteStatus, currentQuote } = useQuotes()
+  const { payments: hookPayments, loading: paymentsLoading, totalPaid: hookTotalPaid, hasFinalPayment: hookHasFinal, fetchPayments, addPayment, updatePayment, deletePayment } = usePayments(id)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [payOpen, setPayOpen] = useState(false)
+  const [editPay, setEditPay] = useState(null)
+  const [wonOpen, setWonOpen] = useState(false)
+  const [lostOpen, setLostOpen] = useState(false)
+  const [why, setWhy] = useState('')
+  const [whyErr, setWhyErr] = useState('')
+  const [opsKey, setOpsKey] = useState(0)
+  const busyRef = useRef(false)   // §47 latch: one status save per tap
+
+  useEffect(() => { setLoading(true); fetchQuoteById(id).finally(() => setLoading(false)) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (id) fetchPayments() }, [id, fetchPayments])
+
+  const quote = currentQuote && (String(currentQuote.id).toLowerCase() === String(id).toLowerCase() || currentQuote.quote_number === id) ? currentQuote : null
+  // Government quotes have their own page (same rule as QuoteDetail).
+  useEffect(() => { if (quote?.segment === 'GOVERNMENT') navigate(`/proposal/${quote.id}`, { replace: true }) }, [quote?.segment, quote?.id, navigate])
+
+  const viewOnly = quote?.view_only === true
+  const payments = viewOnly ? (quote.payments || []) : hookPayments
+  const totalPaid = viewOnly ? payments.filter(p => p.approval_status === 'approved').reduce((s, p) => s + (p.amount_received || 0), 0) : hookTotalPaid
+  const hasFinal = viewOnly ? payments.some(p => p.is_final_payment && p.approval_status === 'approved') : hookHasFinal
+  const cities = quote?.quote_cities || []
+
+  // Phase 360 price gate, as QuoteDetail: unknown or waiting = send locked.
+  const priceRead = !!quote?.id && isPriceGatedQuote(quote) && Object.keys(lowLines(cities)).length > 0
+  const { approvals, loading: priceChecking, error: priceErr, reload: reloadPrice } = useQuoteApprovals(priceRead ? quote.id : null)
+  const priceState = quotePriceState({ quote, cities, approvals, role: profile?.role })
+  const priceUnknown = priceRead && profile?.role !== 'admin' && (priceChecking || !!priceErr)
+  const sendLocked = isSendLocked(priceState) || priceUnknown
+
+  async function logTouch(activityType, notes) {
+    if (!quote?.lead_id) return
+    const { error } = await supabase.from('lead_activities').insert([{ lead_id: quote.lead_id, activity_type: activityType, outcome: null, notes, created_by: profile?.id || null }])
+    if (error) console.warn('[tc-quote] activity log failed:', error.message)
+  }
+
+  async function setStatus(status, msg) {
+    if (busyRef.current) return
+    busyRef.current = true; setBusy(true)
+    try {
+      const { error } = await updateQuoteStatus(quote.id, status)
+      if (error) { toastError(error, 'Could not change the quote.'); return false }
+      toastSuccess(msg)
+      await fetchQuoteById(id)   // updateQuoteStatus does not refresh currentQuote; the buttons follow its status
+      return true
+    } finally { busyRef.current = false; setBusy(false) }
+  }
+
+  async function saveLost() {
+    if (!why) { setWhyErr('Pick a reason.'); return }
+    const ok = await setStatus('lost', `Marked lost: ${why}.`)
+    if (!ok) return
+    // quotes has no reason field: the reason goes on the lead's history as a note.
+    logTouch('note', `Quote ${quote.quote_number || ''} lost · ${why}`)
+    setLostOpen(false); setWhy('')
+  }
+
+  // Copy of QuoteDetail.handleWonWithPayment.
+  async function saveWon(paymentData) {
+    setWonOpen(false)
+    if (busyRef.current) return
+    busyRef.current = true; setBusy(true)
+    try {
+      const hasPayment = paymentData && paymentData.amount_received > 0
+      if (hasPayment) {
+        const { campaign_start_date: _s, campaign_end_date: _e, is_final: _f, ...fields } = paymentData
+        const r = await addPayment({ ...fields, is_final_payment: paymentData.is_final })
+        if (r?.error) { toastError(r.error, `Payment could not be saved: ${r.error.message}`); return }
+      }
+      const { error } = await updateQuoteStatus(quote.id, 'won', {
+        status: 'won', campaign_start_date: paymentData.campaign_start_date, campaign_end_date: paymentData.campaign_end_date,
+      })
+      if (error) { toastError(error, 'Could not mark won.'); return }
+      toastSuccess(hasPayment && !isAdmin ? 'Marked won. Payment sent to admin for approval.' : 'Marked won.')
+      fetchPayments(); fetchQuoteById(id)
+    } finally { busyRef.current = false; setBusy(false) }
+  }
+
+  // Copy of QuoteDetail.handleDownloadPDF: on the app, share the PDF file; on the web, download it.
+  async function onPdf() {
+    if (sendLocked) { toastError(new Error('locked'), 'Waiting for admin to approve the price.'); return }
+    setBusy(true)
+    try {
+      if (window?.Capacitor?.isNativePlatform?.()) {
+        const url = await uploadQuotePDF(quote, cities)
+        if (!url) throw new Error('PDF upload returned no URL')
+        try {
+          const [{ Filesystem, Directory }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')])
+          const res = await fetch(url)
+          if (!res.ok) throw new Error('PDF fetch failed: ' + res.status)
+          const bytes = new Uint8Array(await (await res.blob()).arrayBuffer())
+          let bin = ''
+          for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000))
+          const ref = String(quote.quote_number || quote.ref_number || quote.id || 'quote').replace(/[^A-Za-z0-9_-]/g, '_')
+          const path = `pdfs/quote-${ref}.pdf`   // pdfs/ is the folder FileProvider shares (Phase 102.I.1)
+          await Filesystem.writeFile({ path, data: btoa(bin), directory: Directory.Cache, recursive: true })
+          const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache })
+          await Share.share({ title: `Quote ${quote.quote_number || ''}`.trim(), text: `Quote ${quote.quote_number || ''}`.trim(), files: [uri], dialogTitle: 'Share quote PDF' })
+        } catch (e) {
+          if (/cancel/i.test(e?.message || String(e))) return
+          openExternalUrl(url)
+        }
+        return
+      }
+      if (quote.media_type === 'OTHER_MEDIA') await downloadOtherMediaPdf({ quote, lines: cities })
+      else await downloadQuotePDF(quote, cities)
+    } catch (e) {
+      toastError(e, 'PDF could not be made: ' + (e?.message || String(e)))
+    } finally { setBusy(false) }
+  }
+
+  async function onWhatsApp() {
+    if (sendLocked) { toastError(new Error('locked'), 'Waiting for admin to approve the price.'); return }
+    setBusy(true)
+    try {
+      const r = await shareQuoteViaWhatsApp(quote, cities, {
+        onStatus: s => {
+          if (s.type === 'attach_failed') toastError(new Error(s.message), s.message + ' Please screenshot this.')
+          else if (s.type === 'upload_failed' || s.type === 'download_failed') toastError(s.error, s.message)
+          else if (s.type === 'downloaded_local') toastSuccess(s.message)
+        },
+      })
+      if (r.method !== 'cancelled') logTouch('whatsapp', `WhatsApp · proposal ${r.ref || ''}${r.method === 'attach' ? ' · PDF attached' : (r.pdfUrl ? ' · PDF link sent' : '')}`)
+    } finally { setBusy(false) }
+  }
+
+  async function deleteDraft() {
+    const ok = await confirmDialog({ title: 'Delete draft quote?', message: 'This removes the draft for good. It cannot be undone.', confirmLabel: 'Delete', cancelLabel: 'Cancel', danger: true })
+    if (!ok) return
+    const { error } = await supabase.from('quotes').delete().eq('id', quote.id)
+    if (error) { toastError(error, 'Could not delete the draft.'); return }
+    toastSuccess('Draft deleted.')
+    navigate('/tc/quotes')
+  }
+
+  const back = ['/tc/quotes', 'Back to My quotes']
+  if (loading) return <div className="tcn pg"><TcBar title="Quote" back={back} backToHistory /><div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div></div>
+  if (!quote) return <div className="tcn pg"><TcBar title="Quote" back={back} backToHistory /><div className="list"><div className="done"><b>Quote not found</b><span>It may be deleted, or it is not yours.</span></div></div></div>
+
+  const [label, tone] = TAG[quote.status] || [quote.status, 't-old']
+  const name = quote.client_name || quote.client_company || 'Client'
+  const waiting = payments.filter(p => p.approval_status === 'pending').reduce((s, p) => s + Number(p.amount_received || 0), 0)
+  const left = Math.max(0, Number(quote.total_amount || 0) - totalPaid - waiting)
+  const canPay = !viewOnly && quote.status !== 'lost' && !hasFinal
+  const gst = quote.gst_rate != null ? Number(quote.gst_rate) : 0.18
+  const edit = () => navigate(quote.media_type === 'OTHER_MEDIA' ? `/quotes/edit/${quote.id}/other-media` : `/quotes/edit/${quote.id}`)
+
+  return (
+    <div className="tcn pg">
+      <TcBar title={quote.quote_number || 'Quote'} sub={name} back={back} backToHistory />
+
+      <div className="panel">
+        <div className="kv"><span>{quoteDurationLabel(quote.quote_cities, quote.duration_months)} · {dayMonth(quote.created_at)}</span><span className={`tag sm ${tone}`}>{label}</span></div>
+        <div className="kv total"><span>Total incl. GST</span><b className="num">₹{inr(quote.total_amount)}</b></div>
+      </div>
+
+      {viewOnly && <div className="info"><Info size={16} strokeWidth={1.6} /><span>Created by {quote.sales_person_name || 'another team member'}. This lead is yours now: you can view and send this quote, not change it.</span></div>}
+      {priceRead && priceErr && profile?.role !== 'admin' && (
+        <div className="err" role="alert">Could not check whether this price is approved, so sending is paused.<button type="button" onClick={() => reloadPrice()}>Try again</button></div>
+      )}
+      {isSendLocked(priceState) && (
+        <div className="info"><Info size={16} strokeWidth={1.6} /><span>
+          {priceState.state === 'pending'
+            ? `Waiting for admin approval: the lowest price is ₹${inr(priceState.minRate)} per screen, below the ₹${PRICE_FLOOR} minimum. WhatsApp and PDF unlock once it is approved.`
+            : `Price not approved: ₹${inr(priceState.minRate)} per screen is below the ₹${PRICE_FLOOR} minimum.${priceState.rejected?.decision_note ? ` Admin said: "${priceState.rejected.decision_note}".` : ''} ${viewOnly ? 'The creator or admin has to change the price.' : 'Edit the price and save to ask again.'}`}
+        </span></div>
+      )}
+
+      {!viewOnly && <IncentiveForecastCard quote={quote} />}
+      <OpsLivePhotos quote={quote} profile={profile} refreshKey={opsKey} />
+      {!viewOnly && <OpsPhotoRequestButton quote={quote} profile={profile} onRequested={() => setOpsKey(k => k + 1)} />}
+      {quote.status === 'won' && !viewOnly && (
+        <button type="button" className="sec" style={{ width: '100%', margin: '12px 0' }} onClick={() => navigate(`/quotes/renew/${quote.id}`)}><Repeat size={16} strokeWidth={1.6} />Create renewal quote</button>
+      )}
+
+      <div className="lacts">
+        <button type="button" disabled={busy || sendLocked} onClick={onWhatsApp}><MessageCircle size={16} strokeWidth={1.6} />WhatsApp</button>
+        <button type="button" disabled={busy || sendLocked} onClick={onPdf}>{busy ? <Loader2 size={16} strokeWidth={1.6} className="spin" /> : <Download size={16} strokeWidth={1.6} />}PDF</button>
+        {!viewOnly && quote.status !== 'lost' && <button type="button" disabled={busy} onClick={edit}><Pencil size={16} strokeWidth={1.6} />Edit</button>}
+      </div>
+
+      {/* What to do next, by status (design qFlow) */}
+      {!viewOnly && quote.status === 'draft' && <>
+        {!sendLocked && <button type="button" className="cta" disabled={busy} onClick={() => setStatus('sent', 'Marked as sent.')}><CircleCheck size={18} strokeWidth={1.6} />Mark as sent</button>}
+        <p className="lead-in" style={{ fontSize: 13, margin: '8px 0 0' }}>Send the quote first. Then you can mark it won.</p>
+        <button type="button" className="linkbtn" onClick={() => setLostOpen(true)}><X size={16} strokeWidth={1.6} />Mark lost</button>
+        <button type="button" className="linkbtn" onClick={deleteDraft}><Trash2 size={16} strokeWidth={1.6} />Delete draft</button>
+      </>}
+      {!viewOnly && (quote.status === 'sent' || quote.status === 'negotiating') && <>
+        <div className="tcl-duo">
+          <button type="button" className="sec" disabled={busy} onClick={() => setLostOpen(true)}><X size={16} strokeWidth={1.6} />Mark lost</button>
+          <button type="button" className="cta" style={{ height: 46, fontSize: 15 }} disabled={busy} onClick={() => setWonOpen(true)}><CircleCheck size={16} strokeWidth={1.6} />Mark won</button>
+        </div>
+        {quote.status === 'sent' && <button type="button" className="linkbtn" disabled={busy} onClick={() => setStatus('negotiating', 'Marked as talking.')}>Client is talking about it</button>}
+      </>}
+      {!viewOnly && quote.status === 'lost' && (
+        <button type="button" className="sec" style={{ width: '100%' }} disabled={busy} onClick={() => setStatus('negotiating', 'Reopened. The client is talking again.')}>Client is talking again, reopen</button>
+      )}
+
+      {(quote.status === 'won' || payments.length > 0) && (
+        <div className="panel" style={{ marginTop: 14 }}>
+          <h3>Payment<span>{hasFinal ? 'Fully paid' : left === 0 ? 'All recorded, waiting for admin' : `₹${inr(left)} left to collect`}</span></h3>
+          {quote.campaign_start_date && <div className="kv"><span>Campaign</span><b>{dayMonth(quote.campaign_start_date)} to {quote.campaign_end_date ? dayMonth(quote.campaign_end_date) : '-'}</b></div>}
+          <div className="kv"><span>Quote total</span><b className="num">₹{inr(quote.total_amount)}</b></div>
+          <div className="kv"><span>Approved</span><b className="num" style={{ color: 'var(--v2-green)' }}>₹{inr(totalPaid)}</b></div>
+          {waiting > 0 && <div className="kv"><span>Waiting for admin</span><b className="num" style={{ color: 'var(--v2-amber)' }}>₹{inr(waiting)}</b></div>}
+          <div className="kv"><span>Left to collect</span><b className="num">₹{inr(left)}</b></div>
+          {canPay && <button type="button" className="cta" style={{ marginTop: 12 }} onClick={() => { fetchPayments(); setPayOpen(true) }}><CreditCard size={18} strokeWidth={1.6} />Add payment</button>}
+          {quote.status === 'won' && !hasFinal && !viewOnly && <button type="button" className="linkbtn" onClick={() => setLostOpen(true)}><X size={16} strokeWidth={1.6} />Not happening, mark lost</button>}
+        </div>
+      )}
+      {payments.length > 0 && (
+        <PaymentHistory payments={payments} loading={paymentsLoading}
+          onEdit={viewOnly ? undefined : (p => setEditPay(p))}
+          onDelete={viewOnly ? undefined : async pid => { const { error } = await deletePayment(pid); if (error) toastError(error, 'Could not delete the payment.'); else fetchPayments() }} />
+      )}
+
+      <div className="sh" style={{ marginTop: 16 }}><b>Client</b></div>
+      <div className="panel">
+        {[['Company', quote.client_company], ['Phone', quote.client_phone], ['Email', quote.client_email], ['Address', quote.client_address], ['GSTIN', quote.client_gst]]
+          .filter(([, v]) => v).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><b style={{ fontFamily: 'inherit', fontSize: 14, overflowWrap: 'anywhere' }}>{v}</b></div>)}
+        {quote.client_notes && <p className="lead-in" style={{ margin: '10px 0 0' }}>{quote.client_notes}</p>}
+      </div>
+
+      {cities.length > 0 && <>
+        <div className="sh"><b>What is in it</b></div>
+        <div className="panel">
+          {cities.map((c, i) => (
+            <div key={i} className="kv"><span>{c.city_name} · {c.screens} screen{c.screens === 1 ? '' : 's'} · {durationShort(c)}</span><b className="num">₹{inr(c.campaign_total)}</b></div>
+          ))}
+          <div className="kv"><span>Subtotal</span><b className="num">₹{inr(quote.subtotal)}</b></div>
+          <div className="kv"><span>{gst > 0 ? `GST ${Math.round(gst * 100)}%` : 'No GST'}</span><b className="num">{gst > 0 ? `₹${inr(quote.gst_amount)}` : '-'}</b></div>
+          <div className="kv total"><span>Total</span><b className="num">₹{inr(quote.total_amount)}</b></div>
+        </div>
+      </>}
+
+      {!viewOnly && quote.status !== 'draft' && <>
+        <div className="sh"><b>Follow-ups</b></div>
+        <div className="panel"><FollowUpList quoteId={quote.id} assignedTo={quote.created_by} /></div>
+      </>}
+
+      {quote.lead_id && (
+        <div className="list menu">
+          <button type="button" className="row tap mrow" style={{ width: '100%' }} onClick={() => navigate(`/tc/lead/${quote.lead_id}`)}>
+            <span className="mic"><Contact size={18} strokeWidth={1.6} /></span><b>Open lead · {name}</b><span className="chev"><ChevronRight size={18} strokeWidth={1.6} /></span>
+          </button>
+        </div>
+      )}
+
+      <Modal open={lostOpen} onClose={() => !busy && setLostOpen(false)} title="Mark lost" size="sm">
+        <div className="tcn tcl-sheet">
+          <p className="tcl-sub">{name} · {quote.quote_number}</p>
+          <div className="fl">Why was it lost?</div>
+          <div role="radiogroup" aria-label="Why was it lost?">
+            {LOST_WHY.map(w => (
+              <button key={w} type="button" role="radio" aria-checked={why === w} className={`lpick${why === w ? ' on' : ''}`} onClick={() => { setWhy(w); setWhyErr('') }}>{w}</button>
+            ))}
+          </div>
+          {whyErr && <p className="tcl-err" role="alert">{whyErr}</p>}
+          <button type="button" className="cta danger" disabled={busy} onClick={saveLost}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Mark lost'}</button>
+          <p className="lead-in" style={{ fontSize: 12, textAlign: 'center', margin: 0 }}>The lead moves to Lost.</p>
+        </div>
+      </Modal>
+
+      {payOpen && (
+        <PaymentModal quote={quote} totalPaid={totalPaid} existingPayments={payments} onClose={() => setPayOpen(false)}
+          onSave={async data => { const r = await addPayment(data); if (!r.error) { fetchPayments(); fetchQuoteById(id) } return r }} />
+      )}
+      {editPay && (
+        <PaymentModal quote={quote} totalPaid={totalPaid - (editPay.amount_received || 0)} existingPayments={payments.filter(p => p.id !== editPay.id)}
+          initialPayment={editPay} onClose={() => setEditPay(null)}
+          onSave={async data => { const r = await updatePayment(editPay.id, data); if (!r.error) { fetchPayments(); fetchQuoteById(id) } return r }} />
+      )}
+      {wonOpen && (
+        <WonPaymentModal quote={quote} totalPaid={totalPaid}
+          hasProof={(hookPayments || []).some(p => p.proof_path && p.approval_status !== 'rejected')}
+          onConfirm={saveWon} onClose={() => setWonOpen(false)} />
+      )}
+    </div>
+  )
+}

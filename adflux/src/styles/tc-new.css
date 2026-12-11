@@ -490,3 +490,11 @@
 .tcn .rq { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; font-weight: 600; color: var(--v2-blue); background: none; border: 0; padding: 0; cursor: pointer; }
 .tcn .rq:hover { text-decoration: underline; }
 .tcn .rq:focus-visible { outline: 2px solid var(--v2-blue); outline-offset: 2px; border-radius: 6px; }
+
+/* Batch 6 - quote page: lost-reason pick + red action button */
+.tcn .lpick { display: block; width: 100%; text-align: left; min-height: 48px; padding: 12px 14px; margin-bottom: 8px; border-radius: var(--v2-r); border: 1.5px solid var(--v2-line); background: var(--v2-bg-1); font: inherit; font-size: 15px; font-weight: 600; color: var(--v2-ink-0); cursor: pointer; }
+.tcn .lpick:hover { border-color: var(--tcn-line-2, var(--v2-line)); }
+.tcn .lpick.on { border-color: var(--v2-rose); background: var(--tint-danger); }
+.tcn .lpick:focus-visible, .tcn .lacts button:focus-visible, .tcn .linkbtn:focus-visible { outline: 2px solid var(--v2-yellow); outline-offset: 2px; }
+.tcn .cta.danger { background: var(--danger); color: var(--v2-ink-0); }
+.tcn .lacts button:disabled { opacity: .5; cursor: default; }
