@@ -22613,3 +22613,7 @@ Design-vs-live check found /s/today (trial rep; /work redirects there) had NO ch
 ## 846 · Short desktop menu for the sales trial rep (12-12-2026)
 
 Owner OK. V2AppShell SALES_NEW_DESK_NAV for isSalesNew (branch after agency, before SALES_NAV default): Today /s/today, Follow-ups /follow-ups (old page until it moves), Leads, Quotes, WhatsApp, Dashboard, Me (the /tc pages). Matches the telecaller menu, which another session gave WhatsApp the same day (72bf8266, also labelled "Phase 845"). My Onboarding / Team Live still append. TcMeV2 shows Clients + My Offer for non-telecallers. Phone bottom menu unchanged. Guardian PASS. Commit 2d6897ad, checked live at 1280 px as Devang. /my-performance (now /tc/pay) is "My Pay & Leave" on Me.
+
+## 847 · Sales trial Follow-ups on the new page (12-12-2026)
+
+isSalesNew: /follow-ups -> /tc/followups (App.jsx SalesNewRedirect inside TcRedirect; state.full skips). Desktop menu Follow-ups -> /tc/followups; new phone tabs MOBILE_NAV_SALES_NEW (/s/today, /tc/followups, /tc/leads, /tc/quotes) so the right tab lights up. TcFollowUpsV2 for the trial rep only: booked meetings (note starts "Meeting") tagged "Meeting ·" with a pin; payment follow-ups get "Move 10 days" (`pushPaymentDays` in utils/tcFollowUpActions.js, copy of FollowUpsV2.pushDays, Phase 186). Telecallers unchanged. Guardian FLAG fixed (payment +10d); its P1 (?filter= links dropped on redirect) only comes from TodaySummaryCard on /work, which the trial rep no longer sees. Commit 28d26176, checked live as Devang: 3 due today, matches Dashboard tile.
