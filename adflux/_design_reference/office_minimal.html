@@ -667,7 +667,7 @@ const tagOf=x=>x.late&&x.st!=='done'?ST.late:ST[x.st];
 /* ---------- shell ---------- */
 const NAVK=['today','tasks','hours','me'];
 function navHTML(){return [['today','Today',I.sun],['tasks','Tasks',I.list],['hours','Hours',I.clock],['me','Me',I.user]].map(([k,l,ic])=>{const on=tab===k;return `<button class="${on?'on':''}" onclick="go('${k}')" aria-current="${on?'page':'false'}">${ic}${l}</button>`}).join('')}
-function bar(title,sub='Sunday, 13 December',back){return `<div class="bar">${back?`<button class="icbtn" onclick="go('${back[0]}')" aria-label="${back[1]}">${I.back}</button>`:`<button onclick="go('me')" aria-label="Open Me"><div class="av" style="width:44px;height:44px;font-size:15px;">P</div></button>`}<div class="who"><b>${title}</b><span>${sub}</span></div><button class="icbtn" aria-label="Notifications" onclick="toast('No new notifications')">${I.bell}</button></div>`}
+function bar(title,sub='Saturday, 12 December',back){return `<div class="bar">${back?`<button class="icbtn" onclick="go('${back[0]}')" aria-label="${back[1]}">${I.back}</button>`:`<button onclick="go('me')" aria-label="Open Me"><div class="av" style="width:44px;height:44px;font-size:15px;">P</div></button>`}<div class="who"><b>${title}</b><span>${sub}</span></div><button class="icbtn" aria-label="Notifications" onclick="toast('No new notifications')">${I.bell}</button></div>`}
 function render(){$('screen').innerHTML=PAGES[tab]();$('nav').innerHTML=navHTML()}
 function go(t){tab=t;$('scroll').scrollTop=0;render()}
 function setTheme(t){document.documentElement.dataset.theme=t;render()}
@@ -688,7 +688,7 @@ function runCard(){
 }
 function today(){
  const list=S.tk.filter(x=>x.due.startsWith('Today')).sort((a,b)=>(a.st==='done')-(b.st==='done')||b.late-a.late);
- let h=bar('Good afternoon, Priya','Sunday, 13 December');
+ let h=bar('Good afternoon, Priya','Saturday, 12 December');
  h+=`<div class="dayline"><b class="num">${hm(S.today)}</b><span>worked today · in at ${S.inAt}</span><div class="track"><i style="width:${Math.min(100,S.today/480*100)}%"></i></div></div>`;
  h+=runCard();
  h+=`<div class="sh"><b>Today's tasks</b><span>${list.filter(x=>x.st==='done').length} of ${list.length} done</span></div><div class="list">${list.map(row).join('')}</div>`;
@@ -744,20 +744,20 @@ function askWork(){open(`${X}<h4 style="margin-top:6px">Ask someone for work</h4
 
 /* ---------- Hours ---------- */
 function hours(){
- const W=[['Mon',492],['Tue',505],['Wed',446],['Thu',521],['Fri',480],['Sat',398],['Sun',S.today]];
+ const W=[['Mon',492],['Tue',505],['Wed',446],['Thu',521],['Fri',480],['Sat',S.today]];
  const tot=W.reduce((a,b)=>a+b[1],0);
  return bar('Hours','This week')+`<div class="panel"><h3>This week<span>aim 8 h a day</span></h3>
- <div class="big" style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-family:var(--display);font-size:30px">${hm(tot)}</b><span class="lead-in" style="margin:0">of 56h 00m</span></div>
- <div class="bars">${W.map(([d,m],i)=>`<div><i class="${i===6?'today':m>=480?'full':''}" style="height:${Math.min(100,m/540*100)}%"></i><span>${d}</span></div>`).join('')}</div>
+ <div class="big" style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-family:var(--display);font-size:30px">${hm(tot)}</b><span class="lead-in" style="margin:0">of 48h 00m</span></div>
+ <div class="bars">${W.map(([d,m],i)=>`<div><i class="${i===5?'today':m>=480?'full':''}" style="height:${Math.min(100,m/540*100)}%"></i><span>${d}</span></div>`).join('')}</div>
  <p class="lead-in" style="margin:4px 0 0">Green = 8 hours or more. Break time is already taken off.</p></div>
  <div class="panel"><h3>By client<span>this week</span></h3>${[['Mehta Clinic',1180],['Kuntawala Traders',640],['Shree Agro Centre',512],['Office work',372]].map(([c,m])=>`<div class="kv"><span>${c}</span><b class="num">${hm(m)}</b></div>`).join('')}</div>
  <button class="sec" style="width:100%" onclick="forgot()">${sm(I.plus)}Add forgotten time</button>
- <div class="sh" style="margin-top:14px"><b>My requests</b><span>your head approves</span></div><div class="list">${S.req.map(r=>`<div class="row"><div class="tx"><b>${r[0]} · ${r[1]}</b><span>${esc(r[2])}</span></div><span class="tag ${r[3]==='ok'?'t-int':'t-cb'}">${r[3]==='ok'?'Approved':'Waiting'}</span></div>`).join('')}</div>`;
+ <div class="sh" style="margin-top:14px"><b>My requests</b><span>your head approves</span></div><div class="list">${S.req.map(r=>`<div class="row"><div class="tx"><b>${r[0]}</b><span>${r[1]} · ${esc(r[2])}</span></div><span class="tag ${r[3]==='ok'?'t-int':'t-cb'}">${r[3]==='ok'?'Approved':'Waiting'}</span></div>`).join('')}</div>`;
 }
 let FP={};
 function forgot(){FP={};const chips=(k,a)=>`<div class="pick">${a.map(v=>`<button onclick="FP.${k}='${v}';this.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===this))">${v}</button>`).join('')}</div>`;
  open(`${X}<h4 style="margin-top:6px">Add forgotten time</h4><p class="lead-in">Only the last 7 days, up to 12 hours. Your head approves it before it counts.</p>
- <label class="flab">Day</label>${chips('d',['Today','Sat 12','Fri 11','Thu 10'])}
+ <label class="flab">Day</label>${chips('d',['Today','Fri 11','Thu 10','Wed 9'])}
  <label class="flab" for="f1">From</label><input id="f1" class="tin" type="time" value="18:30">
  <label class="flab" for="f2">To</label><input id="f2" class="tin" type="time" value="20:00">
  <label class="flab" for="f3">Client and what you did</label><input id="f3" class="tin" placeholder="e.g. Mehta Clinic, hoarding changes">
