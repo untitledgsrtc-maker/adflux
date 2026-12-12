@@ -421,6 +421,9 @@
 .tcn .tcl-lock { display: flex; gap: 6px; align-items: flex-start; font-style: normal; font-size: 12px; color: var(--tcn-muted); margin-top: 3px; white-space: normal; }
 .tcn .tcl-lock svg { flex: none; margin-top: 1px; }
 .tcn .tcl-note svg { color: var(--tcn-muted); flex: none; margin-top: 2px; }
+.tcn .tcl-notebtn { width: calc(100% - 28px); background: none; border: 0; border-bottom: 1px solid var(--v2-line); text-align: left; font: inherit; cursor: pointer; border-radius: 0; }
+.tcn .tcl-notebtn:hover span { color: var(--v2-ink-0); }
+.tcn .tcl-notebtn:focus-visible { outline: 2px solid var(--v2-yellow, #FFE600); outline-offset: 2px; }
 .tcn .bc { background: var(--v2-bg-1); border: 1px solid var(--v2-line); border-radius: var(--v2-r); }
 .tcn .bc-head { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; min-height: 64px; border-radius: var(--v2-r); }
 .tcn .bc-head:hover { background: var(--v2-bg-2); }

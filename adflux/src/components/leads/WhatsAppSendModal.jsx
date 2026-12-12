@@ -18,7 +18,8 @@
 //      'whatsapp', notes=rendered_body) for audit + reporting.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { X, MessageSquare, Send, Loader2, AlertTriangle } from 'lucide-react'
+import { X, MessageSquare, MessageCircle, Send, Loader2, AlertTriangle } from 'lucide-react'
+import TcSheet from '../tc/TcSheet'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { pushToast } from '../v2/Toast'
@@ -36,7 +37,8 @@ function renderTemplate(body, ctx) {
     .replaceAll('{company_name}', ctx.company_name || 'Untitled Advertising')
 }
 
-export default function WhatsAppSendModal({ open, lead, onClose, onSent, initialTemplateId }) {
+// sheet: the sales trial lead page shows this as a bottom sheet (design sales_minimal.html waTpl); same sends.
+export default function WhatsAppSendModal({ open, lead, onClose, onSent, initialTemplateId, sheet = false }) {
   const profile = useAuthStore(s => s.profile)
   const [templates, setTemplates] = useState([])
   const [selectedId, setSelectedId] = useState(null)
@@ -120,6 +122,27 @@ export default function WhatsAppSendModal({ open, lead, onClose, onSent, initial
   }
 
   if (!open || !lead) return null
+
+  if (sheet) return (
+    <TcSheet open onClose={onClose}>
+      <div className="tcn tcl-sheet">
+        <h4>WhatsApp to {lead.name || lead.company || 'this lead'}</h4>
+        {loading ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /></div>
+          : err ? <p className="tcl-err" role="alert">{err}</p>
+          : templates.length === 0 ? <p className="tcl-sub">No messages are set up yet. Ask the office to add them in Master, WhatsApp templates.</p>
+          : <>
+            <div className="pick">
+              {templates.map(t => <button type="button" key={t.id} className={selectedId === t.id ? 'on' : ''} onClick={() => pickTemplate(t)}>{t.name}</button>)}
+            </div>
+            <label className="fl" htmlFor="wa-body">Message</label>
+            <textarea id="wa-body" className="tin" rows={6} style={{ height: 'auto', padding: 12, resize: 'none' }} value={body} onChange={e => setBody(e.target.value)} />
+            <button type="button" className="cta" onClick={handleSend} disabled={sending || !body.trim()}>
+              {sending ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : <><MessageCircle size={18} strokeWidth={1.6} />Send on WhatsApp</>}
+            </button>
+          </>}
+      </div>
+    </TcSheet>
+  )
 
   return (
     <div style={styles.overlay} onClick={onClose}>

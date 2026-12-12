@@ -18,7 +18,7 @@ import { istTodayISO, istNowPlusHoursDateTime, istDayOf, istTodayPlusDays } from
 import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
 import '../../styles/tc-new.css'
 
-function time12(t) {
+export function time12(t) {
   const [h, m] = String(t || '').split(':').map(Number)
   if (Number.isNaN(h)) return ''
   return `${h % 12 || 12}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
@@ -29,7 +29,7 @@ function nextMonday(today) {
   do d.setDate(d.getDate() + 1); while (d.getDay() !== 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-function timeOptions() {
+export function timeOptions() {
   const today = istTodayISO()
   const now = istNowPlusHoursDateTime(0)
   const in2 = istNowPlusHoursDateTime(2)
