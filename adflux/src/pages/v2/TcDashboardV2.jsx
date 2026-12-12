@@ -230,8 +230,8 @@ export default function TcDashboardV2() {
   return (
     <div className="tcn pg">
       <TcBar title="Dashboard" sub={monthLabel} back={[home, 'Back to Today']} />
-      {/* sales: the app frame already shows the incentive card above the page */}
-      {!sales && <ProposedIncentiveCard variant="tcdash" />}
+      {/* Forecast / Pending / Earned card (design dash()). The app frame hides its own card on /tc for the sales trial (Phase 852), so it shows here for both. */}
+      <ProposedIncentiveCard variant="tcdash" />
 
       {sales ? <div className="hero">
         <div className="lbl">Meetings today</div>
