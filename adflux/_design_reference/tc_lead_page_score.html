@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Telecaller lead page: score + key data (design sample)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E18;--card:#121a2b;--card2:#1a2438;--line:#243049;--line2:#2f3d5a;--ink:#f1f5f9;--ink2:#cbd5e1;--muted:#94a3b8;--yellow:#FFE600;--yink:#0f172a;
+--green:#22c55e;--gsoft:rgba(34,197,94,.14);--amber:#F59E0B;--asoft:rgba(245,158,11,.12);--rose:#f43f5e;--blue:#60a5fa;--bsoft:rgba(59,130,246,.14);
+--sans:'DM Sans',system-ui,sans-serif;--display:'Space Grotesk',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#05070d;color:var(--ink);font:15px/1.45 var(--sans);padding:24px;display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+.col{width:390px}.cap{font:600 13px var(--sans);color:var(--muted);margin:0 0 10px 4px;letter-spacing:.04em;text-transform:uppercase}
+.cap b{color:var(--yellow)}
+.phone{width:390px;min-height:844px;background:var(--bg);border:1px solid var(--line);border-radius:28px;padding:16px 16px 96px;position:relative;overflow:hidden}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:14px}.icb{width:44px;height:44px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;color:var(--ink2)}
+.bar .who{flex:1}.bar b{display:block;font:600 18px var(--display)}.bar span{font-size:13px;color:var(--muted)}
+.lhead{display:flex;gap:14px;align-items:center;margin:4px 0 14px}.ini{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font:700 17px var(--display);background:var(--bsoft);color:var(--blue);flex:none}
+.lhead h2{font:600 20px var(--display)}.lhead p{font-size:14px;color:var(--muted)}
+.chips{display:flex;gap:6px;margin-top:6px}.chip{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--card2);color:var(--ink2)}
+.chip.a{background:var(--asoft);color:var(--amber)}.chip.b{background:var(--bsoft);color:var(--blue)}
+.cta{width:100%;height:56px;border-radius:14px;background:var(--yellow);color:var(--yink);font:700 17px var(--sans);display:flex;align-items:center;justify-content:center;gap:10px;border:0}
+.cta svg.i{width:18px;height:18px}
+.lacts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 14px}.lacts div{height:46px;border-radius:14px;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:14px}
+.nextfu{display:flex;gap:12px;align-items:center;padding:14px;border-radius:14px;background:var(--asoft);border:1px solid rgba(245,158,11,.3);margin-bottom:12px}.nextfu svg.i{width:18px;height:18px;color:var(--amber)}.nextfu b{display:block}.nextfu span{font-size:13px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.score{display:flex;gap:14px;align-items:center}
+.ring{position:relative;width:64px;height:64px;flex:none}.ring b{position:absolute;inset:0;display:grid;place-items:center;font:600 20px var(--display)}
+.score .t b{display:block;font-size:15px}.score .t span{font-size:13px;color:var(--muted)}
+.tip{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--gsoft);color:var(--green);font-size:13px;font-weight:600;display:flex;gap:8px;align-items:center}
+.parts{margin-top:10px}.p{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.p:first-child{border-top:0}.p em{font-style:normal;color:var(--ink2)}.p i{font-style:normal;font-family:var(--display);font-weight:600}
+.trk{grid-column:1/-1;height:6px;border-radius:999px;background:var(--card2);overflow:hidden}.trk s{display:block;height:100%;border-radius:999px;background:var(--green)}
+.trk s.z{background:transparent}
+.more{display:flex;justify-content:space-between;align-items:center;min-height:44px;color:var(--muted);font-size:13px;font-weight:600;margin-top:4px}
+.note{font-size:14px;color:var(--ink2)}.lbl{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin-bottom:6px;display:flex;justify-content:space-between}
+.kv{display:flex;justify-content:space-between;padding:9px 0;font-size:14px;border-top:1px solid var(--line)}.kv:first-of-type{border-top:0}.kv span{color:var(--muted)}.kv b{font-family:var(--display);font-weight:600}
+.add{color:var(--blue)!important;font-family:var(--sans)!important}
+.sh{display:flex;justify-content:space-between;margin:16px 2px 8px;font-weight:600}.sh span{color:var(--muted)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.row{display:flex;gap:12px;align-items:center;padding:12px 14px;min-height:60px}.row+.row{border-top:1px solid var(--line)}
+.mic{width:36px;height:36px;border-radius:10px;background:var(--card2);display:grid;place-items:center;color:var(--ink2);flex:none}
+.row .tx{flex:1}.row .tx b{display:block;font-size:15px;font-weight:600}.row .tx span{font-size:13px;color:var(--muted)}.row .rt{font-size:12px;color:var(--muted);text-align:right}
+.nav{position:absolute;left:12px;right:12px;bottom:12px;height:64px;border-radius:20px;background:var(--card);border:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;text-align:center;font:600 11px var(--sans);color:var(--muted);letter-spacing:.05em}
+.nav svg.i{display:block;margin:0 auto 4px;width:18px;height:18px}
+.notes{width:360px;color:var(--ink2);font-size:14px}
+.notes h3{font:600 18px var(--display);color:var(--ink);margin-bottom:10px}
+.notes li{margin:0 0 8px 18px}.notes .no{color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+</style></head><body>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></symbol>
+<symbol id="wa" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+<symbol id="dots" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="note" viewBox="0 0 24 24"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8z"/><path d="M15 3v5h6"/></symbol>
+<symbol id="rep" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+<symbol id="inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1"/></symbol>
+</defs></svg>
+
+<!-- PHONE 1: top of page -->
+<div class="col"><p class="cap">Proposed · <b>top of the lead page</b></p>
+<div class="phone">
+  <div class="bar"><div class="icb"><svg class="i"><use href="#back"/></svg></div><div class="who"><b>Lead</b><span>Follow-up · Cold</span></div><div class="icb"><svg class="i"><use href="#bell"/></svg></div></div>
+  <div class="lhead"><div class="ini">VD</div><div><h2>vokswagan</h2><p>darshan · <span style="font-family:var(--display)">98251 19325</span> · Vadodara</p>
+    <div class="chips"><span class="chip a">Follow-up</span><span class="chip">Cold</span><span class="chip b">Referral</span></div></div></div>
+  <button class="cta"><svg class="i"><use href="#phone"/></svg>Call</button>
+  <div class="lacts"><div><svg class="i"><use href="#wa"/></svg>WhatsApp</div><div><svg class="i"><use href="#file"/></svg>Quote</div><div><svg class="i"><use href="#dots"/></svg>More</div></div>
+  <div class="nextfu"><svg class="i"><use href="#clock"/></svg><div><b>Call back tomorrow, 11 Dec</b><span>Not answered · try 1 of 5</span></div></div>
+
+  <div class="card">
+    <div class="score">
+      <div class="ring"><svg viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="28" fill="none" stroke="var(--line)" stroke-width="6"/><circle cx="32" cy="32" r="28" fill="none" stroke="var(--green)" stroke-width="6" stroke-linecap="round" stroke-dasharray="123 176" transform="rotate(-90 32 32)"/></svg><b>70</b></div>
+      <div class="t"><b>Lead score 70 · Strong</b><span>Keep the call-backs on time.</span></div>
+    </div>
+    <div class="tip"><svg class="i"><use href="#up"/></svg>+15 if they say they are interested on a call</div>
+    <div class="parts">
+      <div class="p"><em>Stage</em><i>20 / 35</i><div class="trk"><s style="width:57%"></s></div></div>
+      <div class="p"><em>Talked in the last 7 days</em><i>20 / 20</i><div class="trk"><s style="width:100%"></s></div></div>
+      <div class="p"><em>Said interested on a call</em><i>0 / 15</i><div class="trk"><s class="z"></s></div></div>
+      <div class="p"><em>Call-backs on time (1 of 1)</em><i>30 / 30</i><div class="trk"><s style="width:100%"></s></div></div>
+    </div>
+  </div>
+  <div class="nav"><div><svg class="i"><use href="#sun"/></svg>TODAY</div><div><svg class="i"><use href="#clock"/></svg>FOLLOW-UPS</div><div><svg class="i"><use href="#inbox"/></svg>LEADS</div><div><svg class="i"><use href="#file"/></svg>QUOTES</div></div>
+</div></div>
+
+<!-- PHONE 2: scrolled down -->
+<div class="col"><p class="cap">Proposed · <b>scrolled down</b></p>
+<div class="phone">
+  <div class="card"><div class="lbl">Notes<span class="add" style="text-transform:none;letter-spacing:0">Edit</span></div><p class="note">referral</p></div>
+
+  <div class="card">
+    <div class="lbl">Details</div>
+    <div class="kv"><span>Company</span><b>vokswagan</b></div>
+    <div class="kv"><span>Contact name</span><b>darshan</b></div>
+    <div class="kv"><span>City</span><b>Vadodara</b></div>
+    <div class="kv"><span>Email</span><b class="add">Add</b></div>
+    <div class="kv"><span>Industry</span><b class="add">Add</b></div>
+    <div class="kv"><span>Source</span><b>Referral</b></div>
+    <div class="kv"><span>Created</span><b>10 Dec 2026</b></div>
+    <div class="kv"><span>Tried calling</span><b>1 time</b></div>
+  </div>
+
+  <div class="sh"><b>History</b><span>3</span></div>
+  <div class="list">
+    <div class="row"><span class="mic"><svg class="i"><use href="#phone"/></svg></span><div class="tx"><b>Call · not answered</b><span>6:21 PM · no talk time</span></div><div class="rt">1 h ago</div></div>
+    <div class="row"><span class="mic"><svg class="i"><use href="#rep"/></svg></span><div class="tx"><b>Stage changed</b><span>New to Follow-up</span></div><div class="rt">1 h ago</div></div>
+    <div class="row"><span class="mic"><svg class="i"><use href="#plus"/></svg></span><div class="tx"><b>Lead added</b><span>From Referral</span></div><div class="rt">1 h ago</div></div>
+  </div>
+  <div class="nav"><div><svg class="i"><use href="#sun"/></svg>TODAY</div><div><svg class="i"><use href="#clock"/></svg>FOLLOW-UPS</div><div><svg class="i"><use href="#inbox"/></svg>LEADS</div><div><svg class="i"><use href="#file"/></svg>QUOTES</div></div>
+</div></div>
+
+<div class="notes">
+  <h3>What changes for Rima</h3>
+  <ul>
+    <li><b>Score card</b> moves out of the closed Details box to just under the call-back. Ring + one line in plain words.</li>
+    <li><b>"How to raise it" line</b>: the biggest missing part, in her terms (+15 if they say interested). Gives her a reason on the call.</li>
+    <li><b>4 bars</b> show where the points come from. Same numbers as your admin page.</li>
+    <li><b>Stage, heat, source</b> as small chips under the name (now only in the top-bar text).</li>
+    <li><b>Contact name</b> next to the company, and <b>Notes</b> shown open, so she reads them before she calls.</li>
+    <li><b>Details</b> always open, with City, Source and how many times she tried.</li>
+    <li><b>History</b> call rows say the time and talk time.</li>
+  </ul>
+  <h3 style="margin-top:18px">Left out on purpose</h3>
+  <ul class="no">
+    <li>Ownership / Assigned / Hand-off SLA: always her, adds nothing.</li>
+    <li>Lead milestones: admin view.</li>
+    <li>Separate Call history table: folded into History, it repeats the same calls.</li>
+    <li>Do-not-call / WhatsApp opt-out switches: stay in More (already there).</li>
+  </ul>
+  <h3 style="margin-top:18px">Cost</h3>
+  <ul><li>One page (TcLeadV2) + its CSS. No database change: the score and all fields are already loaded.</li></ul>
+</div>
+</body></html>

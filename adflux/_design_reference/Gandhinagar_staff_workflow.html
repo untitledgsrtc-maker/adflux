@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gandhinagar staff · daily workflow</title>
+<style>
+  :root{--yellow:#FFE600;--ink:#0c1224;--ink2:#4a5474;--line:#e3e6ee;--soft:#f8f9fc;--red:#EF4444;--green:#10B981}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--soft);color:var(--ink);font-family:"DM Sans",Inter,system-ui,sans-serif;font-size:16px;line-height:1.55}
+  .wrap{max-width:720px;margin:0 auto;padding:24px 16px 48px}
+  header{background:var(--ink);color:#fff;border-radius:20px;padding:24px 22px;margin-bottom:18px}
+  header .kick{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--yellow);font-weight:700}
+  header h1{font-family:"Space Grotesk",system-ui,sans-serif;font-size:28px;margin:6px 0 4px;line-height:1.2}
+  header p{margin:0;color:#cbd2e1;font-size:14px}
+  .sec{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 18px 8px;margin-bottom:14px}
+  .sec h2{font-family:"Space Grotesk",system-ui,sans-serif;font-size:18px;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+  .tag{background:var(--yellow);color:var(--ink);font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px}
+  ol{margin:0;padding:0;list-style:none;counter-reset:s}
+  ol li{counter-increment:s;position:relative;padding:0 0 12px 40px}
+  ol li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:999px;background:var(--soft);border:1px solid var(--line);font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;font-size:14px;display:grid;place-items:center}
+  b{font-weight:700}
+  .steps{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+  .steps span{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
+  .label{font-size:13px;color:var(--ink2);margin-top:6px}
+  .warn{border-left:4px solid var(--red);background:#fff5f5;border-radius:10px;padding:10px 12px;font-size:14px;margin:4px 0 12px}
+  ul.rules{margin:0;padding:0 0 10px 18px}
+  ul.rules li{margin-bottom:6px}
+  footer{text-align:center;color:var(--ink2);font-size:13px;margin-top:20px}
+  @media print{body{background:#fff}.sec{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kick">Untitled Advertising</div>
+    <h1>Your daily workflow</h1>
+    <p>Gandhinagar staff · app.untitledad.in · login gandhinagar@untitledad.in</p>
+  </header>
+
+  <section class="sec">
+    <h2>Morning <span class="tag">by 10:00</span></h2>
+    <ol>
+      <li>Open the app. The <b>Good morning</b> screen comes first.</li>
+      <li>Tap <b>Say good morning</b>. WhatsApp opens to <b>95815 78261</b> (UNTITLED ADVERTISING). Send "Good morning". The app unlocks in a few seconds.
+        <div class="warn">Use only this number. Do not send to 98982 73686.</div></li>
+      <li>Keep phone <b>location (GPS) ON</b> all day. If asked, choose "Allow all the time".</li>
+    </ol>
+  </section>
+
+  <section class="sec">
+    <h2>Government proposals <span class="tag">main work</span></h2>
+    <ol>
+      <li>Go to <b>Quotes → New Quote</b> and pick:<br>
+        <b>Government — Auto Hood</b> (rickshaw hood ads) or <b>Government — GSRTC LED</b> (bus station screens).</li>
+      <li>Fill the steps in order:
+        <div class="label">Auto Hood</div>
+        <div class="steps"><span>Recipient</span><span>Date &amp; Signer</span><span>Quantity</span><span>Districts</span><span>Review</span></div>
+        <div class="label">GSRTC LED</div>
+        <div class="steps"><span>Recipient</span><span>Date &amp; Signer</span><span>Stations</span><span>Months</span><span>Review</span></div></li>
+      <li>On <b>Review</b>, check names, amounts and GST, then <b>Save</b>.</li>
+      <li>Open the proposal, <b>download the PDF</b> and send it to the department.</li>
+      <li>If the enquiry came as a lead, start from the lead: <b>Leads → open lead → Create quote</b>. The lead moves to "Quote sent" by itself.</li>
+    </ol>
+  </section>
+
+  <section class="sec">
+    <h2>Follow-ups and leads</h2>
+    <ol>
+      <li>Every day open <b>Follow-ups</b>. Clear today's list first, then the oldest overdue ones.</li>
+      <li>After every call, pick the result (<b>good / maybe / not interested</b>) and the next date. The app makes the next follow-up for you.</li>
+      <li>When the department says yes, mark the quote <b>Won</b>. If not, mark <b>Lost</b> with the reason. Do not leave quotes in "Sent" forever.</li>
+    </ol>
+  </section>
+
+  <section class="sec">
+    <h2>Evening <span class="tag">before leaving</span></h2>
+    <ol>
+      <li>Send the <b>evening report</b> from the Today page: what was sent, what is pending, plan for tomorrow.</li>
+    </ol>
+  </section>
+
+  <section class="sec">
+    <h2>Rules</h2>
+    <ul class="rules">
+      <li>One proposal = one client + one media type (Auto Hood or GSRTC).</li>
+      <li>Never change a locked proposal PDF. Make a new version.</li>
+      <li>Wrong rates or numbers: tell the office. Do not edit the master lists.</li>
+    </ul>
+  </section>
+
+  <footer>Questions? Ask the office before guessing.</footer>
+</div>
+</body>
+</html>

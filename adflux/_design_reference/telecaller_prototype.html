@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Telecaller app · clickable sample</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Hind+Vadodara:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Brand guideline tokens: sections 04, 07, 14, 18, 23 */
+:root{--yellow:#FFE600;--yellow-h:#F0D800;--navy:#0f172a;--green:#10B981;--amber:#F59E0B;--red:#EF4444;--blue:#3B82F6;
+--fast:120ms;--base:200ms;--slow:300ms;--out:cubic-bezier(.2,.8,.2,1);--in:cubic-bezier(.4,0,1,1)}
+.phone{--bg:#0f172a;--sf:#1e293b;--sf2:#334155;--line:#334155;--tx:#f1f5f9;--mu:#94a3b8;
+--hero:linear-gradient(135deg,#1e3a8a 0%,#1d4ed8 45%,#2563eb 100%);--hero-tx:#fff;--hero-mu:rgba(255,255,255,.88);--hero-bd:0;--shine:radial-gradient(120% 80% at 90% 0%,rgba(255,255,255,.18),transparent 55%);--pill:rgba(0,0,0,.22);--eyb:rgba(255,255,255,.82);--track:rgba(255,255,255,.22)}
+.phone.day{--bg:#f4f5f8;--sf:#fff;--sf2:#eef0f5;--line:#e3e6ee;--tx:#0f172a;--mu:#64748b;
+--hero:linear-gradient(135deg,#eff6ff 0%,#dbeafe 100%);--hero-tx:#1e3a8a;--hero-mu:#1e3a8a;--hero-bd:1px solid #93c5fd;--shine:none;--pill:rgba(30,58,138,.1);--eyb:#1e3a8a;--track:rgba(30,58,138,.15)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#070b16;color:#f1f5f9;font:400 14px/1.5 'DM Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:32px 20px}
+.g{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:10px}
+
+/* Guide panel */
+.guide{width:300px;position:sticky;top:32px}
+.guide h1{font:600 24px 'Space Grotesk';margin:0 0 6px;letter-spacing:-.02em}
+.guide>p{color:#94a3b8;margin:0 0 18px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.steps li{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid #334155;border-radius:14px;transition:border-color var(--base),background var(--base)}
+.steps .n{width:26px;height:26px;flex:none;border-radius:999px;border:1px solid #475569;display:grid;place-items:center;font:600 13px 'Space Grotesk';color:#94a3b8;transition:all var(--base)}
+.steps li.ok{border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.08)}
+.steps li.ok .n{background:var(--green);border-color:var(--green);color:#0f172a}
+.steps b{display:block;font-weight:600}.steps small{color:#94a3b8}
+.prog{margin-top:14px;font-size:13px;color:#94a3b8}
+.theme{display:flex;border:1px solid #334155;border-radius:999px;padding:3px;margin-top:18px;width:max-content}
+.theme button{height:38px;padding:0 18px;border:0;border-radius:999px;background:none;font-weight:600;color:#94a3b8;transition:background var(--base),color var(--base)}
+.theme button.on{background:#f1f5f9;color:#0f172a}
+.reset{margin-top:10px;background:none;border:0;color:#94a3b8;text-decoration:underline;min-height:44px;padding:0}
+
+/* Phone */
+.phone{width:390px;height:844px;flex:none;border-radius:44px;overflow:hidden;position:relative;display:flex;flex-direction:column;background:var(--bg);color:var(--tx);border:1px solid #334155;transition:background var(--slow)}
+.status{display:flex;justify-content:space-between;padding:14px 28px 4px;font:600 13px 'Space Grotesk'}
+.bar{display:flex;align-items:center;gap:8px;padding:4px 12px 6px;min-height:52px}
+.bar h1{flex:1;font:600 20px 'Space Grotesk';margin:0;letter-spacing:-.02em}
+.scroll{flex:1;overflow-y:auto;padding:4px 16px 104px;scrollbar-width:none}
+.screen{animation:enter var(--slow) var(--out)}
+@keyframes enter{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+.screen.back{animation-name:enterb}@keyframes enterb{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+
+/* shared pieces */
+.av{width:40px;height:40px;flex:none;border-radius:999px;background:var(--sf2);display:grid;place-items:center;font:600 13px 'Space Grotesk';border:0;color:var(--tx)}
+.dot{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.dot::before{content:"";width:7px;height:7px;border-radius:999px;background:var(--c,var(--blue))}
+.tile{width:36px;height:36px;flex:none;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c,var(--blue)) 14%,transparent);color:var(--c,var(--blue))}
+.tile svg.i{width:18px;height:18px}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:16px}
+.hero{position:relative;border-radius:20px;padding:18px;background:var(--hero);border:var(--hero-bd);color:var(--hero-tx);overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;background:var(--shine);pointer-events:none}
+.hero>*{position:relative;z-index:1}
+.eyb{display:inline-block;font:600 12px 'DM Sans';letter-spacing:.14em;text-transform:uppercase;color:var(--eyb);background:var(--pill);padding:4px 10px;border-radius:999px}
+.ctx{font-size:13px;color:var(--hero-mu)}
+.btn{height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;transition:transform var(--fast) var(--out),background var(--fast)}
+.btn:hover{background:var(--sf2)}.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--yellow);border-color:var(--yellow);color:var(--navy);font:700 16px 'Space Grotesk';height:52px}
+.btn.pri:hover{background:var(--yellow-h)}.btn.pri svg.i{width:18px;height:18px}
+.btn.ringing svg{animation:ring .5s 3}@keyframes ring{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+.w100{width:100%}
+.ibtn{width:44px;height:44px;flex:none;border-radius:10px;border:1px solid var(--line);background:transparent;display:grid;place-items:center;transition:transform var(--fast),background var(--fast)}
+.ibtn:hover{background:var(--sf2)}.ibtn:active{transform:scale(.95)}
+.ghost{border:0;background:none}
+.h2{display:flex;justify-content:space-between;align-items:center;margin:22px 0 8px}
+.h2 b{font:600 18px 'Space Grotesk'}
+.link{border:0;background:none;color:var(--mu);font-weight:600;min-height:44px;padding:0 4px}.link:hover{color:var(--tx)}
+.row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;transition:transform var(--base) var(--in),opacity var(--base) var(--in)}
+.row:last-child{border-bottom:0}
+.row.tap{cursor:pointer}.row.tap:hover .l1{text-decoration:underline}
+.row.done{transform:translateX(40px);opacity:0}
+.row .mid{flex:1;min-width:0}
+.l1{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l2{display:block;color:var(--mu);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.val{font:700 15px 'Space Grotesk';font-variant-numeric:tabular-nums}
+.heat{display:inline-block;width:7px;height:7px;border-radius:999px;background:var(--red);margin-left:6px;vertical-align:middle}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px 0 8px}
+.tabs button{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;font-weight:600;font-size:13px;color:var(--mu);transition:background var(--base),color var(--base)}
+.tabs button.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.tabs .n{font-family:'Space Grotesk';margin-left:6px;opacity:.75}
+.search{display:flex;align-items:center;gap:8px;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--sf);margin-bottom:8px}
+.search input{flex:1;border:0;background:none;outline:none;height:100%}
+.empty{text-align:center;padding:22px 8px;color:var(--mu)}
+.empty .tile{margin:0 auto 10px}
+.flash{animation:flash 1s var(--out)}@keyframes flash{0%{background:rgba(255,230,0,.22)}100%{background:transparent}}
+.st>*{opacity:0;transform:translateY(8px);animation:rise var(--base) var(--out) forwards}
+.st>*:nth-child(2){animation-delay:40ms}.st>*:nth-child(3){animation-delay:80ms}.st>*:nth-child(4){animation-delay:120ms}.st>*:nth-child(5){animation-delay:160ms}.st>*:nth-child(n+6){animation-delay:200ms}
+@keyframes rise{to{opacity:1;transform:none}}
+.swap{transition:transform var(--base) var(--out),opacity var(--base) var(--out)}
+.swap.out{transform:translateX(-24px);opacity:0;transition:transform 140ms var(--in),opacity 140ms var(--in)}
+
+/* Today */
+.top{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.top .who{flex:1}.top small{display:block;color:var(--mu);font-size:12px}.top b{font:600 18px 'Space Grotesk'}
+.key{font:700 46px/1 'Space Grotesk';letter-spacing:-.03em;margin:12px 0 6px}.key span{font-size:24px;opacity:.7}
+.hrow{display:flex;justify-content:space-between;align-items:flex-end}
+.side{text-align:right}.side b{display:block;font:700 22px 'Space Grotesk'}.side span{font-size:13px;color:var(--hero-mu)}
+.pbar{height:6px;border-radius:999px;background:var(--track);overflow:hidden;margin-top:14px}
+.pbar i{display:block;height:100%;background:currentColor;border-radius:999px;transform-origin:left;transform:scaleX(0);transition:transform 600ms var(--out)}
+.next{margin-top:14px}
+.next .head{display:flex;gap:12px;align-items:center}
+.next .head .mid{flex:1;min-width:0}
+.next .ttl{font:600 13px 'DM Sans';color:var(--mu)}
+.next h2{font:600 22px/1.15 'Space Grotesk';margin:0}
+.next .co{color:var(--mu);font-size:13px}
+.why{margin:12px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--c) 14%,transparent);display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600}
+.why svg{color:var(--c)}
+.acts{display:grid;grid-template-columns:1fr 44px 44px 44px;gap:8px}
+
+/* Detail */
+.dhead{text-align:center;padding:6px 0 4px}
+.dhead .av{width:64px;height:64px;margin:0 auto 10px;font-size:20px}
+.dhead h2{font:600 24px 'Space Grotesk';margin:0}
+.dhead p{margin:2px 0 8px;color:var(--mu)}
+.info{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.info div small{display:block;color:var(--mu);font-size:12px}.info div b{font-weight:600}
+.tl .ev{display:flex;gap:12px;padding:10px 0}
+.tl .ev b{display:block;font-weight:600}.tl .ev small{color:var(--mu);font-size:12px}
+.money{font:700 40px/1.05 'Space Grotesk';letter-spacing:-.03em;margin:8px 0 2px}
+.lines .row{padding:10px 0}
+
+/* Nav */
+.nav{position:absolute;left:0;right:0;bottom:0;height:80px;padding:6px 8px 20px;display:grid;grid-template-columns:repeat(4,1fr);background:var(--sf);border-top:1px solid var(--line);z-index:4}
+.nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--mu)}
+.nav .ic{width:52px;height:30px;border-radius:999px;display:grid;place-items:center;transition:background var(--base)}
+.nav svg.i{width:20px;height:20px}
+.nav button.on{color:var(--tx)}.nav button.on .ic{background:var(--yellow);color:var(--navy)}
+.badge{position:absolute;margin:-18px 0 0 22px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--red);color:#fff;font:700 11px/18px 'Space Grotesk'}
+
+/* Sheet, toast */
+.scrim{position:absolute;inset:0;background:rgba(2,6,23,.55);opacity:0;pointer-events:none;transition:opacity var(--slow);z-index:8}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:9;background:var(--sf);color:var(--tx);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:10px 18px 24px;transform:translateY(105%);transition:transform 200ms var(--in);max-height:88%;overflow-y:auto}
+.sheet.on{transform:none;transition:transform var(--slow) var(--out)}
+.grab{width:40px;height:4px;border-radius:999px;background:var(--sf2);margin:0 auto 14px}
+.sheet h3{font:600 18px 'Space Grotesk';margin:0}.sheet p{margin:2px 0 0;color:var(--mu)}
+.lbl{display:block;font:600 12px 'DM Sans';letter-spacing:.14em;text-transform:uppercase;color:var(--mu);margin:16px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.ch{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:none;font-weight:600;transition:background var(--fast),color var(--fast)}
+.ch.sel{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.ch.sel.bad{background:var(--red);border-color:var(--red);color:#fff}
+textarea{width:100%;min-height:72px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);padding:10px 12px;font:inherit;resize:none}
+.err{color:var(--red);font-size:13px;min-height:20px;margin:8px 0 6px}
+.calling{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 0 6px;text-align:center}
+.calling .big{width:76px;height:76px;border-radius:999px;background:var(--yellow);color:var(--navy);display:grid;place-items:center;animation:pulse 1.2s ease-out infinite}
+.calling .big svg{width:30px;height:30px}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,230,0,.45)}100%{box-shadow:0 0 0 18px rgba(255,230,0,0)}}
+.calling b{font:600 18px 'Space Grotesk'}.calling small{color:var(--mu)}
+.toast{position:absolute;left:16px;right:16px;bottom:94px;z-index:10;padding:12px 14px;border-radius:14px;background:var(--tx);color:var(--bg);font-weight:600;display:flex;gap:10px;align-items:center;transform:translateY(12px);opacity:0;transition:transform var(--base) var(--out),opacity var(--base);pointer-events:none}
+.toast.on{transform:none;opacity:1}
+.tick path{stroke-dasharray:24;stroke-dashoffset:24}
+.toast.on .tick path{animation:draw var(--slow) var(--out) 100ms forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+@media (max-width:760px){body{flex-direction:column;align-items:center;padding:16px 0}.guide{position:static;width:auto;max-width:390px;padding:0 16px}}
+@media (max-width:420px){.phone{width:100%;border-radius:0;border-left:0;border-right:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.st>*{opacity:1;transform:none}.tick path{stroke-dashoffset:0}}
+</style></head>
+<body>
+
+<aside class="guide">
+ <h1>Telecaller app</h1>
+ <p>A clickable sample for one telecaller's day. Try these on the phone. Each one ticks when you do it.</p>
+ <ol class="steps" id="steps">
+  <li data-step="call"><span class="n">1</span><div><b>Make a call</b><small>Tap the yellow Call now, then pick how it went and save.</small></div></li>
+  <li data-step="skip"><span class="n">2</span><div><b>Skip a lead</b><small>Tap the arrow next to Call now. The lead moves to the end.</small></div></li>
+  <li data-step="lead"><span class="n">3</span><div><b>Open a lead</b><small>Tap any name in the queue to see its page and history.</small></div></li>
+  <li data-step="fu"><span class="n">4</span><div><b>Check follow-ups</b><small>Tap Follow-ups at the bottom.</small></div></li>
+  <li data-step="search"><span class="n">5</span><div><b>Find a lead</b><small>Go to Leads and type a name in the search box.</small></div></li>
+  <li data-step="quote"><span class="n">6</span><div><b>Open a quote</b><small>Go to Quotes and tap one.</small></div></li>
+ </ol>
+ <div class="prog" id="prog">0 of 6 done</div>
+ <div class="theme" role="group" aria-label="Theme"><button type="button" class="on" data-theme="night">Night</button><button type="button" data-theme="day">Day</button></div>
+ <button type="button" class="reset" id="reset">Start again</button>
+</aside>
+
+<div class="phone" id="phone">
+ <div class="status"><span>9:41</span><span>Untitled</span></div>
+ <div class="bar" id="bar"></div>
+ <div class="scroll" id="scroll"><div id="view"></div></div>
+ <nav class="nav" id="nav" aria-label="Main"></nav>
+ <div class="scrim" id="scrim"></div>
+ <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+ <div class="toast" id="toast" role="status"><svg class="i tick" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span></span></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="ph" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z"/></symbol>
+</defs></svg>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const sv=p=>`<svg class="i" viewBox="0 0 24 24">${p}</svg>`;
+const I={ph:sv('<use href="#ph"/>'),wa:sv('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'),
+ file:sv('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/>'),
+ skip:sv('<path d="m9 18 6-6-6-6"/>'),back:sv('<path d="m15 18-6-6 6-6"/>'),
+ clock:sv('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+ flame:sv('<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14 0-5.5 3-7 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5Z"/>'),
+ info:sv('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'),
+ home:sv('<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>'),
+ cal:sv('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
+ users:sv('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/>'),
+ search:sv('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'),
+ star:sv('<path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>'),
+ note:sv('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
+ check:sv('<path d="M20 6 9 17l-5-5"/>')};
+const WHY={due:['var(--amber)','clock'],hot:['var(--red)','flame'],info:['var(--blue)','info']};
+const STAGEC={New:'var(--blue)',Working:'var(--amber)',QuoteSent:'var(--blue)',Won:'var(--green)',Lost:'var(--red)',Nurture:'var(--mu)'};
+const QSC={Sent:'var(--blue)',Draft:'var(--mu)',Won:'var(--green)'};
+const ini=n=>n.replace('.','').split(' ').map(w=>w[0]).join('').slice(0,2);
+const tile=(c,ic)=>`<span class="tile" style="--c:${c}">${I[ic]}</span>`;
+const stage=s=>`<span class="dot" style="--c:${STAGEC[s]}">${s}</span>`;
+
+const SEED=()=>({done:42,ok:14,qual:6,tab:'Queue',lf:'All',q:'',
+ leads:[
+  {id:1,n:'Dr. Mehta',co:'Sunrise Diagnostics',city:'Vadodara',ph:'98250 12345',st:'Working',last:'2 days ago',src:'Website',v:'₹3.8L',w:'due',why:'Follow-up due at 11:30 AM',log:[['Call · Good','Wants LED rates for 2 months','2 days ago','ph'],['Lead added','From the website form','5 days ago','star']]},
+  {id:2,n:'Kapadia Motors',co:'Showroom',city:'Vadodara',ph:'97230 55410',st:'New',last:'never',src:'Facebook',v:'₹1.2L',w:'hot',why:'Hot lead · asked about LED today',hot:1,log:[['Lead added','From a Facebook ad','Today, 9:10 AM','star']]},
+  {id:3,n:'Shah Jewellers',co:'Retail',city:'Anand',ph:'99090 22871',st:'Working',last:'3 days ago',src:'Referral',v:'₹2.4L',w:'due',why:'No contact for 3 days',log:[['Call · Maybe','Owner travelling, call next week','3 days ago','ph']]},
+  {id:4,n:'Patel Dental',co:'Clinic',city:'Bharuch',ph:'94260 77120',st:'New',last:'never',src:'Facebook',v:'₹60,000',w:'info',why:'New lead from Facebook',log:[['Lead added','From a Facebook ad','Yesterday','star']]},
+  {id:5,n:'Rajhans Cinema',co:'Multiplex',city:'Surat',ph:'98795 30044',st:'QuoteSent',last:'5 days ago',src:'Justdial',v:'₹4.5L',w:'info',why:'Quote sent 5 days ago',hot:1,log:[['Quote sent','₹4,50,000 · 6 cinema slots','5 days ago','file']]},
+  {id:6,n:'Om Sai Motors',co:'Two-wheeler dealer',city:'Nadiad',ph:'97140 61983',st:'New',last:'never',src:'Website',v:'₹80,000',w:'info',why:'Filled the website form',log:[['Lead added','From the website form','Today, 8:40 AM','star']]}],
+ queue:[1,2,3,4,5,6],
+ fu:[{id:1,t:'11:30 AM',day:'Today',due:1,note:'Wants LED rates for 2 months'},{id:2,t:'2:00 PM',day:'Today',note:'Send quote after the call'},{id:3,t:'4:30 PM',day:'Today',note:'Owner back from Mumbai'},{id:5,t:'10:00 AM',day:'Tomorrow',note:'Ask if they reviewed the quote'}],
+ quotes:[{ref:'UA-2026-0412',lead:5,amt:'₹4,50,000',st:'Sent',date:'3 Dec 2026',items:[['Cinema slot · Surat Rajhans','6 weeks','₹3,81,356'],['GST 18%','','₹68,644']]},
+  {ref:'UA-2026-0418',lead:1,amt:'₹3,80,000',st:'Draft',date:'Today',items:[['LED screen · Alkapuri','2 months','₹1,60,000'],['LED screen · Race Course','2 months','₹1,62,034'],['GST 18%','','₹57,966']]},
+  {ref:'UA-2026-0397',lead:3,amt:'₹2,40,000',st:'Won',date:'21 Nov 2026',items:[['Hoarding · Anand station road','1 month','₹2,03,390'],['GST 18%','','₹36,610']]}]});
+let S=SEED(),route={name:'today'},hist=[],done=new Set();
+const lead=id=>S.leads.find(l=>l.id===id);
+
+/* guide */
+function mark(k){if(done.has(k))return;done.add(k);document.querySelector(`[data-step="${k}"]`).classList.add('ok');$('#prog').textContent=`${done.size} of 6 done${done.size===6?'. That is the whole flow.':''}`}
+
+/* toast + sheet */
+let tt;function toast(m){const t=$('#toast');t.classList.remove('on');void t.offsetWidth;t.querySelector('span').textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),4000)}
+const sheet=$('#sheet'),scrim=$('#scrim');
+const openSheet=h=>{sheet.innerHTML='<div class="grab"></div>'+h;sheet.classList.add('on');scrim.classList.add('on')};
+const closeSheet=()=>{sheet.classList.remove('on');scrim.classList.remove('on')};
+scrim.onclick=closeSheet;addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+/* navigation */
+const TABS=[['today','Today','home'],['fu','Follow-ups','cal'],['leads','Leads','users'],['quotes','Quotes','file']];
+function go(r,{back=false,push=true}={}){
+ if(push&&!back)hist.push(route);
+ route=r;render(back?'back':'');$('#scroll').scrollTop=0;
+ if(r.name==='fu')mark('fu');if(r.name==='lead')mark('lead');if(r.name==='quote')mark('quote');
+}
+function goBack(){go(hist.pop()||{name:'today'},{back:true,push:false})}
+function renderNav(){
+ const root=TABS.find(t=>t[0]===route.name)?route.name:(route.from||'today');
+ const dueN=S.fu.filter(f=>f.day==='Today').length;
+ $('#nav').innerHTML=TABS.map(([k,t,ic])=>`<button type="button" class="${k===root?'on':''}" data-tab="${k}" ${k===root?'aria-current="page"':''}><span class="ic">${I[ic]}</span>${k==='fu'&&dueN?`<span class="badge">${dueN}</span>`:''}${t}</button>`).join('');
+ $('#nav').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{hist=[];go({name:b.dataset.tab},{push:false})});
+}
+function setBar(title,canBack){
+ $('#bar').innerHTML=canBack?`<button class="ibtn ghost" type="button" id="bk" aria-label="Back">${I.back}</button><h1>${title}</h1>`:`<h1 style="padding-left:6px">${title}</h1>`;
+ if(canBack)$('#bk').onclick=goBack;
+}
+
+/* call flow */
+let calling=false;
+function call(L,btn){
+ if(calling||!L)return;calling=true;btn&&btn.classList.add('ringing');
+ openSheet(`<div class="calling"><div class="big">${I.ph}</div><b>Calling ${L.n}</b><small class="g">${L.ph}</small><small>Your phone's dialler opens here. When you come back, this asks how the call went.</small></div>`);
+ setTimeout(()=>outcome(L,btn),1500);
+}
+function outcome(L,btn){
+ const st={o:null,n:null};
+ openSheet(`<h3>How did the call go?</h3><p>${L.n} · ${L.co}</p>
+ <span class="lbl">Result</span><div class="chips">${['Good','Maybe','Call later','Lost'].map(x=>`<button class="ch" type="button" data-o="${x}">${x}</button>`).join('')}</div>
+ <div id="nx"><span class="lbl">Next step</span><div class="chips">${['Call back in 2 hours','Tomorrow','In 3 days','Send quote','No next step'].map(x=>`<button class="ch" type="button" data-n="${x}">${x}</button>`).join('')}</div></div>
+ <label class="lbl" for="note">What did they say?</label><textarea id="note" placeholder="Wants LED rates for Diwali, call after 5 PM"></textarea>
+ <div class="err" role="alert" id="err"></div><button class="btn pri w100" type="button" id="save">Save and next</button>`);
+ sheet.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{st.o=b.dataset.o;sheet.querySelectorAll('[data-o]').forEach(x=>x.classList.toggle('sel',x===b));b.classList.toggle('bad',st.o==='Lost');$('#nx').style.display=st.o==='Lost'?'none':'';$('#err').textContent=''});
+ sheet.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{st.n=b.dataset.n;sheet.querySelectorAll('[data-n]').forEach(x=>x.classList.toggle('sel',x===b));$('#err').textContent=''});
+ $('#save').onclick=()=>{
+  if(!st.o){$('#err').textContent='Pick how the call went.';return}
+  if(st.o!=='Lost'&&!st.n){$('#err').textContent='Pick the next step.';return}
+  closeSheet();calling=false;btn&&btn.classList.remove('ringing');
+  const note=$('#note').value.trim();
+  S.done++;if(st.o==='Good'||st.o==='Maybe')S.ok++;if(st.o==='Good')S.qual++;
+  L.last='just now';
+  if(st.o==='Lost')L.st='Lost';else if(L.st==='New')L.st='Working';
+  L.log.unshift(['Call · '+st.o,note||(st.o==='Lost'?'Marked Lost':'Next: '+st.n),'Just now','ph']);
+  S.queue=S.queue.filter(id=>id!==L.id);
+  S.fu=S.fu.filter(f=>f.id!==L.id);
+  if(st.o!=='Lost'&&st.n!=='No next step')S.fu.push({id:L.id,t:st.n==='Call back in 2 hours'?'11:45 AM':'10:00 AM',day:st.n==='Call back in 2 hours'?'Today':st.n==='Tomorrow'?'Tomorrow':'Later',note:note||st.n,fresh:1});
+  mark('call');render('save');
+  toast(st.o==='Lost'?'Saved. Lead marked Lost.':'Saved. Next lead is ready.');
+ };
+}
+function wa(L){
+ openSheet(`<h3>WhatsApp ${L.n}</h3><p>Pick a message. WhatsApp opens with it ready to send.</p>${[['Introduction',`Namaste ${L.n.split(' ').pop()} ji, this is Dhara from Untitled Adflux. Sharing our LED options in ${L.city}.`],['Rates','Namaste ji, as discussed, here are the LED screen rates.'],['Missed call','Namaste ji, I tried calling you. When is a good time to talk?']].map(([t,m])=>`<button class="row" type="button" data-w>${tile('var(--green)','wa')}<span class="mid"><span class="l1">${t}</span><span class="l2" style="white-space:normal">${m}</span></span></button>`).join('')}`);
+ sheet.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{closeSheet();toast('WhatsApp opens with this message.')});
+}
+const leadRow=(L,extra='')=>`<div class="row"><button class="av" type="button" data-open="${L.id}" aria-label="Open ${L.n}">${ini(L.n)}</button><div class="mid tap" data-open="${L.id}" role="button" tabindex="0"><span class="l1">${L.n}${L.hot?'<span class="heat" aria-label="Hot"></span>':''}</span><span class="l2">${L.st} · ${L.last==='never'?'not called yet':L.last} · ${L.city}</span></div><span class="val">${L.v}</span>${extra}</div>`;
+function wireRows(el){
+ el.querySelectorAll('[data-open]').forEach(b=>{const f=()=>go({name:'lead',id:+b.dataset.open,from:route.name==='lead'?route.from:route.name});b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter')f()}});
+ el.querySelectorAll('[data-call]').forEach(b=>b.onclick=()=>call(lead(+b.dataset.call),b));
+}
+function countTo(el,to,suf=''){if(!el)return;const from=parseFloat(el.dataset.v||0),t0=performance.now();el.dataset.v=to;const f=t=>{const p=Math.min(1,(t-t0)/600);el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-p,3)))+suf;if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f);setTimeout(()=>{el.textContent=to+suf},700)}
+
+/* screens */
+const SCREENS={
+ today(v,mode){
+  setBar('Today',false);
+  const L=lead(S.queue[0]);
+  const first=mode!=='save'&&mode!=='skip';
+  if(first){
+   v.innerHTML=`<div class="st">
+   <div class="top"><span class="av">DH</span><div class="who"><small>Good morning</small><b>Dhara</b></div><span class="dot" style="--c:var(--green)">Checked in 9:28 AM</span></div>
+   <section class="hero"><span class="eyb">Calls today</span>
+    <div class="hrow"><div class="key"><span id="d" style="font-size:46px;opacity:1">0</span><span>/50</span></div><div class="side"><b id="pc">0%</b><span>connected</span></div></div>
+    <div class="ctx"><span id="left"></span> to go · <span id="ql"></span> qualified</div><div class="pbar"><i id="pb"></i></div></section>
+   <article class="card next swap" id="next"></article>
+   <div class="h2"><b>Up next</b><button class="link" type="button" id="allq">See all <span class="g" id="qn"></span></button></div>
+   <div class="card" style="padding:0 16px" id="list"></div></div>`;
+   $('#allq').onclick=()=>go({name:'leads'});
+  }
+  countTo($('#d'),S.done);countTo($('#pc'),Math.round(S.ok/S.done*100),'%');
+  $('#left').textContent=Math.max(0,50-S.done);$('#ql').textContent=S.qual;$('#qn').textContent=S.queue.length;
+  setTimeout(()=>{const p=$('#pb');if(p)p.style.transform=`scaleX(${Math.min(1,S.done/50)})`},first?150:0);
+  const nx=$('#next');
+  const html=L?`<div class="head"><span class="av" style="width:48px;height:48px">${ini(L.n)}</span><div class="mid"><span class="ttl">Next call</span><h2>${L.n}</h2><div class="co">${L.co} · ${L.city} · <span class="g">${L.ph}</span></div></div><span class="val" style="font-size:18px">${L.v}</span></div>
+   <div class="why" style="--c:${WHY[L.w][0]}">${I[WHY[L.w][1]]}<span>${L.why}</span></div>
+   <div class="acts"><button class="btn pri" type="button" id="cn">${I.ph}Call now</button><button class="ibtn" type="button" id="wn" aria-label="WhatsApp">${I.wa}</button><button class="ibtn" type="button" id="on" aria-label="Open lead">${I.file}</button><button class="ibtn" type="button" id="sk" aria-label="Skip">${I.skip}</button></div>`
+   :`<div class="empty">${tile('var(--green)','check')}<b>All done for now</b><br>New leads appear here when they are assigned to you.</div>`;
+  const wire=()=>{if(!L)return;$('#cn').onclick=()=>call(L,$('#cn'));$('#wn').onclick=()=>wa(L);$('#on').onclick=()=>go({name:'lead',id:L.id,from:'today'});
+   $('#sk').onclick=()=>{S.queue.push(S.queue.shift());mark('skip');SCREENS.today(v,'skip');toast('Skipped. Moved to the end of the queue.')}};
+  if(first){nx.innerHTML=html;wire()}else{nx.classList.add('out');setTimeout(()=>{nx.innerHTML=html;nx.classList.remove('out');wire()},140)}
+  const list=$('#list'),rest=S.queue.slice(1,5).map(lead);
+  list.innerHTML=rest.length?rest.map(x=>leadRow(x,`<button class="ibtn" type="button" data-call="${x.id}" aria-label="Call ${x.n}">${I.ph}</button>`)).join(''):`<div class="empty">Nothing else waiting.</div>`;
+  wireRows(list);
+ },
+ fu(v){
+  setBar('Follow-ups',false);
+  const groups=['Today','Tomorrow','Later'].map(d=>[d,S.fu.filter(f=>f.day===d)]).filter(g=>g[1].length);
+  v.innerHTML=`<div class="st">${groups.length?groups.map(([d,list])=>`<div class="h2" style="margin-top:8px"><b>${d}</b><span class="l2 g">${list.length}</span></div><div class="card" style="padding:0 16px">${list.map(f=>{const L=lead(f.id);return `<div class="row${f.fresh?' flash':''}">${tile(f.due?'var(--amber)':'var(--blue)','clock')}<div class="mid tap" data-open="${L.id}" role="button" tabindex="0"><span class="l1">${L.n}</span><span class="l2"><span class="g">${f.t}</span>${f.due?' · due now':''} · ${f.note}</span></div><button class="ibtn" type="button" data-call="${L.id}" aria-label="Call ${L.n}">${I.ph}</button></div>`}).join('')}</div>`).join('')
+   :`<div class="empty">${tile('var(--green)','check')}<b>Nothing due today</b><br>New ones appear when you log a call.</div>`}</div>`;
+  S.fu.forEach(f=>delete f.fresh);wireRows(v);
+ },
+ leads(v){
+  setBar('Leads',false);
+  v.innerHTML=`<div class="search">${I.search}<input id="q" type="search" placeholder="Search name, phone or city" value="${S.q}" aria-label="Search leads"></div>
+  <div class="tabs" id="lt"></div><div class="card" style="padding:0 16px" id="ll"></div>`;
+  const draw=()=>{
+   const stages=['All','New','Working','QuoteSent','Lost'];
+   const q=S.q.toLowerCase().replace(/\s/g,'');
+   const hit=S.leads.filter(L=>(S.lf==='All'||L.st===S.lf)&&(!q||(L.n+L.city+L.ph+L.co).toLowerCase().replace(/\s/g,'').includes(q)));
+   $('#lt').innerHTML=stages.map(s=>`<button type="button" class="${s===S.lf?'on':''}" data-f="${s}">${s==='QuoteSent'?'Quote sent':s}<span class="n">${S.leads.filter(L=>s==='All'||L.st===s).length}</span></button>`).join('');
+   $('#lt').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.lf=b.dataset.f;draw()});
+   $('#ll').innerHTML=hit.length?hit.map(L=>leadRow(L)).join(''):`<div class="empty">${tile('var(--blue)','search')}No lead matches "${S.q}".<br>Check the spelling or clear the search.</div>`;
+   wireRows($('#ll'));
+  };
+  const inp=$('#q');inp.oninput=()=>{S.q=inp.value;if(S.q.length>=2)mark('search');draw()};
+  draw();
+ },
+ quotes(v){
+  setBar('Quotes',false);
+  v.innerHTML=`<div class="card st" style="padding:0 16px">${S.quotes.map((q,i)=>{const L=lead(q.lead);return `<button class="row" type="button" data-q="${i}">${tile(QSC[q.st],'file')}<span class="mid"><span class="l1">${L.n}</span><span class="l2"><span class="g">${q.ref}</span> · ${q.date}</span></span><span style="text-align:right"><span class="val" style="display:block">${q.amt}</span><span class="dot" style="--c:${QSC[q.st]}">${q.st}</span></span></button>`}).join('')}</div>`;
+  v.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>go({name:'quote',i:+b.dataset.q,from:'quotes'}));
+ },
+ lead(v){
+  const L=lead(route.id);setBar('Lead',true);
+  const fu=S.fu.find(f=>f.id===L.id);
+  v.innerHTML=`<div class="st">
+  <div class="dhead"><div class="av">${ini(L.n)}</div><h2>${L.n}${L.hot?'<span class="heat" aria-label="Hot"></span>':''}</h2><p>${L.co} · ${L.city}</p>${stage(L.st)}</div>
+  <div style="margin-top:16px;display:grid;grid-template-columns:1fr 44px;gap:8px"><button class="btn pri" type="button" id="dc">${I.ph}Call ${L.n.split(' ')[0]==='Dr.'?L.n:L.n.split(' ')[0]}</button><button class="ibtn" type="button" id="dw" aria-label="WhatsApp">${I.wa}</button></div>
+  <div class="card info"><div><small>Phone</small><b class="g">${L.ph}</b></div><div><small>Expected value</small><b class="g">${L.v}</b></div><div><small>Source</small><b>${L.src}</b></div><div><small>Last call</small><b>${L.last}</b></div><div style="grid-column:1/-1"><small>Next follow-up</small><b>${fu?fu.day+', '+fu.t+' · '+fu.note:'None booked'}</b></div></div>
+  <div class="h2"><b>History</b></div>
+  <div class="card tl" style="padding:4px 16px">${L.log.map(([a,b,c,ic],i)=>`<div class="ev${i===0&&c==='Just now'?' flash':''}">${tile(ic==='ph'?'var(--green)':ic==='file'?'var(--blue)':'var(--amber)',ic)}<div><b>${a}</b><small>${b}</small><br><small>${c}</small></div></div>`).join('')}</div></div>`;
+  $('#dc').onclick=()=>call(L,$('#dc'));$('#dw').onclick=()=>wa(L);
+ },
+ quote(v){
+  const q=S.quotes[route.i],L=lead(q.lead);setBar('Quote',true);
+  v.innerHTML=`<div class="st">
+  <section class="card"><div style="display:flex;justify-content:space-between;align-items:center"><span class="g l2">${q.ref}</span><span class="dot" style="--c:${QSC[q.st]}">${q.st}</span></div>
+   <div class="money">${q.amt}</div><div class="l2">Total with GST · ${q.date}</div>
+   <button class="row tap" type="button" id="ql" style="margin-top:8px;border-bottom:0">${`<span class="av">${ini(L.n)}</span>`}<span class="mid"><span class="l1">${L.n}</span><span class="l2">${L.co} · ${L.city}</span></span>${I.skip}</button></section>
+  <div class="h2"><b>What is in it</b></div>
+  <div class="card lines" style="padding:0 16px">${q.items.map(([a,b,c])=>`<div class="row"><span class="mid"><span class="l1">${a}</span>${b?`<span class="l2">${b}</span>`:''}</span><span class="val">${c}</span></div>`).join('')}<div class="row"><span class="mid"><span class="l1">Total</span></span><span class="val">${q.amt}</span></div></div>
+  <div style="margin-top:16px">${q.st==='Won'?`<div class="empty" style="padding:8px">${tile('var(--green)','check')}Client said yes. Payment is tracked by accounts.</div>`:`<button class="btn pri w100" type="button" id="qs">${I.wa}${q.st==='Draft'?'Send on WhatsApp':'Send again on WhatsApp'}</button>`}</div></div>`;
+  $('#ql').onclick=()=>go({name:'lead',id:L.id,from:'quotes'});
+  const s=$('#qs');if(s)s.onclick=()=>{if(q.st==='Draft'){q.st='Sent';L.st='QuoteSent';L.log.unshift(['Quote sent',q.amt+' · '+q.ref,'Just now','file'])}toast('Quote sent to '+L.n+'.');render('')};
+ }
+};
+function render(mode){const v=$('#view');const scr=SCREENS[route.name];
+ if(!(route.name==='today'&&(mode==='save'||mode==='skip'))){v.className='screen'+(mode==='back'?' back':'');void v.offsetWidth;}
+ scr(v,mode);renderNav();}
+
+document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-theme]').forEach(x=>x.classList.toggle('on',x===b));$('#phone').classList.toggle('day',b.dataset.theme==='day')});
+$('#reset').onclick=()=>{S=SEED();route={name:'today'};hist=[];done=new Set();document.querySelectorAll('.steps li').forEach(l=>l.classList.remove('ok'));$('#prog').textContent='0 of 6 done';closeSheet();render('')};
+render('');
+})();
+</script>
+</body></html>

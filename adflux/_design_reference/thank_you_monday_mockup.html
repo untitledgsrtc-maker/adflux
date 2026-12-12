@@ -1,0 +1,233 @@
+<title>Thank-you Monday</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Untitled brand guidelines v2.0 - Night theme tokens */
+:root{--bg:#0f172a;--s1:#1e293b;--s2:#334155;--s3:#475569;--ink:#f1f5f9;--mut:#94a3b8;--sub:#64748b;
+--y:#FFE600;--yf:#0f172a;--g:#10B981;--gs:rgba(16,185,129,.14);--a:#F59E0B;--as:rgba(245,158,11,.14);--b:#3B82F6;--bs:rgba(59,130,246,.14);
+--t1:#0d3d3a;--t2:#134e4a;--t3:#0f766e;--card:0 6px 24px rgba(0,0,0,.35)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'DM Sans',system-ui,sans-serif;padding-block:28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.g{font-family:'Space Grotesk','DM Sans',sans-serif}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cap{max-width:1240px;margin:0 auto 18px;color:var(--mut);font-size:13px}
+.cap b{color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto;display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.desk{flex:1 1 720px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.phone{flex:0 0 360px;max-width:100%;background:var(--bg);border:1px solid var(--s2);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.crumb{color:var(--sub);font-size:12px}
+h1{font:600 26px/1.2 'Space Grotesk',sans-serif;margin:2px 0 0}
+h2{font:600 18px/1.3 'Space Grotesk',sans-serif;margin:0}
+.ph{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.date{display:flex;gap:8px;align-items:center;background:var(--s1);border:1px solid var(--s2);border-radius:10px;padding:0 14px;height:44px;font-size:14px}
+.card{background:var(--s1);border:1px solid var(--s2);border-radius:14px;padding:16px;box-shadow:var(--card);min-width:0}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.tile{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none}
+.tile.gr{background:var(--gs);color:var(--g)}.tile.am{background:var(--as);color:var(--a)}.tile.bl{background:var(--bs);color:var(--b)}
+
+/* hero - teal, one per screen */
+.hero{background:linear-gradient(135deg,var(--t1),var(--t2) 55%,var(--t3));border-radius:14px;padding:20px;display:flex;gap:24px;flex-wrap:wrap;align-items:center;box-shadow:var(--card)}
+.hero .big{font:700 46px/1 'Space Grotesk',sans-serif}
+.hero .lbl{color:rgba(241,245,249,.8);font-size:13px;margin-top:6px}
+.hero .side{display:flex;gap:20px;flex-wrap:wrap;margin-left:auto}
+.hero .kv .n{font:600 22px/1.1 'Space Grotesk',sans-serif}
+.hero .kv .l{font-size:12px;color:rgba(241,245,249,.75)}
+
+/* add row with multiple name tags */
+.add{display:grid;grid-template-columns:200px 1fr;gap:12px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.field .help{font-size:12px;color:var(--mut);margin-top:6px}
+.sel,.tags,.why{background:var(--bg);border:1px solid var(--s3);border-radius:10px;min-height:44px;padding:6px 10px;font:inherit;color:var(--ink);width:100%}
+.sel{display:flex;align-items:center;justify-content:space-between}
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tag{display:inline-flex;align-items:center;gap:6px;background:var(--s2);border-radius:999px;padding:4px 6px 4px 4px;font-size:13px;font-weight:500}
+.tag .x{width:22px;height:22px;border-radius:999px;display:grid;place-items:center;color:var(--mut);cursor:pointer}
+.tag .x:hover{background:var(--s3);color:var(--ink)}
+.tags input{flex:1;min-width:120px;background:none;border:0;color:var(--ink);font:inherit;outline:none}
+.tags input::placeholder,.why::placeholder{color:var(--sub)}
+.why{grid-column:1/-1}
+.addfoot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.btn{height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--y);color:var(--yf);font:600 14px 'DM Sans',sans-serif;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.btn:hover{background:#F0D800}
+.btn:focus-visible,.seg button:focus-visible,.tag .x:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.av{width:24px;height:24px;border-radius:999px;background:var(--s3);color:var(--ink);display:grid;place-items:center;font:600 11px 'DM Sans',sans-serif;flex:none}
+.av.lg{width:32px;height:32px;font-size:12px}
+
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+/* feed */
+.ty{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--s2)}
+.ty:first-child{border-top:0;padding-top:0}
+.who{font-weight:600}.who span{color:var(--mut);font-weight:400}
+.to{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.to .tag{padding:3px 10px 3px 3px;background:var(--s2)}
+.reason{color:var(--mut);font-size:13px}
+
+/* segmented control */
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--s2);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:var(--mut);font:600 13px 'DM Sans',sans-serif;padding:0 14px;height:32px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--s3);color:var(--ink)}
+.seg button:hover{color:var(--ink)}
+/* ranked horizontal bars */
+.lead{font:600 22px 'Space Grotesk',sans-serif}
+.lead small{font:400 13px 'DM Sans',sans-serif;color:var(--mut);margin-left:6px}
+.bars{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.bar{display:grid;grid-template-columns:116px 1fr 34px;gap:10px;align-items:center;font-size:13px}
+.bar .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .tr{display:block;height:10px;border-radius:999px;background:var(--bg);overflow:hidden}
+.bar .fl{display:block;height:100%;border-radius:999px;background:var(--mut);transition:width .25s ease-out}
+.bar:first-child .fl{background:var(--ink)}
+.bar .n{font:600 14px 'Space Grotesk',sans-serif;text-align:right}
+.per{font-size:12px;color:var(--mut);margin-top:12px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--s2);font-size:13px;gap:8px}
+.row:first-child{border-top:0}
+.chip{font-size:12px;border-radius:6px;padding:2px 8px;background:var(--as);color:var(--a);border:1px solid rgba(245,158,11,.3);white-space:nowrap}
+.note{color:var(--mut);font-size:12px;margin-top:10px}
+
+/* phone */
+.pc{background:var(--s1);border:1px solid var(--s2);border-radius:14px;padding:16px}
+.pq{font-size:15px;margin:8px 0 6px}
+.pf{color:var(--mut);font-size:13px}
+.pk{display:flex;gap:12px}
+.pk>div{flex:1;background:var(--bg);border-radius:10px;padding:10px}
+.pk .n{font:600 22px 'Space Grotesk',sans-serif}
+.pk .l{font-size:12px;color:var(--mut)}
+@media (max-width:820px){.cols{grid-template-columns:1fr}.add{grid-template-columns:1fr}.hero .side{margin-left:0}}
+@media (prefers-reduced-motion:reduce){.bar .fl{transition:none}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16h8"/><path d="M7 11h12"/><path d="M7 6h4"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+</svg>
+
+<p class="cap"><b>Thank-you Monday</b> · draft v2 for review, built to Untitled brand guidelines v2.0. Left: HR's page, filled in during the Monday meeting. Right: a team member's phone. Example names and lines only.</p>
+
+<div class="wrap">
+  <main class="desk">
+    <div class="ph">
+      <div>
+        <div class="crumb">HR / Thank-you Monday</div>
+        <h1>Thank-you Monday</h1>
+      </div>
+      <div class="date"><svg class="i"><use href="#cal"/></svg>Mon, 7 Dec 2026</div>
+    </div>
+
+    <section class="hero" aria-label="Today">
+      <div>
+        <div class="big">14</div>
+        <div class="lbl">thank-yous in today's meeting</div>
+      </div>
+      <div class="side">
+        <div class="kv"><div class="n">11 of 22</div><div class="l">people thanked today</div></div>
+        <div class="kv"><div class="n">9</div><div class="l">people gave thanks</div></div>
+        <div class="kv"><div class="n">3</div><div class="l">not thanked in 4 weeks</div></div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Add a thank-you">
+      <div class="add">
+        <div class="field">
+          <label>Who is thanking</label>
+          <div class="sel"><span style="display:flex;gap:8px;align-items:center"><span class="av">RI</span>Rima</span><svg class="i" style="color:var(--mut)"><use href="#down"/></svg></div>
+        </div>
+        <div class="field">
+          <label>Thanks to</label>
+          <div class="tags">
+            <span class="tag"><span class="av">SS</span>Salpesh Sakhareliya<span class="x" role="button" tabindex="0" aria-label="Remove Salpesh"><svg class="i" style="width:14px;height:14px"><use href="#x"/></svg></span></span>
+            <span class="tag"><span class="av">KK</span>Kirti Kotak<span class="x" role="button" tabindex="0" aria-label="Remove Kirti"><svg class="i" style="width:14px;height:14px"><use href="#x"/></svg></span></span>
+            <span class="tag"><span class="av">DT</span>Design team<span class="x" role="button" tabindex="0" aria-label="Remove Design team"><svg class="i" style="width:14px;height:14px"><use href="#x"/></svg></span></span>
+            <input placeholder="Type a name to add more" aria-label="Add another name">
+          </div>
+        </div>
+        <input class="why" value="Got the Patel Motors quote and creative out in one day" aria-label="What for">
+        <div class="addfoot">
+          <span class="help" style="font-size:12px;color:var(--mut)">One line, many names. Each person gets their own thank-you.</span>
+          <button class="btn"><svg class="i"><use href="#plus"/></svg>Add thank-you</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="cols">
+      <section class="card" aria-label="Most thanked">
+        <div class="ch">
+          <div style="display:flex;gap:10px;align-items:center"><div class="tile bl"><svg class="i" style="width:18px;height:18px"><use href="#chart"/></svg></div><h2>Most thanked</h2></div>
+          <div class="seg" role="group" aria-label="Period">
+            <button aria-pressed="true" data-p="month">This month</button>
+            <button aria-pressed="false" data-p="all">All time</button>
+          </div>
+        </div>
+        <div class="lead" id="lead">Kirti Kotak<small id="leadsub">6 thank-yous</small></div>
+        <div class="bars" id="bars"><div class="bar"><span class="nm" title="Kirti Kotak">Kirti Kotak</span><span class="tr"><span class="fl" style="width:100.0%"></span></span><span class="n">6</span></div><div class="bar"><span class="nm" title="Riya (HR)">Riya (HR)</span><span class="tr"><span class="fl" style="width:83.3%"></span></span><span class="n">5</span></div><div class="bar"><span class="nm" title="Salpesh Sakhareliya">Salpesh Sakhareliya</span><span class="tr"><span class="fl" style="width:66.7%"></span></span><span class="n">4</span></div><div class="bar"><span class="nm" title="Design team">Design team</span><span class="tr"><span class="fl" style="width:66.7%"></span></span><span class="n">4</span></div><div class="bar"><span class="nm" title="Aayushi Parmar">Aayushi Parmar</span><span class="tr"><span class="fl" style="width:50.0%"></span></span><span class="n">3</span></div><div class="bar"><span class="nm" title="Devang">Devang</span><span class="tr"><span class="fl" style="width:33.3%"></span></span><span class="n">2</span></div><div class="bar"><span class="nm" title="Rima">Rima</span><span class="tr"><span class="fl" style="width:33.3%"></span></span><span class="n">2</span></div><div class="bar"><span class="nm" title="Nirav">Nirav</span><span class="tr"><span class="fl" style="width:16.7%"></span></span><span class="n">1</span></div></div>
+        <div class="per" id="per">December 2026 · 1 to 7 Dec · 2 Mondays</div>
+      </section>
+
+      <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+        <section class="card" aria-label="Today's thank-yous">
+          <div class="ch"><div style="display:flex;gap:10px;align-items:center"><div class="tile gr"><svg class="i" style="width:18px;height:18px"><use href="#heart"/></svg></div><h2>Today · 14</h2></div></div>
+          <div class="ty"><span class="av lg">RI</span><div>
+            <div class="who">Rima <span>thanked 3 people</span></div>
+            <div class="to"><span class="tag"><span class="av">SS</span>Salpesh</span><span class="tag"><span class="av">KK</span>Kirti</span><span class="tag"><span class="av">DT</span>Design team</span></div>
+            <div class="reason">Got the Patel Motors quote and creative out in one day</div></div></div>
+          <div class="ty"><span class="av lg">DE</span><div>
+            <div class="who">Devang <span>thanked</span></div>
+            <div class="to"><span class="tag"><span class="av">KK</span>Kirti</span></div>
+            <div class="reason">Covered two meetings on Saturday when Mayur was on leave</div></div></div>
+          <div class="ty"><span class="av lg">AP</span><div>
+            <div class="who">Aayushi <span>thanked 2 people</span></div>
+            <div class="to"><span class="tag"><span class="av">RY</span>Riya</span><span class="tag"><span class="av">AC</span>Accounts</span></div>
+            <div class="reason">Sorted my travel claim the same day</div></div></div>
+        </section>
+
+        <section class="card" aria-label="Not thanked lately">
+          <div class="ch"><div style="display:flex;gap:10px;align-items:center"><div class="tile am"><svg class="i" style="width:18px;height:18px"><use href="#clock"/></svg></div><h2>Not thanked in 4 weeks</h2></div></div>
+          <div class="row"><span>Mayur</span><span class="chip">5 weeks</span></div>
+          <div class="row"><span>Ajay (office)</span><span class="chip">6 weeks</span></div>
+          <div class="row"><span>Printing desk</span><span class="chip">Never</span></div>
+          <div class="note">For HR only. Not shown to the team.</div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <aside class="phone" aria-label="Team member phone view">
+    <div class="eyebrow">Team member · Today page</div>
+    <div class="pc">
+      <div style="display:flex;gap:10px;align-items:center"><div class="tile gr"><svg class="i" style="width:18px;height:18px"><use href="#heart"/></svg></div><div style="font-weight:600">You were thanked today</div></div>
+      <p class="pq">"Got the Patel Motors quote and creative out in one day"</p>
+      <div class="pf">from Rima · with Kirti and the design team</div>
+    </div>
+    <div class="pc">
+      <div style="font-weight:600;margin-bottom:10px">Your thank-yous</div>
+      <div class="pk">
+        <div><div class="n">3</div><div class="l">this month</div></div>
+        <div><div class="n">21</div><div class="l">all time</div></div>
+      </div>
+    </div>
+    <div class="note">Shows on Monday after HR adds it. Hidden on other days.</div>
+  </aside>
+</div>
+
+<script>
+const data = {
+  month: { per: 'December 2026 · 1 to 7 Dec · 2 Mondays', rows: [['Kirti Kotak',6],['Riya (HR)',5],['Salpesh Sakhareliya',4],['Design team',4],['Aayushi Parmar',3],['Devang',2],['Rima',2],['Nirav',1]] },
+  all:   { per: 'All time · since 6 Oct 2026 · 10 Mondays', rows: [['Riya (HR)',27],['Kirti Kotak',24],['Design team',19],['Salpesh Sakhareliya',15],['Accounts',12],['Devang',11],['Aayushi Parmar',9],['Rima',8]] },
+}
+function show(p) {
+  const d = data[p], max = d.rows[0][1]
+  document.getElementById('bars').innerHTML = d.rows.map(([n, c]) =>
+    `<div class="bar"><span class="nm" title="${n}">${n}</span><span class="tr"><span class="fl" style="width:${c / max * 100}%"></span></span><span class="n">${c}</span></div>`).join('')
+  document.getElementById('lead').firstChild.textContent = d.rows[0][0]
+  document.getElementById('leadsub').textContent = `${d.rows[0][1]} thank-yous`
+  document.getElementById('per').textContent = d.per
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p))
+}
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => show(b.dataset.p)))
+show('month')
+</script>

@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operations - final clickable design</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Noto+Sans+Gujarati:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f172a;--s:#1e293b;--s2:#334155;--s3:#475569;--bd:#334155;--tx:#f1f5f9;--mu:#94a3b8;--su:#64748b;
+--ac:#FFE600;--ok:#10B981;--okb:rgba(16,185,129,.14);--wa:#F59E0B;--wab:rgba(245,158,11,.14);--er:#EF4444;--erb:rgba(239,68,68,.14);--bl:#3B82F6;--blb:rgba(59,130,246,.14)}
+*{box-sizing:border-box;margin:0}
+body{background:#070b14;color:var(--tx);font-family:'DM Sans','Noto Sans Gujarati',sans-serif;padding:20px 12px 40px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+.bar .g{display:flex;background:var(--s);border:1px solid var(--bd);border-radius:999px;padding:3px}
+.bar button{background:none;border:0;color:var(--mu);font:600 13px 'DM Sans';padding:8px 14px;border-radius:999px;cursor:pointer}
+.bar button.on{background:var(--ac);color:#0f172a}
+.hint{font-size:13px;color:var(--mu);max-width:420px;text-align:center;line-height:1.5}
+.phone{width:375px;height:780px;background:var(--bg);border:1px solid var(--bd);border-radius:36px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.scroll{flex:1;overflow:auto;padding:16px 16px 100px}
+button,select,input,textarea{font-family:inherit}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px}
+.eb{font-size:11px;letter-spacing:.14em;color:var(--mu);text-transform:uppercase}
+.hi{font-family:'Space Grotesk','Noto Sans Gujarati';font-size:23px;font-weight:700;margin-top:2px;line-height:1.2}
+.hi small,.nm small,b small{display:block;font-size:12px;font-weight:400;color:var(--mu);font-family:'DM Sans'}
+.back{background:none;border:0;color:var(--mu);font:600 12px 'DM Sans';letter-spacing:.1em;text-transform:uppercase;cursor:pointer;padding:0;margin-bottom:2px}
+.h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin:16px 0 8px;font-weight:600}
+.h3 small{text-transform:none;letter-spacing:0;margin-left:6px;font-weight:400}
+.seg{display:grid;gap:6px;background:var(--s);border:1px solid var(--bd);border-radius:14px;padding:5px;grid-template-columns:repeat(var(--n,2),1fr)}
+.seg button{padding:11px 4px;border-radius:10px;border:0;background:none;color:var(--mu);font-weight:600;font-size:14px;cursor:pointer;min-height:44px}
+.seg button.on{background:var(--ac);color:#0f172a}
+.seg small{display:block;font-size:10px;font-weight:400;opacity:.8}
+.strip{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;font-size:15px;font-weight:600;margin-bottom:14px;width:100%;border:1px solid;cursor:pointer;text-align:left;color:var(--tx)}
+.strip.no{background:var(--wab);border-color:rgba(245,158,11,.5)}.strip.yes{background:var(--okb);border-color:rgba(16,185,129,.4);cursor:default}
+.hero{background:var(--s);border:1px solid var(--bd);border-radius:20px;padding:16px;margin-bottom:14px;border-left:4px solid var(--er)}
+.hero .lab{font-size:11px;letter-spacing:.12em;color:var(--er);font-weight:700;text-transform:uppercase}
+.hero h2{font-family:'Space Grotesk';font-size:22px;margin:6px 0 2px}
+.meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--mu);font-size:14px}
+.big{font-family:'Space Grotesk';font-size:30px;font-weight:700;color:var(--tx)}
+.chip{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;display:inline-block}
+.cer{background:var(--erb);color:var(--er)}.cwa{background:var(--wab);color:var(--wa)}.cok{background:var(--okb);color:var(--ok)}.cbl{background:var(--blb);color:var(--bl)}.cye{background:rgba(255,230,0,.14);color:var(--ac)}
+.call{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 14px;border-radius:14px;background:var(--ok);color:#06281c;margin-bottom:8px;font-weight:700;border:0;width:100%;text-align:left;cursor:pointer;font-size:15px}
+.call .nm{line-height:1.2}.call .nm small{color:#06281c;opacity:.8}.call .ph{margin-left:auto;font-family:'Space Grotesk';font-size:14px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{padding:8px 12px;border-radius:10px;background:var(--erb);color:var(--er);font-weight:600;font-size:14px;border:1px solid rgba(239,68,68,.35)}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border-radius:14px;background:var(--ac);color:#0f172a;font-weight:700;font-size:17px;margin-top:14px;border:0;width:100%;cursor:pointer}
+.cta.off{background:var(--s2);color:var(--mu)}
+.ghost{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;border:1px solid var(--s3);color:var(--tx);font-weight:600;margin-top:8px;background:none;width:100%;cursor:pointer;font-size:15px}
+.mini{display:flex;align-items:center;gap:10px;background:var(--s);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin-bottom:8px;min-height:56px;width:100%;text-align:left;color:var(--tx);cursor:pointer}
+.mini .n{font-weight:600;font-size:15px}.mini .s{font-size:12px;color:var(--mu)}.mini .r{margin-left:auto;text-align:right}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.stat{background:var(--s);border:1px solid var(--bd);border-radius:14px;padding:12px;text-align:center}
+.stat b{font-family:'Space Grotesk';font-size:22px;display:block}.stat span{font-size:12px;color:var(--mu)}
+.nav{position:absolute;left:12px;right:12px;bottom:12px;height:64px;border-radius:20px;background:var(--s);border:1px solid var(--bd);display:flex;justify-content:space-around;align-items:center}
+.nav button{background:none;border:0;text-align:center;font-size:11px;letter-spacing:.06em;color:var(--su);font-weight:600;text-transform:uppercase;cursor:pointer;flex:1;height:100%;position:relative}
+.nav button.on{color:var(--ac)}
+.nav button i{position:absolute;top:8px;left:55%;background:var(--er);color:#fff;border-radius:99px;font:700 10px 'DM Sans';padding:1px 6px;font-style:normal}
+.calm{text-align:center}.calm h2{font-family:'Space Grotesk','Noto Sans Gujarati';font-size:24px}.calm p{color:var(--mu);font-size:14px;margin-top:6px;line-height:1.5}
+.tick{width:84px;height:84px;border-radius:99px;background:var(--okb);border:2px solid var(--ok);display:grid;place-items:center;margin:20px auto 14px;font-size:40px;color:var(--ok)}
+.fld{background:var(--s);border:1px solid var(--bd);border-radius:14px;padding:8px 14px;min-height:54px;display:block;margin-bottom:8px;width:100%}
+.fld label{display:block;font-size:11px;color:var(--mu);letter-spacing:.08em;text-transform:uppercase}
+.fld select,.fld input,.fld textarea{background:none;border:0;color:var(--tx);font-size:16px;font-weight:600;width:100%;outline:none;padding:4px 0}
+.fld textarea{font-weight:400;resize:none;height:60px}
+.fld option{background:#1e293b;color:#f1f5f9}
+.wall{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.bx{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-family:'Space Grotesk';font-weight:700;font-size:15px;border:1.5px solid var(--bd);background:var(--s);color:var(--mu);position:relative;cursor:pointer}
+.bx.off{background:var(--erb);border-color:rgba(239,68,68,.55);color:var(--er)}.bx.on{background:var(--okb);border-color:rgba(16,185,129,.4);color:var(--ok)}
+.bx.pick{outline:3px solid var(--ac);outline-offset:1px}.bx.pick:after{content:"";position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:99px;background:var(--ac)}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:8px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tk{background:var(--s);border:1px solid var(--bd);border-radius:16px;padding:13px 14px;margin-bottom:10px;border-left:4px solid var(--er);width:100%;text-align:left;color:var(--tx);cursor:pointer;display:block}
+.tk.ph{border-left-color:var(--bl)}.tk.of{border-left-color:var(--ac)}.tk.done{border-left-color:var(--ok);opacity:.9}
+.tk .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.tk .n{font-weight:700;font-size:16px}.tk .s{font-size:13px;color:var(--mu);margin-top:3px;line-height:1.4}
+.tk .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.card{background:var(--s);border:1px solid var(--bd);border-radius:16px;padding:13px 14px;margin-bottom:10px}
+.step{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed var(--bd);font-size:15px;line-height:1.4}
+.step b{width:26px;height:26px;border-radius:99px;background:var(--s2);display:grid;place-items:center;flex:none;font-size:13px}
+.tl{border-left:2px solid var(--s2);margin-left:6px;padding-left:14px}
+.tl div{font-size:13px;color:var(--mu);margin:0 0 10px;position:relative;line-height:1.4}
+.tl div:before{content:"";position:absolute;left:-20px;top:4px;width:10px;height:10px;border-radius:99px;background:var(--ok)}
+.tl div b{color:var(--tx)}
+.photo{display:flex;align-items:center;gap:10px;min-height:56px;border:1.5px dashed var(--s3);border-radius:14px;padding:10px 14px;color:var(--mu);width:100%;background:none;cursor:pointer;font-size:15px}
+.shot{height:130px;border-radius:12px;background:linear-gradient(135deg,#1f3b73,#0b1220);display:grid;place-items:center;color:var(--ac);font:700 18px 'Space Grotesk';border:1px solid var(--bd);margin-top:8px;text-align:center;padding:8px}
+.sheet-bg{position:absolute;inset:0;background:rgba(2,6,15,.6);display:flex;align-items:flex-end;z-index:10}
+.sheet{background:var(--s);border-top:1px solid var(--s3);border-radius:24px 24px 0 0;padding:18px 16px 24px;width:100%;max-height:88%;overflow:auto}
+.sheet h4{font:700 18px 'Space Grotesk','Noto Sans Gujarati';margin-bottom:4px}
+.opt{display:block;width:100%;text-align:left;padding:14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:15px;font-weight:600;margin-top:8px;cursor:pointer;min-height:50px}
+.toast{position:absolute;left:16px;right:16px;top:14px;background:var(--ok);color:#06281c;border-radius:14px;padding:12px 14px;font-weight:700;font-size:14px;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.empty{text-align:center;color:var(--mu);padding:40px 10px;font-size:14px;line-height:1.5}
+</style></head><body>
+<div class="bar">
+ <div class="g"><button id="rT" class="on">Technician</button><button id="rO">Office</button></div>
+ <div class="g"><button id="lG" class="on">ગુજરાતી</button><button id="lE">English</button></div>
+ <div class="g"><button id="dD" class="on">Day 11:20</button><button id="dN">Night 9:42 PM</button></div>
+</div>
+<div class="hint" id="hint"></div>
+<div class="phone" id="phone"></div>
+<script>
+const $=s=>document.querySelector(s);
+const ST={
+ Kheda:{n:10,tech:'Gulshan',days:23,c:[['ડેપો મેનેજર','Depot manager','98765 12345'],['ઇલેક્ટ્રિશિયન','Electrician','97654 55678']]},
+ Godhra:{n:10,tech:'Gulshan',days:18,c:[['ડેપો મેનેજર','Depot manager','98251 33210']]},
+ Ankleshwar:{n:2,tech:'Gulshan',days:14,c:[['ડેપો મેનેજર','Depot manager','98980 44123']]},
+ Himmatnagar:{n:20,tech:'Gulshan',days:7,c:[['ઇલેક્ટ્રિશિયન','Electrician','99099 77881']]},
+ Anand:{n:20,tech:'Gulshan',days:1,c:[['ડેપો મેનેજર','Depot manager','98242 11900']]},
+ Dahod:{n:10,tech:'Gohil',days:1,c:[['ડેપો મેનેજર','Depot manager','97277 66120']]}};
+const off={Kheda:[3,5,7,9],Godhra:[2,4,8],Ankleshwar:[1,2],Himmatnagar:[1,2,3,4,5,6],Anand:[],Dahod:[]};
+const ISS=[
+ ['લાઈટ ગઈ','Power cut',['MCB અને મુખ્ય સ્વિચ તપાસો','ડેપો મેનેજરને પૂછો: લાઈટ બિલ ભરાયું છે?','સ્ક્રીન ચાલુ કરી ફોટો લો']],
+ ['સોફ્ટવેર સમસ્યા','Software issue',['પ્લેયર બંધ કરી ફરી ચાલુ કરો','ઇન્ટરનેટ તપાસો','સ્ક્રીન ચાલુ થાય તો ફોટો લો']],
+ ['વાયરિંગ સમસ્યા','Wiring problem',['પાવર બંધ કરો','કેબલ અને પ્લગ તપાસો','ચાલુ કરી ફોટો લો']],
+ ['ટાઈમર સમસ્યા','Timer issue',['ટાઈમર સેટિંગ તપાસો: સવારે 7, રાત્રે 9','સાચો સમય સેટ કરો','ફોટો લો']],
+ ['ડિસ્પ્લે બગડ્યું','Display damaged',['સ્ક્રીનનો ફોટો લો','ઓફિસને જણાવો','બદલવાની જરૂર હોય તો નોંધો']]];
+const CAMP=[
+ {id:'UA-2026-0392',cl:'IDP Education India',st:['Anand','Kheda','Dahod'],by:'Mayur',ends:'14 Nov'},
+ {id:'UA-2026-0401',cl:'Hero MotoCorp',st:['Godhra','Himmatnagar'],by:'Rima',ends:'30 Nov'}];
+let S={role:'T',lang:'gu',night:false,tab:'home',tech:'Gulshan',checked:false,open:null,sheet:null,toast:'',tf:'open',
+ form:{kind:'fault',st:'Kheda',tech:'Gulshan',scr:[3],iss:0,note:'',day:'Today',camp:0,pst:['Anand','Kheda','Dahod'],ask:0},
+ log:{st:'Kheda',scr:'3',iss:0,note:'',ph:false},
+ tk:[
+ {id:1,k:'auto',st:'Godhra',scr:[2,4,8],iss:0,by:'Auto alert',status:'open',tech:'Gulshan',day:'Today',hist:[['Auto alert','3 screens offline','24 Oct 07:02']],ph:false,calls:[]},
+ {id:2,k:'auto',st:'Himmatnagar',scr:[1,2,3,4,5,6],iss:0,by:'Auto alert',status:'open',tech:'Gulshan',day:'Today',hist:[['Auto alert','6 screens offline','24 Oct 07:02']],ph:false,calls:[]},
+ {id:3,k:'auto',st:'Ankleshwar',scr:[1,2],iss:0,by:'Auto alert',status:'open',tech:'Gulshan',day:'Today',hist:[['Auto alert','2 screens offline','24 Oct 07:02']],ph:false,calls:[]},
+ {id:4,k:'office',st:'Kheda',scr:[3,5,7],iss:0,by:'Riya',note:'Depot says light bill is pending, ask for the receipt.',status:'open',tech:'Gulshan',day:'Today',hist:[['Riya','Gave this job','24 Oct 10:20']],ph:false,calls:[]},
+ {id:5,k:'photo',st:'Anand',scr:[],iss:0,by:'Office',camp:0,status:'open',tech:'Gulshan',day:'Today',hist:[['Office','Asked for campaign photo','24 Oct 10:25']],ph:false,calls:[]}],
+ nid:6};
+const L=(g,e)=>S.lang==='gu'?g:e;
+const B=(g,e)=>S.lang==='gu'?`${g}<small>${e}</small>`:e;
+const tr=t=>({auto:L('ઓટો','Auto'),office:L('ઓફિસ કામ','Office task'),photo:L('કેમ્પેઇન ફોટો','Campaign photo')}[t.k]);
+const stName=n=>n;
+function toast(m){S.toast=m;draw();setTimeout(()=>{S.toast='';draw()},2200)}
+function my(){return S.tk.filter(t=>t.tech===S.tech)}
+function phone(){return `<div class="phone" id="phone">${''}</div>`}
+function nav(items){return `<div class="nav">${items.map(([k,l,n])=>`<button data-go="${k}" class="${S.tab===k&&!S.open?'on':''}">${l}${n?`<i>${n}</i>`:''}</button>`).join('')}</div>`}
+function wall(st,pick,tap,sel){const o=off[st]||[];let h='<div class="wall">';for(let i=1;i<=ST[st].n;i++){const isOff=o.includes(i);const p=(pick||[]).includes(i);h+=`<div class="bx ${isOff?'off':'on'} ${p?'pick':''}" data-bx="${i}" ${tap?'data-tap="1"':''}>${i}</div>`}return h+'</div>'}
+function leg(){return `<div class="leg"><span><i style="background:var(--ac)"></i>${L('આ ટિકિટ','this job')}</span><span><i style="background:var(--er)"></i>${L('બંધ','off')}</span><span><i style="background:var(--ok)"></i>${L('ચાલુ','working')}</span></div>`}
+function callBtns(st){return ST[st].c.map((c,i)=>`<button class="call" data-call="${st}|${i}"><div class="nm">${B(c[0],c[1])}</div><div class="ph">${c[2]}</div></button>`).join('')}
+function head(sub,t,back){return `<div class="top"><div>${back?`<button class="back" data-back="1">← ${L('પાછા','Back')}</button>`:`<div class="eb">${S.role==='T'?'Operations · Field':'Operations · Office'}</div>`}<div class="hi">${t}<small>${sub}</small></div></div></div>`}
+
+/* ---------- TECHNICIAN ---------- */
+function tHome(){
+ const t=my().filter(x=>x.status==='open'||x.status==='inproc'||x.status==='help');
+ const fix=t.filter(x=>x.k!=='photo').sort((a,b)=>ST[b.st].days-ST[a.st].days);
+ const first=fix[0]||t[0];const rest=t.filter(x=>x!==first);
+ const done=S.tk.filter(x=>x.tech===S.tech&&x.status==='fixed').length;
+ let h=head(`${L('Mon 24 Oct','Mon 24 Oct')} · ${S.night?'9:42 PM':'11:20 AM'}`,S.night?L('શુભ સાંજ, '+S.tech,'Good evening, '+S.tech):L('નમસ્તે, '+S.tech,'Hello, '+S.tech));
+ h+=S.checked?`<div class="strip yes">✓ ${L('ચેક-ઇન થયું 11:20','Checked in 11:20')}</div>`:(S.night?'':`<button class="strip no" data-act="checkin">⏰ ${B('ચેક-ઇન કરો','Tap to check in')}</button>`);
+ if(S.night){
+  h+=`<div class="calm"><div class="tick">✓</div><h2>${B('બધું શાંત','All quiet · screens are off for the night')}</h2><p>${L('આજે '+done+' કામ પૂરા કર્યા','You finished '+done+' jobs today')}</p></div>`;
+  if(first)h+=`<div class="h3">${L('કાલનું પહેલું કામ','Tomorrow, first job')}</div><button class="tk of" data-open="${first.id}" style="border-left-color:var(--er)"><div class="t"><div class="n">${first.st}</div><span class="chip cer">${ST[first.st].days} ${L('દિવસ','days')}</span></div><div class="s">${L('સવારે 7 વાગ્યે ડેપોને ફોન કરો','Call the depot at 7 AM')}</div></button>`;
+  h+=`<div class="h3">${L('હજી બગડેલા','Still broken from before')}</div>`+rest.filter(x=>x.k==='auto').map(x=>`<button class="mini" data-open="${x.id}"><div><div class="n">${x.st}</div><div class="s">${ST[x.st].days} ${L('દિવસથી','days')}</div></div></button>`).join('');
+ }else if(first){
+  const f=first;
+  h+=`<div class="hero" style="${f.k==='photo'?'border-left-color:var(--bl)':''}"><div class="lab" style="${f.k==='photo'?'color:var(--bl)':''}">${L('પહેલું કામ','Next job')}</div><h2>${f.st}${f.k==='photo'?' · '+CAMP[f.camp].cl:''}</h2>
+  <div class="meta">${f.k==='photo'?L('જાહેરાત ચાલતી હોય તેનો ફોટો લો','Photo of the ad playing'):`<span class="big">${off[f.st].length}</span> ${L('સ્ક્રીન બંધ','of '+ST[f.st].n+' screens off')} <span class="chip cer">${ST[f.st].days} ${L('દિવસ','days')}</span>`}</div>
+  <div class="h3">${L('કોને ફોન કરવો','Who to call')}</div>${callBtns(f.st)}
+  ${f.k!=='photo'?`<div class="h3">${L('બંધ સ્ક્રીન','Screens off')}</div><div class="pills">${off[f.st].map(i=>`<span class="pill">${L('સ્ક્રીન','Screen')} ${i}</span>`).join('')}</div>`:''}
+  <button class="cta" data-open="${f.id}">${f.k==='photo'?'📷 '+B('ફોટો લો','Take the photo'):'✓ '+B('ખોલો · ઠીક કરો','Open · fix it')}</button></div>`;
+  h+=`<div class="h3">${L('બીજા કામ','My other jobs')}</div>`+rest.map(x=>`<button class="mini" data-open="${x.id}"><div><div class="n">${x.st}${x.k==='photo'?' · '+L('ફોટો','photo'):''}</div><div class="s">${x.k==='photo'?CAMP[x.camp].cl:off[x.st].length+' / '+ST[x.st].n+' '+L('બંધ','off')}</div></div><div class="r"><span class="chip ${x.k==='office'?'cye':x.k==='photo'?'cbl':'cer'}">${tr(x)}</span></div></button>`).join('');
+  h+=`<div class="two"><div class="stat"><b>${done}</b><span>${L('આજે ઠીક','Fixed today')}</span></div><div class="stat"><b>${my().filter(x=>x.status==='inproc').length}</b><span>${L('ચાલુ કામ','In process')}</span></div></div>`;
+ }else h+=`<div class="calm"><div class="tick">✓</div><h2>${B('બધું ઠીક છે','All your jobs are done')}</h2></div>`;
+ return h;
+}
+function tList(){
+ const all=my();const tabs=[['open',L('ખુલ્લા','Open'),all.filter(x=>x.status==='open'||x.status==='help').length],['inproc',L('ચાલુ','In process'),all.filter(x=>x.status==='inproc').length],['fixed',L('થયા','Fixed'),all.filter(x=>x.status==='fixed').length]];
+ let h=head('My tickets',L('મારા કામ','My tickets'));
+ h+=`<div class="seg" style="--n:3">${tabs.map(([k,l,n])=>`<button data-tf="${k}" class="${S.tf===k?'on':''}">${l} ${n}</button>`).join('')}</div><div style="height:12px"></div>`;
+ const list=all.filter(x=>S.tf==='open'?(x.status==='open'||x.status==='help'):x.status===S.tf);
+ if(!list.length)return h+`<div class="empty">${L('અહીં કોઈ કામ નથી','Nothing here')}</div>`;
+ return h+list.map(x=>`<button class="tk ${x.k==='photo'?'ph':x.k==='office'?'of':x.status==='fixed'?'done':''}" data-open="${x.id}"><div class="t"><div class="n">${x.st}${x.k==='photo'?' · '+CAMP[x.camp].cl:''}</div>${x.status==='help'?`<span class="chip cwa">${L('મદદ માંગી','Help asked')}</span>`:`<span class="chip cer">${ST[x.st].days} ${L('દિવસ','days')}</span>`}</div><div class="s">${x.k==='photo'?L('જાહેરાત ચાલતી હોય તેનો ફોટો','Photo of the ad playing'):(x.scr.map(i=>i).join(', ')+' · '+ISS[x.iss][0])}${x.note?'<br>'+x.note:''}</div><div class="tags"><span class="chip ${x.k==='office'?'cye':x.k==='photo'?'cbl':'cer'}">${tr(x)}</span><span class="chip cwa">${x.day}</span></div></button>`).join('');
+}
+function tDetail(){
+ const t=S.tk.find(x=>x.id===S.open);const iss=ISS[t.iss];const photo=t.k==='photo';
+ let h=head(`${t.by} · ${t.day}`,t.st,true);
+ h+=`<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip ${t.k==='office'?'cye':photo?'cbl':'cer'}">${tr(t)}</span>${!photo?`<span class="chip cer">${ST[t.st].days} ${L('દિવસ બંધ','days off')}</span>`:''}<span class="chip ${t.status==='fixed'?'cok':'cwa'}">${{open:L('ખુલ્લું','Open'),inproc:L('ચાલુ કામ','In process'),fixed:L('થઈ ગયું','Done'),help:L('મદદ માંગી','Help asked')}[t.status]}</span></div>`;
+ if(photo){const c=CAMP[t.camp];h+=`<div class="card" style="margin-top:12px"><b>${c.cl}</b><div style="font-size:13px;color:var(--mu);margin-top:4px;line-height:1.5">${c.id} · ${L('વેચનાર','sold by')} ${c.by} · ${L('પૂરું','ends')} ${c.ends}<br>${L('સ્ક્રીન પર જાહેરાત ચાલતી હોય તેનો ફોટો લો (ઓછામાં ઓછી 2 સ્ક્રીન)','Photo of the ad playing on at least 2 screens')}</div></div>`}
+ else h+=`<div class="card" style="margin-top:12px"><div class="eb">${L('શું કરવું','The job')}</div><div style="font-size:17px;font-weight:700;margin-top:4px">${L('સ્ક્રીન','Screen')} ${t.scr.join(', ')} · ${iss[0]}</div>${t.note?`<div style="font-size:14px;color:var(--mu);margin-top:4px;line-height:1.5">${L('નોંધ','Note')}: ${t.note}</div>`:''}</div>`;
+ h+=`<div class="h3">${L('કોને ફોન કરવો','Who to call')}</div>${callBtns(t.st)}`;
+ h+=`<div class="h3">${L('સ્ક્રીન બોક્સ','Screen boxes')} <small>${L('બોક્સ દબાવો','tap a box')}</small></div>${wall(t.st,t.scr,true)}${leg()}`;
+ if(!photo)h+=`<div class="h3">${L('શું કરવું','Steps')}</div>${iss[2].map((s,i)=>`<div class="step"><b>${i+1}</b>${s}</div>`).join('')}`;
+ h+=`<div class="h3">${L('ફોટો','Photo')}</div>`;
+ h+=t.ph?`<div class="shot">📷 ${photo?CAMP[t.camp].cl+' · '+L('જાહેરાત ચાલુ','ad playing'):L('ઠીક કરેલી સ્ક્રીન','Fixed screens')}</div><button class="ghost" data-act="photo">${L('ફોટો બદલો','Retake')}</button>`:`<button class="photo" data-act="photo">📷 ${L('ફોટો ઉમેરો','Add photo')}</button>`;
+ h+=`<div class="h3">${L('ઇતિહાસ','History')}</div><div class="tl">${t.hist.map(x=>`<div><b>${x[0]}</b> ${x[1]} · ${x[2]}</div>`).join('')}${t.calls.map(x=>`<div><b>${L('ફોન','Call')}</b> ${x}</div>`).join('')}</div>`;
+ if(t.status==='open')h+=`<button class="cta" data-act="start">▶ ${B('શરૂ કરો','Start')}</button>`;
+ if(t.status==='inproc'||t.status==='help')h+=`<button class="cta ${(photo&&!t.ph)?'off':''}" data-act="fix">✓ ${B(photo?'ફોટો મોકલો':'ઠીક થયું','Mark fixed'+(photo?' · send photo':''))}</button>`;
+ if(t.status!=='fixed')h+=`<button class="ghost" data-act="cant">${L('ઠીક ન થયું · ઓફિસને કહો',"Can't fix · tell the office")}</button>`;
+ return h;
+}
+function tLog(){
+ const f=S.log;const sts=Object.keys(ST).filter(k=>ST[k].tech===S.tech);
+ let h=head(L('Log a screen issue','Log a screen issue'),L('ખરાબી નોંધો','Log an issue'));
+ h+=`<div class="fld"><label>${L('શહેર','City')}</label><select data-lf="st">${sts.map(s=>`<option ${s===f.st?'selected':''}>${s}</option>`).join('')}</select></div>`;
+ h+=`<div class="h3">${L('ફોન કરવાના નંબર','Who to call')}</div>${callBtns(f.st)}`;
+ h+=`<div class="fld"><label>${L('સ્ક્રીન','Screen')}</label><select data-lf="scr">${Array.from({length:ST[f.st].n},(_,i)=>`<option ${String(i+1)===f.scr?'selected':''}>${i+1}</option>`).join('')}</select></div>`;
+ h+=`<div class="fld"><label>${L('શું ખરાબી','What was wrong')}</label><select data-lf="iss">${ISS.map((x,i)=>`<option value="${i}" ${i==f.iss?'selected':''}>${L(x[0],x[1])}</option>`).join('')}</select></div>`;
+ h+=`<div class="fld"><label>${L('નોંધ','Notes')}</label><textarea data-lf="note">${f.note}</textarea></div>`;
+ h+=f.ph?`<div class="shot">📷 ${L('ફોટો જોડાયો','Photo attached')}</div>`:`<button class="photo" data-act="logphoto">📷 ${L('ફોટો ઉમેરો','Add photo')}</button>`;
+ return h+`<button class="cta" data-act="logsave">${B('સાચવો','Save')}</button>`;
+}
+
+/* ---------- OFFICE ---------- */
+function oNew(){
+ const f=S.form;const isF=f.kind==='fault';
+ let h=head(L('Give a job to a field technician','Give a job to a field technician'),L('નવું કામ','New work'));
+ h+=`<div class="seg"><button data-fk="fault" class="${isF?'on':''}">${L('સ્ક્રીન ઠીક કરો','Fix a screen')}</button><button data-fk="photo" class="${!isF?'on':''}">${L('કેમ્પેઇન ફોટો','Campaign photo')}</button></div>`;
+ if(isF){
+  h+=`<div class="h3">${L('ક્યાં','Where')}</div><div class="fld"><label>${L('સ્ટેશન','Station')}</label><select data-of="st">${Object.keys(ST).map(s=>`<option ${s===f.st?'selected':''}>${s}</option>`).join('')}</select></div>`;
+  h+=`<div class="fld"><label>${L('ટેકનિશિયન','Technician')}</label><div style="padding:6px 0;font-weight:600;font-size:16px">${ST[f.st].tech} <span class="chip cbl">${L('આ સ્ટેશનના માલિક','owns this station')}</span></div></div>`;
+  h+=`<div class="h3">${L('કઈ સ્ક્રીન','Which screens')} <small>${L('દબાવીને પસંદ કરો','tap to pick')}</small></div>${wall(f.st,f.scr,true)}${leg()}<button class="ghost" style="min-height:42px;font-size:14px" data-act="allscr">${L('બધી સ્ક્રીન','Select all screens')}</button>`;
+  h+=`<div class="h3">${L('શું કરવું','What to do')}</div><div class="fld"><label>${L('સમસ્યા','Problem')}</label><select data-of="iss">${ISS.map((x,i)=>`<option value="${i}" ${i==f.iss?'selected':''}>${L(x[0],x[1])}</option>`).join('')}</select></div>`;
+  h+=`<div class="fld"><label>${L('ટેકનિશિયન માટે નોંધ','Note for the technician')}</label><textarea data-of="note" placeholder="...">${f.note}</textarea></div>`;
+ }else{
+  const c=CAMP[f.camp];
+  h+=`<div class="h3">${L('કયું કેમ્પેઇન','Which campaign')}</div><div class="fld"><label>${L('જીતેલા કેમ્પેઇન','Won campaigns')}</label><select data-of="camp">${CAMP.map((x,i)=>`<option value="${i}" ${i==f.camp?'selected':''}>${x.cl} · ${x.id}</option>`).join('')}</select></div>`;
+  h+=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>${c.cl}</b><span class="chip cok">${L('ચાલુ','Live')} · ${c.ends}</span></div><div style="font-size:13px;color:var(--mu);margin-top:6px">${c.st.length} ${L('સ્ટેશન','stations')} · ${L('વેચનાર','sold by')} ${c.by}</div></div>`;
+  h+=`<div class="h3">${L('સ્ટેશન','Stations')} <small>${L('દરેકના માલિકને જશે','each goes to its owner')}</small></div>`+c.st.map(s=>`<button class="mini" data-pst="${s}"><div><div class="n">${s}</div><div class="s">${ST[s].tech}</div></div><div class="r"><span class="chip ${f.pst.includes(s)?'cye':'cwa'}">${f.pst.includes(s)?L('પસંદ','picked'):L('છોડ્યું','skipped')}</span></div></button>`).join('');
+ }
+ h+=`<div class="h3">${L('ક્યારે સુધી','Due')}</div><div class="seg" style="--n:3">${['Today','Tomorrow','In 2 days'].map(d=>`<button data-day="${d}" class="${f.day===d?'on':''}">${d}</button>`).join('')}</div>`;
+ const n=isF?1:f.pst.length;
+ return h+`<button class="cta" data-act="send">${isF?L('મોકલો ','Send to ')+ST[f.st].tech:L(n+' ફોટો વિનંતી મોકલો','Send '+n+' photo request'+(n==1?'':'s'))}</button>`;
+}
+function oSent(){
+ const l=S.tk.filter(x=>x.k!=='auto');
+ let h=head(L('Jobs the office gave','Jobs the office gave'),L('મોકલેલા કામ','Sent jobs'));
+ if(!l.length)return h+`<div class="empty">${L('કંઈ મોકલ્યું નથી','Nothing sent yet')}</div>`;
+ return h+l.map(x=>`<button class="tk ${x.k==='photo'?'ph':'of'} ${x.status==='fixed'?'done':''}" data-oview="${x.id}"><div class="t"><div class="n">${x.st}${x.k==='photo'?' · '+CAMP[x.camp].cl:''}</div><span class="chip ${x.status==='fixed'?'cok':x.status==='help'?'cwa':'cbl'}">${{open:L('ખુલ્લું','Waiting'),inproc:L('ચાલુ','In process'),fixed:L('થઈ ગયું','Done'),help:L('મદદ માંગી','Help asked')}[x.status]}</span></div><div class="s">${x.tech} · ${x.k==='photo'?L('કેમ્પેઇન ફોટો','Campaign photo'):ISS[x.iss][1]}${x.status==='fixed'&&x.k==='photo'?'<br>📷 '+L('ફોટો મળ્યો','Photo received'):''}</div></button>`).join('');
+}
+function oView(){
+ const t=S.tk.find(x=>x.id===S.open);
+ let h=head(`${t.tech} · ${t.day}`,t.st,true);
+ if(t.k==='photo'&&t.status==='fixed'){h+=`<div class="shot">📷 ${CAMP[t.camp].cl} · ${L('જાહેરાત ચાલુ','ad playing')}</div><button class="cta" data-act="fwd">${L('વેચનારને મોકલો','Send to ')+CAMP[t.camp].by}</button>`}
+ else if(t.status==='help')h+=`<div class="card" style="border-color:var(--wa)"><b>${L('ટેકનિશિયને મદદ માંગી','Technician asked for help')}</b><div style="font-size:14px;color:var(--mu);margin-top:4px">${t.helpWhy||''}</div></div>`;
+ h+=`<div class="h3">${L('ઇતિહાસ','History')}</div><div class="tl">${t.hist.map(x=>`<div><b>${x[0]}</b> ${x[1]} · ${x[2]}</div>`).join('')}${t.calls.map(x=>`<div><b>${L('ફોન','Call')}</b> ${x}</div>`).join('')}</div>`;
+ return h;
+}
+
+/* ---------- SHEETS ---------- */
+function sheet(){
+ const s=S.sheet;if(!s)return'';let body='';
+ if(s.t==='call'){body=`<h4>${L('ફોન કર્યો','You called')} · ${s.who}</h4><div style="color:var(--mu);font-size:14px">${s.ph}</div><div class="h3">${L('શું થયું?','What happened?')}</div>`+[['Picked up','ફોન ઉપાડ્યો'],['No answer','જવાબ ન મળ્યો'],['Will come','આવશે']].map(o=>`<button class="opt" data-callres="${o[0]}">${L(o[1],o[0])}</button>`).join('')}
+ if(s.t==='box'){const o=off[s.st].includes(s.i);body=`<h4>${L('સ્ક્રીન','Screen')} ${s.i} · ${s.st}</h4><span class="chip ${o?'cer':'cok'}">${o?L('બંધ','Off now'):L('ચાલુ','Working')}</span><div class="h3">${L('છેલ્લી 5 સમસ્યા','Last 5 problems')}</div>`+(o?['લાઈટ ગઈ · 12 Oct','ટાઈમર સમસ્યા · 2 Oct','સોફ્ટવેર સમસ્યા · 21 Sep']:['કોઈ સમસ્યા નથી · No problems']).map(x=>`<div class="step">${x}</div>`).join('')}
+ if(s.t==='cant'){body=`<h4>${L('કેમ ઠીક ન થયું?','Why can it not be fixed?')}</h4>`+[['Need a spare part','સામાન જોઈએ'],['Depot is not helping','ડેપો મદદ નથી કરતો'],['Electrical problem','વીજળીની સમસ્યા'],['Something else','બીજું કંઈ']].map(o=>`<button class="opt" data-cant="${o[0]}">${L(o[1],o[0])}</button>`).join('')}
+ if(s.t==='warn'){body=`<h4>${L('કેટલીક સ્ક્રીન હજી બંધ દેખાય છે','Some screens still show off')}</h4><div style="color:var(--mu);font-size:14px;margin-top:6px;line-height:1.5">${L('સિસ્ટમ દર 10 મિનિટે તપાસે છે. હવે પણ ઠીક તરીકે નોંધવું?','The system checks every 10 minutes. Mark fixed anyway?')}</div><button class="opt" data-warn="yes" style="background:var(--ac);color:#0f172a">${L('હા, ઠીક થયું','Yes, mark fixed')}</button><button class="opt" data-warn="no">${L('રાહ જોઉં','Wait')}</button>`}
+ return `<div class="sheet-bg" data-close="1"><div class="sheet">${body}</div></div>`;
+}
+
+/* ---------- DRAW ---------- */
+function draw(){
+ let body,navh;
+ if(S.role==='T'){
+  const o=my().filter(x=>x.status==='open').length;
+  navh=nav([['home',L('હોમ','Home')],['list',L('કામ','Tickets'),o],['log',L('નોંધ','Log')]]);
+  body=S.open?tDetail():S.tab==='list'?tList():S.tab==='log'?tLog():tHome();
+ }else{
+  const h=S.tk.filter(x=>x.status==='help').length;
+  navh=nav([['new','New work'],['sent','Sent jobs',h]]);
+  S.tab=(S.tab==='new'||S.tab==='sent')?S.tab:'new';
+  body=S.open?oView():S.tab==='sent'?oSent():oNew();
+ }
+ const sc=$('#phone .scroll');const top=sc?sc.scrollTop:0;
+ $('#phone').innerHTML=`<div class="scroll">${body}</div>${navh}${sheet()}${S.toast?`<div class="toast">${S.toast}</div>`:''}`;
+ const n=$('#phone .scroll');if(n&&!S.fresh)n.scrollTop=top;S.fresh=false;
+ for(const[k,id]of[['T','rT'],['O','rO']])$('#'+id).className=S.role===k?'on':'';
+ $('#lG').className=S.lang==='gu'?'on':'';$('#lE').className=S.lang==='en'?'on':'';
+ $('#dD').className=S.night?'':'on';$('#dN').className=S.night?'on':'';
+ $('#hint').textContent=S.role==='T'?'Tap everything: check in, call, open a job, tap a screen box, take a photo, mark fixed, can’t fix. Switch to Office to give new work, then come back.':'Give a fix task or a campaign photo request, then switch to Technician to see it arrive in the list.';
+}
+const go=(tab)=>{S.tab=tab;S.open=null;S.fresh=true;draw()};
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-go],[data-open],[data-oview],[data-back],[data-act],[data-call],[data-callres],[data-bx],[data-tf],[data-fk],[data-pst],[data-day],[data-cant],[data-warn],[data-close],#rT,#rO,#lG,#lE,#dD,#dN');
+ if(!t)return;const d=t.dataset;
+ if(t.id==='rT'){S.role='T';S.tab='home';S.open=null;S.sheet=null;draw();return}
+ if(t.id==='rO'){S.role='O';S.tab='new';S.open=null;S.sheet=null;draw();return}
+ if(t.id==='lG'){S.lang='gu';draw();return}if(t.id==='lE'){S.lang='en';draw();return}
+ if(t.id==='dD'){S.night=false;draw();return}if(t.id==='dN'){S.night=true;S.tab='home';S.open=null;draw();return}
+ if(d.close!==undefined){if(e.target===t){S.sheet=null;draw()}return}
+ if(d.go){go(d.go);return}
+ if(d.open){S.open=+d.open;S.fresh=true;draw();return}
+ if(d.oview){S.open=+d.oview;S.fresh=true;draw();return}
+ if(d.back!==undefined){S.open=null;S.fresh=true;draw();return}
+ if(d.tf){S.tf=d.tf;draw();return}
+ if(d.call){const[st,i]=d.call.split('|');const c=ST[st].c[+i];S.sheet={t:'call',who:L(c[0],c[1]),ph:c[2],st};draw();return}
+ if(d.callres){const tk=S.tk.find(x=>x.id===S.open);const m=`${S.sheet.who} · ${d.callres} · 11:24`;if(tk)tk.calls.push(m);S.sheet=null;toast(L('ફોન નોંધાયો','Call saved'));return}
+ if(d.bx){const i=+d.bx;if(S.role==='O'&&!S.open){const f=S.form;f.scr=f.scr.includes(i)?f.scr.filter(x=>x!==i):[...f.scr,i].sort((a,b)=>a-b);draw();return}
+  const tk=S.tk.find(x=>x.id===S.open);S.sheet={t:'box',i,st:tk.st};draw();return}
+ if(d.fk){S.form.kind=d.fk;draw();return}
+ if(d.pst){const f=S.form;f.pst=f.pst.includes(d.pst)?f.pst.filter(x=>x!==d.pst):[...f.pst,d.pst];draw();return}
+ if(d.day){S.form.day=d.day;draw();return}
+ if(d.cant){const tk=S.tk.find(x=>x.id===S.open);tk.status='help';tk.helpWhy=d.cant;tk.hist.push([S.tech,"Can't fix: "+d.cant,'24 Oct 11:30']);S.sheet=null;toast(L('ઓફિસ અને હેડને જાણ કરી','Office and head told'));return}
+ if(d.warn){const tk=S.tk.find(x=>x.id===S.open);S.sheet=null;if(d.warn==='yes')finish(tk);else draw();return}
+ const a=d.act;if(!a)return;
+ const tk=S.tk.find(x=>x.id===S.open);
+ if(a==='checkin'){S.checked=true;toast(L('ચેક-ઇન થયું','Checked in'));return}
+ if(a==='photo'){tk.ph=!tk.ph||true;draw();return}
+ if(a==='start'){tk.status='inproc';tk.hist.push([S.tech,'Started','24 Oct 11:25']);toast(L('કામ શરૂ','Job started'));return}
+ if(a==='cant'){S.sheet={t:'cant'};draw();return}
+ if(a==='fix'){if(tk.k==='photo'&&!tk.ph){toast(L('પહેલા ફોટો ઉમેરો','Add the photo first'));return}
+  if(tk.k!=='photo'&&tk.scr.some(i=>off[tk.st].includes(i))&&tk.k==='auto'){S.sheet={t:'warn'};draw();return}finish(tk);return}
+ if(a==='logphoto'){S.log.ph=true;draw();return}
+ if(a==='logsave'){const f=S.log;S.tk.push({id:S.nid++,k:'office',st:f.st,scr:[+f.scr],iss:+f.iss,by:S.tech,note:f.note,status:'inproc',tech:S.tech,day:'Today',hist:[[S.tech,'Logged a screen issue','24 Oct 11:30']],ph:f.ph,calls:[]});S.log={st:f.st,scr:'1',iss:0,note:'',ph:false};S.tab='list';S.tf='inproc';toast(L('ખરાબી સાચવી','Issue saved'));return}
+ if(a==='allscr'){const f=S.form;f.scr=Array.from({length:ST[f.st].n},(_,i)=>i+1);draw();return}
+ if(a==='send'){send();return}
+ if(a==='fwd'){toast(L('વેચનારને ફોટો મોકલ્યો','Photo sent to the salesperson'));return}
+});
+function finish(tk){tk.status='fixed';tk.hist.push([tk.tech,tk.k==='photo'?'Sent the photo':'Marked fixed','24 Oct 11:40']);
+ if(tk.k!=='photo')off[tk.st]=off[tk.st].filter(i=>!tk.scr.includes(i));
+ S.open=null;S.tab='list';S.tf='fixed';S.fresh=true;toast(tk.k==='photo'?L('ફોટો મોકલાયો','Photo sent'):L('ઠીક થયું · સ્ક્રીન ચાલુ','Fixed · screens on'))}
+function send(){const f=S.form;
+ if(f.kind==='fault'){if(!f.scr.length){toast('Pick at least one screen');return}
+  S.tk.push({id:S.nid++,k:'office',st:f.st,scr:[...f.scr],iss:+f.iss,by:'Riya',note:f.note,status:'open',tech:ST[f.st].tech,day:f.day,hist:[['Riya','Gave this job','24 Oct 11:30']],ph:false,calls:[]});toast('Sent to '+ST[f.st].tech);}
+ else{if(!f.pst.length){toast('Pick at least one station');return}
+  f.pst.forEach(s=>S.tk.push({id:S.nid++,k:'photo',st:s,scr:[],iss:0,by:'Office',camp:f.camp,status:'open',tech:ST[s].tech,day:f.day,hist:[['Office','Asked for campaign photo','24 Oct 11:30']],ph:false,calls:[]}));toast(f.pst.length+' photo request(s) sent')}
+ S.form.scr=[];S.form.note='';}
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.of){const k=t.dataset.of;S.form[k]=(k==='st'||k==='note')?t.value:+t.value;if(k==='st')S.form.scr=[];draw()}
+ if(t.dataset.lf){const k=t.dataset.lf;S.log[k]=t.value;if(k==='st')S.log.scr='1';draw()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.tagName==='TEXTAREA'){if(t.dataset.of)S.form.note=t.value;if(t.dataset.lf)S.log.note=t.value}});
+draw();
+</script></body></html>

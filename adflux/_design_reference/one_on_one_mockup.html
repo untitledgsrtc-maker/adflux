@@ -1,0 +1,181 @@
+<title>One-on-one check-ins</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Untitled brand guidelines v2.0 - Night theme tokens */
+:root{--bg:#0f172a;--s1:#1e293b;--s2:#334155;--s3:#475569;--ink:#f1f5f9;--mut:#94a3b8;--sub:#64748b;
+--y:#FFE600;--yf:#0f172a;--g:#10B981;--gs:rgba(16,185,129,.14);--a:#F59E0B;--as:rgba(245,158,11,.14);--r:#EF4444;--rs:rgba(239,68,68,.14);--b:#3B82F6;--bs:rgba(59,130,246,.14);
+--t1:#0d3d3a;--t2:#134e4a;--t3:#0f766e;--card:0 6px 24px rgba(0,0,0,.35)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'DM Sans',system-ui,sans-serif;padding-block:28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cap{max-width:1280px;margin:0 auto 18px;color:var(--mut);font-size:13px}.cap b{color:var(--ink)}
+.page{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.crumb{color:var(--sub);font-size:12px}
+h1{font:600 26px/1.2 'Space Grotesk',sans-serif;margin:2px 0 0}
+h2{font:600 18px/1.3 'Space Grotesk',sans-serif;margin:0}
+.ph{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.date{display:flex;gap:8px;align-items:center;background:var(--s1);border:1px solid var(--s2);border-radius:10px;padding:0 14px;height:44px}
+.card{background:var(--s1);border:1px solid var(--s2);border-radius:14px;padding:16px;box-shadow:var(--card);min-width:0}
+.tile{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none}
+.tile.am{background:var(--as);color:var(--a)}.tile.bl{background:var(--bs);color:var(--b)}
+.hero{background:linear-gradient(135deg,var(--t1),var(--t2) 55%,var(--t3));border-radius:14px;padding:20px;display:flex;gap:24px;flex-wrap:wrap;align-items:center;box-shadow:var(--card)}
+.hero .big{font:700 46px/1 'Space Grotesk',sans-serif}
+.hero .lbl{color:rgba(241,245,249,.8);font-size:13px;margin-top:6px}
+.hero .side{display:flex;gap:24px;flex-wrap:wrap;margin-left:auto}
+.hero .n{font:600 22px/1.1 'Space Grotesk',sans-serif}.hero .l{font-size:12px;color:rgba(241,245,249,.75)}
+.lock{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:12px}
+/* tabs */
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--s2);background:none;color:var(--mut);font:600 13px 'DM Sans',sans-serif;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--s3);color:var(--ink);border-color:var(--s3)}
+.tabs .c{font-family:'Space Grotesk',sans-serif;margin-left:6px}
+.btn{height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--y);color:var(--yf);font:600 14px 'DM Sans',sans-serif;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.btn:hover{background:#F0D800}
+.ghost{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--s3);background:none;color:var(--ink);font:600 13px 'DM Sans',sans-serif;cursor:pointer}
+.ghost:hover{background:var(--s2)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.layout{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+/* person rows */
+.list{display:flex;flex-direction:column}
+.p{display:grid;grid-template-columns:220px 190px 1fr;gap:16px;padding:14px 0;border-top:1px solid var(--s2);align-items:start}
+.p:first-child{border-top:0;padding-top:0}
+.nm{display:flex;gap:10px;align-items:center}
+.av{width:32px;height:32px;border-radius:999px;background:var(--s3);display:grid;place-items:center;font:600 12px 'DM Sans',sans-serif;flex:none}
+.nm b{display:block;font-weight:600}.nm span{color:var(--mut);font-size:12px}
+.pick{display:inline-flex;background:var(--bg);border:1px solid var(--s2);border-radius:999px;padding:3px}
+.pick button{border:0;background:none;color:var(--mut);font:600 12px 'DM Sans',sans-serif;height:30px;padding:0 10px;border-radius:999px;cursor:pointer}
+.pick button.on-ok{background:var(--gs);color:var(--g)}
+.pick button.on-is{background:var(--as);color:var(--a)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.chip::before{content:"";width:6px;height:6px;border-radius:999px;background:currentColor}
+.c-ok{background:var(--gs);color:var(--g)}.c-open{background:var(--as);color:var(--a)}.c-res{background:var(--bs);color:var(--b)}.c-wait{background:var(--s2);color:var(--mut)}
+.muted{color:var(--mut);font-size:13px}
+.issue{display:flex;flex-direction:column;gap:8px;min-width:0}
+textarea{width:100%;min-height:44px;resize:vertical;background:var(--bg);border:1px solid var(--s3);border-radius:10px;padding:10px 12px;color:var(--ink);font:inherit}
+textarea::placeholder{color:var(--sub)}
+.irow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lbl{font-size:12px;font-weight:600;color:var(--mut)}
+/* side */
+.side{display:flex;flex-direction:column;gap:16px}
+.ch{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.oi{padding:10px 0;border-top:1px solid var(--s2)}
+.oi:first-of-type{border-top:0;padding-top:0}
+.oi .t{font-weight:600}.oi .d{color:var(--mut);font-size:13px}
+.oi .m{display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px}
+.hist{border-left:2px solid var(--s2);padding-left:12px;display:flex;flex-direction:column;gap:12px}
+.hist .w{font:500 13px 'Space Grotesk',sans-serif;color:var(--mut)}
+.note{color:var(--mut);font-size:12px;margin-top:10px}
+@media (max-width:1100px){.layout{grid-template-columns:1fr}.p{grid-template-columns:1fr 1fr}.issue{grid-column:1/-1}}
+@media (max-width:560px){.p{grid-template-columns:1fr}.hero .side{margin-left:0}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="lockic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="hist" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+</svg>
+
+<p class="cap"><b>One-on-one check-ins</b> · draft for review, built to Untitled brand guidelines v2.0. Same data as HR's Excel sheet (name, designation, location, date, issue, solution, remarks), but names fill in by themselves and open issues carry over to next week. Lines taken from the 7 Dec sheet.</p>
+
+<div class="page">
+  <div class="ph">
+    <div><div class="crumb">HR / One-on-one</div><h1>One-on-one check-ins</h1></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <span class="lock"><svg class="i" style="width:14px;height:14px"><use href="#lockic"/></svg>Only HR and owner can see this</span>
+      <div class="date"><svg class="i"><use href="#cal"/></svg>Mon, 7 Dec 2026</div>
+    </div>
+  </div>
+
+  <section class="hero" aria-label="This week">
+    <div><div class="big">19 of 21</div><div class="lbl">people met this week</div></div>
+    <div class="side">
+      <div><div class="n">14</div><div class="l">no issue</div></div>
+      <div><div class="n">3</div><div class="l">resolved in the meeting</div></div>
+      <div><div class="n">2</div><div class="l">still open</div></div>
+    </div>
+  </section>
+
+  <div class="ph">
+    <div class="tabs" role="group" aria-label="Filter">
+      <button aria-pressed="true">All<span class="c">21</span></button>
+      <button aria-pressed="false">Not met yet<span class="c">2</span></button>
+      <button aria-pressed="false">Open issues<span class="c">2</span></button>
+      <button aria-pressed="false">No issue<span class="c">14</span></button>
+    </div>
+    <button class="btn"><svg class="i"><use href="#check"/></svg>Save check-ins</button>
+  </div>
+
+  <div class="layout">
+    <section class="card" aria-label="Team list">
+      <div class="list">
+        <div class="p">
+          <div class="nm"><span class="av">MB</span><div><b>Mayur Bhai</b><span>Sales Executive · Verawal</span></div></div>
+          <div><div class="pick"><button>No issue</button><button class="on-is">Has an issue</button></div></div>
+          <div class="issue">
+            <textarea aria-label="Issue">Wants to know the resignation process. ₹600 travel claim concern and question about the offer letter.</textarea>
+            <textarea aria-label="Solution" placeholder="Solution or next step"></textarea>
+            <div class="irow"><span class="chip c-open">Open</span><button class="ghost">Mark resolved</button><span class="muted">Carries over to next Monday until resolved</span></div>
+          </div>
+        </div>
+        <div class="p">
+          <div class="nm"><span class="av">DP</span><div><b>Devang Patel</b><span>Sales Head · Vadodara</span></div></div>
+          <div><div class="pick"><button>No issue</button><button class="on-is">Has an issue</button></div></div>
+          <div class="issue">
+            <textarea aria-label="Issue">Morning meeting and Sneha leaving: did not know she was quitting the same day, so could not take over her data. He had been told it was her last day.</textarea>
+            <textarea aria-label="Solution">Resolved by HR and Devang sir.</textarea>
+            <div class="irow"><span class="chip c-res">Resolved</span></div>
+          </div>
+        </div>
+        <div class="p">
+          <div class="nm"><span class="av">GY</span><div><b>Gulshan Yadav</b><span>Operation Exe · Vadodara</span></div></div>
+          <div><div class="pick"><button>No issue</button><button class="on-is">Has an issue</button></div></div>
+          <div class="issue">
+            <textarea aria-label="Issue">No issue from his side; we have concerns about his work.</textarea>
+            <textarea aria-label="Solution" placeholder="Solution or next step"></textarea>
+            <div class="irow"><span class="chip c-open">Open</span><button class="ghost">Mark resolved</button></div>
+          </div>
+        </div>
+        <div class="p">
+          <div class="nm"><span class="av">RD</span><div><b>Rima Dabhi</b><span>Tele Sales · Vadodara</span></div></div>
+          <div><div class="pick"><button class="on-ok">No issue</button><button>Has an issue</button></div></div>
+          <div class="issue"><span class="chip c-ok">No issue</span><textarea aria-label="Remarks">Leave on 12 Dec</textarea></div>
+        </div>
+        <div class="p">
+          <div class="nm"><span class="av">TR</span><div><b>Trupti Rathore</b><span>Tele Sales · Gandhinagar</span></div></div>
+          <div><div class="pick"><button class="on-ok">No issue</button><button>Has an issue</button></div></div>
+          <div class="issue"><span class="chip c-ok">No issue</span><textarea aria-label="Remarks">First day today.</textarea></div>
+        </div>
+        <div class="p">
+          <div class="nm"><span class="av">KG</span><div><b>Kevin Bhai</b><span>Office Boy · Vadodara</span></div></div>
+          <div><div class="pick"><button>No issue</button><button>Has an issue</button></div></div>
+          <div class="issue"><span class="chip c-wait">Not met yet</span></div>
+        </div>
+        <div class="note">All 21 active staff are listed here on their own. HR does not type names, designations or locations. One tap for "No issue". Remarks are optional.</div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card" aria-label="Open issues">
+        <div class="ch"><div class="tile am"><svg class="i" style="width:18px;height:18px"><use href="#alert"/></svg></div><h2>Open issues · 2</h2></div>
+        <div class="oi"><div class="t">Mayur Bhai</div><div class="d">Resignation process, ₹600 travel claim, offer letter</div>
+          <div class="m"><span class="muted">Raised 7 Dec · this week</span><span class="chip c-open">Open</span></div></div>
+        <div class="oi"><div class="t">Gulshan Yadav</div><div class="d">Work concerns from our side</div>
+          <div class="m"><span class="muted">Raised 7 Dec · this week</span><span class="chip c-open">Open</span></div></div>
+        <div class="note">Stays on the list every Monday until marked resolved.</div>
+      </section>
+
+      <section class="card" aria-label="Past check-ins">
+        <div class="ch"><div class="tile bl"><svg class="i" style="width:18px;height:18px"><use href="#hist"/></svg></div><h2>Mayur Bhai · past weeks</h2></div>
+        <div class="hist">
+          <div><div class="w">7 Dec 2026</div><div class="muted">Resignation process, ₹600 travel claim, offer letter · <b style="color:var(--a)">Open</b></div></div>
+          <div><div class="w">30 Nov 2026</div><div class="muted">No issue</div></div>
+          <div><div class="w">23 Nov 2026</div><div class="muted">Travel claim delay · Resolved</div></div>
+        </div>
+        <div class="note">Tap any name to see their past check-ins. Example history.</div>
+      </section>
+    </aside>
+  </div>
+</div>

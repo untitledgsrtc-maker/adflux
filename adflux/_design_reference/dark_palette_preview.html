@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navy vs Black - palette preview</title>
+<meta name="claude:search" content="A side-by-side colour preview of three phone app screens in a navy background and a near-black background. Buttons switch between side by side and one palette at a time. Same yellow accent and coloured cards in both, sample numbers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Two palettes. Only the background family changes; yellow, status colours and heroes stay. */
+.navy  { --bg0:#0b1220; --bg1:#111a2e; --bg2:#1a2742; --line:#1f2b47; --ink0:#f5f7fb; --ink1:#a9b3c7; --ink2:#6a7590; }
+.black { --bg0:#0a0c10; --bg1:#14171d; --bg2:#1c2028; --line:#262b33; --ink0:#f5f6f8; --ink1:#a7adb8; --ink2:#6b717c; }
+:root { --yellow:#FFE600; --green:#22c55e; --amber:#F59E0B; --rose:#f43f5e; --blue:#60a5fa;
+  --hero: radial-gradient(380px 140px at 100% 0%, rgba(255,230,0,.22), transparent 60%), linear-gradient(135deg,#0d3d3a 0%,#134e4a 55%,#0f766e 100%);
+  --inc: radial-gradient(420px 160px at 100% 0%, rgba(167,139,250,.18), transparent 60%), linear-gradient(135deg,#2e1065 0%,#4c1d95 55%,#5b21b6 100%); }
+* { box-sizing:border-box; margin:0 }
+body { background:#05060a; color:#f5f7fb; font-family:'DM Sans',system-ui,sans-serif; padding:24px 16px 60px }
+.top { max-width:1100px; margin:0 auto 20px }
+.top h1 { font:700 26px/1.2 'Space Grotesk',sans-serif }
+.top p { color:#9aa1ad; font-size:14px; margin-top:6px; line-height:1.5 }
+.tabs { display:flex; gap:6px; margin:16px 0 0; flex-wrap:wrap }
+.tabs button { min-height:44px; padding:0 16px; border-radius:999px; border:1px solid #2a2f38; background:#12151b; color:#c9ced8; font:600 14px 'DM Sans',sans-serif; cursor:pointer }
+.tabs button.on { background:rgba(255,230,0,.14); border-color:#FFE600; color:#fff }
+.screen { max-width:1100px; margin:28px auto 0 }
+.screen h2 { font:600 16px 'Space Grotesk',sans-serif; color:#c9ced8; margin-bottom:12px }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:20px; justify-items:center }
+.cap { font:600 12px 'DM Sans',sans-serif; letter-spacing:.08em; text-transform:uppercase; color:#8a909b; margin-bottom:8px; text-align:center }
+.phone { width:360px; max-width:100%; border-radius:28px; border:6px solid #1b1e24; overflow:hidden; background:var(--bg0); color:var(--ink0) }
+.in { padding:16px 14px 20px; display:grid; gap:12px }
+/* single-palette mode on phones */
+body.only-navy .black-col, body.only-black .navy-col { display:none }
+body.only-navy .pair, body.only-black .pair { grid-template-columns:1fr }
+@media (max-width:760px) { .pair { grid-template-columns:1fr } }
+
+/* app pieces */
+.bar { display:flex; justify-content:space-between; align-items:center }
+.logo { display:flex; gap:8px; align-items:center; font:700 13px 'Space Grotesk',sans-serif }
+.logo i { width:30px; height:30px; border-radius:10px; background:var(--yellow); color:#0b1220; display:grid; place-items:center; font-style:normal; font-size:12px }
+.av { width:32px; height:32px; border-radius:999px; background:var(--bg2); border:1px solid var(--line); display:grid; place-items:center; font-size:12px; color:var(--ink1) }
+.kick { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink2); font-weight:600 }
+.hello { font:700 21px/1.2 'Space Grotesk',sans-serif }
+.hero { border-radius:20px; padding:16px; background:var(--hero); color:#fff }
+.hero.inc { background:var(--inc) }
+.hero .big { font:700 38px/1 'Space Grotesk',sans-serif; margin-top:6px }
+.hero .l { font-size:12px; color:rgba(255,255,255,.8); margin-top:4px }
+.hero .row { display:flex; gap:18px; margin-top:12px; flex-wrap:wrap }
+.hero .row b { font:600 18px 'Space Grotesk',sans-serif; display:block }
+.card { background:var(--bg1); border:1px solid var(--line); border-radius:14px; padding:14px }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+.kpi .n { font:700 24px/1.1 'Space Grotesk',sans-serif; margin-top:6px }
+.kpi .s { font-size:12px; color:var(--ink2); margin-top:4px }
+.row1 { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); font-size:14px }
+.row1:first-of-type { border-top:0 }
+.row1 .s { font-size:12px; color:var(--ink2) }
+.chip { display:inline-flex; align-items:center; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600 }
+.c-hot { background:rgba(244,63,94,.14); border:1px solid rgba(244,63,94,.4); color:var(--rose) }
+.c-ok { background:rgba(16,185,129,.14); border:1px solid rgba(16,185,129,.4); color:#10B981 }
+.c-warn { background:rgba(245,158,11,.14); border:1px solid rgba(245,158,11,.4); color:var(--amber) }
+.cta { min-height:44px; border-radius:12px; background:var(--yellow); color:#0b1220; font:700 14px 'DM Sans',sans-serif; border:0; width:100% }
+.ghost { min-height:44px; border-radius:12px; background:var(--bg2); color:var(--ink0); border:1px solid var(--line); font:600 14px 'DM Sans',sans-serif; flex:1 }
+.btns { display:flex; gap:8px }
+.field { min-height:44px; border-radius:10px; background:var(--bg0); border:1px solid var(--line); padding:12px; font-size:14px; color:var(--ink1) }
+.bars { display:grid; gap:8px; margin-top:8px }
+.bars div { display:grid; grid-template-columns:70px 1fr 40px; gap:8px; align-items:center; font-size:12px; color:var(--ink1) }
+.bars span.t { height:8px; border-radius:999px; background:var(--bg2); overflow:hidden }
+.bars span.t i { display:block; height:100%; border-radius:999px; background:var(--yellow) }
+.nav { display:flex; justify-content:space-around; background:var(--bg1); border-top:1px solid var(--line); padding:10px 0 12px; font-size:11px; color:var(--ink2); font-weight:600 }
+.nav .on { color:var(--yellow) }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Navy (today) vs Black (proposed)</h1>
+  <p>Same screens, same yellow, same green/teal/purple cards. Only the page, card and line colours change. Sample numbers, not real data.</p>
+  <div class="tabs">
+    <button class="on" data-m="both">Side by side</button>
+    <button data-m="only-navy">Navy only</button>
+    <button data-m="only-black">Black only</button>
+  </div>
+</div>
+<div id="out"></div>
+
+<script>
+const screens = [
+['Sales rep - Today (/work)', `
+  <div class="bar"><div class="logo"><i>UA</i>UNTITLED</div><div class="av">D</div></div>
+  <div><div class="kick">Good morning</div><div class="hello">Dhara, 4 calls to go</div></div>
+  <div class="hero"><div class="kick" style="color:rgba(255,255,255,.75)">Today's score</div><div class="big">68%</div><div class="l">16 of 25 calls · 2 meetings done</div>
+    <div class="row"><div><b>16</b><span class="l">calls</span></div><div><b>2</b><span class="l">meetings</span></div><div><b>38 km</b><span class="l">travelled</span></div></div></div>
+  <div class="card"><div class="kick">Next call</div><div style="font:700 17px 'Space Grotesk',sans-serif;margin-top:6px">Patel Motors</div><div class="s" style="font-size:13px;color:var(--ink2);margin-top:2px">Ramesh Patel · follow-up due 11:30</div>
+    <div class="btns" style="margin-top:12px"><button class="cta" style="flex:1">Call now</button><button class="ghost">WhatsApp</button></div></div>
+  <div class="card"><div class="kick">Today's tasks</div>
+    <div class="row1"><div>Shree Jewellers<div class="s">Send revised rates</div></div><span class="chip c-hot">Hot</span></div>
+    <div class="row1"><div>A to Z Auto Parts<div class="s">Waiting on GSTIN</div></div><span class="chip c-warn">Due 2:30</span></div>
+    <div class="row1"><div>Krishna Foods<div class="s">Meeting done</div></div><span class="chip c-ok">Done</span></div></div>`, true],
+['Lead page (/leads/:id)', `
+  <div class="bar"><div class="kick">Lead</div><div class="av">K</div></div>
+  <div class="hero"><div class="kick" style="color:rgba(255,255,255,.75)">Quote sent</div><div style="font:700 22px 'Space Grotesk',sans-serif;margin-top:6px">Krishna Foods</div><div class="l">Vadodara · Hoarding + Auto hood</div>
+    <div class="row"><div><b>&#8377;3.60L</b><span class="l">quote</span></div><div><b>4</b><span class="l">calls</span></div><div><b>2 days</b><span class="l">since contact</span></div></div></div>
+  <div class="btns"><button class="cta" style="flex:1">Call</button><button class="ghost">WhatsApp</button><button class="ghost">Log meeting</button></div>
+  <div class="card"><div class="kick">Next follow-up</div><div class="field" style="margin-top:8px">Tomorrow, 11:00 am</div></div>
+  <div class="card"><div class="kick">Activity</div>
+    <div class="row1"><div>Call · Good<div class="s">Wants the Kheda board in January</div></div><span class="s">Today</span></div>
+    <div class="row1"><div>Quote sent<div class="s">UA-2026-0412 · &#8377;3.60L</div></div><span class="s">6 Dec</span></div>
+    <div class="row1"><div>Meeting<div class="s">At their office, met the owner</div></div><span class="s">4 Dec</span></div></div>`, false],
+['Admin dashboard', `
+  <div class="bar"><div class="logo"><i>UA</i>UNTITLED</div><div class="av">B</div></div>
+  <div><div class="kick">December</div><div class="hello">Good evening, Brijesh</div></div>
+  <div class="hero inc"><div class="kick" style="color:rgba(255,255,255,.75)">Won this month</div><div class="big">&#8377;42.8L</div><div class="l">11 quotes · 64% of target</div></div>
+  <div class="grid2">
+    <div class="card kpi"><div class="kick">Pipeline</div><div class="n" style="color:var(--yellow)">&#8377;1.12Cr</div><div class="s">38 open quotes</div></div>
+    <div class="card kpi"><div class="kick">Collected</div><div class="n" style="color:var(--green)">&#8377;18.6L</div><div class="s">this month</div></div>
+    <div class="card kpi"><div class="kick">New leads</div><div class="n" style="color:var(--blue)">214</div><div class="s">+12% vs Nov</div></div>
+    <div class="card kpi"><div class="kick">Approvals</div><div class="n" style="color:var(--amber)">8</div><div class="s">waiting</div></div></div>
+  <div class="card"><div class="kick">Team this month</div><div class="bars">
+    <div><span>Dhara</span><span class="t"><i style="width:92%"></i></span><span>&#8377;9.2L</span></div>
+    <div><span>Vishnu</span><span class="t"><i style="width:71%;background:var(--ink1)"></i></span><span>&#8377;7.1L</span></div>
+    <div><span>Nikhil</span><span class="t"><i style="width:55%;background:var(--ink1)"></i></span><span>&#8377;5.5L</span></div>
+    <div><span>Kirti</span><span class="t"><i style="width:40%;background:var(--ink1)"></i></span><span>&#8377;4.0L</span></div></div></div>`, true],
+]
+const nav = '<div class="nav"><span class="on">Today</span><span>Leads</span><span>Quotes</span><span>More</span></div>'
+document.getElementById('out').innerHTML = screens.map(([t, html, withNav]) => `
+  <section class="screen"><h2>${t}</h2><div class="pair">
+    <div class="navy-col"><div class="cap">Navy - today</div><div class="phone navy"><div class="in">${html}</div>${withNav ? nav : ''}</div></div>
+    <div class="black-col"><div class="cap">Black - proposed</div><div class="phone black"><div class="in">${html}</div>${withNav ? nav : ''}</div></div>
+  </div></section>`).join('')
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b))
+  document.body.className = b.dataset.m === 'both' ? '' : b.dataset.m
+})
+</script>
+</body>
+</html>

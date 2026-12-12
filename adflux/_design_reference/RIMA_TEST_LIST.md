@@ -22,12 +22,19 @@ Please check these and tell me anything that looks wrong or is hard to use:
    - Interested -> WhatsApp: WhatsApp opens.
    - Busy, call me later: pick a time. It shows in Follow-ups.
 3. Skip for now: the lead moves to the end of today's list.
-4. Follow-ups page: Today / Tomorrow / This week. Call, Snooze and Done work.
-5. Leads page: search a name, the counts look right, New lead works.
+4. Follow-ups page: Today / Tomorrow / This week. Tap a row: Call, Snooze 1 hour
+   (it moves 1 hour later) and Mark done work.
+5. Leads page: search a name or a phone number, the counts look right.
+   New lead still opens the old form (that changes at the switch).
 6. Quotes page: your quotes show, tap one to open it.
 7. Me -> My Pay: pay, target Rs 90,000, salary slips download.
-8. Me -> My Calls, My Leave, Renewals, WhatsApp: each opens and shows your data.
-9. Is anything slower than the old page?
+8. Me -> My Calls, My Leave: each opens and shows your data.
+9. Me -> Renewals: tap Call on a client. After the call the "How did it go?" box opens.
+10. Me -> WhatsApp: chats show the last message and a number for new messages.
+    Templates -> Use -> pick a lead: WhatsApp opens with that message ready.
+11. Dashboard (from Today): tap each box, a short list opens. Callbacks due
+    should be the same number as Follow-ups -> Today.
+12. Is anything slower than the old page?
 
 Send me a screenshot of anything wrong.
 
@@ -42,6 +49,14 @@ Send me a screenshot of anything wrong.
 | Follow-ups | Old page: 2 today, 102 tomorrow | New page: 125 today (incl. 14 overdue), 3 tomorrow, 4 this week | New page matches the database. The old page uses UK date before 5:30 AM India time, so at 1 AM it still thinks today is 9 Dec. Re-check both after 5:30 AM. |
 | Pay | (old My Offer shows Rs 3,600 target from the signed offer) | Rs 18,000 pay, Rs 90,000 target | Expected (step 6, owner kept the signed offer) |
 
+## Fixed later on 10 Dec 2026 (Phase 806.14 to 806.16)
+
+- Dashboard boxes open a short list; Callbacks due now matches Follow-ups Today (125).
+- Snooze is 1 hour (as the design), late at night it moves to next workday 11 AM.
+- Renewals Call goes through the app, so the outcome box opens.
+- WhatsApp: real new-message count, last message on every chat, template Use works.
+- Not checked live (they save data): Snooze and the Renewals Call. Her test day covers them.
+
 ## Still to check after her test day
 
 - Her score for the test day: same rule on both pages (the score is worked out
@@ -50,3 +65,4 @@ Send me a screenshot of anything wrong.
 - A call from the new page makes the same call record as the old page.
 - Rested leads (5 tries) do not show on Today.
 - Sales reps see no change.
+- Snooze 1 hour and Renewals Call worked on real leads.

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Office tasks, photo requests and ticket screen - design</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Noto+Sans+Gujarati:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f172a;--s:#1e293b;--s2:#334155;--s3:#475569;--bd:#334155;--tx:#f1f5f9;--mu:#94a3b8;--su:#64748b;
+--ac:#FFE600;--ok:#10B981;--okb:rgba(16,185,129,.14);--wa:#F59E0B;--wab:rgba(245,158,11,.14);--er:#EF4444;--erb:rgba(239,68,68,.14);--bl:#3B82F6;--blb:rgba(59,130,246,.14)}
+*{box-sizing:border-box;margin:0}
+body{background:#070b14;color:var(--tx);font-family:'DM Sans','Noto Sans Gujarati',sans-serif;padding:28px 16px 60px}
+h1{font-family:'Space Grotesk';font-size:22px;text-align:center}
+.sub{color:var(--mu);text-align:center;font-size:14px;margin:6px auto 26px;max-width:700px;line-height:1.5}
+.row{display:flex;flex-wrap:wrap;gap:30px;justify-content:center}
+.col{width:375px}
+.cap{font-family:'Space Grotesk';font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac);margin-bottom:6px}
+.note{font-size:13px;color:var(--mu);line-height:1.5;margin:0 0 12px;min-height:56px}
+.phone{width:375px;height:800px;background:var(--bg);border:1px solid var(--bd);border-radius:36px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.scroll{flex:1;overflow:auto;padding:16px 16px 110px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.eb{font-size:11px;letter-spacing:.14em;color:var(--mu);text-transform:uppercase}
+.hi{font-family:'Space Grotesk','Noto Sans Gujarati';font-size:22px;font-weight:700;margin-top:2px;line-height:1.2}
+.hi small{display:block;font-size:13px;font-weight:400;color:var(--mu);font-family:'DM Sans'}
+.lang{width:44px;height:44px;border-radius:999px;background:var(--s);border:1px solid var(--bd);display:grid;place-items:center;font-weight:700}
+.h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin:16px 0 8px;font-weight:600}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--s);border:1px solid var(--bd);border-radius:14px;padding:5px}
+.seg div{padding:11px 6px;border-radius:10px;text-align:center;font-size:14px;font-weight:600;color:var(--mu)}
+.seg .on{background:var(--ac);color:#0f172a}
+.seg3{grid-template-columns:repeat(3,1fr)}
+.fld{background:var(--s);border:1px solid var(--bd);border-radius:14px;padding:11px 14px;min-height:54px;display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:15px}
+.fld small{display:block;font-size:11px;color:var(--mu);letter-spacing:.08em;text-transform:uppercase}
+.fld .v{font-weight:600}
+.wall{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.bx{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-family:'Space Grotesk';font-weight:700;font-size:15px;border:1.5px solid var(--bd);background:var(--s);color:var(--mu);position:relative}
+.bx.off{background:var(--erb);border-color:rgba(239,68,68,.55);color:var(--er)}
+.bx.on{background:var(--okb);border-color:rgba(16,185,129,.4);color:var(--ok)}
+.bx.pick{outline:3px solid var(--ac);outline-offset:1px}
+.bx.pick:after{content:"";position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:99px;background:var(--ac)}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:8px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.chip{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;display:inline-block}
+.cer{background:var(--erb);color:var(--er)}.cwa{background:var(--wab);color:var(--wa)}.cok{background:var(--okb);color:var(--ok)}.cbl{background:var(--blb);color:var(--bl)}.cye{background:rgba(255,230,0,.14);color:var(--ac)}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;border-radius:14px;background:var(--ac);color:#0f172a;font-weight:700;font-size:17px;margin-top:14px}
+.ghost{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;border:1px solid var(--s3);color:var(--tx);font-weight:600;margin-top:8px}
+.call{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 14px;border-radius:14px;background:var(--ok);color:#06281c;margin-bottom:8px;font-weight:700}
+.call .nm{font-size:15px;line-height:1.2}.call .rl{font-size:12px;font-weight:500;opacity:.85}.call .ph{margin-left:auto;font-family:'Space Grotesk';font-size:14px}
+.tk{background:var(--s);border:1px solid var(--bd);border-radius:16px;padding:13px 14px;margin-bottom:10px;border-left:4px solid var(--er)}
+.tk.ph{border-left-color:var(--bl)}.tk.of{border-left-color:var(--ac)}.tk.au{border-left-color:var(--er)}
+.tk .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.tk .n{font-weight:700;font-size:16px}.tk .s{font-size:13px;color:var(--mu);margin-top:3px;line-height:1.4}
+.tk .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.step{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed var(--bd);font-size:15px;line-height:1.4}
+.step b{width:26px;height:26px;border-radius:99px;background:var(--s2);display:grid;place-items:center;flex:none;font-size:13px}
+.tl{border-left:2px solid var(--s2);margin-left:6px;padding-left:14px}
+.tl div{font-size:13px;color:var(--mu);margin:0 0 10px;position:relative;line-height:1.4}
+.tl div:before{content:"";position:absolute;left:-20px;top:4px;width:10px;height:10px;border-radius:99px;background:var(--s3)}
+.tl div.d:before{background:var(--ok)}.tl div b{color:var(--tx)}
+.photo{display:flex;align-items:center;gap:10px;min-height:56px;border:1.5px dashed var(--s3);border-radius:14px;padding:10px 14px;color:var(--mu)}
+.card{background:var(--s);border:1px solid var(--bd);border-radius:16px;padding:13px 14px;margin-bottom:10px}
+.ad{height:120px;border-radius:12px;background:linear-gradient(135deg,#1f3b73,#0f172a);display:grid;place-items:center;color:var(--ac);font-family:'Space Grotesk';font-weight:700;font-size:20px;border:1px solid var(--bd)}
+.nav{position:absolute;left:12px;right:12px;bottom:12px;height:64px;border-radius:20px;background:var(--s);border:1px solid var(--bd);display:flex;justify-content:space-around;align-items:center}
+.nav div{text-align:center;font-size:11px;letter-spacing:.06em;color:var(--su);font-weight:600;text-transform:uppercase}
+.nav .on{color:var(--ac)}
+.list{max-width:820px;margin:34px auto 0;background:var(--s);border:1px solid var(--bd);border-radius:16px;padding:18px 20px}
+.list h3{font-family:'Space Grotesk';font-size:16px;margin:12px 0 8px;color:var(--ac)}.list h3:first-child{margin-top:0}
+.list li{margin:7px 0 7px 18px;font-size:14px;color:#cbd5e1;line-height:1.5}
+</style></head><body>
+<h1>Office task + campaign photo request + ticket screen (design only)</h1>
+<p class="sub">Four screens. Simple on top, full detail underneath. Gujarati first for the technician, English for the office. Nothing is built in the app yet.</p>
+
+<div class="row">
+
+<!-- 1 OFFICE: ADD TASK -->
+<div class="col"><div class="cap">1 · Office: give work to a technician</div>
+<p class="note">Office person (or head) picks the kind of work, the station and screens, the technician, a note and a due day. Same form for a fault task and for a campaign photo.</p>
+<div class="phone"><div class="scroll">
+ <div class="top"><div><div class="eb">Operations · Office</div><div class="hi">New work<small>Give a job to a field technician</small></div></div></div>
+
+ <div class="h3" style="margin-top:2px">What kind of work</div>
+ <div class="seg"><div class="on">Fix a screen</div><div>Campaign photo</div></div>
+
+ <div class="h3">Where</div>
+ <div class="fld"><div><small>Station</small><span class="v">Kheda Bus Stand</span></div><span style="color:var(--mu)">▾</span></div>
+ <div class="fld"><div><small>Technician</small><span class="v">Gulshan Yadav</span> <span class="chip cbl">owns this station</span></div><span style="color:var(--mu)">▾</span></div>
+
+ <div class="h3">Which screens (tap to pick)</div>
+ <div class="wall">
+  <div class="bx on">1</div><div class="bx on">2</div><div class="bx off pick">3</div><div class="bx on">4</div><div class="bx off pick">5</div>
+  <div class="bx on">6</div><div class="bx off pick">7</div><div class="bx on">8</div><div class="bx off">9</div><div class="bx on">10</div></div>
+ <div class="leg"><span><i style="background:var(--er)"></i>off now</span><span><i style="background:var(--ok)"></i>working</span><span><i style="background:var(--ac)"></i>picked: 3</span></div>
+ <div class="ghost" style="min-height:42px;margin-top:10px;font-size:14px">Select all 10 screens</div>
+
+ <div class="h3">What to do</div>
+ <div class="fld"><div><small>Problem</small><span class="v">Power cut</span></div><span style="color:var(--mu)">▾</span></div>
+ <div class="fld" style="min-height:70px;align-items:flex-start"><div><small>Note for the technician</small><span style="font-weight:400;color:var(--mu)">Depot says light bill is pending, ask for the receipt.</span></div></div>
+ <div class="seg seg3" style="margin-top:4px"><div class="on">Today</div><div>Tomorrow</div><div>Pick day</div></div>
+
+ <div class="cta">Send to Gulshan</div>
+</div>
+<div class="nav"><div>Home</div><div>Down now</div><div class="on">New work</div></div></div></div>
+
+<!-- 2 OFFICE: PHOTO REQUEST -->
+<div class="col"><div class="cap">2 · Office: ask for a campaign photo</div>
+<p class="note">Pick a won campaign we already have. Its stations fill in by themselves. The technician photographs the ad playing on the screens and the photo goes back to the salesperson.</p>
+<div class="phone"><div class="scroll">
+ <div class="top"><div><div class="eb">Operations · Office</div><div class="hi">New work<small>Give a job to a field technician</small></div></div></div>
+
+ <div class="h3" style="margin-top:2px">What kind of work</div>
+ <div class="seg"><div>Fix a screen</div><div class="on">Campaign photo</div></div>
+
+ <div class="h3">Which campaign</div>
+ <div class="fld"><div><small>Won campaigns</small><span class="v">IDP Education India · UA-2026-0392</span></div><span style="color:var(--mu)">▾</span></div>
+ <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>IDP Education India</b><span class="chip cok">Live · ends 14 Nov</span></div>
+  <div style="font-size:13px;color:var(--mu);margin-top:6px;line-height:1.5">3 stations · 38 screens · sold by Mayur</div></div>
+
+ <div class="h3">Stations in this campaign (technician fills in himself)</div>
+ <div class="fld"><div><small>Anand Bus Stand</small><span class="v">Gulshan Yadav</span></div><span class="chip cye">picked</span></div>
+ <div class="fld"><div><small>Kheda Bus Stand</small><span class="v">Gulshan Yadav</span></div><span class="chip cye">picked</span></div>
+ <div class="fld"><div><small>Dahod Bus Stand</small><span class="v">Gohil Ankitkumar</span></div><span class="chip cye">picked</span></div>
+ <div style="font-size:12px;color:var(--mu);margin:-2px 0 6px">One request per station, each goes to the technician who owns it.</div>
+
+ <div class="h3">What photo</div>
+ <div class="fld"><div><small>Ask</small><span class="v">Ad playing on at least 2 screens</span></div><span style="color:var(--mu)">▾</span></div>
+ <div class="seg seg3"><div class="on">Today</div><div>Tomorrow</div><div>Pick day</div></div>
+ <div class="cta">Send 3 photo requests</div>
+</div>
+<div class="nav"><div>Home</div><div>Down now</div><div class="on">New work</div></div></div></div>
+
+<!-- 3 TECH: TICKET LIST -->
+<div class="col"><div class="cap">3 · Technician: tickets (open the list)</div>
+<p class="note">Every kind of work in one list: office tasks, photo requests, auto offline alerts. A coloured stripe and a tag say which kind. Tabs for Open, In process, Fixed.</p>
+<div class="phone"><div class="scroll">
+ <div class="top"><div><div class="eb">Operations · Field</div><div class="hi">મારા કામ<small>My tickets</small></div></div><div class="lang">ગુ</div></div>
+ <div class="seg seg3"><div class="on">ખુલ્લા 6</div><div>ચાલુ 1</div><div>થયા 12</div></div>
+
+ <div class="h3">આજે · Today</div>
+ <div class="tk of"><div class="t"><div class="n">Kheda Bus Stand</div><span class="chip cer">23 દિવસ</span></div>
+  <div class="s">સ્ક્રીન 3, 5, 7 · લાઈટ ગઈ (Power cut)<br>Note: ask for light bill receipt</div>
+  <div class="tags"><span class="chip cye">ઓફિસ કામ · Office task</span><span class="chip cwa">આજે · Today</span></div></div>
+ <div class="tk ph"><div class="t"><div class="n">IDP Education · Anand</div><span class="chip cbl">ફોટો</span></div>
+  <div class="s">જાહેરાત ચાલતી હોય તેનો ફોટો લો<br>Photo of the ad playing · for Mayur</div>
+  <div class="tags"><span class="chip cbl">કેમ્પેઇન ફોટો · Campaign photo</span><span class="chip cwa">આજે · Today</span></div></div>
+ <div class="tk au"><div class="t"><div class="n">Godhra Bus Stand</div><span class="chip cer">18 દિવસ</span></div>
+  <div class="s">3 સ્ક્રીન બંધ · ઓટો એલર્ટ<br>3 screens offline (auto alert)</div>
+  <div class="tags"><span class="chip cer">ઓટો · Auto</span></div></div>
+ <div class="h3">આ અઠવાડિયે · This week</div>
+ <div class="tk au" style="opacity:.85"><div class="t"><div class="n">Himmatnagar Bus Stand</div><span class="chip cwa">7 દિવસ</span></div>
+  <div class="s">6 સ્ક્રીન બંધ · 6 screens offline</div>
+  <div class="tags"><span class="chip cer">ઓટો · Auto</span></div></div>
+</div>
+<div class="nav"><div>Home</div><div class="on">Tickets</div><div>Log</div></div></div></div>
+
+<!-- 4 TECH: TICKET DETAIL -->
+<div class="col"><div class="cap">4 · Technician: open one ticket</div>
+<p class="note">The screen wall, the contacts, the steps and the photo, all on one screen. Simple summary on top, the full detail below it.</p>
+<div class="phone"><div class="scroll">
+ <div class="top"><div><div class="eb">← પાછા · Back to tickets</div><div class="hi">Kheda Bus Stand<small>Office task from Riya · Today</small></div></div></div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip cye">ઓફિસ કામ · Office task</span><span class="chip cer">23 દિવસ બંધ</span><span class="chip cwa">ચાલુ કામ</span></div>
+
+ <div class="card" style="margin-top:12px"><div style="font-size:12px;color:var(--mu);letter-spacing:.08em;text-transform:uppercase">શું કરવું · The job</div>
+  <div style="font-size:17px;font-weight:700;margin-top:4px">સ્ક્રીન 3, 5, 7 · લાઈટ ગઈ</div>
+  <div style="font-size:14px;color:var(--mu);margin-top:4px;line-height:1.5">Note from Riya: depot says light bill is pending, ask for the receipt.</div></div>
+
+ <div class="h3">કોને ફોન કરવો · Who to call</div>
+ <div class="call"><div><div class="nm">ડેપો મેનેજર</div><div class="rl">Depot manager</div></div><div class="ph">98xxx 12345</div></div>
+ <div class="call"><div><div class="nm">ઇલેક્ટ્રિશિયન</div><div class="rl">Electrician</div></div><div class="ph">97xxx 55678</div></div>
+
+ <div class="h3">સ્ક્રીન બોક્સ · Screen boxes</div>
+ <div class="wall">
+  <div class="bx on">1</div><div class="bx on">2</div><div class="bx off pick">3</div><div class="bx on">4</div><div class="bx off pick">5</div>
+  <div class="bx on">6</div><div class="bx off pick">7</div><div class="bx on">8</div><div class="bx off">9</div><div class="bx on">10</div></div>
+ <div class="leg"><span><i style="background:var(--ac)"></i>this ticket</span><span><i style="background:var(--er)"></i>off</span><span><i style="background:var(--ok)"></i>working</span></div>
+ <div style="font-size:12px;color:var(--mu);margin-top:6px">Tap a box to see that screen's last 5 problems. Screen 9 is off but not in this ticket.</div>
+
+ <div class="h3">શું કરવું · Steps</div>
+ <div class="step"><b>1</b>MCB અને મુખ્ય સ્વિચ તપાસો</div>
+ <div class="step"><b>2</b>ડેપો મેનેજરને પૂછો: લાઈટ બિલ ભરાયું છે?</div>
+ <div class="step"><b>3</b>સ્ક્રીન ચાલુ કરી ફોટો લો</div>
+
+ <div class="h3">ફોટો · Photo</div>
+ <div class="photo">Add photo of the fixed screens</div>
+
+ <div class="h3">ઇતિહાસ · History</div>
+ <div class="tl"><div class="d"><b>Riya</b> gave this job · 24 Oct 10:20</div><div class="d"><b>You</b> started · 24 Oct 10:41</div><div><b>Call</b> depot manager · not yet</div></div>
+
+ <div class="cta">ઠીક થયું · Mark fixed</div>
+ <div class="ghost">Can't fix · tell the office</div>
+</div>
+<div class="nav"><div>Home</div><div class="on">Tickets</div><div>Log</div></div></div></div>
+
+</div>
+
+<div class="list">
+<h3>What this adds</h3>
+<ul>
+<li>An office person can give a job to a technician: a screen fault (with a note and due day) or a campaign photo.</li>
+<li>Photo request starts from a campaign we already have (won quote). Its stations come from the quote; one request per station goes to the technician who owns that station.</li>
+<li>The photo comes back to the salesperson, as it does today for a private LED campaign. Government campaigns can be added the same way.</li>
+<li>The technician sees every kind of work in one Tickets list, tagged: Office task, Campaign photo, Auto alert.</li>
+<li>Opening a ticket shows everything on one screen: the job, who to call, the screen boxes (this ticket's screens outlined), steps, photo, history.</li>
+</ul>
+<h3>Simple vs detailed</h3>
+<ul>
+<li>Simple: the top of each screen is one line of what to do and one big button.</li>
+<li>Detailed: scroll down for contacts, screen boxes, steps, history and the last 5 problems per screen.</li>
+</ul>
+<h3>Questions for you before I build</h3>
+<ul>
+<li>Who is "the office"? Riya (HR), Diya (accounts), Dixita Gohel (office admin), or all of them plus the operations head?</li>
+<li>Photo request: any won campaign (private and government), or private LED only like today?</li>
+<li>"Can't fix · tell the office": should that alert the operations head, or the person who gave the job?</li>
+</ul>
+</div>
+</body></html>

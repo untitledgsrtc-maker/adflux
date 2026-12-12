@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Technician Home - mobile design</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Noto+Sans+Gujarati:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f172a;--s:#1e293b;--s2:#334155;--s3:#475569;--bd:#334155;--tx:#f1f5f9;--mu:#94a3b8;--su:#64748b;
+--ac:#FFE600;--ok:#10B981;--okb:rgba(16,185,129,.14);--wa:#F59E0B;--wab:rgba(245,158,11,.14);--er:#EF4444;--erb:rgba(239,68,68,.14)}
+*{box-sizing:border-box;margin:0}
+body{background:#070b14;color:var(--tx);font-family:'DM Sans','Noto Sans Gujarati',sans-serif;padding:28px 16px 60px}
+h1{font-family:'Space Grotesk';font-size:22px;text-align:center}
+.sub{color:var(--mu);text-align:center;font-size:14px;margin:6px auto 28px;max-width:640px;line-height:1.5}
+.row{display:flex;flex-wrap:wrap;gap:34px;justify-content:center}
+.col{width:375px}
+.cap{font-family:'Space Grotesk';font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac);margin-bottom:6px}
+.note{font-size:13px;color:var(--mu);line-height:1.5;margin:0 0 12px;min-height:58px}
+.phone{width:375px;height:760px;background:var(--bg);border:1px solid var(--bd);border-radius:36px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.scroll{flex:1;overflow:auto;padding:16px 16px 96px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.eb{font-size:11px;letter-spacing:.14em;color:var(--mu);text-transform:uppercase}
+.hi{font-family:'Space Grotesk','Noto Sans Gujarati';font-size:25px;font-weight:700;margin-top:2px}
+.hi small{display:block;font-size:13px;font-weight:400;color:var(--mu);font-family:'DM Sans'}
+.lang{width:44px;height:44px;border-radius:999px;background:var(--s);border:1px solid var(--bd);display:grid;place-items:center;font-weight:700}
+.strip{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--okb);border:1px solid rgba(16,185,129,.4);font-size:15px;font-weight:600;margin-bottom:14px}
+.strip i{width:10px;height:10px;border-radius:99px;background:var(--ok)}
+.hero{background:var(--s);border:1px solid var(--bd);border-radius:20px;padding:16px;margin-bottom:14px;border-left:4px solid var(--er)}
+.hero .lab{font-size:11px;letter-spacing:.12em;color:var(--er);font-weight:700;text-transform:uppercase}
+.hero h2{font-family:'Space Grotesk';font-size:22px;margin:6px 0 2px}
+.hero .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--mu);font-size:14px}
+.big{font-family:'Space Grotesk';font-size:30px;font-weight:700;color:var(--tx)}
+.chip{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.cer{background:var(--erb);color:var(--er)}.cwa{background:var(--wab);color:var(--wa)}.cok{background:var(--okb);color:var(--ok)}
+.h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin:16px 0 8px;font-weight:600}
+.call{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;border-radius:14px;background:var(--ok);color:#06281c;margin-bottom:8px;font-weight:700}
+.call svg{flex:none}
+.call .nm{font-size:16px;line-height:1.2}.call .rl{font-size:12px;font-weight:500;opacity:.85}
+.call .ph{margin-left:auto;font-family:'Space Grotesk';font-size:14px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{padding:8px 12px;border-radius:10px;background:var(--erb);color:var(--er);font-weight:600;font-size:14px;border:1px solid rgba(239,68,68,.35)}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;border-radius:14px;background:var(--ac);color:#0f172a;font-weight:700;font-size:17px;margin-top:16px}
+.mini{display:flex;align-items:center;gap:10px;background:var(--s);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin-bottom:8px;min-height:56px}
+.mini .n{font-weight:600;font-size:15px}.mini .s{font-size:12px;color:var(--mu)}
+.mini .r{margin-left:auto;text-align:right}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.stat{background:var(--s);border:1px solid var(--bd);border-radius:14px;padding:12px;text-align:center}
+.stat b{font-family:'Space Grotesk';font-size:22px;display:block}.stat span{font-size:12px;color:var(--mu)}
+.nav{position:absolute;left:12px;right:12px;bottom:12px;height:64px;border-radius:20px;background:var(--s);border:1px solid var(--bd);display:flex;justify-content:space-around;align-items:center}
+.nav div{text-align:center;font-size:11px;letter-spacing:.06em;color:var(--su);font-weight:600;text-transform:uppercase}
+.nav .on{color:var(--ac)}.nav svg{display:block;margin:0 auto 3px}
+.tick{width:84px;height:84px;border-radius:99px;background:var(--okb);border:2px solid var(--ok);display:grid;place-items:center;margin:22px auto 14px}
+.calm{text-align:center}.calm h2{font-family:'Space Grotesk','Noto Sans Gujarati';font-size:24px}
+.calm p{color:var(--mu);font-size:14px;margin-top:6px;line-height:1.5}
+.step{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--bd);font-size:15px;line-height:1.4}
+.step b{width:26px;height:26px;border-radius:99px;background:var(--s2);display:grid;place-items:center;flex:none;font-size:13px}
+.photo{display:flex;align-items:center;gap:10px;min-height:56px;border:1.5px dashed var(--s3);border-radius:14px;padding:10px 14px;color:var(--mu);margin-top:8px}
+.list{max-width:760px;margin:34px auto 0;background:var(--s);border:1px solid var(--bd);border-radius:16px;padding:18px 20px}
+.list h3{font-family:'Space Grotesk';font-size:16px;margin-bottom:10px;color:var(--ac)}
+.list li{margin:7px 0 7px 18px;font-size:14px;color:#cbd5e1;line-height:1.5}
+</style></head><body>
+<h1>Technician Home - mobile design (design only, nothing built)</h1>
+<p class="sub">Home becomes "today's job". Contact numbers first, one big action per screen, no wall of red, no floating button over the content. Gujarati first, English small beneath. 18px body on the phone, 52px+ tap targets.</p>
+
+<div class="row">
+
+<!-- SCREEN 1 -->
+<div class="col"><div class="cap">1 · Home, daytime</div>
+<p class="note">The next station to fix is on top with its phone numbers. One yellow button. Other stations sit below, worst first.</p>
+<div class="phone"><div class="scroll">
+ <div class="top"><div><div class="eb">Operations · Field</div>
+  <div class="hi">નમસ્તે, ગુલશન<small>Hello, Gulshan · Mon 24 Oct</small></div></div><div class="lang">ગુ</div></div>
+ <div class="strip"><i></i>ચેક-ઇન થયું 09:41 · Checked in</div>
+
+ <div class="hero">
+  <div class="lab">પહેલું કામ · Next job</div>
+  <h2>Kheda Bus Stand</h2>
+  <div class="meta"><span class="big">4</span> of 10 screens off <span class="chip cer">23 દિવસ</span></div>
+
+  <div class="h3">કોને ફોન કરવો · Who to call</div>
+  <div class="call"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><div><div class="nm">ડેપો મેનેજર</div><div class="rl">Depot manager</div></div><div class="ph">98xxx 12345</div></div>
+  <div class="call"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><div><div class="nm">ઇલેક્ટ્રિશિયન</div><div class="rl">Electrician</div></div><div class="ph">97xxx 55678</div></div>
+
+  <div class="h3">બંધ સ્ક્રીન · Screens off</div>
+  <div class="pills"><span class="pill">સ્ક્રીન 3</span><span class="pill">સ્ક્રીન 5</span><span class="pill">સ્ક્રીન 7</span><span class="pill">સ્ક્રીન 9</span></div>
+  <div class="cta"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>ઠીક થયું · ફોટો<span style="font-size:12px;font-weight:500;opacity:.7">&nbsp;Fixed · add photo</span></div>
+ </div>
+
+ <div class="h3">બીજા સ્ટેશન · My other stations</div>
+ <div class="mini"><div><div class="n">Godhra Bus Stand</div><div class="s">3 of 10 off</div></div><div class="r"><span class="chip cer">18 દિવસ</span></div></div>
+ <div class="mini"><div><div class="n">Ankleshwar GSRTC</div><div class="s">2 of 2 off</div></div><div class="r"><span class="chip cer">14 દિવસ</span></div></div>
+ <div class="mini"><div><div class="n">Himmatnagar Bus Stand</div><div class="s">6 of 20 off</div></div><div class="r"><span class="chip cwa">7 દિવસ</span></div></div>
+ <div class="two"><div class="stat"><b>0</b><span>આજે ઠીક · Fixed today</span></div><div class="stat"><b>1</b><span>ચાલુ કામ · In process</span></div></div>
+</div>
+<div class="nav"><div class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>હોમ</div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>બંધ</div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>નોંધ</div></div>
+</div></div>
+
+<!-- SCREEN 2 -->
+<div class="col"><div class="cap">2 · Home, at night</div>
+<p class="note">After 9 PM screens are off by timer, so no red alarm. Calm message, tomorrow's first job, and only the stations that have been broken for days.</p>
+<div class="phone"><div class="scroll">
+ <div class="top"><div><div class="eb">Operations · Field</div>
+  <div class="hi">શુભ સાંજ, ગુલશન<small>Good evening, Gulshan · 9:42 PM</small></div></div><div class="lang">ગુ</div></div>
+ <div class="calm"><div class="tick"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg></div>
+  <h2>બધું શાંત<br><span style="font-size:15px;color:var(--mu);font-weight:400;font-family:'DM Sans'">All quiet · screens are off for the night</span></h2>
+  <p>આજે 2 સ્ટેશન ઠીક કર્યા<br>You fixed 2 stations today</p></div>
+
+ <div class="h3">કાલનું પહેલું કામ · Tomorrow, first job</div>
+ <div class="mini" style="border-left:4px solid var(--er)"><div><div class="n">Kheda Bus Stand</div><div class="s">4 screens · call the depot at 7 AM</div></div><div class="r"><span class="chip cer">23 દિવસ</span></div></div>
+
+ <div class="h3">હજી બગડેલા · Still broken from before</div>
+ <div class="mini"><div><div class="n">Godhra Bus Stand</div><div class="s">last worked 18 days ago</div></div></div>
+ <div class="mini"><div><div class="n">Ankleshwar GSRTC</div><div class="s">last worked 14 days ago</div></div></div>
+ <div class="mini"><div><div class="n">Himmatnagar Bus Stand</div><div class="s">last worked 7 days ago</div></div></div>
+ <div class="two"><div class="stat"><b>0</b><span>આજે ઠીક · Fixed today</span></div><div class="stat"><b>89%</b><span>આ મહિનો · Uptime</span></div></div>
+</div>
+<div class="nav"><div class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>હોમ</div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>બંધ</div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>નોંધ</div></div>
+</div></div>
+
+<!-- SCREEN 3 -->
+<div class="col"><div class="cap">3 · Fix a station (after tapping the job)</div>
+<p class="note">Numbers first, then what was wrong and the Gujarati steps, then photo and one button. Numbers the technician adds himself show here too.</p>
+<div class="phone"><div class="scroll">
+ <div class="top"><div><div class="eb">← પાછા · Back</div>
+  <div class="hi">Kheda Bus Stand<small>4 of 10 screens off · 23 days</small></div></div><div class="lang">ગુ</div></div>
+
+ <div class="h3" style="margin-top:4px">કોને ફોન કરવો · Who to call</div>
+ <div class="call"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><div><div class="nm">ડેપો મેનેજર</div><div class="rl">Depot manager</div></div><div class="ph">98xxx 12345</div></div>
+ <div class="call"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><div><div class="nm">ઇલેક્ટ્રિશિયન</div><div class="rl">Electrician</div></div><div class="ph">97xxx 55678</div></div>
+ <div class="mini" style="min-height:48px;color:var(--mu)">+ નંબર ઉમેરો · Add a number</div>
+
+ <div class="h3">શું ખરાબી હતી · What was wrong</div>
+ <div class="mini"><div class="n">લાઈટ ગઈ · Power cut</div><div class="r" style="color:var(--mu)">▾</div></div>
+
+ <div class="h3">શું કરવું · What to do</div>
+ <div class="step"><b>1</b>MCB અને મુખ્ય સ્વિચ તપાસો</div>
+ <div class="step"><b>2</b>ડેપો મેનેજરને પૂછો: લાઈટ બિલ ભરાયું છે?</div>
+ <div class="step"><b>3</b>સ્ક્રીન ચાલુ કરી ફોટો લો</div>
+
+ <div class="photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>ફોટો ઉમેરો · Add photo</div>
+ <div class="cta"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>ઠીક થયું<span style="font-size:12px;font-weight:500;opacity:.7">&nbsp;Fixed</span></div>
+</div></div></div>
+
+</div>
+
+<div class="list"><h3>What changes versus today</h3>
+<ul>
+<li>Home opens with ONE job (the worst station) and its phone numbers, not a count of 16 faults.</li>
+<li>Long outages are shown as days, in a calm list, not as a red wall. At night the whole app goes quiet.</li>
+<li>The yellow "training" button leaves the content area (it moves into the menu).</li>
+<li>Check-in is one thin strip, green once done. Pay and My Month stay on My Performance, not Home.</li>
+<li>Down now keeps the "who to call" inside each station card and gets a "Log" button per station.</li>
+<li>Gujarati is the main line everywhere; English stays small underneath. Body text 18px, taps 52px+.</li>
+</ul></div>
+</body></html>

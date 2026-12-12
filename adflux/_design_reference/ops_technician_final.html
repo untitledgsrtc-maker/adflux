@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Operations technician app - final design</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Noto+Sans+Gujarati:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f172a;--s:#1e293b;--s2:#334155;--s3:#475569;--bd:#334155;--tx:#f1f5f9;--mu:#94a3b8;--su:#64748b;
+--ac:#FFE600;--ok:#10B981;--okb:rgba(16,185,129,.14);--wa:#F59E0B;--wab:rgba(245,158,11,.14);--er:#EF4444;--erb:rgba(239,68,68,.14);--bl:#3B82F6;--blb:rgba(59,130,246,.14)}
+*{box-sizing:border-box;margin:0}
+body{background:#070b14;color:var(--tx);font-family:'DM Sans','Noto Sans Gujarati',sans-serif;padding:18px 12px 40px;display:flex;flex-direction:column;align-items:center;gap:12px}
+button,select,input,textarea{font-family:inherit;color:inherit}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.bar .g{display:flex;background:var(--s);border:1px solid var(--bd);border-radius:999px;padding:3px}
+.bar button{background:none;border:0;color:var(--mu);font:600 13px 'DM Sans';padding:9px 14px;border-radius:999px;cursor:pointer;min-height:40px}
+.bar button.on{background:var(--ac);color:#0f172a}
+.hint{font-size:13px;color:var(--mu);max-width:430px;text-align:center;line-height:1.5}
+.phone{width:375px;height:790px;background:var(--bg);border:1px solid var(--bd);border-radius:36px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.scroll{flex:1;overflow:auto;padding:14px 16px 104px;scroll-behavior:smooth}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.ib{width:46px;height:46px;border-radius:14px;background:var(--s);border:1px solid var(--bd);display:grid;place-items:center;cursor:pointer;position:relative;flex:none}
+.ib i{position:absolute;top:-4px;right:-4px;background:var(--er);color:#fff;border-radius:99px;font:700 10px 'DM Sans';padding:2px 6px;font-style:normal}
+.sp{flex:1}
+.lang{width:46px;height:46px;border-radius:99px;background:var(--s);border:1px solid var(--bd);font-weight:700;cursor:pointer}
+.eb{font-size:11px;letter-spacing:.14em;color:var(--mu);text-transform:uppercase}
+.hi{font-family:'Space Grotesk','Noto Sans Gujarati';font-size:24px;font-weight:700;margin-top:2px;line-height:1.2}
+.hi small,.nm small,b small,.n small{display:block;font-size:12px;font-weight:400;color:var(--mu);font-family:'DM Sans'}
+.back{background:none;border:0;color:var(--mu);font:600 12px 'DM Sans';letter-spacing:.1em;text-transform:uppercase;cursor:pointer;padding:6px 0;display:inline-flex;align-items:center;gap:4px;min-height:36px}
+.h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin:18px 0 8px;font-weight:600}
+.h3 small{text-transform:none;letter-spacing:0;margin-left:6px;font-weight:400}
+.seg{display:grid;gap:6px;background:var(--s);border:1px solid var(--bd);border-radius:14px;padding:5px;grid-template-columns:repeat(var(--n,2),1fr)}
+.seg button{padding:10px 4px;border-radius:10px;border:0;background:none;color:var(--mu);font-weight:600;font-size:14px;cursor:pointer;min-height:46px}
+.seg button.on{background:var(--ac);color:#0f172a}
+.strip{display:flex;align-items:center;gap:10px;padding:13px 14px;border-radius:14px;font-size:15px;font-weight:600;margin-bottom:14px;width:100%;border:1px solid;cursor:pointer;text-align:left;min-height:52px}
+.strip.no{background:var(--wab);border-color:rgba(245,158,11,.5);color:var(--wa)}.strip.yes{background:var(--okb);border-color:rgba(16,185,129,.4);cursor:default;color:var(--ok)}
+.hero{background:var(--s);border:1px solid var(--bd);border-radius:20px;padding:16px;margin-bottom:14px;border-left:4px solid var(--er)}
+.hero .lab{font-size:11px;letter-spacing:.12em;color:var(--er);font-weight:700;text-transform:uppercase}
+.hero h2{font-family:'Space Grotesk';font-size:22px;margin:6px 0 2px}
+.meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--mu);font-size:14px}
+.big{font-family:'Space Grotesk';font-size:30px;font-weight:700;color:var(--tx)}
+.chip{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;display:inline-block}
+.cer{background:var(--erb);color:var(--er)}.cwa{background:var(--wab);color:var(--wa)}.cok{background:var(--okb);color:var(--ok)}.cbl{background:var(--blb);color:var(--bl)}.cye{background:rgba(255,230,0,.14);color:var(--ac)}.cmu{background:var(--s2);color:var(--mu)}
+.call{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;border-radius:14px;background:var(--ok);color:#06281c;margin-bottom:8px;font-weight:700;border:0;width:100%;text-align:left;cursor:pointer;font-size:15px}
+.call .nm{line-height:1.2}.call .nm small{color:#06281c;opacity:.8}.call .ph{margin-left:auto;font-family:'Space Grotesk';font-size:14px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{padding:8px 12px;border-radius:10px;background:var(--erb);color:var(--er);font-weight:600;font-size:14px;border:1px solid rgba(239,68,68,.35)}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;min-height:58px;border-radius:14px;background:var(--ac);color:#0f172a;font-weight:700;font-size:17px;margin-top:14px;border:0;width:100%;cursor:pointer}
+.cta.off{background:var(--s2);color:var(--mu)}
+.ghost{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:14px;border:1px solid var(--s3);font-weight:600;margin-top:8px;background:none;width:100%;cursor:pointer;font-size:15px}
+.mini{display:flex;align-items:center;gap:10px;background:var(--s);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin-bottom:8px;min-height:58px;width:100%;text-align:left;cursor:pointer}
+.mini .n{font-weight:600;font-size:15px}.mini .s{font-size:12px;color:var(--mu)}.mini .r{margin-left:auto;text-align:right;display:flex;align-items:center;gap:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--s);border:1px solid var(--bd);border-radius:14px;padding:12px 8px;text-align:center;border-top:3px solid var(--bd)}
+.stat b{font-family:'Space Grotesk';font-size:22px;display:block}.stat span{font-size:12px;color:var(--mu)}
+.stat.g{border-top-color:var(--ok)}.stat.r{border-top-color:var(--er)}.stat.y{border-top-color:var(--wa)}.stat.b{border-top-color:var(--bl)}
+.nav{position:absolute;left:12px;right:12px;bottom:12px;height:66px;border-radius:20px;background:var(--s);border:1px solid var(--bd);display:flex;justify-content:space-around;align-items:center;z-index:5}
+.nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;letter-spacing:.06em;color:var(--su);font-weight:600;text-transform:uppercase;cursor:pointer;flex:1;height:100%;position:relative}
+.nav button.on{color:var(--ac)}
+.nav button i{position:absolute;top:6px;left:56%;background:var(--er);color:#fff;border-radius:99px;font:700 10px 'DM Sans';padding:1px 6px;font-style:normal}
+.calm{text-align:center}.calm h2{font-family:'Space Grotesk','Noto Sans Gujarati';font-size:24px}.calm p{color:var(--mu);font-size:14px;margin-top:6px;line-height:1.5}
+.tick{width:84px;height:84px;border-radius:99px;background:var(--okb);border:2px solid var(--ok);display:grid;place-items:center;margin:18px auto 14px;color:var(--ok)}
+.fld{background:var(--s);border:1px solid var(--bd);border-radius:14px;padding:8px 14px;min-height:56px;display:block;margin-bottom:8px;width:100%}
+.fld label{display:block;font-size:11px;color:var(--mu);letter-spacing:.08em;text-transform:uppercase}
+.fld select,.fld input,.fld textarea{background:none;border:0;font-size:16px;font-weight:600;width:100%;outline:none;padding:5px 0}
+.fld textarea{font-weight:400;resize:none;height:60px}
+.fld option{background:#1e293b;color:#f1f5f9}
+.wall{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.bx{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-family:'Space Grotesk';font-weight:700;font-size:15px;border:1.5px solid var(--bd);background:var(--s);color:var(--mu);position:relative;cursor:pointer;min-height:44px}
+.bx.off{background:var(--erb);border-color:rgba(239,68,68,.55);color:var(--er)}.bx.on{background:var(--okb);border-color:rgba(16,185,129,.4);color:var(--ok)}
+.bx.pick{outline:3px solid var(--ac);outline-offset:1px}.bx.pick:after{content:"";position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:99px;background:var(--ac)}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:8px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tk{background:var(--s);border:1px solid var(--bd);border-radius:16px;padding:13px 14px;margin-bottom:10px;border-left:4px solid var(--er);width:100%;text-align:left;cursor:pointer;display:block}
+.tk.ph{border-left-color:var(--bl)}.tk.of{border-left-color:var(--ac)}.tk.done{border-left-color:var(--ok);opacity:.92}
+.tk .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.tk .n{font-weight:700;font-size:16px}.tk .s{font-size:13px;color:var(--mu);margin-top:3px;line-height:1.4}
+.tk .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.card{background:var(--s);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--bd);font-size:15px}
+.row:last-child{border-bottom:0}.row b{font-family:'Space Grotesk';font-weight:600}
+.row small{color:var(--mu);font-size:12px;display:block}
+.step{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed var(--bd);font-size:15px;line-height:1.4}
+.step b{width:26px;height:26px;border-radius:99px;background:var(--s2);display:grid;place-items:center;flex:none;font-size:13px}
+.tl{border-left:2px solid var(--s2);margin-left:6px;padding-left:14px}
+.tl div{font-size:13px;color:var(--mu);margin:0 0 10px;position:relative;line-height:1.4}
+.tl div:before{content:"";position:absolute;left:-20px;top:4px;width:10px;height:10px;border-radius:99px;background:var(--ok)}
+.tl div b{color:var(--tx)}
+.photo{display:flex;align-items:center;gap:10px;min-height:58px;border:1.5px dashed var(--s3);border-radius:14px;padding:10px 14px;color:var(--mu);width:100%;background:none;cursor:pointer;font-size:15px}
+.shot{height:130px;border-radius:12px;background:linear-gradient(135deg,#1f3b73,#0b1220);display:grid;place-items:center;color:var(--ac);font:700 17px 'Space Grotesk';border:1px solid var(--bd);margin-top:8px;text-align:center;padding:8px}
+.ring{display:flex;align-items:center;gap:16px}
+.ring svg{flex:none}.ring .v{font-family:'Space Grotesk';font-size:38px;font-weight:700}
+.bar2{height:8px;border-radius:99px;background:var(--s2);overflow:hidden;margin-top:6px}.bar2 i{display:block;height:100%;background:var(--ok);border-radius:99px}
+.total{display:flex;justify-content:space-between;align-items:center;background:var(--ac);color:#0f172a;border-radius:14px;padding:14px 16px;margin-top:10px;font-weight:700}
+.total b{font-family:'Space Grotesk';font-size:26px}
+.note{font-size:12px;color:var(--mu);line-height:1.5;margin-top:8px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+.cal span{font-size:11px;color:var(--su)}
+.cal div{aspect-ratio:1;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:600;background:var(--s);border:1px solid var(--bd)}
+.cal .p{background:var(--okb);border-color:rgba(16,185,129,.4);color:var(--ok)}.cal .l{background:var(--wab);border-color:rgba(245,158,11,.4);color:var(--wa)}.cal .s{color:var(--su);background:none;border-style:dashed}.cal .t{outline:2px solid var(--ac)}
+.av{width:72px;height:72px;border-radius:99px;background:var(--s2);display:grid;place-items:center;font:700 26px 'Space Grotesk';color:var(--ac);border:2px solid var(--ac)}
+.drawer-bg{position:absolute;inset:0;background:rgba(2,6,15,.6);z-index:30}
+.drawer{position:absolute;top:0;bottom:0;left:0;width:78%;background:var(--bg);border-right:1px solid var(--bd);padding:18px 14px;display:flex;flex-direction:column;z-index:31}
+.drawer .it{display:flex;align-items:center;gap:12px;padding:14px 10px;border-radius:12px;background:none;border:0;width:100%;text-align:left;font-size:16px;cursor:pointer;min-height:50px;color:var(--mu)}
+.drawer .it.on{background:var(--s);color:var(--ac)}
+.sheet-bg{position:absolute;inset:0;background:rgba(2,6,15,.62);display:flex;align-items:flex-end;z-index:40}
+.sheet{background:var(--s);border-top:1px solid var(--s3);border-radius:24px 24px 0 0;padding:18px 16px 24px;width:100%;max-height:88%;overflow:auto}
+.sheet h4{font:700 18px 'Space Grotesk','Noto Sans Gujarati';margin-bottom:4px}
+.opt{display:block;width:100%;text-align:left;padding:14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);font-size:15px;font-weight:600;margin-top:8px;cursor:pointer;min-height:52px}
+.toast{position:absolute;left:16px;right:16px;top:14px;background:var(--ok);color:#06281c;border-radius:14px;padding:12px 14px;font-weight:700;font-size:14px;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.empty{text-align:center;color:var(--mu);padding:34px 10px;font-size:14px;line-height:1.5}
+.find{max-width:760px;margin-top:18px;background:var(--s);border:1px solid var(--bd);border-radius:16px;padding:18px 20px;width:100%}
+.find h3{font-family:'Space Grotesk';font-size:16px;margin:14px 0 8px;color:var(--ac)}.find h3:first-child{margin-top:0}
+.find li{margin:7px 0 7px 18px;font-size:14px;color:#cbd5e1;line-height:1.5}
+@media(max-width:420px){body{padding:8px 0 0;gap:6px}.phone{width:100vw;height:calc(100dvh - 118px);border-radius:0;border-left:0;border-right:0}.find{border-radius:0}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style></head><body>
+<div class="bar">
+ <div class="g"><button id="rT" class="on">Technician</button><button id="rO">Office</button></div>
+ <div class="g"><button id="lG" class="on">ગુજરાતી</button><button id="lE">English</button></div>
+ <div class="g"><button id="dD" class="on">Day 11:20</button><button id="dN">Night 9:42 PM</button></div>
+</div>
+<div class="hint" id="hint"></div>
+<div class="phone" id="phone"></div>
+
+<div class="find">
+<h3>What I checked on Gulshan's live screens (Home, Down now, Log, My Performance, menu) and what this design changes</h3>
+<ul>
+<li><b>Home</b> showed 16 open faults only as a count and 10 red stations in a row. Now it opens with the one job to do first, with phone numbers.</li>
+<li><b>Numbers that disagree today:</b> calls 1,000 on My Performance vs 1,163 on Home; uptime 90% vs 89%; variable pay 3,600 vs 3,574; "144 screens" vs "10 stations". In this design every figure has one source and one label (what it counts, which month).</li>
+<li><b>Uptime and score:</b> the ring shows the month uptime, the three lines that decide variable pay (85% floor, 95% full) and how far he is from the next line. Same pay rule as the live app (full at 95%, nothing below 85%).</li>
+<li><b>Pay card:</b> kept base, variable, travel and total payable. Removed the "Incentive already paid" line, which belongs to sales, not a technician.</li>
+<li><b>My Calls:</b> the "Add Lead" button on every row is a sales action and is removed; each row can instead be linked to a station. Calls are shown in the same summary tiles as today (outgoing, incoming, missed).</li>
+<li><b>Training button</b> no longer floats over the content; it sits in the menu.</li>
+<li>Not opened at phone size by me: My Offer, My Work, My profile. Those three screens are designed from what the app already holds (offer letter, salary, leave, expense claim, tasks, check-in calendar), so check them against the live pages.</li>
+</ul>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const P={home:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+act:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',tix:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
+check:'<path d="M20 6 9 17l-5-5"/>',cam:'<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+play:'<path d="M6 4l14 8-14 8z"/>',alert:'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+chev:'<path d="M9 6l6 6-6 6"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>',
+x:'<path d="M18 6 6 18M6 6l12 12"/>',trend:'<path d="M3 17l6-6 4 4 8-8M14 7h7v7"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>',logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',file:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
+down:'<path d="M12 5v14M6 13l6 6 6-6"/>',grad:'<path d="M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 2 9 2 12 0v-5"/>',in:'<path d="M16 2v6h6M22 2l-7 7M3 6.5C3 14 10 21 17.5 21l2-.5v-4l-4-1.5-2 2a11 11 0 0 1-5-5l2-2L9 5H5z"/>',
+miss:'<path d="M2 2l20 20M17.5 21l2-.5v-4l-4-1.5-2 2a11 11 0 0 1-5-5l2-2L9 5H5"/>'};
+const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+
+const ST={Kheda:{n:10,tech:'Gulshan',days:23,c:[['ડેપો મેનેજર','Depot manager','98765 12345'],['ઇલેક્ટ્રિશિયન','Electrician','97654 55678']]},
+ Godhra:{n:10,tech:'Gulshan',days:18,c:[['ડેપો મેનેજર','Depot manager','98251 33210']]},
+ Ankleshwar:{n:2,tech:'Gulshan',days:14,c:[['ડેપો મેનેજર','Depot manager','98980 44123']]},
+ Himmatnagar:{n:20,tech:'Gulshan',days:7,c:[['ઇલેક્ટ્રિશિયન','Electrician','99099 77881']]},
+ Anand:{n:20,tech:'Gulshan',days:1,c:[['ડેપો મેનેજર','Depot manager','98242 11900']]},
+ Dahod:{n:10,tech:'Gohil',days:1,c:[['ડેપો મેનેજર','Depot manager','97277 66120']]},
+ Office:{n:0,tech:'Gulshan',days:0,c:[],hid:1}};
+const off={Kheda:[3,5,7,9],Godhra:[2,4,8],Ankleshwar:[1,2],Himmatnagar:[1,2,3,4,5,6],Anand:[],Dahod:[],Office:[]};
+const stn=x=>x.k==='work'?x.title:x.st;
+const ISS=[['લાઈટ ગઈ','Power cut',['MCB અને મુખ્ય સ્વિચ તપાસો','ડેપો મેનેજરને પૂછો: લાઈટ બિલ ભરાયું છે?','સ્ક્રીન ચાલુ કરી ફોટો લો']],
+ ['સોફ્ટવેર સમસ્યા','Software issue',['પ્લેયર બંધ કરી ફરી ચાલુ કરો','ઇન્ટરનેટ તપાસો','સ્ક્રીન ચાલુ થાય તો ફોટો લો']],
+ ['વાયરિંગ સમસ્યા','Wiring problem',['પાવર બંધ કરો','કેબલ અને પ્લગ તપાસો','ચાલુ કરી ફોટો લો']],
+ ['ટાઈમર સમસ્યા','Timer issue',['ટાઈમર સેટિંગ તપાસો: સવારે 7, રાત્રે 9','સાચો સમય સેટ કરો','ફોટો લો']],
+ ['ડિસ્પ્લે બગડ્યું','Display damaged',['સ્ક્રીનનો ફોટો લો','ઓફિસને જણાવો','બદલવાની જરૂર હોય તો નોંધો']]];
+const CAMP=[{id:'UA-2026-0392',cl:'IDP Education India',st:['Anand','Kheda','Dahod'],by:'Mayur',ends:'14 Nov'},{id:'UA-2026-0401',cl:'Hero MotoCorp',st:['Godhra','Himmatnagar'],by:'Rima',ends:'30 Nov'}];
+const CALLS=[['Depot manager · Kheda','98765 xxxxx','25 sec','23 Oct, 21:16','in'],['Electrician · Godhra','98251 xxxxx','38 sec','23 Oct, 20:56','out'],['Unknown','62015 xxxxx','0 sec','23 Oct, 20:55','miss'],['Depot manager · Anand','98242 xxxxx','1m 3s','23 Oct, 16:18','out'],['Electrician · Himmatnagar','99099 xxxxx','27m 54s','23 Oct, 19:44','in'],['Unknown','14090 xxxxx','0 sec','23 Oct, 17:41','miss']];
+let S={role:'T',lang:'gu',night:false,page:'home',tech:'Gulshan',checked:false,open:null,sheet:null,toast:'',tf:'open',ex:null,drawer:false,
+ form:{kind:'fault',st:'Kheda',scr:[3],iss:0,note:'',day:'Today',camp:0,pst:['Anand','Kheda','Dahod'],title:'',wtech:'Gulshan'},
+ log:{st:'Kheda',scr:'3',iss:0,note:'',ph:false},fresh:false,nid:6,
+ tk:[{id:1,k:'auto',st:'Godhra',scr:[2,4,8],iss:0,by:'Auto alert',status:'open',tech:'Gulshan',day:'Today',hist:[['Auto alert','3 screens offline','24 Oct 07:02']],ph:false,calls:[]},
+ {id:2,k:'auto',st:'Himmatnagar',scr:[1,2,3,4,5,6],iss:0,by:'Auto alert',status:'open',tech:'Gulshan',day:'Today',hist:[['Auto alert','6 screens offline','24 Oct 07:02']],ph:false,calls:[]},
+ {id:3,k:'auto',st:'Ankleshwar',scr:[1,2],iss:0,by:'Auto alert',status:'open',tech:'Gulshan',day:'Today',hist:[['Auto alert','2 screens offline','24 Oct 07:02']],ph:false,calls:[]},
+ {id:4,k:'office',st:'Kheda',scr:[3,5,7],iss:0,by:'Riya',note:'Depot says light bill is pending, ask for the receipt.',status:'open',tech:'Gulshan',day:'Today',hist:[['Riya','Gave this job','24 Oct 10:20']],ph:false,calls:[]},
+ {id:5,k:'photo',st:'Anand',scr:[],iss:0,by:'Office',camp:0,status:'open',tech:'Gulshan',day:'Today',hist:[['Office','Asked for campaign photo','24 Oct 10:25']],ph:false,calls:[]}]};
+const L=(g,e)=>S.lang==='gu'?g:e;
+const B=(g,e)=>S.lang==='gu'?`${g}<small>${e}</small>`:e;
+const tr=t=>({auto:L('ઓટો','Auto'),office:L('ઓફિસ · ઠીક કરો','Office · fix'),work:L('ઓફિસ કામ','Office work'),photo:L('કેમ્પેઇન ફોટો','Campaign photo')}[t.k]);
+const stat={open:L('ખુલ્લું','Open'),inproc:L('ચાલુ કામ','In process'),fixed:L('થઈ ગયું','Done'),help:L('મદદ માંગી','Help asked')};
+function toast(m){S.toast=m;draw();setTimeout(()=>{S.toast='';draw()},2200)}
+const my=()=>S.tk.filter(t=>t.tech===S.tech);
+function wall(st,pick){const o=off[st]||[];let h='<div class="wall">';for(let i=1;i<=ST[st].n;i++)h+=`<button class="bx ${o.includes(i)?'off':'on'} ${(pick||[]).includes(i)?'pick':''}" data-bx="${i}" aria-label="Screen ${i}">${i}</button>`;return h+'</div>'}
+const leg=()=>`<div class="leg"><span><i style="background:var(--ac)"></i>${L('આ કામ','this job')}</span><span><i style="background:var(--er)"></i>${L('બંધ','off')}</span><span><i style="background:var(--ok)"></i>${L('ચાલુ','working')}</span></div>`;
+const callBtns=st=>ST[st].c.map((c,i)=>`<button class="call" data-call="${st}|${i}">${ic('phone',22)}<div class="nm">${B(c[0],c[1])}</div><div class="ph">${c[2]}</div></button>`).join('');
+const topbar=(title,sub,back)=>`<div class="top">${back?'':`<button class="ib" data-menu="1" aria-label="Menu">${ic('menu')}</button>`}<div class="sp">${back?`<button class="back" data-back="1">${ic('chev',14).replace('<svg','<svg style="transform:rotate(180deg)"')}${L('પાછા','Back')}</button>`:''}</div>${back?'':`<button class="ib" data-bell="1" aria-label="Notifications">${ic('bell')}<i>1</i></button><button class="lang" data-lang="1">${S.lang==='gu'?'EN':'ગુ'}</button>`}</div><div style="margin-bottom:10px"><div class="eb">${back?'':(S.role==='T'?'Operations · Field':'Operations · Office')}</div><div class="hi">${title}<small>${sub}</small></div></div>`;
+
+/* ---------- TECHNICIAN PAGES ---------- */
+function pHome(){
+ const t=my().filter(x=>['open','inproc','help'].includes(x.status));
+ const fix=t.filter(x=>x.k==='auto'||x.k==='office').sort((a,b)=>ST[b.st].days-ST[a.st].days);
+ const first=fix[0]||t.find(x=>x.k==='photo')||t[0];const rest=t.filter(x=>x!==first);
+ const done=my().filter(x=>x.status==='fixed').length;
+ let h=topbar(S.night?L('શુભ સાંજ, ગુલશન','Good evening, Gulshan'):L('નમસ્તે, ગુલશન','Hello, Gulshan'),`Mon 24 Oct · ${S.night?'9:42 PM':'11:20 AM'}`);
+ h+=S.checked?`<div class="strip yes">${ic('check')}${L('ચેક-ઇન થયું 11:20','Checked in 11:20')}</div>`:(S.night?'':`<button class="strip no" data-act="checkin">${ic('clock')}${B('ચેક-ઇન કરો','Tap to check in')}<span style="margin-left:auto">${ic('chev',18)}</span></button>`);
+ if(S.night){
+  h+=`<div class="calm"><div class="tick">${ic('check',40)}</div><h2>${B('બધું શાંત','All quiet · screens are off for the night')}</h2><p>${L('આજે '+done+' કામ પૂરા કર્યા','You finished '+done+' jobs today')}</p></div>`;
+  if(first)h+=`<div class="h3">${L('કાલનું પહેલું કામ','Tomorrow, first job')}</div><button class="tk" data-open="${first.id}"><div class="t"><div class="n">${first.st}</div><span class="chip cer">${ST[first.st].days} ${L('દિવસ','days')}</span></div><div class="s">${L('સવારે 7 વાગ્યે ડેપોને ફોન કરો','Call the depot at 7 AM')}</div></button>`;
+  h+=`<div class="h3">${L('હજી બગડેલા','Still broken from before')}</div>`+rest.filter(x=>x.k==='auto').map(x=>`<button class="mini" data-open="${x.id}"><div><div class="n">${x.st}</div><div class="s">${ST[x.st].days} ${L('દિવસથી','days')}</div></div></button>`).join('');
+ }else if(first){const f=first,ph=f.k==='photo',wk=f.k==='work';
+  h+=`<div class="hero" style="${ph?'border-left-color:var(--bl)':''}"><div class="lab" style="${ph?'color:var(--bl)':''}">${L('પહેલું કામ','Next job')}</div><h2>${wk?f.title:f.st}${ph?' · '+CAMP[f.camp].cl:''}</h2>
+  <div class="meta">${wk?L('ઓફિસનું કામ · ','Office work · ')+f.by+' · '+f.day:ph?L('જાહેરાત ચાલતી હોય તેનો ફોટો લો','Photo of the ad playing'):`<span class="big">${off[f.st].length}</span> ${L('સ્ક્રીન બંધ','of '+ST[f.st].n+' screens off')} <span class="chip cer">${ST[f.st].days} ${L('દિવસ','days')}</span>`}</div>
+  ${wk?`<div class="note" style="font-size:14px">${f.note||''}</div>`:`<div class="h3">${L('કોને ફોન કરવો','Who to call')}</div>${callBtns(f.st)}`}
+  ${(ph||wk)?'':`<div class="h3">${L('બંધ સ્ક્રીન','Screens off')}</div><div class="pills">${off[f.st].map(i=>`<span class="pill">${L('સ્ક્રીન','Screen')} ${i}</span>`).join('')}</div>`}
+  <button class="cta" data-open="${f.id}">${ic(ph?'cam':'check',22)}${B(ph?'ફોટો લો':wk?'ખોલો':'ખોલો · ઠીક કરો',ph?'Take the photo':wk?'Open':'Open · fix it')}</button></div>`;
+  h+=`<div class="h3">${L('બીજા કામ','My other jobs')}</div>`+rest.map(x=>`<button class="mini" data-open="${x.id}"><div><div class="n">${stn(x)}${x.k==='photo'?' · '+L('ફોટો','photo'):''}</div><div class="s">${x.k==='work'?x.by+' · '+x.day:x.k==='photo'?CAMP[x.camp].cl:off[x.st].length+' / '+ST[x.st].n+' '+L('બંધ','off')}</div></div><div class="r"><span class="chip ${x.k==='office'||x.k==='work'?'cye':x.k==='photo'?'cbl':'cer'}">${tr(x)}</span></div></button>`).join('');
+  h+=`<div class="two"><div class="stat g"><b>${done}</b><span>${L('આજે ઠીક','Fixed today')}</span></div><div class="stat y"><b>${my().filter(x=>x.status==='inproc').length}</b><span>${L('ચાલુ કામ','In process')}</span></div></div>`;
+ }else h+=`<div class="calm"><div class="tick">${ic('check',40)}</div><h2>${B('બધું ઠીક છે','All your jobs are done')}</h2></div>`;
+ h+=`<div class="h3">${L('આ મહિનો','My month')} · Oct</div><button class="mini" data-page="perf" style="display:block"><div class="three"><div class="stat g"><b>${my().filter(x=>x.status==='fixed').length}</b><span>${L('ઠીક','Fixed')}</span></div><div class="stat b"><b>90%</b><span>${L('અપટાઇમ','Uptime')}</span></div><div class="stat y"><b>₹14,800</b><span>${L('અંદાજ પગાર','Pay so far')}</span></div></div><div class="s" style="margin-top:8px;text-align:center">${L('સ્કોર અને પગાર જુઓ','See score and pay')} ›</div></button>`;
+ return h;
+}
+function pDown(){
+ const sts=Object.keys(ST).filter(k=>!ST[k].hid&&ST[k].tech===S.tech).sort((a,b)=>ST[b].days-ST[a].days);
+ const down=sts.reduce((n,k)=>n+off[k].length,0);const tot=sts.reduce((n,k)=>n+ST[k].n,0);
+ let h=topbar(L('હમણાં બંધ','Down now'),L('Your stations','Your stations'));
+ h+=`<div class="two"><div class="stat ${S.night?'':'g'}"><b>${S.night?'—':Math.round((tot-down)/tot*100)+'%'}</b><span>${L('નેટવર્ક અપટાઇમ','Network uptime')}</span></div><div class="stat r"><b>${S.night?'—':down}</b><span>${L('સ્ક્રીન બંધ','Screens down')}</span></div></div>`;
+ if(S.night)h+=`<div class="note" style="text-align:center">${L('રાત્રે સ્ક્રીન ટાઈમરથી બંધ હોય છે, આ ખરાબી નથી.','Screens are off by timer at night. This is not a fault.')}</div>`;
+ h+='<div style="height:10px"></div>';
+ h+=sts.map(k=>{const o=off[k].length,e=S.ex===k;return `<div class="card" style="border-left:4px solid ${o?'var(--er)':'var(--ok)'}"><button style="all:unset;display:flex;width:100%;justify-content:space-between;align-items:center;cursor:pointer;min-height:48px" data-ex="${k}"><div><div style="font-weight:700;font-size:16px">${k}</div><div style="font-size:12px;color:var(--mu)">${o?`${o} / ${ST[k].n} ${L('બંધ','down')} · ${ST[k].days} ${L('દિવસ','days')}`:L('બધી ચાલુ','All working')}</div></div><span class="chip ${o?'cer':'cok'}">${o?o+' / '+ST[k].n:'OK'}</span></button>
+ <div class="bar2"><i style="width:${Math.round((ST[k].n-o)/ST[k].n*100)}%;${o?'background:var(--er)':''}"></i></div>
+ ${e?`<div class="h3">${L('કોને ફોન કરવો','Who to call')}</div>${callBtns(k)}<div class="h3">${L('સ્ક્રીન બોક્સ','Screen boxes')}</div>${wall(k,[])}<button class="cta" data-logst="${k}" style="min-height:52px;font-size:15px">${ic('plus',20)}${L('અહીં ખરાબી નોંધો','Log a fault here')}</button>`:''}</div>`}).join('');
+ return h;
+}
+function pTix(){
+ const all=my();const tabs=[['open',L('ખુલ્લા','Open'),all.filter(x=>x.status==='open'||x.status==='help').length],['inproc',L('ચાલુ','In process'),all.filter(x=>x.status==='inproc').length],['fixed',L('થયા','Fixed'),all.filter(x=>x.status==='fixed').length]];
+ let h=topbar(L('મારા કામ','My tickets'),'Office tasks, photo requests, auto alerts');
+ h+=`<div class="seg" style="--n:3">${tabs.map(([k,l,n])=>`<button data-tf="${k}" class="${S.tf===k?'on':''}">${l} ${n}</button>`).join('')}</div><div style="height:12px"></div>`;
+ const list=all.filter(x=>S.tf==='open'?(x.status==='open'||x.status==='help'):x.status===S.tf);
+ if(!list.length)return h+`<div class="empty">${L('અહીં કોઈ કામ નથી','Nothing here')}</div>`;
+ return h+list.map(x=>`<button class="tk ${x.k==='photo'?'ph':x.k==='office'?'of':x.status==='fixed'?'done':''}" data-open="${x.id}"><div class="t"><div class="n">${stn(x)}${x.k==='photo'?' · '+CAMP[x.camp].cl:''}</div>${x.status==='help'?`<span class="chip cwa">${L('મદદ માંગી','Help asked')}</span>`:x.k==='work'?`<span class="chip cwa">${x.day}</span>`:`<span class="chip cer">${ST[x.st].days} ${L('દિવસ','days')}</span>`}</div><div class="s">${x.k==='work'?L('આપનાર','Given by')+' '+x.by:x.k==='photo'?L('જાહેરાત ચાલતી હોય તેનો ફોટો','Photo of the ad playing'):(L('સ્ક્રીન','Screen')+' '+x.scr.join(', ')+' · '+ISS[x.iss][0])}${x.note?'<br>'+x.note:''}</div><div class="tags"><span class="chip ${x.k==='office'||x.k==='work'?'cye':x.k==='photo'?'cbl':'cer'}">${tr(x)}</span><span class="chip cwa">${x.day}</span></div></button>`).join('');
+}
+function pDetail(){
+ const t=S.tk.find(x=>x.id===S.open);const iss=ISS[t.iss];const ph=t.k==='photo',wk=t.k==='work';
+ let h=topbar(stn(t),`${t.by} · ${t.day}`,true);
+ h+=`<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip ${t.k==='office'||wk?'cye':ph?'cbl':'cer'}">${tr(t)}</span>${(!ph&&!wk)?`<span class="chip cer">${ST[t.st].days} ${L('દિવસ બંધ','days off')}</span>`:''}<span class="chip ${t.status==='fixed'?'cok':'cwa'}">${stat[t.status]}</span></div>`;
+ if(ph){const c=CAMP[t.camp];h+=`<div class="card" style="margin-top:12px"><b>${c.cl}</b><div class="note">${c.id} · ${L('વેચનાર','sold by')} ${c.by} · ${L('પૂરું','ends')} ${c.ends}<br>${L('સ્ક્રીન પર જાહેરાત ચાલતી હોય તેનો ફોટો લો (ઓછામાં ઓછી 2 સ્ક્રીન)','Photo of the ad playing on at least 2 screens')}</div></div>`}
+ else if(wk)h+=`<div class="card" style="margin-top:12px"><div class="eb">${L('ઓફિસનું કામ','Office work')}</div><div style="font-size:18px;font-weight:700;margin-top:4px">${t.title}</div>${t.note?`<div class="note" style="font-size:14px">${t.note}</div>`:''}<div class="note">${L('આપનાર','Given by')} ${t.by} · ${t.day}</div></div>`;
+ else h+=`<div class="card" style="margin-top:12px"><div class="eb">${L('શું કરવું','The job')}</div><div style="font-size:17px;font-weight:700;margin-top:4px">${L('સ્ક્રીન','Screen')} ${t.scr.join(', ')} · ${iss[0]}</div>${t.note?`<div class="note">${L('નોંધ','Note')}: ${t.note}</div>`:''}</div>`;
+ if(!wk){h+=`<div class="h3">${L('કોને ફોન કરવો','Who to call')}</div>${callBtns(t.st)}`;
+ h+=`<div class="h3">${L('સ્ક્રીન બોક્સ','Screen boxes')} <small>${L('બોક્સ દબાવો','tap a box')}</small></div>${wall(t.st,t.scr)}${leg()}`;}
+ if(!ph&&!wk)h+=`<div class="h3">${L('શું કરવું','Steps')}</div>${iss[2].map((s,i)=>`<div class="step"><b>${i+1}</b>${s}</div>`).join('')}`;
+ h+=`<div class="h3">${L('ફોટો','Photo')}</div>`+(t.ph?`<div class="shot">${ph?CAMP[t.camp].cl+' · '+L('જાહેરાત ચાલુ','ad playing'):wk?L('કામનો ફોટો','Photo of the work'):L('ઠીક કરેલી સ્ક્રીન','Fixed screens')}</div><button class="ghost" data-act="photo">${L('ફોટો બદલો','Retake')}</button>`:`<button class="photo" data-act="photo">${ic('cam',22)}${L('ફોટો ઉમેરો','Add photo')}</button>`);
+ h+=`<div class="h3">${L('ઇતિહાસ','History')}</div><div class="tl">${t.hist.map(x=>`<div><b>${x[0]}</b> ${x[1]} · ${x[2]}</div>`).join('')}${t.calls.map(x=>`<div><b>${L('ફોન','Call')}</b> ${x}</div>`).join('')}</div>`;
+ if(t.status==='open')h+=`<button class="cta" data-act="start">${ic('play',20)}${B('શરૂ કરો','Start')}</button>`;
+ if(t.status==='inproc'||t.status==='help')h+=`<button class="cta ${(ph&&!t.ph)?'off':''}" data-act="fix">${ic('check',22)}${B(ph?'ફોટો મોકલો':wk?'કામ પૂરું':'ઠીક થયું',ph?'Send photo':wk?'Mark done':'Mark fixed')}</button>`;
+ if(t.status!=='fixed')h+=`<button class="ghost" data-act="cant">${wk?L('થઈ શકે એમ નથી · ઓફિસને કહો',"Can't do it · tell the office"):L('ઠીક ન થયું · ઓફિસને કહો',"Can't fix · tell the office")}</button>`;
+ return h;
+}
+function pLog(){
+ const f=S.log;const sts=Object.keys(ST).filter(k=>!ST[k].hid&&ST[k].tech===S.tech);
+ let h=topbar(L('ખરાબી નોંધો','Log an issue'),'City → contacts → screen → what was wrong');
+ h+=`<div class="fld"><label>${L('શહેર','City')}</label><select data-lf="st">${sts.map(s=>`<option ${s===f.st?'selected':''}>${s}</option>`).join('')}</select></div>`;
+ h+=`<div class="h3" style="margin-top:6px">${L('ફોન કરવાના નંબર','Who to call')}</div>${callBtns(f.st)}`;
+ h+=`<div class="fld"><label>${L('સ્ક્રીન','Screen')}</label><select data-lf="scr">${Array.from({length:ST[f.st].n},(_,i)=>`<option ${String(i+1)===f.scr?'selected':''}>${i+1}</option>`).join('')}</select></div>`;
+ h+=`<div class="fld"><label>${L('શું ખરાબી','What was wrong')}</label><select data-lf="iss">${ISS.map((x,i)=>`<option value="${i}" ${i==f.iss?'selected':''}>${L(x[0],x[1])}</option>`).join('')}</select></div>`;
+ h+=`<div class="fld"><label>${L('નોંધ','Notes')}</label><textarea data-lf="note">${f.note}</textarea></div>`;
+ h+=f.ph?`<div class="shot">${L('ફોટો જોડાયો','Photo attached')}</div>`:`<button class="photo" data-act="logphoto">${ic('cam',22)}${L('ફોટો ઉમેરો','Add photo')}</button>`;
+ return h+`<button class="cta" data-act="logsave">${B('સાચવો','Save')}</button>`;
+}
+function pPerf(){
+ const up=90,circ=2*Math.PI*52;
+ let h=topbar(L('મારું પ્રદર્શન','My performance'),L('Monthly uptime, pay, fixes and calls','Monthly uptime, pay, fixes and calls'));
+ h+=`<div class="card"><div class="eb">${L('આ મહિનો · સ્ક્રીન અપટાઇમ','This month · screen uptime')}</div><div class="ring" style="margin-top:10px"><svg width="124" height="124" viewBox="0 0 124 124"><circle cx="62" cy="62" r="52" fill="none" stroke="var(--s2)" stroke-width="12"/><circle cx="62" cy="62" r="52" fill="none" stroke="var(--ok)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${circ*up/100} ${circ}" transform="rotate(-90 62 62)"/></svg><div><div class="v">${up}%</div><div class="note" style="margin-top:0">${L('7 AM–9 PM, તમારી સ્ક્રીનની સરેરાશ','Your screens live 7 AM–9 PM, month average')}</div></div></div>
+ <div class="h3">${L('પગાર કેવી રીતે બને','How your variable pay is decided')}</div>
+ <div class="row"><span>${ic('check',16)} 85% ${L('ન્યૂનતમ','floor')}<small>${L('ચાલુ થયું · variable unlocked','Variable unlocked')}</small></span><span class="chip cok">${L('પાર','Passed')}</span></div>
+ <div class="row"><span>95% ${L('પૂરો variable','full variable')}<small>${L('5% બાકી','5% to go')}</small></span><span class="chip cwa">5% ${L('બાકી','to go')}</span></div>
+ <div class="bar2"><i style="width:${up}%"></i></div><div class="note">${L('અપટાઇમ = તમારી સ્ક્રીન કેટલા ટકા ચાલુ રહી. 95% સુધી પહોંચો તો પૂરો variable.','Uptime is the share of your screens that stayed live. Reach 95% for the full variable.')}</div></div>`;
+ h+=`<div class="card"><div class="eb">${L('અંદાજિત પગાર','Pay so far this month')}</div>
+ <div class="row"><span>${L('બેઝ (70%)','Base (70%)')}</span><b>₹11,200</b></div>
+ <div class="row"><span>${L('Variable (30%)','Variable (30%)')}<small>${L('₹4,800 માંથી','out of ₹4,800')}</small></span><b>₹3,574</b></div>
+ <div class="row"><span>${L('ટ્રાવેલ TA / DA','Travel TA / DA')}<small>${L('GPS કિમી + મંજૂર ક્લેમ','GPS km + approved claims')}</small></span><b>₹438</b></div>
+ <div class="total"><span>${L('કુલ ચૂકવવાપાત્ર','Total payable')}</span><b>₹15,212</b></div>
+ <div class="note">${L('અંદાજ. પગાર અપટાઇમ સાથે બદલાય છે. પેન્ડિંગ ક્લેમ મંજૂર થાય પછી ઉમેરાશે.','Approximate. It moves with uptime. Pending claims are added once approved.')}</div></div>`;
+ h+=`<div class="h3">${L('આ મહિનાના આંકડા','This month in numbers')}</div><div class="two"><div class="stat g"><b>0</b><span>${L('ઠીક કર્યા','Fixed this month')}</span></div><div class="stat y"><b>—</b><span>${L('સરેરાશ સમય','Average time to fix')}</span></div><div class="stat b"><b>1,163</b><span>${L('આ મહિને ફોન','Calls this month')}</span></div><div class="stat r"><b>136</b><span>${L('સ્ટેશન માં બંધ','Screens down now')}</span></div></div>`;
+ h+=`<div class="h3">${L('પગાર સ્લિપ','Salary slips')}</div>`+['October 2026','September 2026','August 2026','July 2026'].map((m,i)=>`<div class="mini"><div><div class="n">${m}</div><div class="s">${L('ચુકવણી બાકી','Payment pending')}</div></div><div class="r"><button class="chip cye" data-act="slip" style="border:0;min-height:36px;padding:0 14px;cursor:pointer">${ic('down',14)} ${L('સ્લિપ','Slip')}</button></div></div>`).join('');
+ h+=`<div class="h3">${L('ખર્ચ અને રજા','Claims and leave')}</div><div class="two"><button class="ghost" data-act="claim" style="margin:0">${L('ખર્ચ ક્લેમ','Expense claim')}</button><button class="ghost" data-act="leave" style="margin:0">${L('રજા માટે અરજી','Request leave')}</button></div>`;
+ return h;
+}
+function pCalls(){
+ let h=topbar(L('મારા ફોન','My calls'),L('Outgoing, incoming and missed','Outgoing, incoming and missed'));
+ h+=`<div class="three"><div class="stat g"><b>27</b><span>${L('જતા','Outgoing')}</span></div><div class="stat b"><b>8</b><span>${L('આવતા','Incoming')}</span></div><div class="stat r"><b>17</b><span>${L('ચૂકેલા','Missed')}</span></div></div>`;
+ h+=`<div class="note" style="text-align:center">52 ${L('કુલ ફોન · આજે','calls today')} · 23 Oct</div><div class="h3">${L('ફોન યાદી','Call log')}</div>`;
+ h+=CALLS.map(c=>`<div class="mini" style="cursor:default"><span class="chip ${c[4]==='miss'?'cer':c[4]==='in'?'cbl':'cok'}" style="min-width:34px;text-align:center">${ic(c[4]==='miss'?'miss':c[4]==='in'?'in':'phone',16)}</span><div><div class="n">${c[0]}</div><div class="s">${c[1]} · ${c[2]}</div></div><div class="r"><span class="s" style="font-size:12px;color:var(--mu)">${c[3]}</span></div></div>`).join('');
+ return h+`<div class="note">${L('"Add lead" બટન અહીં નથી, તે સેલ્સ માટે છે.','The "Add lead" button is removed here; it is for sales.')}</div>`;
+}
+function pOffer(){
+ let h=topbar(L('મારો ઓફર','My offer'),L('Offer letter, salary and leave','Offer letter, salary and leave'));
+ h+=`<div class="card"><div class="eb">${L('ઓફર લેટર','Offer letter')}</div><div style="font-size:19px;font-weight:700;margin-top:4px">Operation Executive</div><div class="note">${L('જોડાયા','Joined')}: 10 Sep 2026 · Untitled Advertising</div>
+ <div class="row"><span>${L('માસિક પગાર','Monthly salary')}</span><b>₹16,000</b></div><div class="row"><span>${L('બેઝ 70% / Variable 30%','Base 70% / Variable 30%')}</span><b>₹11,200 / ₹4,800</b></div><div class="row"><span>${L('મુસાફરી','Travel')}</span><b>₹3 / km</b></div>
+ <button class="ghost" data-act="letter">${ic('down',18)}${L('ઓફર લેટર ડાઉનલોડ','Download offer letter')}</button></div>`;
+ h+=`<div class="h3">${L('રજા','Leave')}</div><div class="card"><div class="row"><span>${L('આ વર્ષે લીધેલી','Taken this year')}</span><b>0</b></div><div class="row"><span>${L('દરેક રજાનો પગાર કપાય','Every leave is deducted at one day of salary')}</span><span class="chip cmu">info</span></div><button class="cta" data-act="leave" style="min-height:52px;font-size:15px">${ic('cal',20)}${L('રજા માટે અરજી','Request leave')}</button></div>`;
+ h+=`<div class="h3">${L('ખર્ચ ક્લેમ','Expense claims')}</div><div class="card"><div class="empty" style="padding:14px">${L('હજી કોઈ ક્લેમ નથી','No claims yet')}</div><button class="ghost" data-act="claim">${ic('plus',18)}${L('નવો ક્લેમ','New claim')}</button></div>`;
+ return h;
+}
+function pWork(){
+ let h=topbar(L('મારું કામ','My work'),L('Tasks from the office','Tasks from the office'));
+ h+=`<div class="seg" style="--n:3"><button class="on">${L('આજે','Today')}</button><button>${L('મોડા','Late')}</button><button>${L('થયા','Done')}</button></div><div style="height:12px"></div>`;
+
+ my().filter(x=>x.k==='work'&&x.status!=='fixed').forEach(x=>{h+=`<button class="tk of" data-open="${x.id}"><div class="t"><div class="n">${x.title}</div><span class="chip cwa">${x.day}</span></div><div class="s">${L('આપનાર','Given by')} ${x.by}${x.note?'<br>'+x.note:''}</div><div class="tags"><span class="chip cye">${tr(x)}</span><span class="chip ${x.status==='inproc'?'cwa':'cmu'}">${stat[x.status]}</span></div></button>`});
+ [['Send weekly site report','Riya','5:00 PM',0],['Update contact numbers: Anand','Dixita','Tomorrow',0]].forEach(x=>{h+=`<div class="tk of"><div class="t"><div class="n">${x[0]}</div><span class="chip cwa">${x[2]}</span></div><div class="s">${L('આપનાર','Given by')} ${x[1]}</div><div class="tags"><button class="chip cye" data-act="taskstart" style="border:0;min-height:36px;padding:0 14px;cursor:pointer">${ic('play',14)} ${L('શરૂ','Start')}</button></div></div>`});
+ return h+`<button class="ghost" data-act="ask">${ic('plus',18)}${L('ઓફિસ પાસે કામ માંગો','Ask the office for work')}</button>`;
+}
+function pProfile(){
+ let h=topbar(L('મારી પ્રોફાઇલ','My profile'),'gulshanydv2019@gmail.com');
+ h+=`<div class="card" style="display:flex;gap:14px;align-items:center"><div class="av">GY</div><div><div style="font-size:19px;font-weight:700">Gulshan Yadav</div><div class="note" style="margin-top:2px">${L('ફીલ્ડ ટેક · ઓપરેશન એક્ઝિક્યુટિવ','Field tech · Operation Executive')}</div></div></div>`;
+ h+=`<div class="h3">${L('હાજરી','Check-in')} · October</div><div class="card"><div class="cal">${['M','T','W','T','F','S','S'].map(d=>`<span>${d}</span>`).join('')}${Array.from({length:31},(_,i)=>{const d=i+1;const c=[4,11,18,25].includes(d)?'s':d>24?'':d<10?'s':d%7===6?'l':'p';return `<div class="${c} ${d===24?'t':''}">${d}</div>`}).join('')}</div>
+ <div class="leg"><span><i style="background:var(--ok)"></i>${L('હાજર','Present')}</span><span><i style="background:var(--wa)"></i>${L('મોડું','Late')}</span><span><i style="background:var(--su)"></i>${L('રજા','Off')}</span></div></div>`;
+ h+=`<div class="two"><div class="stat g"><b>14</b><span>${L('હાજર દિવસ','Days present')}</span></div><div class="stat b"><b>61h</b><span>${L('કામના કલાક','Hours worked')}</span></div></div>`;
+ return h+`<button class="ghost" data-act="logout" style="margin-top:14px">${ic('logout',18)}${L('લોગ આઉટ','Log out')}</button>`;
+}
+
+/* ---------- OFFICE ---------- */
+function oNew(){
+ const f=S.form,isF=f.kind==='fault';
+ let h=topbar(L('નવું કામ','New work'),'Give a job to a field technician');
+ h+=`<div class="seg" style="--n:3"><button data-fk="fault" class="${f.kind==='fault'?'on':''}">${L('સ્ક્રીન ઠીક','Fix screen')}</button><button data-fk="photo" class="${f.kind==='photo'?'on':''}">${L('કેમ્પેઇન ફોટો','Campaign photo')}</button><button data-fk="work" class="${f.kind==='work'?'on':''}">${L('ઓફિસ કામ','Office work')}</button></div>`;
+ if(f.kind==='work'){
+  h+=`<div class="h3">${L('કામ','The task')}</div><div class="fld"><label>${L('કામનું નામ','Task title')}</label><input data-of="title" value="${f.title}" placeholder="${L('દા.ત. Anand ના નંબર અપડેટ કરો','e.g. Update contact numbers: Anand')}"></div><div class="fld"><label>${L('ટેકનિશિયન','Technician')}</label><select data-of="wtech">${['Gulshan','Gohil'].map(x=>`<option ${x===f.wtech?'selected':''}>${x}</option>`).join('')}</select></div><div class="fld"><label>${L('વિગત','Details')}</label><textarea data-of="note">${f.note}</textarea></div>`;
+ }else if(isF){
+  h+=`<div class="h3">${L('ક્યાં','Where')}</div><div class="fld"><label>${L('સ્ટેશન','Station')}</label><select data-of="st">${Object.keys(ST).filter(k=>!ST[k].hid).map(s=>`<option ${s===f.st?'selected':''}>${s}</option>`).join('')}</select></div>`;
+  h+=`<div class="fld"><label>${L('ટેકનિશિયન','Technician')}</label><div style="padding:6px 0;font-weight:600">${ST[f.st].tech} <span class="chip cbl">${L('આ સ્ટેશનના માલિક','owns this station')}</span></div></div>`;
+  h+=`<div class="h3">${L('કઈ સ્ક્રીન','Which screens')} <small>${L('દબાવીને પસંદ કરો','tap to pick')}</small></div>${wall(f.st,f.scr)}${leg()}<button class="ghost" data-act="allscr" style="min-height:44px;font-size:14px">${L('બધી સ્ક્રીન','Select all screens')}</button>`;
+  h+=`<div class="h3">${L('શું કરવું','What to do')}</div><div class="fld"><label>${L('સમસ્યા','Problem')}</label><select data-of="iss">${ISS.map((x,i)=>`<option value="${i}" ${i==f.iss?'selected':''}>${L(x[0],x[1])}</option>`).join('')}</select></div><div class="fld"><label>${L('નોંધ','Note for the technician')}</label><textarea data-of="note">${f.note}</textarea></div>`;
+ }else{
+  const c=CAMP[f.camp];
+  h+=`<div class="h3">${L('કયું કેમ્પેઇન','Which campaign')}</div><div class="fld"><label>${L('જીતેલા કેમ્પેઇન','Won campaigns')}</label><select data-of="camp">${CAMP.map((x,i)=>`<option value="${i}" ${i==f.camp?'selected':''}>${x.cl} · ${x.id}</option>`).join('')}</select></div>`;
+  h+=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>${c.cl}</b><span class="chip cok">${L('ચાલુ','Live')} · ${c.ends}</span></div><div class="note">${c.st.length} ${L('સ્ટેશન','stations')} · ${L('વેચનાર','sold by')} ${c.by}</div></div>`;
+  h+=`<div class="h3">${L('સ્ટેશન','Stations')} <small>${L('દરેકના માલિકને જશે','each goes to its owner')}</small></div>`+c.st.map(s=>`<button class="mini" data-pst="${s}"><div><div class="n">${s}</div><div class="s">${ST[s].tech}</div></div><div class="r"><span class="chip ${f.pst.includes(s)?'cye':'cmu'}">${f.pst.includes(s)?L('પસંદ','picked'):L('છોડ્યું','skipped')}</span></div></button>`).join('');
+ }
+ h+=`<div class="h3">${L('ક્યારે સુધી','Due')}</div><div class="seg" style="--n:3">${['Today','Tomorrow','In 2 days'].map(d=>`<button data-day="${d}" class="${f.day===d?'on':''}">${d}</button>`).join('')}</div>`;
+ const n=isF?1:f.pst.length;
+ return h+`<button class="cta" data-act="send">${f.kind==='work'?L('મોકલો · ','Send to ')+f.wtech:isF?L('મોકલો · ','Send to ')+ST[f.st].tech:L(n+' ફોટો વિનંતી મોકલો','Send '+n+' photo request'+(n==1?'':'s'))}</button>`;
+}
+function oSent(){
+ const l=S.tk.filter(x=>x.k!=='auto');
+ let h=topbar(L('મોકલેલા કામ','Sent jobs'),'Jobs the office gave');
+ if(!l.length)return h+`<div class="empty">${L('કંઈ મોકલ્યું નથી','Nothing sent yet')}</div>`;
+ return h+l.map(x=>`<button class="tk ${x.k==='photo'?'ph':'of'} ${x.status==='fixed'?'done':''}" data-oview="${x.id}"><div class="t"><div class="n">${stn(x)}${x.k==='photo'?' · '+CAMP[x.camp].cl:''}</div><span class="chip ${x.status==='fixed'?'cok':x.status==='help'?'cwa':'cbl'}">${stat[x.status]}</span></div><div class="s">${x.tech} · ${x.k==='work'?L('ઓફિસ કામ','Office work'):x.k==='photo'?L('કેમ્પેઇન ફોટો','Campaign photo'):ISS[x.iss][1]}${x.status==='fixed'&&x.k==='photo'?'<br>'+L('ફોટો મળ્યો','Photo received'):''}</div></button>`).join('');
+}
+function oView(){
+ const t=S.tk.find(x=>x.id===S.open);
+ let h=topbar(stn(t),`${t.tech} · ${t.day}`,true);
+ if(t.k==='photo'&&t.status==='fixed')h+=`<div class="shot">${CAMP[t.camp].cl} · ${L('જાહેરાત ચાલુ','ad playing')}</div><button class="cta" data-act="fwd">${L('વેચનારને મોકલો','Send to ')+CAMP[t.camp].by}</button>`;
+ else if(t.status==='help')h+=`<div class="card" style="border-color:var(--wa)"><b>${L('ટેકનિશિયને મદદ માંગી','Technician asked for help')}</b><div class="note">${t.helpWhy||''}</div></div>`;
+ return h+`<div class="h3">${L('ઇતિહાસ','History')}</div><div class="tl">${t.hist.map(x=>`<div><b>${x[0]}</b> ${x[1]} · ${x[2]}</div>`).join('')}${t.calls.map(x=>`<div><b>${L('ફોન','Call')}</b> ${x}</div>`).join('')}</div>`;
+}
+
+/* ---------- SHEETS / DRAWER ---------- */
+function sheet(){
+ const s=S.sheet;if(!s)return'';let b='';
+ if(s.t==='call')b=`<h4>${L('ફોન કર્યો','You called')} · ${s.who}</h4><div class="note" style="font-size:14px">${s.ph}</div><div class="h3">${L('શું થયું?','What happened?')}</div>`+[['Picked up','ફોન ઉપાડ્યો'],['No answer','જવાબ ન મળ્યો'],['Will come','આવશે']].map(o=>`<button class="opt" data-callres="${o[0]}">${L(o[1],o[0])}</button>`).join('');
+ if(s.t==='box'){const o=off[s.st].includes(s.i);b=`<h4>${L('સ્ક્રીન','Screen')} ${s.i} · ${s.st}</h4><span class="chip ${o?'cer':'cok'}">${o?L('બંધ','Off now'):L('ચાલુ','Working')}</span><div class="h3">${L('છેલ્લી સમસ્યા','Last problems')}</div>`+(o?['લાઈટ ગઈ · 12 Oct','ટાઈમર સમસ્યા · 2 Oct','સોફ્ટવેર સમસ્યા · 21 Sep']:['કોઈ સમસ્યા નથી · No problems']).map(x=>`<div class="step">${x}</div>`).join('')}
+ if(s.t==='cant')b=`<h4>${L('કેમ ઠીક ન થયું?','Why can it not be fixed?')}</h4>`+[['Need a spare part','સામાન જોઈએ'],['Depot is not helping','ડેપો મદદ નથી કરતો'],['Electrical problem','વીજળીની સમસ્યા'],['Something else','બીજું કંઈ']].map(o=>`<button class="opt" data-cant="${o[0]}">${L(o[1],o[0])}</button>`).join('');
+ if(s.t==='warn')b=`<h4>${L('કેટલીક સ્ક્રીન હજી બંધ દેખાય છે','Some screens still show off')}</h4><div class="note" style="font-size:14px">${L('સિસ્ટમ દર 10 મિનિટે તપાસે છે. હવે પણ ઠીક તરીકે નોંધવું?','The system checks every 10 minutes. Mark fixed anyway?')}</div><button class="opt" data-warn="yes" style="background:var(--ac);color:#0f172a">${L('હા, ઠીક થયું','Yes, mark fixed')}</button><button class="opt" data-warn="no">${L('રાહ જોઉં','Wait')}</button>`;
+ if(s.t==='bell')b=`<h4>${L('સૂચના','Notifications')}</h4><div class="step"><b>1</b>${L('ઓફિસે નવું કામ આપ્યું: Kheda','The office gave you a new job: Kheda')}</div>`;
+ return `<div class="sheet-bg" data-close="1"><div class="sheet">${b}</div></div>`;
+}
+function drawer(){
+ if(!S.drawer)return'';
+ const it=[['home','home',L('હોમ','Home')],['perf','trend',L('મારું પ્રદર્શન','My Performance')],['calls','phone',L('મારા ફોન','My Calls')],['offer','file',L('મારો ઓફર','My Offer')],['work','brief',L('મારું કામ','My Work')],['profile','user',L('મારી પ્રોફાઇલ','My profile')]];
+ return `<div class="drawer-bg" data-dclose="1"></div><div class="drawer"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><div><b style="font-family:'Space Grotesk';font-size:18px">Untitled OS</b><div class="eb">Field tech</div></div><button class="ib" data-dclose="1" aria-label="Close">${ic('x')}</button></div>
+ ${it.map(x=>`<button class="it ${S.page===x[0]?'on':''}" data-page="${x[0]}">${ic(x[1],20)}${x[2]}</button>`).join('')}
+ <button class="it" data-act="training">${ic('grad',20)}${L('તાલીમ શરૂ કરો','Start training')}</button>
+ <div class="sp"></div><div class="card" style="display:flex;gap:10px;align-items:center;margin:0"><div class="av" style="width:42px;height:42px;font-size:15px">GY</div><div><b>GULSHAN YADAV</b><div class="note" style="margin:0">gulshanydv2019@gmail.com</div></div></div>
+ <button class="it" data-act="logout">${ic('logout',20)}${L('લોગ આઉટ','Log out')}</button></div>`;
+}
+function draw(){
+ let body,navh;
+ if(S.role==='T'){
+  const o=my().filter(x=>x.status==='open').length;
+  const nv=[['home','home',L('હોમ','Home')],['down','act',L('બંધ','Down')],['tix','tix',L('કામ','Tickets'),o],['log','plus',L('નોંધ','Log')]];
+  navh=`<div class="nav">${nv.map(([k,i,l,n])=>`<button data-page="${k}" class="${S.page===k&&!S.open?'on':''}">${ic(i,22)}${l}${n?`<i>${n}</i>`:''}</button>`).join('')}</div>`;
+  const pg={home:pHome,down:pDown,tix:pTix,log:pLog,perf:pPerf,calls:pCalls,offer:pOffer,work:pWork,profile:pProfile}[S.page]||pHome;
+  body=S.open?pDetail():pg();
+ }else{
+  const h=S.tk.filter(x=>x.status==='help').length;
+  if(S.page!=='new'&&S.page!=='sent')S.page='new';
+  navh=`<div class="nav">${[['new','plus','New work'],['sent','tix','Sent jobs',h]].map(([k,i,l,n])=>`<button data-page="${k}" class="${S.page===k&&!S.open?'on':''}">${ic(i,22)}${l}${n?`<i>${n}</i>`:''}</button>`).join('')}</div>`;
+  body=S.open?oView():S.page==='sent'?oSent():oNew();
+ }
+ const sc=$('#phone .scroll');const top=sc?sc.scrollTop:0;
+ $('#phone').innerHTML=`<div class="scroll">${body}</div>${navh}${S.role==='T'?drawer():''}${sheet()}${S.toast?`<div class="toast" role="status">${S.toast}</div>`:''}`;
+ const n=$('#phone .scroll');if(n&&!S.fresh)n.scrollTop=top;S.fresh=false;
+ $('#rT').className=S.role==='T'?'on':'';$('#rO').className=S.role==='O'?'on':'';
+ $('#lG').className=S.lang==='gu'?'on':'';$('#lE').className=S.lang==='en'?'on':'';
+ $('#dD').className=S.night?'':'on';$('#dN').className=S.night?'on':'';
+ $('#hint').textContent=S.role==='T'?'Everything works with fake data: check in, open the menu (top left) for Performance, Calls, Offer, Work, Profile; call numbers, tap screen boxes, take a photo, mark fixed. Switch to Office to give new work.':'Give a screen fix, a campaign photo request or a general office task, then switch to Technician to see it under Tickets and My Work.';
+}
+const nav=(p)=>{S.page=p;S.open=null;S.drawer=false;S.sheet=null;S.fresh=true;draw()};
+function finish(t){t.status='fixed';t.hist.push([t.tech,t.k==='photo'?'Sent the photo':'Marked fixed','24 Oct 11:40']);if(t.k!=='photo')off[t.st]=off[t.st].filter(i=>!t.scr.includes(i));S.open=null;S.page='tix';S.tf='fixed';S.fresh=true;toast(t.k==='photo'?L('ફોટો મોકલાયો','Photo sent'):L('ઠીક થયું · સ્ક્રીન ચાલુ','Fixed · screens on'))}
+function send(){const f=S.form;
+ if(f.kind==='work'){if(f.title.trim().length<3){toast('Write the task title');return}S.tk.push({id:S.nid++,k:'work',st:'Office',title:f.title.trim(),scr:[],iss:0,by:'Riya',note:f.note,status:'open',tech:f.wtech,day:f.day,hist:[['Riya','Gave this task','24 Oct 11:30']],ph:false,calls:[]});toast('Sent to '+f.wtech);S.form.title='';S.form.note='';return}
+ if(f.kind==='fault'){if(!f.scr.length){toast('Pick at least one screen');return}S.tk.push({id:S.nid++,k:'office',st:f.st,scr:[...f.scr],iss:+f.iss,by:'Riya',note:f.note,status:'open',tech:ST[f.st].tech,day:f.day,hist:[['Riya','Gave this job','24 Oct 11:30']],ph:false,calls:[]});toast('Sent to '+ST[f.st].tech)}
+ else{if(!f.pst.length){toast('Pick at least one station');return}f.pst.forEach(s=>S.tk.push({id:S.nid++,k:'photo',st:s,scr:[],iss:0,by:'Office',camp:f.camp,status:'open',tech:ST[s].tech,day:f.day,hist:[['Office','Asked for campaign photo','24 Oct 11:30']],ph:false,calls:[]}));toast(f.pst.length+' photo request(s) sent')}
+ S.form.scr=[];S.form.note=''}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-page],[data-open],[data-oview],[data-back],[data-act],[data-call],[data-callres],[data-bx],[data-tf],[data-fk],[data-pst],[data-day],[data-cant],[data-warn],[data-close],[data-menu],[data-dclose],[data-bell],[data-lang],[data-ex],[data-logst],#rT,#rO,#lG,#lE,#dD,#dN');
+ if(!t)return;const d=t.dataset;
+ if(t.id==='rT'){S.role='T';S.page='home';S.open=null;S.sheet=null;draw();return}
+ if(t.id==='rO'){S.role='O';S.page='new';S.open=null;S.sheet=null;draw();return}
+ if(t.id==='lG'){S.lang='gu';draw();return}if(t.id==='lE'){S.lang='en';draw();return}
+ if(t.id==='dD'){S.night=false;draw();return}if(t.id==='dN'){S.night=true;S.page='home';S.open=null;draw();return}
+ if(d.lang){S.lang=S.lang==='gu'?'en':'gu';draw();return}
+ if(d.menu){S.drawer=true;draw();return}if(d.dclose!==undefined){S.drawer=false;draw();return}
+ if(d.bell){S.sheet={t:'bell'};draw();return}
+ if(d.close!==undefined){if(e.target===t){S.sheet=null;draw()}return}
+ if(d.page){nav(d.page);return}
+ if(d.open||d.oview){S.open=+(d.open||d.oview);S.fresh=true;draw();return}
+ if(d.back!==undefined){S.open=null;S.fresh=true;draw();return}
+ if(d.tf){S.tf=d.tf;draw();return}
+ if(d.ex){S.ex=S.ex===d.ex?null:d.ex;draw();return}
+ if(d.logst){S.log.st=d.logst;S.log.scr='1';nav('log');return}
+ if(d.call){const[st,i]=d.call.split('|');const c=ST[st].c[+i];S.sheet={t:'call',who:L(c[0],c[1]),ph:c[2],st};draw();return}
+ if(d.callres){const tk=S.tk.find(x=>x.id===S.open);if(tk)tk.calls.push(`${S.sheet.who} · ${d.callres} · 11:24`);S.sheet=null;toast(L('ફોન નોંધાયો','Call saved'));return}
+ if(d.bx){const i=+d.bx;if(S.role==='O'&&!S.open){const f=S.form;f.scr=f.scr.includes(i)?f.scr.filter(x=>x!==i):[...f.scr,i].sort((a,b)=>a-b);draw();return}
+  const tk=S.tk.find(x=>x.id===S.open);if(!tk)return;S.sheet={t:'box',i,st:tk.st};draw();return}
+ if(d.fk){S.form.kind=d.fk;draw();return}
+ if(d.pst){const f=S.form;f.pst=f.pst.includes(d.pst)?f.pst.filter(x=>x!==d.pst):[...f.pst,d.pst];draw();return}
+ if(d.day){S.form.day=d.day;draw();return}
+ if(d.cant){const tk=S.tk.find(x=>x.id===S.open);tk.status='help';tk.helpWhy=d.cant;tk.hist.push([S.tech,"Can't fix: "+d.cant,'24 Oct 11:30']);S.sheet=null;toast(L('ઓફિસ અને હેડને જાણ કરી','Office and head told'));return}
+ if(d.warn){const tk=S.tk.find(x=>x.id===S.open);S.sheet=null;if(d.warn==='yes')finish(tk);else draw();return}
+ const a=d.act;if(!a)return;const tk=S.tk.find(x=>x.id===S.open);
+ if(a==='checkin'){S.checked=true;toast(L('ચેક-ઇન થયું','Checked in'));return}
+ if(a==='photo'){tk.ph=true;draw();return}
+ if(a==='start'){tk.status='inproc';tk.hist.push([S.tech,'Started','24 Oct 11:25']);toast(L('કામ શરૂ','Job started'));return}
+ if(a==='cant'){S.sheet={t:'cant'};draw();return}
+ if(a==='fix'){if(tk.k==='photo'&&!tk.ph){toast(L('પહેલા ફોટો ઉમેરો','Add the photo first'));return}if(tk.k==='auto'&&tk.scr.some(i=>off[tk.st].includes(i))){S.sheet={t:'warn'};draw();return}finish(tk);return}
+ if(a==='logphoto'){S.log.ph=true;draw();return}
+ if(a==='logsave'){const f=S.log;S.tk.push({id:S.nid++,k:'office',st:f.st,scr:[+f.scr],iss:+f.iss,by:S.tech,note:f.note,status:'inproc',tech:S.tech,day:'Today',hist:[[S.tech,'Logged a screen issue','24 Oct 11:30']],ph:f.ph,calls:[]});S.log={st:f.st,scr:'1',iss:0,note:'',ph:false};S.page='tix';S.tf='inproc';toast(L('ખરાબી સાચવી','Issue saved'));return}
+ if(a==='allscr'){S.form.scr=Array.from({length:ST[S.form.st].n},(_,i)=>i+1);draw();return}
+ if(a==='send'){send();return}
+ if(a==='fwd'){toast(L('વેચનારને ફોટો મોકલ્યો','Photo sent to the salesperson'));return}
+ if(a==='slip'){toast(L('સ્લિપ ડાઉનલોડ થઈ','Salary slip saved'));return}
+ if(a==='letter'){toast(L('ઓફર લેટર સેવ થયો','Offer letter saved'));return}
+ if(a==='leave'){toast(L('રજાની અરજી ફોર્મ ખુલશે','Leave form opens here'));return}
+ if(a==='claim'){toast(L('ક્લેમ ફોર્મ ખુલશે','Expense claim form opens here'));return}
+ if(a==='ask'){toast(L('કામ માંગવાનું ફોર્મ ખુલશે','Ask-for-work form opens here'));return}
+ if(a==='taskstart'){toast(L('ટાઈમર શરૂ','Timer started'));return}
+ if(a==='training'){S.drawer=false;toast(L('તાલીમ ટૂર શરૂ થશે','Training tour starts here'));return}
+ if(a==='logout'){S.drawer=false;toast('Logged out (design only)');return}
+});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.of){const k=t.dataset.of;S.form[k]=(k==='st'||k==='note'||k==='title'||k==='wtech')?t.value:+t.value;if(k==='st')S.form.scr=[];draw()}
+ if(t.dataset.lf){const k=t.dataset.lf;S.log[k]=t.value;if(k==='st')S.log.scr='1';draw()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.tagName==='TEXTAREA'){if(t.dataset.of)S.form.note=t.value;if(t.dataset.lf)S.log.note=t.value}});
+draw();
+</script></body></html>
