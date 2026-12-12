@@ -293,14 +293,15 @@ export default function SalesTodayV2() {
   const listCount = meetings.filter(m => !m.done).length + calls.length
   const mapsUrl = (l, place) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([place || l.company || l.name, l.city].filter(Boolean).join(', '))}`
   const whoHead = (l) => (
-    <div className="head" style={{ marginBottom: 12 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
       <Ring c={chance[l.id]} />
       <div style={{ minWidth: 0 }}><h2 style={{ fontSize: 18 }}>{leadName(l)}</h2><div className="meta">{[l.company !== l.name && l.company, l.city].filter(Boolean).join(' · ')}</div></div>
     </div>
   )
   const moveDays = [istTodayISO(), snoozeDate(istTodayISO())]
   while (moveDays.length < 3) moveDays.push(snoozeDate(moveDays[moveDays.length - 1]))
-  const dayName = (d, i) => i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'long' })
+  const tomorrowIso = (() => { const t = new Date(`${istTodayISO()}T00:00:00`); t.setDate(t.getDate() + 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` })()
+  const dayName = (d, i) => i === 0 ? 'Today' : d === tomorrowIso ? 'Tomorrow' : new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'long' })
   const pendingTime = firstPending?.created_at ? new Date(firstPending.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : ''
 
   return (
