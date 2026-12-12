@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Phone, MapPin, Navigation, Plus, ChevronRight, CheckCircle2, AlertTriangle, MessageSquare, Loader2 } from 'lucide-react'
+import { Phone, MapPin, Navigation, Plus, ChevronRight, CheckCircle2, AlertTriangle, MessageSquare, Loader2, CalendarClock } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import DaySummaryCard from '../../components/work/DaySummaryCard'
@@ -20,6 +20,8 @@ import EveningWrapBanner from '../../components/work/EveningWrapBanner'
 import GpsOffBanner from '../../components/work/GpsOffBanner'
 import LogMeetingModal from '../../components/leads/LogMeetingModal'
 import LogActivityModal from '../../components/leads/LogActivityModal'
+import Modal from '../../components/tc/TcSheet'
+import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
 import ProposedIncentiveCard from '../../components/incentives/ProposedIncentiveCard'
 import usePendingOutcomes from '../../hooks/usePendingOutcomes'
 import useTcCallChain from '../../hooks/useTcCallChain'
@@ -68,7 +70,9 @@ export default function SalesTodayV2() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
   const [logOpen, setLogOpen] = useState(false)
-  const [hereLead, setHereLead] = useState(null)
+  const [here, setHere] = useState(null)   // { lead, fu } for I'm here
+  const [move, setMove] = useState(null)   // { fu, pick } for Move
+  const [moveBusy, setMoveBusy] = useState(false)
   const [checkingOut, setCheckingOut] = useState(false)
   const [pendingBump, setPendingBump] = useState(0)
 
@@ -137,6 +141,30 @@ export default function SalesTodayV2() {
     setCheckingOut(false)
     if (error) { pushToast(error.message || 'Could not check out - try again.', 'danger'); return }
     load(true)
+  }
+
+  // After the meeting result is saved, close its booking. Skipped when the result's next date
+  // re-dated this same row (lead_activity_aftermath step 5): it is then the next step, keep it.
+  async function closeBooking(fu) {
+    if (!fu?.id) return
+    const { data } = await supabase.from('follow_ups').select('follow_up_date, note, is_done').eq('id', fu.id).maybeSingle()
+    if (!data || data.is_done || data.follow_up_date !== fu.follow_up_date || data.note !== fu.note) return
+    const { data: upd, error } = await supabase.from('follow_ups').update({ is_done: true, done_at: new Date().toISOString() }).eq('id', fu.id).select('id')
+    if (error || !upd?.length) pushToast('Meeting saved, but its booking stayed open - mark it done on Follow-ups.', 'warning')
+    else cancelFollowUpAlarm(fu.id).catch(() => {})
+  }
+  async function saveMove() {
+    const [d, t] = (move?.pick || '').split('T'); const time = (t || '').slice(0, 5)
+    if (!d || !time) return
+    if (new Date(`${d}T${time}:00+05:30`).getTime() <= Date.now()) { pushToast('That time has already gone. Pick a later time.', 'danger'); return }
+    setMoveBusy(true)
+    const { data: upd, error } = await supabase.from('follow_ups').update({ follow_up_date: d, follow_up_time: time }).eq('id', move.fu.id).select('id')
+    setMoveBusy(false)
+    if (error || !upd?.length) { pushToast(error.message || 'Could not move the meeting.', 'danger'); return }
+    cancelFollowUpAlarm(move.fu.id).catch(() => {})
+    scheduleFollowUpAlarm({ id: move.fu.id, lead_id: move.fu.lead_id, lead_name: leadName(move.fu.leads), follow_up_date: d, follow_up_time: time, note: move.fu.note }).catch(() => {})
+    pushToast(`Meeting moved to ${shortDay(d)}, ${time12(time)}`, 'success')
+    setMove(null); load(true)
   }
 
   const today = istTodayISO()
@@ -225,10 +253,11 @@ export default function SalesTodayV2() {
             <div style={{ minWidth: 0 }}><h2>{leadName(nextMeeting.leads)}</h2><div className="meta">{[nextMeeting.leads.company, nextMeeting.leads.city].filter(Boolean).join(' · ')}</div></div>
           </button>
           {nextMeeting.note && <div className="info"><MessageSquare size={16} strokeWidth={1.6} /><span>{nextMeeting.note}</span></div>}
-          <button type="button" className="cta" onClick={() => setHereLead(nextMeeting.leads)}><MapPin size={18} strokeWidth={1.6} />I'm here</button>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+          <button type="button" className="cta" onClick={() => setHere({ lead: nextMeeting.leads, fu: nextMeeting })}><MapPin size={18} strokeWidth={1.6} />I'm here</button>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 8 }}>
             <button type="button" className="sec" onClick={() => directions(nextMeeting.leads)}><Navigation size={16} strokeWidth={1.6} />Directions</button>
             <button type="button" className="sec" onClick={() => quickLogCall(nextMeeting.leads)}><Phone size={16} strokeWidth={1.6} />Call</button>
+            <button type="button" className="sec" onClick={() => setMove({ fu: nextMeeting, pick: `${nextMeeting.follow_up_date}T${(nextMeeting.follow_up_time || '11:00').slice(0, 5)}` })}><CalendarClock size={16} strokeWidth={1.6} />Move</button>
           </div>
         </div>
       ) : !loadError && (
@@ -284,7 +313,15 @@ export default function SalesTodayV2() {
       </div>
 
       {logOpen && <LogMeetingModal onClose={() => setLogOpen(false)} onSaved={() => { setLogOpen(false); load(true) }} />}
-      {hereLead && <LogActivityModal lead={hereLead} type="meeting" onClose={() => setHereLead(null)} onSaved={() => { setHereLead(null); load(true) }} />}
+      {here && <LogActivityModal lead={here.lead} type="meeting" onClose={() => setHere(null)} onSaved={async () => { const fu = here.fu; setHere(null); await closeBooking(fu); load(true) }} />}
+      <Modal open={!!move} onClose={() => !moveBusy && setMove(null)} title="Move meeting" size="sm">
+        {move && <div className="tcn tcl-sheet">
+          <p className="tcl-sub">{leadName(move.fu.leads)}</p>
+          <label className="fl" htmlFor="st-move">New date and time</label>
+          <input id="st-move" className="tin" type="datetime-local" value={move.pick} onChange={e => setMove(m => ({ ...m, pick: e.target.value }))} />
+          <button type="button" className="cta" disabled={moveBusy || !move.pick} onClick={saveMove}>{moveBusy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Move meeting'}</button>
+        </div>}
+      </Modal>
       {callModals}
     </div>
   )

@@ -121,6 +121,7 @@ export default function useTcCallChain({ onSaved, home = '/tc/today' } = {}) {
         open={postCallOpen}
         lead={callLead}
         pendingActivityId={pendingActivityId}
+        meeting={home !== '/tc/today'}
         onSettled={() => onSaved?.()}
         onClose={() => {
           setPostCallOpen(false)

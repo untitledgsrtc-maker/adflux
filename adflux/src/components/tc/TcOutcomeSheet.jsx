@@ -7,7 +7,7 @@
 // Interested -> positive, Busy -> callback.
 
 import { useEffect, useRef, useState } from 'react'
-import { PhoneOff, X, CircleX, CircleCheck, ChevronRight, ChevronLeft, Clock, FileText, MessageCircle, Loader2, CalendarClock } from 'lucide-react'
+import { PhoneOff, X, CircleX, CircleCheck, ChevronRight, ChevronLeft, Clock, FileText, MessageCircle, Loader2, CalendarClock, MapPin } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { toastError } from '../v2/Toast'
@@ -43,13 +43,15 @@ function timeOptions() {
 }
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
 
-export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose, onSaved, onSettled }) {
+// meeting: sales reps get 'Book a meeting' (same two writes as TcLeadV2.saveMeeting / PostCallOutcomeModal).
+export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose, onSaved, onSettled, meeting = false }) {
   const profile = useAuthStore(s => s.profile)
   const [view, setView] = useState('main')   // main | int | times
   const [timesFor, setTimesFor] = useState('busy')
   const [tries, setTries] = useState(null)   // null until counted, so the 5th try can't save as try 1
   const [triesError, setTriesError] = useState(false)
   const [pick, setPick] = useState('')
+  const [mNote, setMNote] = useState('')
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const [chance, setChance] = useState(null)   // buying-chance ring; initials until it loads
@@ -58,6 +60,7 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
     if (!open || !lead?.id) return
     setView('main'); setSaving(false); savingRef.current = false; setTries(null); setTriesError(false)
     setPick(`${snoozeDate(istTodayISO())}T11:00`)   // next workday 11 AM: inside office hours
+    setMNote('')
     let off = false
     supabase.from('lead_activities').select('outcome, notes, created_at')
       .eq('lead_id', lead.id).eq('activity_type', 'call').not('outcome', 'is', null)
@@ -111,6 +114,17 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
     setSaving(false)
     savingRef.current = false
     if (ok) onSaved?.({ outcome, ...extra })
+    return ok
+  }
+  // Booked meeting = open follow-up 'Meeting — ...' + a 'Meeting scheduled' timeline row (left out of counts, section 33).
+  async function saveMeeting() {
+    const [d, t] = pick.split('T'); const time = (t || '').slice(0, 5); const n = mNote.trim()
+    if (!d || !time) return
+    const when = `${new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${time12(time)}`
+    const ok = await save('positive', { date: d, time, note: `Meeting \u2014 ${n || 'booked after call'}` }, {}, { doneMsg: `Meeting booked: ${when}` })
+    if (!ok) return
+    const { error } = await supabase.from('lead_activities').insert([{ lead_id: lead.id, activity_type: 'meeting', outcome: null, notes: `Meeting scheduled \u00B7 ${d} ${time}${n ? ' \u2014 ' + n : ''}`, created_by: profile?.id }])
+    if (error) toastError(error, 'Meeting booked, but the history line did not save.')
   }
 
   const nextDay = snoozeDate(istTodayISO())
@@ -188,10 +202,27 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
             <span className="oi"><MessageCircle size={22} strokeWidth={1.6} /></span>
             <span className="ot"><b>Send details on WhatsApp</b><span>Rate card and photos</span></span>
           </button>
+          {meeting && <button type="button" className="opt o-cb" disabled={saving} onClick={() => setView('meet')}>
+            <span className="oi"><MapPin size={22} strokeWidth={1.6} /></span>
+            <span className="ot"><b>Book a meeting</b><span>Pick the day and time</span></span>
+            <span className="chev"><ChevronRight size={18} strokeWidth={1.6} /></span>
+          </button>}
           <button type="button" className="opt o-cb" disabled={saving} onClick={() => { setTimesFor('int'); setView('times') }}>
             <span className="oi"><Clock size={22} strokeWidth={1.6} /></span>
             <span className="ot"><b>Call back at a time</b><span>Pick when</span></span>
             <span className="chev"><ChevronRight size={18} strokeWidth={1.6} /></span>
+          </button>
+        </>}
+
+        {view === 'meet' && <>
+          {back('int')}{who}
+          <h4>When is the meeting?</h4>
+          <label className="fl" htmlFor="tc-mpick">Date and time</label>
+          <input className="tin" id="tc-mpick" type="datetime-local" value={pick} onChange={e => setPick(e.target.value)} />
+          <label className="fl" htmlFor="tc-mnote">Note (optional)</label>
+          <input className="tin" id="tc-mnote" placeholder="e.g. Meet at their shop" value={mNote} onChange={e => setMNote(e.target.value)} />
+          <button type="button" className="cta" style={{ height: 52, fontSize: 16 }} disabled={saving || !pick} onClick={saveMeeting}>
+            {saving ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Book meeting'}
           </button>
         </>}
 
