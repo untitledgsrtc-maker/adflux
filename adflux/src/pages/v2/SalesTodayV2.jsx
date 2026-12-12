@@ -22,6 +22,7 @@ import GpsOffBanner from '../../components/work/GpsOffBanner'
 import OffsiteCheckinPrompt from '../../components/work/OffsiteCheckinPrompt'
 import { fenceErrorKind } from '../../utils/checkinFence'
 import ProposedIncentiveCard from '../../components/incentives/ProposedIncentiveCard'
+import TcBar from '../../components/tc/TcBar'
 import MeetingSheet from '../../components/tc/MeetingSheet'
 import Modal from '../../components/tc/TcSheet'
 import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
@@ -229,7 +230,7 @@ export default function SalesTodayV2() {
       <div className="tcn-grid">
       <div className="tcn-main">
       {/* Phase 852: design greeting has no emoji; small incentive card as on the TC Today page */}
-      <h1 style={{ font: '600 20px var(--v2-display, inherit)', margin: '4px 2px 0' }}>{greetingFor(profile).replace(/[^\p{L}]+$/u, '')}</h1>
+      <TcBar eye="Sales console" title={greetingFor(profile).replace(/[^\p{L}]+$/u, '')} />
       {session?.check_in_at && <ProposedIncentiveCard variant="tc" onOpen={() => navigate('/tc/dashboard')} />}
 
       {!session?.check_in_at ? (
