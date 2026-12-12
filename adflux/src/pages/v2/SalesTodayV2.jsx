@@ -22,6 +22,7 @@ import GpsOffBanner from '../../components/work/GpsOffBanner'
 import OffsiteCheckinPrompt from '../../components/work/OffsiteCheckinPrompt'
 import { fenceErrorKind } from '../../utils/checkinFence'
 import LogMeetingModal from '../../components/leads/LogMeetingModal'
+import { closeMeetingBooking } from '../../utils/tcFollowUpActions'
 import LogActivityModal from '../../components/leads/LogActivityModal'
 import Modal from '../../components/tc/TcSheet'
 import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
@@ -152,14 +153,6 @@ export default function SalesTodayV2() {
 
   // After the meeting result is saved, close its booking. Skipped when the result's next date
   // re-dated this same row (lead_activity_aftermath step 5): it is then the next step, keep it.
-  async function closeBooking(fu) {
-    if (!fu?.id) return
-    const { data } = await supabase.from('follow_ups').select('follow_up_date, note, is_done').eq('id', fu.id).maybeSingle()
-    if (!data || data.is_done || data.follow_up_date !== fu.follow_up_date || data.note !== fu.note) return
-    const { data: upd, error } = await supabase.from('follow_ups').update({ is_done: true, done_at: new Date().toISOString() }).eq('id', fu.id).select('id')
-    if (error || !upd?.length) pushToast('Meeting saved, but its booking stayed open - mark it done on Follow-ups.', 'warning')
-    else cancelFollowUpAlarm(fu.id).catch(() => {})
-  }
   async function saveMove() {
     const [d, t] = (move?.pick || '').split('T'); const time = (t || '').slice(0, 5)
     if (!d || !time) return
@@ -362,7 +355,7 @@ export default function SalesTodayV2() {
 
       {fenceMsg && <OffsiteCheckinPrompt message={fenceMsg} onClose={() => setFenceMsg('')} onRetry={(gps) => { setFenceMsg(''); startDay(gps) }} />}
       {logOpen && <LogMeetingModal onClose={() => setLogOpen(false)} onSaved={() => { setLogOpen(false); load(true) }} />}
-      {here && <LogActivityModal lead={here.lead} type="meeting" onClose={() => setHere(null)} onSaved={async () => { const fu = here.fu; setHere(null); await closeBooking(fu); load(true) }} />}
+      {here && <LogActivityModal lead={here.lead} type="meeting" onClose={() => setHere(null)} onSaved={async () => { const fu = here.fu; setHere(null); await closeMeetingBooking(fu); load(true) }} />}
       <Modal open={!!move} onClose={() => !moveBusy && setMove(null)} title="Move meeting" size="sm">
         {move && <div className="tcn tcl-sheet">
           <p className="tcl-sub">{leadName(move.fu.leads)}</p>

@@ -29,6 +29,8 @@ import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import { formatCurrency } from '../../utils/formatters'
 import { buyingChance } from '../../utils/buyingChance'
 import { scheduleFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
+import { closeMeetingBooking } from '../../utils/tcFollowUpActions'
+import { isSalesNew } from '../../utils/salesTrial'
 import '../../styles/tc-new.css'
 
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
@@ -82,6 +84,8 @@ export default function TcLeadV2() {
   const [logType, setLogType] = useState(null)   // 'note' | 'followup'
   const [busy, setBusy] = useState(false)
   const [edit, setEdit] = useState(null)   // { company, email, city, industry } while the Edit details sheet is open
+  const [meetFu, setMeetFu] = useState(null)   // today's open meeting booking on this lead (design: I'm here replaces Call)
+  const [here, setHere] = useState(false)
   const [meet, setMeet] = useState(null)   // { date, time, note } while the Book a meeting sheet is open
   const [sheetErr, setSheetErr] = useState('')
   const sheetRef = useRef(false)           // same-tick double-tap latch (CLAUDE.md section 47)
@@ -93,7 +97,7 @@ export default function TcLeadV2() {
     // a failed background refresh keeps the loaded lead (and the call outcome box) on screen
     if (error || !l) { if (lead?.id !== id || !l && !error) setErr(error?.message || 'This lead could not be found.'); return }
     setErr(''); setLead(l)
-    const [a, s, q, f, cl, ps, qb, hx] = await Promise.all([
+    const [a, s, q, f, cl, ps, qb, hx, mf] = await Promise.all([
       supabase.from('lead_activities').select('id, activity_type, outcome, notes, created_at').eq('lead_id', id).neq('activity_type', 'status_change').order('created_at', { ascending: false }).limit(40),
       supabase.from('lead_stage_log').select('id, old_stage, new_stage, lost_reason, changed_at').eq('lead_id', id).order('changed_at', { ascending: false }).limit(40),
       supabase.from('quotes').select('id, quote_number, created_at, created_by, sales_person_name, total_amount').eq('lead_id', id).order('created_at', { ascending: false }).limit(10),
@@ -105,6 +109,7 @@ export default function TcLeadV2() {
       supabase.rpc('get_lead_quotes_brief', { p_lead_id: id }),
       // every rep's calls + presentations on this lead, for its current owner (Phase 807); own rows if it answers null
       supabase.rpc('get_lead_history_extras', { p_lead_id: id }),
+      supabase.from('follow_ups').select('id, follow_up_date, note').eq('lead_id', id).eq('is_done', false).eq('follow_up_date', istTodayISO()).ilike('note', 'Meeting%').limit(1),
     ])
     const callRows = hx.data?.calls || cl.data || []
     const presRows = hx.data?.presentations || ps.data || []
@@ -131,7 +136,7 @@ export default function TcLeadV2() {
       { id: 'added', t: 'lead_added', at: l.created_at, title: 'Lead added', d: l.source ? `From ${l.source}` : '' },
     ].filter(r => r.at).sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
     if (run !== runRef.current) return
-    setHist(rows); setFu(f.data?.[0] || null)
+    setHist(rows); setFu(f.data?.[0] || null); setMeetFu(mf.data?.[0] || null)
     const acts = a.data || [], calls = callRows.filter(c => c.direction !== 'missed')
     const calOut = acts.filter(r => r.activity_type === 'call' && r.outcome)
     const weekAgo = Date.now() - 7 * 864e5
@@ -237,7 +242,7 @@ export default function TcLeadV2() {
   const fullPage = label => [label, () => { setMore(false); navigate(`/leads/${lead.id}`, { state: { full: true } }) }]
   const MORE = [
     [StickyNote, 'Add a note', () => { setMore(false); setLogType('note') }],
-    [CalendarDays, 'Book a meeting', () => { setMore(false); setSheetErr(''); setMeet({ date: istTodayPlusDays(1), time: '11:00', note: '' }) }],
+    [CalendarDays, 'Book a meeting', () => { setMore(false); setSheetErr(''); setMeet({ date: new Date(istTodayPlusDays(1) + 'T00:00:00Z').getUTCDay() === 0 ? istTodayPlusDays(2) : istTodayPlusDays(1), time: '11:00', note: '' }) }],   // tomorrow; Sunday -> Monday
     [Clock, 'Set a follow-up', () => { setMore(false); setLogType('followup') }],
     [Presentation, 'Show presentation', () => { setMore(false); navigate(`/present/${lead.id}`, { state: { back: `/tc/lead/${lead.id}` } }) }],
     [Mail, ...fullPage('Send email')],
@@ -247,6 +252,7 @@ export default function TcLeadV2() {
   const desk = typeof window !== 'undefined' && window.matchMedia('(min-width: 1000px)').matches
   const kv = (k, v) => <div className="kv"><span>{k}</span>{v ? <b>{v}</b> : <b className="add-t">Add</b>}</div>
 
+  const meetNow = !!meetFu && isSalesNew(profile)
   return (
     <div className="tcn pg tcl">
       {bar}
@@ -259,10 +265,15 @@ export default function TcLeadV2() {
             <p>{[lead.company && lead.name ? lead.company : null, lead.phone && <span className="num" key="p">{showPhone(lead.phone)}</span>, lead.city, lead.source].filter(Boolean).reduce((a, x, i) => i ? [...a, ' · ', x] : [x], [])}</p></div>
         </div>
         <div className="tcl-acts">
-          <button type="button" className="cta" onClick={() => quickLogCall(lead)} disabled={lead.do_not_call}>
-            <Phone size={18} strokeWidth={1.6} />{lead.do_not_call ? 'Do not call is on' : 'Call'}
-          </button>
-          <div className="lacts">
+          {meetNow ? (
+            <button type="button" className="cta" onClick={() => setHere(true)}><MapPin size={18} strokeWidth={1.6} />I'm here</button>
+          ) : (
+            <button type="button" className="cta" onClick={() => quickLogCall(lead)} disabled={lead.do_not_call}>
+              <Phone size={18} strokeWidth={1.6} />{lead.do_not_call ? 'Do not call is on' : 'Call'}
+            </button>
+          )}
+          <div className="lacts" style={meetNow ? { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } : undefined}>
+            {meetNow && <button type="button" onClick={() => quickLogCall(lead)} disabled={lead.do_not_call}><Phone size={16} strokeWidth={1.6} />Call</button>}
             <button type="button" onClick={whatsapp}><MessageCircle size={16} strokeWidth={1.6} />WhatsApp</button>
             <button type="button" onClick={quote}><FileText size={16} strokeWidth={1.6} />Quote</button>
             <button type="button" onClick={() => setMore(true)} aria-label="More actions"><MoreHorizontal size={16} strokeWidth={1.6} />More</button>
@@ -367,6 +378,10 @@ export default function TcLeadV2() {
         </div>}
       </Modal>
       <WhatsAppSendModal open={waOpen} lead={lead} initialTemplateId={tpl?.id} onClose={() => setWaOpen(false)} onSent={() => { setWaOpen(false); load() }} />
+      {here && (
+        <LogActivityModal lead={lead} type="meeting"
+          onClose={() => setHere(false)} onSaved={async () => { setHere(false); await closeMeetingBooking(meetFu); load() }} />
+      )}
       {logType && (
         <LogActivityModal lead={lead} type="note" focusFollowup={logType === 'followup'}
           onClose={() => setLogType(null)} onSaved={() => { setLogType(null); load() }} />

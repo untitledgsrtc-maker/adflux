@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase'
 import { istTodayISO, istNowPlusHoursDateTime } from './istDate'
 import { confirmDialog } from '../components/v2/ConfirmDialog'
 import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from './scheduleFollowUpAlarm'
+import { pushToast } from '../components/v2/Toast'
 
 const last10 = p => String(p || '').replace(/\D/g, '').slice(-10)
 
@@ -115,4 +116,15 @@ export async function pushPaymentDays(rows, n = 10) {
     first = first || nd
   }
   return first
+}
+
+// After "I'm here" is saved, close that meeting's booking (moved from SalesTodayV2; also used on the lead page).
+// Skipped when the booking changed meanwhile (moved / closed by the meeting result's next date).
+export async function closeMeetingBooking(fu) {
+  if (!fu?.id) return
+  const { data } = await supabase.from('follow_ups').select('follow_up_date, note, is_done').eq('id', fu.id).maybeSingle()
+  if (!data || data.is_done || data.follow_up_date !== fu.follow_up_date || data.note !== fu.note) return
+  const { data: upd, error } = await supabase.from('follow_ups').update({ is_done: true, done_at: new Date().toISOString() }).eq('id', fu.id).select('id')
+  if (error || !upd?.length) pushToast('Meeting saved, but its booking stayed open - mark it done on Follow-ups.', 'warning')
+  else cancelFollowUpAlarm(fu.id).catch(() => {})
 }
