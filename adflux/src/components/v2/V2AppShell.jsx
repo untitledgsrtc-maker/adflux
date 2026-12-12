@@ -655,7 +655,9 @@ export function V2AppShell() {
   // instead of the telecaller menu.
   const isTelecaller = profile?.team_role === 'telecaller'
   // Telecaller redesign: /tc pages draw their own top bar + incentive card (TcBar, TcTodayV2).
-  const onTc = isTelecaller && location.pathname.startsWith('/tc/')
+  // Phase 853: sales trial reps get the same single page bar on the new /s and /tc pages (design bar()).
+  const onTc = (isTelecaller && location.pathname.startsWith('/tc/'))
+    || (isSalesNew(profile) && /^\/(s|tc)\//.test(location.pathname))
   const isAgency     = profile?.role === 'agency'
   const isHR         = profile?.role === 'hr'   // Phase 109 — HR login
   const isAccounts   = profile?.role === 'accounts'   // Phase 182 — Accounts login

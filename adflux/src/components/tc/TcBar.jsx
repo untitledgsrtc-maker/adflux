@@ -9,14 +9,15 @@ import { ChevronLeft } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
 import UserAvatar from '../common/UserAvatar'
 import NotificationPanel from '../v2/NotificationPanel'
+import { isSalesNew } from '../../utils/salesTrial'
 
 const todayLabel = () => new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })
 
 export default function TcBar({ title, sub, eye, back, backToHistory }) {
   const navigate = useNavigate()
   const profile = useAuthStore(s => s.profile)
-  // Sales trial reps keep the app's own top bar (photo, menu, bell), so no second photo / bell here.
-  const tc = profile?.team_role === 'telecaller'
+  // Phase 853: sales trial reps also get the photo (opens Me) + bell here; the shell hides its bar.
+  const tc = profile?.team_role === 'telecaller' || isSalesNew(profile)
   return (
     <div className="bar">
       {back
