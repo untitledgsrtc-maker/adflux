@@ -71,8 +71,8 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
   }, [])
 
   const todayOf = (m) => {
-    // Owner (5 Dec 2026): the admin does not check in, so leave them out of Today and the count.
-    if (m.role === 'admin') return { tone: 'none', text: '', notIn: false }
+    // Owner (5 Dec 2026, co-owner 12 Dec): admin and co-owner do not check in, so leave them out of Today and the count.
+    if (m.role === 'admin' || m.role === 'co_owner') return { tone: 'none', text: '', notIn: false }
     const s = live.sessions[m.id]
     // Half-day leave but checked in: show the check-in (owner, 12 Dec 2026)
     if (live.leave.has(m.id) && !(live.halfOnly?.has(m.id) && s?.check_in_at)) return { tone: 'w', text: 'On leave today', notIn: false }
