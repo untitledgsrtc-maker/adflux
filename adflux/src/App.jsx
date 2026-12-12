@@ -525,7 +525,7 @@ export default function App() {
             runs on every authenticated page mount; the gate only
             applies to sales + telecaller roles. */}
         <Route element={<RequireAuth><CheckInGate><V2AppShell /></CheckInGate></RequireAuth>}>
-          <Route path="/dashboard"    element={<TcRedirect><DashboardV2 /></TcRedirect>} />
+          <Route path="/dashboard"    element={<TcRedirect><SalesNewRedirect to="/tc/dashboard"><DashboardV2 /></SalesNewRedirect></TcRedirect>} />
           <Route path="/v2/dashboard" element={<DashboardV2 />} />
           {/* Shared — admin + sales */}
           <Route path="/quotes"                    element={<SalesNewRedirect to="/tc/quotes"><QuotesV2 /></SalesNewRedirect>} />

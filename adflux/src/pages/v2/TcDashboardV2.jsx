@@ -19,6 +19,7 @@ import ProposedIncentiveCard from '../../components/incentives/ProposedIncentive
 import TcBar from '../../components/tc/TcBar'
 import Modal from '../../components/tc/TcSheet'   // bottom sheet, same props as primitives/Modal
 import useTcCallChain from '../../hooks/useTcCallChain'
+import { isSalesNew } from '../../utils/salesTrial'
 import '../../styles/tc-new.css'
 
 const inr = n => '₹' + new Intl.NumberFormat('en-IN').format(Math.round(Number(n) || 0))
@@ -44,7 +45,7 @@ async function leadsById(ids) {
   return Object.fromEntries((data || []).map(l => [l.id, l]))
 }
 // Returns { rows: [{ key, name, sub, lead?, quoteId? }], error }
-async function sheetRows(k, uid) {
+async function sheetRows(k, uid, own = 'telecaller_id') {
   const today = istTodayISO()
   if (k === 'cb') {
     const { data, error } = await supabase.from('follow_ups').select('id, follow_up_date, follow_up_time, lead_id, quote_id')
@@ -63,14 +64,19 @@ async function sheetRows(k, uid) {
     }
     return { rows: rows.slice(0, SHOW), error }
   }
+  if (k === 'n') {
+    const { data, error } = await supabase.from('leads').select(LEAD_COLS).eq(own, uid).eq('stage', 'New').order('created_at', { ascending: false }).limit(SHOW)
+    return { error, rows: (data || []).map(l => ({ key: l.id, name: l.name || 'Lead', lead: l, sub: l.last_contact_at ? `Last call ${dayLabel(istDay(l.last_contact_at))}` : 'New · not called' })) }
+  }
   if (k === 'con') {
-    const { data, error } = await realCalls(supabase.from('call_logs').select('id, call_at, duration_seconds, lead_id'))
-      .eq('user_id', uid).eq('outcome', 'connected').gte('call_at', `${today}T00:00:00+05:30`).order('call_at', { ascending: false }).limit(SHOW)
+    let cq = realCalls(supabase.from('call_logs').select('id, call_at, duration_seconds, lead_id')).eq('user_id', uid)
+    if (own === 'telecaller_id') cq = cq.eq('outcome', 'connected')
+    const { data, error } = await cq.gte('call_at', `${today}T00:00:00+05:30`).order('call_at', { ascending: false }).limit(SHOW)
     const L = await leadsById((data || []).map(c => c.lead_id))
     return { error, rows: (data || []).map(c => ({ key: c.id, name: L[c.lead_id]?.name || 'Lead', lead: L[c.lead_id], sub: `Today ${istTime(c.call_at)} · ${Math.max(1, Math.round((c.duration_seconds || 0) / 60))} min` })) }
   }
   if (k === 'wk' || k === 'q') {
-    let q = supabase.from('leads').select(`${LEAD_COLS}, sales_ready_at`).eq('telecaller_id', uid)
+    let q = supabase.from('leads').select(`${LEAD_COLS}, sales_ready_at`).eq(own, uid)
     if (k === 'wk') {
       const t = new Date(today + 'T00:00:00Z'); const dow = t.getUTCDay(); t.setUTCDate(t.getUTCDate() + (dow === 0 ? -6 : 1 - dow))
       q = q.gte('sales_ready_at', `${t.toISOString().slice(0, 10)}T00:00:00`).order('sales_ready_at', { ascending: false })
@@ -99,6 +105,10 @@ async function sheetRows(k, uid) {
 export default function TcDashboardV2() {
   const profile = useAuthStore(s => s.profile)
   const navigate = useNavigate()
+  // sales mode (new sales pages): meetings lead, own leads = assigned_to; telecallers unchanged
+  const sales = isSalesNew(profile)
+  const own = sales ? 'assigned_to' : 'telecaller_id'
+  const home = sales ? '/s/today' : '/tc/today'
   const [d, setD] = useState(null)
   const hasData = useRef(false)   // load() is memoised, so read 'already loaded' from a ref
   const [err, setErr] = useState('')
@@ -107,7 +117,7 @@ export default function TcDashboardV2() {
 
   async function openTile(k, label, n, to) {
     setSheet({ k, label, n, to, rows: null })
-    const r = await sheetRows(k, profile.id)
+    const r = await sheetRows(k, profile.id, own)
     setSheet(cur => (cur?.k === k ? { ...cur, rows: r.rows, error: r.error?.message } : cur))
   }
 
@@ -130,15 +140,18 @@ export default function TcDashboardV2() {
       supabase.from('daily_targets').select('min_calls, min_connect_pct').eq('user_id', uid).is('effective_to', null).maybeSingle(),
       // same rule as the Follow-ups Today tab (all overdue + today, one per lead / quote), where 'See all' lands
       supabase.from('follow_ups').select('lead_id, quote_id, id').eq('assigned_to', uid).eq('is_done', false).lte('follow_up_date', today).limit(1000),
-      supabase.from('leads').select('id', head).eq('telecaller_id', uid).gte('sales_ready_at', `${weekStart}T00:00:00`),
-      supabase.from('leads').select('id', head).eq('telecaller_id', uid).not('stage', 'in', CLOSED),
+      // sales: this month's meeting days (score's own count) instead of 'worked'; new leads instead of the queue
+      sales ? supabase.from('daily_performance').select('work_date, meetings_done, meetings_target').eq('user_id', uid).eq('is_excluded', false).gte('work_date', `${ym}-01`).order('work_date')
+        : supabase.from('leads').select('id', head).eq('telecaller_id', uid).gte('sales_ready_at', `${weekStart}T00:00:00`),
+      sales ? supabase.from('leads').select('id', head).eq('assigned_to', uid).eq('stage', 'New')
+        : supabase.from('leads').select('id', head).eq('telecaller_id', uid).not('stage', 'in', CLOSED),
       supabase.rpc('my_chase_counts'),
       realCalls(supabase.from('call_logs').select('call_at', head).eq('user_id', uid).gte('call_at', monStart).lt('call_at', monEnd)),
       realCalls(supabase.from('call_logs').select('id', head).eq('user_id', uid).eq('outcome', 'connected').gte('call_at', monStart).lt('call_at', monEnd)),
       supabase.from('quotes').select('total_amount').eq('created_by', uid).neq('status', 'draft').gte('created_at', monStart).lt('created_at', monEnd),
       supabase.from('quotes').select('total_amount').eq('created_by', uid).eq('status', 'won').gte('won_at', monStart).lt('won_at', monEnd),
       fetchTeamLeaderboard(supabase, `${ym}-01`, `${ymNext(ym)}-01`),
-      ...STAGES.map(([s]) => supabase.from('leads').select('id', head).eq('telecaller_id', uid).eq('stage', s)),
+      ...STAGES.map(([s]) => supabase.from('leads').select('id', head).eq(own, uid).eq('stage', s)),
     ])
     const [calls, conn, tgt, cbs, worked, queue, chase, mCalls, mConn, mSent, mWon, board, ...pipe] = res
     const firstErr = [calls, conn, queue, mCalls, mSent, mWon].find(r => r.error)?.error
@@ -147,6 +160,9 @@ export default function TcDashboardV2() {
     // working days so far this month (Mon-Sat, Sunday off), for the per-day average
     let dayCount = 0
     for (let i = 1; i <= Number(today.slice(8, 10)); i++) if (new Date(`${ym}-${String(i).padStart(2, '0')}T00:00:00Z`).getUTCDay() !== 0) dayCount++
+    const mRows = sales ? (worked.data || []) : []
+    const mToday = mRows.find(r => r.work_date === today)
+    const mTotal = mRows.reduce((a, r) => a + (Number(r.meetings_done) || 0), 0)
     const sum = rows => (rows || []).reduce((a, r) => a + (Number(r.total_amount) || 0), 0)
     setErr(''); hasData.current = true
     setD({
@@ -154,6 +170,8 @@ export default function TcDashboardV2() {
       conn: conn.count || 0,
       target: Number(tgt.data?.min_calls) || 50,
       connAim: Number(tgt.data?.min_connect_pct) || 30,
+      meet: { done: Number(mToday?.meetings_done) || 0, target: Number(mToday?.meetings_target) || Number(mRows[mRows.length - 1]?.meetings_target) || 5,
+        month: mTotal, perDay: mRows.length ? Math.round(mTotal / mRows.length * 10) / 10 : 0 },
       tiles: {
         cb: new Set((cbs.data || []).map(r => r.lead_id || r.quote_id || r.id)).size,
         con: conn.count || 0,
@@ -174,7 +192,7 @@ export default function TcDashboardV2() {
       board,
       pipe: STAGES.map(([s, l, c], i) => [l, pipe[i].count || 0, c]),
     })
-  }, [profile?.id])
+  }, [profile?.id, sales])
 
   useEffect(() => { load() }, [load])   // first load; useAutoRefresh only refreshes on focus / own activity
   useAutoRefresh(load, { enabled: !!profile?.id, userId: profile?.id })
@@ -188,7 +206,13 @@ export default function TcDashboardV2() {
   const pct = Math.min(100, Math.round((d.calls / d.target) * 100))
   const con = d.calls ? Math.round((d.conn / d.calls) * 100) : 0
   const mCon = d.month.calls ? Math.round((d.month.conn / d.month.calls) * 100) : 0
-  const tiles = [
+  const tiles = sales ? [
+    ['cb', 'Follow-ups due', d.tiles.cb, true, '/follow-ups'],
+    ['con', 'Calls', d.calls, false, '/tc/calls'],
+    ['n', 'New leads', d.tiles.q, false, '/tc/leads'],
+    ['qc', 'Quote chase', d.tiles.qc, true, '/tc/quotes'],
+    ['pc', 'Pay chase', d.tiles.pc, true, '/tc/quotes'],
+  ] : [
     ['cb', 'Callbacks due', d.tiles.cb, true, '/tc/followups'],
     ['con', 'Connected', d.tiles.con, false, '/tc/calls'],
     ['wk', 'Worked', d.tiles.wk, false, '/tc/leads'],
@@ -202,14 +226,19 @@ export default function TcDashboardV2() {
 
   return (
     <div className="tcn pg">
-      <TcBar title="Dashboard" sub={monthLabel} back={['/tc/today', 'Back to Today']} />
-      <ProposedIncentiveCard variant="tcdash" />
+      <TcBar title="Dashboard" sub={monthLabel} back={[home, 'Back to Today']} />
+      {/* sales: the app frame already shows the incentive card above the page */}
+      {!sales && <ProposedIncentiveCard variant="tcdash" />}
 
-      <div className="hero">
+      {sales ? <div className="hero">
+        <div className="lbl">Meetings today</div>
+        <div className="big"><b className="num">{d.meet.done}</b><span>of {d.meet.target}</span></div>
+        <div className="track"><i style={{ width: `${Math.min(100, Math.round(d.meet.done / d.meet.target * 100))}%` }} /></div>
+      </div> : <div className="hero">
         <div className="lbl">Calls today</div>
         <div className="big"><b className="num">{d.calls}</b><span>of {d.target}</span>{d.calls > 0 && <em className={con < d.connAim ? 'low' : ''}>{con}% picked up</em>}</div>
         <div className="track"><i style={{ width: `${pct}%` }} /></div>
-      </div>
+      </div>}
 
       <div className="tiles">
         {tiles.map(([k, l, v, warn, to]) => (
@@ -218,8 +247,9 @@ export default function TcDashboardV2() {
       </div>
 
       <div className="sgrid">
-        <div className="stat"><span>Calls · {monthShort}</span><b className="num">{d.month.calls}</b><small>avg {d.month.perDay} a day</small></div>
-        <div className="stat"><span>Picked up · {monthShort}</span><b className={`num${mCon < d.connAim ? ' amber' : ''}`}>{mCon}%</b><small>aim {d.connAim}%</small></div>
+        {sales && <div className="stat"><span>Meetings · {monthShort}</span><b className="num">{d.meet.month}</b><small>avg {d.meet.perDay} a day</small></div>}
+        <div className="stat"><span>Calls · {monthShort}</span><b className="num">{d.month.calls}</b><small>{sales ? `${mCon}% picked up` : `avg ${d.month.perDay} a day`}</small></div>
+        {!sales && <div className="stat"><span>Picked up · {monthShort}</span><b className={`num${mCon < d.connAim ? ' amber' : ''}`}>{mCon}%</b><small>aim {d.connAim}%</small></div>}
         <div className="stat"><span>Quotes sent</span><b className="num">{d.month.sent}</b><small><span className="num">{inr(d.month.sentAmt)}</span></small></div>
         <div className="stat"><span>Won</span><b className="num">{lakh(d.month.wonAmt)}</b><small>{d.month.won} {d.month.won === 1 ? 'quote' : 'quotes'}</small></div>
       </div>
