@@ -20,6 +20,7 @@ import { RequestLeaveModal } from '../../components/leads/RepDayTools'
 import SalarySlipsCard from '../../components/incentives/SalarySlipsCard'
 import { toastSuccess } from '../../components/v2/Toast'
 import TcBar from '../../components/tc/TcBar'
+import { isSalesNew } from '../../utils/salesTrial'
 import '../../styles/tc-new.css'
 
 const inr = n => '₹' + new Intl.NumberFormat('en-IN').format(Math.round(Number(n) || 0))
@@ -33,6 +34,7 @@ const salaryFor = (uid, ym) => { const [y, m] = ym.split('-').map(Number); retur
 
 export default function TcPayV2() {
   const profile = useAuthStore(s => s.profile)
+  const sales = isSalesNew(profile)
   const { fetchMyOffer } = useOffers()
   const nowYm = istCurrentMonthYM()
   const navigate = useNavigate()
@@ -201,9 +203,10 @@ export default function TcPayV2() {
             <div className="prog"><div className="pl"><span>To target · <span className="num">{inr(target)}</span></span><b className="num">{pct(total, target)}%</b></div><div className="pt"><i style={{ width: `${pct(total, target)}%` }} /></div></div>
             <div className="kv"><span>New clients</span><b className="num">{inr(newRev)}</b></div>
             <div className="kv"><span>Renewals</span><b className="num">{inr(renRev)}</b></div>
+            {sales && month === nowYm && <div className="kv"><span>If open quotes close</span><b className="num">{inr(proposed.incentive)}</b></div>}
             <div className="kv total"><span>Total</span><b className="num">{inr(total)}</b></div>
             <div className="kv"><span>Incentive earned</span><b>{earned.incentive > 0 ? <span className="num">{inr(earned.incentive)}</span> : 'None yet'}</b></div>
-            {month === nowYm && <div className="kv"><span>If open quotes close</span><b className="num">{inr(proposed.incentive)}</b></div>}
+            {!sales && month === nowYm && <div className="kv"><span>If open quotes close</span><b className="num">{inr(proposed.incentive)}</b></div>}
           </div>
 
           <div className="panel">
@@ -235,7 +238,7 @@ export default function TcPayV2() {
 
           <div className="panel">
             <h3>Incentive<span>on sales you close</span></h3>
-            <div className="kv"><span>Monthly sales target</span><b className="num">{inr(target)}</b></div>
+            <div className="kv"><span>{sales ? 'Monthly target' : 'Monthly sales target'}</span><b className="num">{inr(target)}</b></div>
             <div className="kv"><span>New client</span><b>{Math.round(cfg.newClientRate * 1000) / 10}%</b></div>
             <div className="kv"><span>Renewal</span><b>{Math.round(cfg.renewalRate * 1000) / 10}%</b></div>
           </div>

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
+import { isSalesNew } from '../../utils/salesTrial'
 import { istTodayISO } from '../../utils/istDate'
 
 
@@ -477,7 +478,7 @@ export default function NotificationPanel() {
                     minHeight: 28,
                   }}
                 >
-                  Mark all read
+                  {isSalesNew(profile) ? 'Clear all' : 'Mark all read'}
                 </button>
               )}
               <button onClick={() => setOpen(false)} aria-label="Close"
@@ -502,7 +503,7 @@ export default function NotificationPanel() {
               }}>
                 <CheckCircle2 size={22} strokeWidth={1.6} />
               </div>
-              All clear — nothing pending right now.
+              {isSalesNew(profile) ? <span><b>All caught up</b><br />New meetings, follow-ups, payments and tasks show here.</span> : 'All clear — nothing pending right now.'}
             </div>
           ) : (
             groups.map((g, i) => {

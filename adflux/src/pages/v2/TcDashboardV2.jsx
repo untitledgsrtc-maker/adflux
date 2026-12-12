@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Loader2, Phone, ChevronRight } from 'lucide-react'
+import { Loader2, Phone, ChevronRight, MapPin } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
@@ -151,9 +151,10 @@ export default function TcDashboardV2() {
       supabase.from('quotes').select('total_amount').eq('created_by', uid).neq('status', 'draft').gte('created_at', monStart).lt('created_at', monEnd),
       supabase.from('quotes').select('total_amount').eq('created_by', uid).eq('status', 'won').gte('won_at', monStart).lt('won_at', monEnd),
       fetchTeamLeaderboard(supabase, `${ym}-01`, `${ymNext(ym)}-01`),
+      sales ? supabase.from('daily_ta').select('km_traveled').eq('user_id', uid).eq('ta_date', today).maybeSingle() : Promise.resolve({ data: null }),
       ...STAGES.map(([s]) => supabase.from('leads').select('id', head).eq(own, uid).eq('stage', s)),
     ])
-    const [calls, conn, tgt, cbs, worked, queue, chase, mCalls, mConn, mSent, mWon, board, ...pipe] = res
+    const [calls, conn, tgt, cbs, worked, queue, chase, mCalls, mConn, mSent, mWon, board, ta, ...pipe] = res
     const firstErr = [calls, conn, queue, mCalls, mSent, mWon].find(r => r.error)?.error
     if (firstErr) { if (!hasData.current) setErr(firstErr.message); return }   // keep the last numbers on a failed refresh
     const chaseRow = Array.isArray(chase.data) ? chase.data[0] : chase.data
@@ -190,6 +191,7 @@ export default function TcDashboardV2() {
         wonAmt: sum(mWon.data),
       },
       board,
+      km: Number(ta.data?.km_traveled) || 0,
       pipe: STAGES.map(([s, l, c], i) => [l, pipe[i].count || 0, c]),
     })
   }, [profile?.id, sales])
@@ -232,7 +234,7 @@ export default function TcDashboardV2() {
 
       {sales ? <div className="hero">
         <div className="lbl">Meetings today</div>
-        <div className="big"><b className="num">{d.meet.done}</b><span>of {d.meet.target}</span></div>
+        <div className="big"><b className="num">{d.meet.done}</b><span>of {d.meet.target}</span><em>{d.km.toFixed(1)} km today</em></div>
         <div className="track"><i style={{ width: `${Math.min(100, Math.round(d.meet.done / d.meet.target * 100))}%` }} /></div>
       </div> : <div className="hero">
         <div className="lbl">Calls today</div>
@@ -254,13 +256,16 @@ export default function TcDashboardV2() {
         <div className="stat"><span>Won</span><b className="num">{lakh(d.month.wonAmt)}</b><small>{d.month.won} {d.month.won === 1 ? 'quote' : 'quotes'}</small></div>
       </div>
 
+      {sales && <button type="button" className="sec" style={{ width: '100%', margin: '12px 0' }} onClick={() => navigate('/s/route')}><MapPin size={16} strokeWidth={1.6} />Today's route</button>}
+
       <div className="panel">
         <h3>Team leaderboard<span>{monthLabel.split(' ')[0]} · won and paid</span></h3>
         {d.board === null && <p className="muted-note">Could not load the leaderboard.</p>}
         {d.board && !board.length && <p className="muted-note">No quotes sent this month yet.</p>}
         {board.map((r, i) => (
           <div className="kv" key={r.id}>
-            <span>{i + 1}. {r.id === profile?.id ? `${r.name} (you)` : r.name} · {r.sent} sent · {r.wonPaid} won</span>
+            {sales ? <span><b>{i + 1}. {r.id === profile?.id ? `${r.name} (you)` : r.name}</b><br /><small>{r.sent} sent · {r.wonPaid} won</small></span>
+              : <span>{i + 1}. {r.id === profile?.id ? `${r.name} (you)` : r.name} · {r.sent} sent · {r.wonPaid} won</span>}
             <b className="num">{inr(r.wonPaidAmt)}</b>
           </div>
         ))}
