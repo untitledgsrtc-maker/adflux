@@ -8,7 +8,9 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Loader2, Search } from 'lucide-react'
+import { Loader2, Search, ChevronRight } from 'lucide-react'
+import { isSalesNew } from '../../utils/salesTrial'
+import Sheet from '../../components/tc/TcSheet'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
@@ -35,6 +37,16 @@ const initials = s => String(s || '?').replace(/[^A-Za-z0-9 ]/g, '').trim().spli
 export default function TcWhatsAppV2() {
   const profile = useAuthStore(s => s.profile)
   const navigate = useNavigate()
+  const sales = isSalesNew(profile)
+  const [pickFor, setPickFor] = useState(null)   // sales: { tpl, leads: null | [] | 'error' }
+  async function pickTemplate(t) {
+    const tpl = { id: t.id, name: t.name }
+    setPickFor({ tpl, leads: null })
+    const { data, error } = await supabase.from('leads').select('id, name, company, stage')
+      .eq('assigned_to', profile.id).not('stage', 'in', '(Won,Lost)').not('phone', 'is', null)
+      .order('updated_at', { ascending: false }).limit(200)
+    setPickFor(cur => cur && cur.tpl.id === tpl.id ? { tpl, leads: error ? 'error' : (data || []) } : cur)
+  }
   const [params] = useSearchParams()
   const convId = params.get('c')
   const [tab, setTab] = useState('chats')
@@ -156,9 +168,24 @@ export default function TcWhatsAppV2() {
         : <div className="list">{tpls.map(t => (
             <div key={t.id} className="row">
               <div className="tx"><b>{t.name}</b><span style={{ whiteSpace: 'normal', display: 'block' }}>{t.body}</span></div>
-              <button type="button" className="sec" style={{ width: 64, height: 40, flex: 'none' }} onClick={() => navigate('/tc/leads', { state: { tpl: { id: t.id, name: t.name } } })} aria-label={`Use ${t.name}: pick a lead`}>Use</button>
+              <button type="button" className="sec" style={{ width: 64, height: 40, flex: 'none' }} onClick={() => sales ? pickTemplate(t) : navigate('/tc/leads', { state: { tpl: { id: t.id, name: t.name } } })} aria-label={`Use ${t.name}: pick a lead`}>Use</button>
             </div>
           ))}</div>}
+      {sales && pickFor && (
+        <Sheet open onClose={() => setPickFor(null)} title="Send to which client?">
+          <div className="tcn tcl-sheet">
+            <p className="lead-in" style={{ marginTop: 0 }}>Template: <b>{pickFor.tpl.name}</b></p>
+            {pickFor.leads === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
+              : pickFor.leads === 'error' ? <div className="err" role="alert">Could not load your leads.<button type="button" onClick={() => pickTemplate(pickFor.tpl)}>Try again</button></div>
+              : pickFor.leads.length === 0 ? <p className="lead-in">No open leads with a phone number.</p>
+              : <div className="list">{pickFor.leads.map(l => (
+                  <button key={l.id} type="button" className="row tap" style={{ width: '100%', textAlign: 'left' }} onClick={() => { const tpl = pickFor.tpl; setPickFor(null); navigate(`/tc/lead/${l.id}`, { state: { tpl } }) }}>
+                    <div className="tx"><b>{l.name || l.company || 'Lead'}</b><span className="one">{l.company && l.name ? l.company : (l.stage === 'QuoteSent' ? 'Quote sent' : l.stage)}</span></div>
+                    <span className="chev"><ChevronRight size={18} strokeWidth={1.6} /></span>
+                  </button>))}</div>}
+          </div>
+        </Sheet>
+      )}
     </div>
   )
 }
