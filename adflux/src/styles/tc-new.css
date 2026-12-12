@@ -2,7 +2,7 @@
    Scoped to .tcn so nothing else in the app changes. */
 .tcn { --tcn-line-2: rgba(148,163,184,.28); --tcn-muted: var(--v2-ink-1); color: var(--v2-ink-0); }
 .tcn .num { font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-variant-numeric: tabular-nums; }
-.tcn button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:where(.tcn) button:not(.lead-btn) { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }   /* Phase 850: the shared popups (Log meeting, Log activity, Stage...) use .lead-btn - leave them styled; same weight as before */
 .tcn button:focus-visible { outline: 2px solid var(--v2-yellow, #FFE600); outline-offset: 2px; }
 
 .tcn .dayline { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--v2-line); border-radius: var(--v2-r); background: var(--v2-bg-1); }
