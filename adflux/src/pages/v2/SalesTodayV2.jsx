@@ -9,9 +9,9 @@
 // - Meetings done = daily_performance.meetings_done (the score's own count, §33 exclusions applied).
 // - A booked meeting shows as done when a real meeting on that lead was saved today (display only).
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Phone, MapPin, Navigation, Plus, ChevronRight, CheckCircle2, AlertTriangle, MessageSquare, Loader2, CalendarClock } from 'lucide-react'
+import { Phone, MapPin, Navigation, Plus, ChevronRight, CheckCircle2, AlertTriangle, MessageSquare, Loader2, CalendarClock, Sun } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import RepMapPanel from '../../components/leads/RepMapPanel'
@@ -19,6 +19,8 @@ import DaySummaryCard from '../../components/work/DaySummaryCard'
 import MorningGreetGate from '../../components/work/MorningGreetGate'
 import EveningWrapBanner from '../../components/work/EveningWrapBanner'
 import GpsOffBanner from '../../components/work/GpsOffBanner'
+import OffsiteCheckinPrompt from '../../components/work/OffsiteCheckinPrompt'
+import { fenceErrorKind } from '../../utils/checkinFence'
 import LogMeetingModal from '../../components/leads/LogMeetingModal'
 import LogActivityModal from '../../components/leads/LogActivityModal'
 import Modal from '../../components/tc/TcSheet'
@@ -74,6 +76,12 @@ export default function SalesTodayV2() {
   const [move, setMove] = useState(null)   // { fu, pick } for Move
   const [moveBusy, setMoveBusy] = useState(false)
   const [checkingOut, setCheckingOut] = useState(false)
+  // Start day (design: today() not started). Same rules as WorkV2 doCheckIn: late reason after 9:30, office fence.
+  const [lateReason, setLateReason] = useState('')
+  const [startBusy, setStartBusy] = useState(false)
+  const [startErr, setStartErr] = useState('')
+  const [fenceMsg, setFenceMsg] = useState('')
+  const startingRef = useRef(false)
   const [pendingBump, setPendingBump] = useState(0)
 
   const { quickLogCall, openOutcome, callModals } = useTcCallChain({
@@ -117,7 +125,7 @@ export default function SalesTodayV2() {
     setCallTarget(Number(dtRes.data?.min_calls) || 20)
     setCallsToday(callsRes.count || 0)
     setRejected(payRes.data?.[0] || null)
-    setSession(wsRes.data || null)
+    if (!wsRes.error) setSession(wsRes.data || null)   // a failed read must not show Start day to a checked-in rep
     setLoading(false)
   }
   useEffect(() => { if (profile?.id) load() /* eslint-disable-next-line */ }, [profile?.id])
@@ -184,6 +192,29 @@ export default function SalesTodayV2() {
     return out
   }, [fus, meetings, today])
 
+  async function startDay(gpsOverride) {
+    if (startingRef.current) return
+    const hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date())
+    const late = hm > '09:30'
+    if (late && !lateReason.trim()) { setStartErr('Please add a reason - check-in is past 9:30 AM.'); return }
+    startingRef.current = true; setStartBusy(true); setStartErr('')
+    // never overwrite a check-in made on another phone or before a stale refresh
+    const { data: cur } = await supabase.from('work_sessions').select('check_in_at').eq('user_id', profile.id).eq('work_date', istTodayISO()).maybeSingle()
+    if (cur?.check_in_at) { startingRef.current = false; setStartBusy(false); load(true); return }
+    const gps = (gpsOverride && typeof gpsOverride.lat === 'number') ? gpsOverride : await captureGps()
+    // upsert: the day's row may not exist yet (the old page made it with the plan)
+    const { error } = await supabase.from('work_sessions').upsert({
+      user_id: profile.id, work_date: istTodayISO(), check_in_at: new Date().toISOString(),
+      check_in_gps_lat: gps?.lat || null, check_in_gps_lng: gps?.lng || null, check_in_gps_accuracy_m: gps?.accuracy ?? null,
+      check_in_late_reason: late ? lateReason.trim() : null,
+    }, { onConflict: 'user_id,work_date' })
+    startingRef.current = false; setStartBusy(false)
+    if (error && fenceErrorKind(error.message)) { setFenceMsg(error.message); return }
+    if (error) { setStartErr(error.message); return }
+    if (gps?.lat) supabase.from('gps_pings').insert([{ user_id: profile.id, lat: gps.lat, lng: gps.lng, accuracy_m: gps.accuracy || null, source: 'checkin' }]).then(() => {}, () => {})
+    load(true)
+  }
+
   if (loading) {
     return (
       <div className="tcn" aria-busy="true">
@@ -206,6 +237,21 @@ export default function SalesTodayV2() {
       <div className="tcn-main">
       <h1 style={{ font: '600 20px var(--v2-display, inherit)', margin: '4px 2px 0' }}>{greetingFor(profile)}</h1>
 
+      {!session?.check_in_at ? (
+        <div className="focus">
+          <span className="tag t-int">{meetings.length} {meetings.length === 1 ? 'meeting' : 'meetings'} booked today</span>
+          <h2 style={{ margin: '8px 0 4px' }}>Start your day</h2>
+          <div className="meta" style={{ marginBottom: 12 }}>Your location turns on for the day. It stops when you check out.</div>
+          {new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()) > '09:30' && (
+            <>
+              <label className="fl" htmlFor="st-late">Why late today?</label>
+              <input id="st-late" className="tin" value={lateReason} onChange={e => setLateReason(e.target.value)} placeholder="Reason" style={{ marginBottom: 12 }} />
+            </>
+          )}
+          {startErr && <div className="err" role="alert" style={{ marginBottom: 10 }}>{startErr}</div>}
+          <button type="button" className="cta" disabled={startBusy} onClick={() => startDay()}>{startBusy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : <><Sun size={18} strokeWidth={1.6} />Start day</>}</button>
+        </div>
+      ) : <>
       <div className={`dayline${meetDone >= meetTarget ? ' met' : ''}`}>
         <b className="num">{meetDone}</b>
         <span>of {meetTarget} meetings · <b className="num" style={{ fontSize: 13 }}>{callsToday}</b> of {callTarget} calls</span>
@@ -302,6 +348,8 @@ export default function SalesTodayV2() {
         </>
       )}
 
+      </>}
+
       <button type="button" className="linkbtn" onClick={() => navigate('/work', { state: { full: true } })}>Open the old Work page</button>
       </div>
 
@@ -311,6 +359,7 @@ export default function SalesTodayV2() {
       </div>
       </div>
 
+      {fenceMsg && <OffsiteCheckinPrompt message={fenceMsg} onClose={() => setFenceMsg('')} onRetry={(gps) => { setFenceMsg(''); startDay(gps) }} />}
       {logOpen && <LogMeetingModal onClose={() => setLogOpen(false)} onSaved={() => { setLogOpen(false); load(true) }} />}
       {here && <LogActivityModal lead={here.lead} type="meeting" onClose={() => setHere(null)} onSaved={async () => { const fu = here.fu; setHere(null); await closeBooking(fu); load(true) }} />}
       <Modal open={!!move} onClose={() => !moveBusy && setMove(null)} title="Move meeting" size="sm">
