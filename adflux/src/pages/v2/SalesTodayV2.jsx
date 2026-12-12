@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Phone, MapPin, Navigation, Plus, ChevronRight, CheckCircle2, MessageSquare, Loader2, Sun, Clock, WifiOff } from 'lucide-react'
+import { Phone, MapPin, Navigation, Plus, ChevronRight, CheckCircle2, MessageSquare, Sun, Clock, WifiOff } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import DaySummaryCard from '../../components/work/DaySummaryCard'
@@ -23,18 +23,15 @@ import { fenceErrorKind } from '../../utils/checkinFence'
 import ProposedIncentiveCard from '../../components/incentives/ProposedIncentiveCard'
 import TcBar from '../../components/tc/TcBar'
 import MeetingSheet from '../../components/tc/MeetingSheet'
-import Modal from '../../components/tc/TcSheet'
-import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
+import MeetingSheets, { placeOf } from '../../components/sales/MeetingSheets'
 import usePendingOutcomes from '../../hooks/usePendingOutcomes'
 import useTcCallChain from '../../hooks/useTcCallChain'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import useGpsLock from '../../hooks/useGpsLock'
 import { pushToast } from '../../components/v2/Toast'
-import { openExternalUrl } from '../../utils/openExternal'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import { greetingFor } from '../../components/v2/V2AppShell'
 import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
-import { snoozeDate } from '../../utils/tcFollowUpActions'
 import '../../styles/tc-new.css'
 
 const NOT_DONE = ["I'm here · auto-check-in", 'Meeting scheduled', 'Over monthly limit']   // §33 + Phase 633
@@ -48,9 +45,7 @@ function time12(t) {
 }
 const shortDay = (ymd) => new Date(ymd + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 const leadName = (l) => l?.name || l?.company || 'Lead'
-const placeOf = (f) => (f?.note || '').replace(/^Meeting\s*[\u2014-]\s*/, '').replace(/^booked after meeting$/, '')
 const FRESH_MS = 30 * 60000, FRESH_GOAL_MS = 5 * 60000   // same as TcTodayV2: urgent for 30 min, goal 5 min
-const MOVE_TIMES = ['12:00', '15:00', '16:00', '18:00']   // design resched()
 const skipKey = uid => `sales-skip-${uid}-${istTodayISO()}`   // Skip for now: this phone, today only (no DB write)
 const readSkips = uid => { try { return JSON.parse(localStorage.getItem(skipKey(uid)) || '[]') } catch { return [] } }
 const hourIst = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }).format(new Date()))
@@ -91,14 +86,11 @@ export default function SalesTodayV2() {
   const [loadError, setLoadError] = useState(null)
   const [logOpen, setLogOpen] = useState(false)
   const [here, setHere] = useState(null)   // { lead, fu } for I'm here
-  const [move, setMove] = useState(null)   // { fu, date, time } for Move this meeting
-  const [cancelFu, setCancelFu] = useState(null)   // Cancel this meeting? sheet
-  const [dirFu, setDirFu] = useState(null)   // Directions sheet
+  const [mSheet, setMSheet] = useState(null)   // { kind: 'dir' | 'move' | 'cancel', fu } (MeetingSheets)
   const [skips, setSkips] = useState([])
   const [chance, setChance] = useState({})
   const [now, setNow] = useState(Date.now())
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine)
-  const [moveBusy, setMoveBusy] = useState(false)
   const [checkingOut, setCheckingOut] = useState(false)
   // Start day (design: today() not started). Same rules as WorkV2 doCheckIn: late reason after 9:30, office fence.
   const [lateReason, setLateReason] = useState('')
@@ -189,36 +181,6 @@ export default function SalesTodayV2() {
 
   // After the meeting result is saved, close its booking. Skipped when the result's next date
   // re-dated this same row (lead_activity_aftermath step 5): it is then the next step, keep it.
-  async function saveMove() {
-    const d = move?.date, time = (move?.time || '').slice(0, 5)
-    if (!d || !time) { pushToast('Pick a day and time first.', 'danger'); return }
-    if (new Date(`${d}T${time}:00+05:30`).getTime() <= Date.now()) { pushToast('That time has already gone. Pick a later time.', 'danger'); return }
-    setMoveBusy(true)
-    const { data: upd, error } = await supabase.from('follow_ups').update({ follow_up_date: d, follow_up_time: time }).eq('id', move.fu.id).select('id')
-    setMoveBusy(false)
-    if (error || !upd?.length) { pushToast(error?.message || 'Could not move the meeting.', 'danger'); return }
-    cancelFollowUpAlarm(move.fu.id).catch(() => {})
-    scheduleFollowUpAlarm({ id: move.fu.id, lead_id: move.fu.lead_id, lead_name: leadName(move.fu.leads), follow_up_date: d, follow_up_time: time, note: move.fu.note }).catch(() => {})
-    pushToast(d === istTodayISO() ? `Moved to ${time12(time)} today.` : `Meeting moved to ${shortDay(d)}, ${time12(time)}.`, 'success')
-    setMove(null); load(true)
-  }
-
-  // Design cancelAsk: the booking closes; the "Meeting scheduled" history row stays on the lead.
-  async function cancelMeeting() {
-    const fu = cancelFu
-    setMoveBusy(true)
-    const { error } = await supabase.from('follow_ups').update({ is_done: true, done_at: new Date().toISOString() }).eq('id', fu.id)
-    if (!error) {
-      cancelFollowUpAlarm(fu.id).catch(() => {})
-      const { error: nErr } = await supabase.from('lead_activities').insert([{ lead_id: fu.lead_id, activity_type: 'note', notes: `Meeting cancelled \u00B7 was ${fu.follow_up_date} ${(fu.follow_up_time || '').slice(0, 5)}`.trim(), created_by: profile.id }])
-      if (nErr) pushToast('Meeting cancelled, but the history note could not be saved.', 'danger')
-    }
-    setMoveBusy(false)
-    if (error) { pushToast(error.message || 'Could not cancel the meeting.', 'danger'); return }
-    pushToast('Meeting cancelled. It stays in the lead\'s history.', 'success')
-    setCancelFu(null); load(true)
-  }
-
   const today = istTodayISO()
   // Today's booked meetings (a lead met today counts as done).
   const meetings = useMemo(() => fus.filter(f => isMeetingFu(f) && f.follow_up_date === today)
@@ -291,17 +253,6 @@ export default function SalesTodayV2() {
   const evening = hourIst() >= 19
   const cta = `cta${evening ? ' soft' : ''}`
   const listCount = meetings.filter(m => !m.done).length + calls.length
-  const mapsUrl = (l, place) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([place || l.company || l.name, l.city].filter(Boolean).join(', '))}`
-  const whoHead = (l) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-      <Ring c={chance[l.id]} />
-      <div style={{ minWidth: 0 }}><h2 style={{ fontSize: 18 }}>{leadName(l)}</h2><div className="meta">{[l.company !== l.name && l.company, l.city].filter(Boolean).join(' · ')}</div></div>
-    </div>
-  )
-  const moveDays = [istTodayISO(), snoozeDate(istTodayISO())]
-  while (moveDays.length < 3) moveDays.push(snoozeDate(moveDays[moveDays.length - 1]))
-  const tomorrowIso = (() => { const t = new Date(`${istTodayISO()}T00:00:00`); t.setDate(t.getDate() + 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` })()
-  const dayName = (d, i) => i === 0 ? 'Today' : d === tomorrowIso ? 'Tomorrow' : new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'long' })
   const pendingTime = firstPending?.created_at ? new Date(firstPending.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : ''
 
   return (
@@ -402,10 +353,10 @@ export default function SalesTodayV2() {
           {placeOf(nextMeeting) && <div className="info"><MapPin size={16} strokeWidth={1.6} /><span>{placeOf(nextMeeting)}</span></div>}
           <button type="button" className={cta} onClick={() => setHere({ lead: nextMeeting.leads, fu: nextMeeting })}><MapPin size={18} strokeWidth={1.6} />I'm here</button>
           <div className="two">
-            <button type="button" className="sec" onClick={() => setDirFu(nextMeeting)}><Navigation size={16} strokeWidth={1.6} />Directions</button>
+            <button type="button" className="sec" onClick={() => setMSheet({ kind: 'dir', fu: nextMeeting })}><Navigation size={16} strokeWidth={1.6} />Directions</button>
             <button type="button" className="sec" onClick={() => quickLogCall(nextMeeting.leads)}><Phone size={16} strokeWidth={1.6} />Call</button>
           </div>
-          <button type="button" className="linkbtn" onClick={() => setMove({ fu: nextMeeting, date: nextMeeting.follow_up_date, time: (nextMeeting.follow_up_time || '').slice(0, 5) })}>Move this meeting</button>
+          <button type="button" className="linkbtn" onClick={() => setMSheet({ kind: 'move', fu: nextMeeting })}>Move this meeting</button>
         </div>
       ) : (
         <div className="focus done">
@@ -423,46 +374,12 @@ export default function SalesTodayV2() {
       </button>
       </>}
 
-      <DaySummaryCard onCheckOut={doCheckOut} checkedOut={!!session?.check_out_at} checkOutBusy={checkingOut} />
+      <DaySummaryCard onCheckOut={doCheckOut} autoCheckOutOnShare={false} checkedOut={!!session?.check_out_at} checkOutBusy={checkingOut} />
 
       {fenceMsg && <OffsiteCheckinPrompt message={fenceMsg} onClose={() => setFenceMsg('')} onRetry={(gps) => { setFenceMsg(''); startDay(gps) }} />}
       {(logOpen || here) && <MeetingSheet lead={here?.lead} booking={here?.fu} booked={meetings.filter(m => !m.done)} onClose={() => { setLogOpen(false); setHere(null) }} onSaved={() => load(true)} />}
 
-      <Modal open={!!dirFu} onClose={() => setDirFu(null)} size="sm">
-        {dirFu && <div className="tcn tcl-sheet">
-          <h4>{leadName(dirFu.leads)}</h4>
-          <p className="lead-in">{[placeOf(dirFu) || dirFu.leads.company, dirFu.leads.city].filter(Boolean).join(' · ')}</p>
-          <button type="button" className="cta" onClick={() => { openExternalUrl(mapsUrl(dirFu.leads, placeOf(dirFu))); setDirFu(null) }}><Navigation size={18} strokeWidth={1.6} />Open in Google Maps</button>
-        </div>}
-      </Modal>
-
-      <Modal open={!!move} onClose={() => !moveBusy && setMove(null)} size="sm">
-        {move && <div className="tcn tcl-sheet">
-          {whoHead(move.fu.leads)}
-          <h4>Move this meeting</h4>
-          <label className="fl">Day</label>
-          <div className="pick">
-            {moveDays.map((d, i) => <button type="button" key={d} className={move.date === d ? 'on' : ''} onClick={() => setMove(m => ({ ...m, date: d }))}>{dayName(d, i)}</button>)}
-            <input type="date" className="tin" style={{ width: 160, height: 40 }} aria-label="Pick a date" min={istTodayISO()} value={moveDays.includes(move.date) ? '' : move.date} onChange={e => e.target.value && setMove(m => ({ ...m, date: e.target.value }))} />
-          </div>
-          <label className="fl">Time</label>
-          <div className="pick">
-            {MOVE_TIMES.map(t => <button type="button" key={t} className={move.time === t ? 'on' : ''} onClick={() => setMove(m => ({ ...m, time: t }))}>{time12(t)}</button>)}
-            <input type="time" className="tin" style={{ width: 130, height: 40 }} aria-label="Pick a time" value={MOVE_TIMES.includes(move.time) ? '' : move.time} onChange={e => e.target.value && setMove(m => ({ ...m, time: e.target.value }))} />
-          </div>
-          <button type="button" className="cta" disabled={moveBusy} onClick={saveMove}>{moveBusy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Save'}</button>
-          <button type="button" className="linkbtn" disabled={moveBusy} onClick={() => { setCancelFu(move.fu); setMove(null) }}>Cancel meeting</button>
-        </div>}
-      </Modal>
-
-      <Modal open={!!cancelFu} onClose={() => !moveBusy && setCancelFu(null)} size="sm">
-        {cancelFu && <div className="tcn tcl-sheet">
-          <h4>Cancel this meeting?</h4>
-          <p className="lead-in">It stays in the lead's history. You can book again any time.</p>
-          <button type="button" className="cta danger" disabled={moveBusy} onClick={cancelMeeting}>{moveBusy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Cancel meeting'}</button>
-          <button type="button" className="linkbtn" disabled={moveBusy} onClick={() => setCancelFu(null)}>Keep it</button>
-        </div>}
-      </Modal>
+      <MeetingSheets open={mSheet} setOpen={setMSheet} chance={chance} onChanged={() => load(true)} />
       {callModals}
     </div>
   )

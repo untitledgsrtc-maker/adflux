@@ -18,6 +18,8 @@ import TcBar from '../../components/tc/TcBar'
 import TcLeadsChart from '../../components/tc/TcLeadsChart'
 import TcLeadFormSheet from '../../components/tc/TcLeadFormSheet'
 import { toastSuccess } from '../../components/v2/Toast'
+import { isSalesNew } from '../../utils/salesTrial'
+import { istTodayISO } from '../../utils/istDate'
 import '../../styles/tc-new.css'
 
 const PAGE = 50
@@ -31,6 +33,19 @@ const FILTERS = [
   ['Won', q => q.eq('stage', 'Won')],
   ['Lost', q => q.eq('stage', 'Lost')],
 ]
+// Sales trial (design sales_minimal.html leads()): plain stages + "Meeting today" (an open booking today).
+const NO_ID = '00000000-0000-0000-0000-000000000000'
+const SALES_FILTERS = [
+  ['All', q => q],
+  ['Meeting today', (q, m) => q.in('id', m.length ? m : [NO_ID])],
+  ['New', q => q.eq('stage', 'New')],
+  ['Working', q => q.eq('stage', 'Working')],
+  ['Quote sent', q => q.eq('stage', 'QuoteSent')],
+  ['Nurture', q => q.eq('stage', 'Nurture')],
+  ['Won', q => q.eq('stage', 'Won')],
+  ['Lost', q => q.eq('stage', 'Lost')],
+]
+const SALES_TAG = { 'Meeting today': 't-cb', New: 't-new', Working: 't-int', 'Quote sent': 't-vi', Nurture: 't-old', Won: 't-int', Lost: 't-ni' }
 const LABEL = l => l.stage === 'Working' ? (l.heat === 'hot' ? 'Interested' : 'Follow-up')
   : l.stage === 'QuoteSent' ? 'Quote sent' : l.stage
 const TAG = { New: 't-new', Interested: 't-int', 'Follow-up': 't-cb', 'Quote sent': 't-vi', Nurture: 't-old', Won: 't-int', Lost: 't-ni' }
@@ -41,6 +56,10 @@ export default function TcLeadsV2() {
   const tpl = useLocation().state?.tpl || null   // from WhatsApp > Templates > Use
   const openLead = id => navigate(`/tc/lead/${id}`, tpl ? { state: { tpl } } : undefined)
   const profile = useAuthStore(s => s.profile)
+  const sales = isSalesNew(profile)
+  const filters = sales ? SALES_FILTERS : FILTERS
+  const page = sales ? 500 : PAGE   // sales: whole list, no Show more (design)
+  const [meetIds, setMeetIds] = useState(null)   // sales: lead ids with an open meeting booked today
   const [f, setF] = useState('All')
   const [q, setQ] = useState('')
   const [term, setTerm] = useState('')
@@ -67,19 +86,27 @@ export default function TcLeadsV2() {
     return x
   }
 
-  async function loadCounts() {
-    if (!profile?.id) return
-    const res = await Promise.all(FILTERS.map(([, fn]) => fn(base('id', { count: 'exact', head: true }))))
+  async function loadMeetIds() {
+    const { data } = await supabase.from('follow_ups').select('lead_id').eq('assigned_to', profile.id).eq('is_done', false)
+      .eq('follow_up_date', istTodayISO()).ilike('note', 'Meeting%').not('lead_id', 'is', null)
+    const ids = [...new Set((data || []).map(r => r.lead_id))]
+    setMeetIds(ids)
+    return ids
+  }
+
+  async function loadCounts(m = meetIds) {
+    if (!profile?.id || (sales && !m)) return
+    const res = await Promise.all(filters.map(([, fn]) => fn(base('id', { count: 'exact', head: true }), m || [])))
     const c = {}
-    FILTERS.forEach(([k], i) => { c[k] = res[i].count ?? null })
+    filters.forEach(([k], i) => { c[k] = res[i].count ?? null })
     setCounts(c)
   }
 
-  async function loadRows(from = 0, size = PAGE) {
-    if (!profile?.id) return
+  async function loadRows(from = 0, size = page, m = meetIds) {
+    if (!profile?.id || (sales && !m)) return
     setBusy(true)
-    const fn = FILTERS.find(x => x[0] === f)[1]
-    const { data, error } = await fn(base('id, name, company, phone, stage, heat, last_contact_at, created_at'))
+    const fn = filters.find(x => x[0] === f)[1]
+    const { data, error } = await fn(base('id, name, company, phone, stage, heat, last_contact_at, created_at'), m || [])
       .order('last_contact_at', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })
       .range(from, from + size - 1)
@@ -96,9 +123,11 @@ export default function TcLeadsV2() {
     setChance(prev => ({ ...prev, ...next }))
   }
 
-  useEffect(() => { setRows(null); loadRows(0) /* eslint-disable-next-line */ }, [profile?.id, f, term, day])
-  useEffect(() => { loadCounts() /* eslint-disable-next-line */ }, [profile?.id, term, day])
-  useAutoRefresh(() => { loadCounts(); loadRows(0, Math.max(PAGE, rows?.length || 0)) }, { enabled: !!profile?.id, userId: profile?.id })
+  useEffect(() => { if (sales && profile?.id) loadMeetIds() /* eslint-disable-next-line */ }, [profile?.id, sales])
+  useEffect(() => { setRows(null); loadRows(0) /* eslint-disable-next-line */ }, [profile?.id, f, term, day, meetIds])
+  useEffect(() => { loadCounts() /* eslint-disable-next-line */ }, [profile?.id, term, day, meetIds])
+  // Sales: a fresh meetIds array re-runs both loads through the effects above.
+  useAutoRefresh(() => { if (sales) loadMeetIds(); else { loadCounts(); loadRows(0, Math.max(PAGE, rows?.length || 0)) } }, { enabled: !!profile?.id, userId: profile?.id })
 
   return (
     <div className="tcn pg">
@@ -108,7 +137,7 @@ export default function TcLeadsV2() {
         <Search size={18} strokeWidth={1.6} />
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or phone" aria-label="Search leads" />
       </label>
-      {!term && <TcLeadsChart day={day} onDay={setDay} />}
+      {!term && <TcLeadsChart day={day} onDay={setDay} sales={sales} />}
       {day && <div className="tplbar" role="status"><span>Leads added on <b>{new Date(day + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</b></span><button type="button" onClick={() => setDay('')}>Show all</button></div>}
       <div className="sh" style={{ marginTop: 0 }}>
         <b>Your leads</b>
@@ -116,7 +145,7 @@ export default function TcLeadsV2() {
       </div>
       <p className="lead-in">The number in the ring is the chance the lead buys, out of 100. Open a lead to see why.</p>
       <div className="chips">
-        {FILTERS.map(([k]) => (
+        {filters.map(([k]) => (
           <button key={k} type="button" className={`chip${f === k ? ' on' : ''}`} aria-pressed={f === k} onClick={() => setF(k)}>
             {k}<em>{counts[k] == null ? '' : inr(counts[k])}</em>
           </button>
@@ -127,7 +156,7 @@ export default function TcLeadsV2() {
         : rows.length === 0 ? <div className="list"><div className="done"><b>No leads here</b><span>Try another filter{term ? ' or search' : ''}.</span></div></div>
         : <div className="list">
             {rows.map(l => {
-              const label = LABEL(l)
+              const label = !sales ? LABEL(l) : meetIds?.includes(l.id) ? 'Meeting today' : l.stage === 'QuoteSent' ? 'Quote sent' : l.stage
               return (
                 <div key={l.id} className="row tap" role="button" tabIndex={0}
                   onClick={() => openLead(l.id)} onKeyDown={e => { if (e.key === 'Enter') openLead(l.id) }}>
@@ -137,17 +166,17 @@ export default function TcLeadsV2() {
                   ) })()}
                   <div className="tx">
                     <b className="hd"><span>{l.name || l.company || l.phone || 'Lead'}</span></b>
-                    <span className={`tag sm ${TAG[label] || 't-old'}`}>{label}</span>
+                    <span className={`tag sm ${(sales ? SALES_TAG : TAG)[label] || 't-old'}`}>{label}</span>
                   </div>
                   <div className="rt">{formatRelative(l.last_contact_at || l.created_at)}</div>
                 </div>
               )
             })}
-            {more && <button type="button" className="more" disabled={busy} onClick={() => loadRows(rows.length)}>{busy ? 'Loading…' : 'Show more'}</button>}
+            {more && !sales && <button type="button" className="more" disabled={busy} onClick={() => loadRows(rows.length)}>{busy ? 'Loading…' : 'Show more'}</button>}
           </div>}
-      <TcLeadFormSheet open={newOpen} onClose={() => setNewOpen(false)} onSaved={(id, existing) => {
+      <TcLeadFormSheet open={newOpen} onClose={() => setNewOpen(false)} onAdded={() => { loadCounts(); loadRows(0) }} onSaved={(id, existing) => {
         setNewOpen(false)
-        if (!existing) toastSuccess('Lead saved.')
+        if (!existing && !sales) toastSuccess('Lead saved.')   // sales form shows its own toast
         navigate(`/tc/lead/${id}`)   // a new lead has no contact yet, so it would sort last in the list
       }} />
     </div>

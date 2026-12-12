@@ -45,6 +45,7 @@ const nowIst = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Ko
 export default function MeetingSheet({ lead: startLead = null, booking: startBooking = null, booked = [], onClose, onSaved }) {
   const navigate = useNavigate()
   const profile = useAuthStore(s => s.profile)
+  const nDays = profile?.team_role === 'telecaller' ? 15 : 30   // sales trial: 30-day check-in (owner, 12 Dec 2026)
   const [view, setView] = useState(startLead ? 'out' : 'find')   // find | new | out | note | int | book
   const [lead, setLead] = useState(startLead)
   const [booking, setBooking] = useState(startBooking)
@@ -196,8 +197,8 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
     }
     const { data: openFu } = await supabase.from('follow_ups').select('id').eq('lead_id', l.id).eq('is_done', false).limit(1)
     if (!stageErr && !openFu?.length) {
-      const { error } = await supabase.from('follow_ups').insert([{ lead_id: l.id, assigned_to: profile.id, follow_up_date: nurtureCheckInDate(),
-        follow_up_time: '10:00', note: 'Auto: 15-day check-in', is_done: false, cadence_type: l.stage === 'Won' ? null : 'nurture' }])
+      const { error } = await supabase.from('follow_ups').insert([{ lead_id: l.id, assigned_to: profile.id, follow_up_date: nurtureCheckInDate(nDays),
+        follow_up_time: '10:00', note: `Auto: ${nDays}-day check-in`, is_done: false, cadence_type: l.stage === 'Won' ? null : 'nurture' }])
       if (error) toastError(error, 'Could not book the check-in. Add a follow-up by hand.')
     }
   }
@@ -206,7 +207,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
   async function quick(kind) {
     const l = await saveMeeting(kind)
     if (!l) return
-    done(l, kind === 'ni' ? (['QuoteSent', 'Won'].includes(l.stage) && !newRef.current ? 'Meeting saved. The lead has a quote, so its stage stays.' : 'Meeting saved. Lead closed.') : newRef.current ? 'Meeting saved. Lead kept for later.' : `Meeting saved. Check-in on ${new Date(`${nurtureCheckInDate()}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.`)
+    done(l, kind === 'ni' ? (['QuoteSent', 'Won'].includes(l.stage) && !newRef.current ? 'Meeting saved. The lead has a quote, so its stage stays.' : 'Meeting saved. Lead closed.') : newRef.current ? 'Meeting saved. Lead kept for later.' : `Meeting saved. Check-in on ${new Date(`${nurtureCheckInDate(nDays)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.`)
     onClose?.()
   }
   async function intThen(go) {

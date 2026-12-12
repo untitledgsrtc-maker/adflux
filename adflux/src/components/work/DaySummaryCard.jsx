@@ -112,6 +112,8 @@ export default function DaySummaryCard({
   onCheckOut,
   checkedOut = false,
   checkOutBusy = false,
+  // Phase 854: sales trial keeps Check out as its own button (design); share does not check out.
+  autoCheckOutOnShare = true,
 }) {
   const profile = useAuthStore(s => s.profile)
   const { data, loading, refresh } = useDaySummary()
@@ -190,7 +192,7 @@ export default function DaySummaryCard({
       // Best-effort: errors swallowed — the share already succeeded;
       // failed checkout would just leave the manual button visible
       // for the rep to tap as fallback.
-      if (onCheckOut && !checkedOut && !checkOutBusy) {
+      if (autoCheckOutOnShare && onCheckOut && !checkedOut && !checkOutBusy) {
         try {
           // Phase 92c — tag the audit row so admin can split manual
           // taps from share-chained closes from cron auto-closes.

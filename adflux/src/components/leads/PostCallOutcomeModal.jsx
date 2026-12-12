@@ -224,7 +224,7 @@ const OUTCOMES = [
   // (lead_stage_change_cadence) auto-spawns the 30-day re-pitch follow-up,
   // so the modal forces nextAction='none' (no double insert). Blue (info)
   // tone keeps it visually distinct from the red Lost tile.
-  { value: 'nurture',  label: 'Nurture',     sub: 'Re-pitch in 15 days',    tone: 'info' },
+  { value: 'nurture',  label: 'Nurture',     sub: 'Re-pitch in 30 days',    tone: 'info' },
   { value: 'negative', label: 'Lost',       sub: 'Politely refused',       tone: 'danger' },
 ]
 
@@ -260,6 +260,7 @@ export default function PostCallOutcomeModal({
   onLogMeeting,        // if rep picks 'meeting', parent opens LogMeetingModal
 }) {
   const profile = useAuthStore(s => s.profile)
+  const nurtureDays = profile?.team_role === 'telecaller' ? 15 : 30   // Phase 854: same rule as spawn_nurture_followup
   const [outcome, setOutcome] = useState('')
   const [nextAction, setNextAction] = useState('follow_up_tomorrow')
   const [notes, setNotes] = useState('')
@@ -864,7 +865,7 @@ export default function PostCallOutcomeModal({
                       }}
                     >
                       <div style={{ fontSize: 13, fontWeight: 600 }}>{o.label}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{o.sub}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{o.value === 'nurture' ? `Re-pitch in ${nurtureDays} days` : o.sub}</div>
                     </button>
                   )
                 })}
@@ -976,7 +977,7 @@ export default function PostCallOutcomeModal({
                 <div style={{ fontSize: 13, lineHeight: 1.4 }}>
                   <div style={{ fontWeight: 600, marginBottom: 2 }}>Parked in Nurture</div>
                   <div style={{ color: 'var(--text-muted)' }}>
-                    Stage → Nurture. Auto re-pitch follow-up in 15 days — no action needed now.
+                    Stage → Nurture. Auto re-pitch follow-up in {nurtureDays} days — no action needed now.
                   </div>
                 </div>
               </div>

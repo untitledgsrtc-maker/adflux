@@ -141,8 +141,9 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
   }
   function saveNurture() {
     const name = lead.name || lead.company || 'Lead'
-    const when = new Date(`${nurtureCheckInDate()}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-    return save('nurture', null, {}, { doneMsg: `${name} moved to Nurture. Check-in call on ${when}.` })
+    const nurtureDays = profile?.team_role === 'telecaller' ? 15 : 30
+    const when = new Date(`${nurtureCheckInDate(nurtureDays)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+    return save('nurture', null, {}, { nurtureDays, doneMsg: `${name} moved to Nurture. Check-in call on ${when}.` })
   }
   const tOutcome = timesFor === 'int' ? 'positive' : 'callback'
   const who = (

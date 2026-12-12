@@ -8,19 +8,21 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Loader2, Phone, Clock, Check, ExternalLink, MapPin } from 'lucide-react'
+import { Loader2, Phone, Clock, Check, ExternalLink, MapPin, Navigation, CalendarClock } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import useTcCallChain from '../../hooks/useTcCallChain'
 import Modal from '../../components/tc/TcSheet'   // bottom sheet, same props as primitives/Modal
 import { pushToast } from '../../components/v2/Toast'
-import { markFollowUpsDone, snoozeOneHour, pushPaymentDays } from '../../utils/tcFollowUpActions'
+import { markFollowUpsDone, snoozeOneHour } from '../../utils/tcFollowUpActions'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import TcBar from '../../components/tc/TcBar'
 import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
 import { dialPhone } from '../../utils/openExternal'
 import { isSalesNew } from '../../utils/salesTrial'
+import MeetingSheet from '../../components/tc/MeetingSheet'
+import MeetingSheets from '../../components/sales/MeetingSheets'
 import '../../styles/tc-new.css'
 
 function time12(t) {
@@ -40,6 +42,8 @@ export default function TcFollowUpsV2() {
   const [tab, setTab] = useState('today')
   const [sheet, setSheet] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [mSheet, setMSheet] = useState(null)   // sales: Directions / Move / Cancel a booked meeting
+  const [here, setHere] = useState(null)   // sales: I'm here on a booked meeting { lead, fu }
   const today = istTodayISO()
   const sales = isSalesNew(profile)   // sales trial rep: booked meetings marked (design fu(): pin)
   const tomorrow = istTodayPlusDays(1)
@@ -48,7 +52,7 @@ export default function TcFollowUpsV2() {
   async function load() {
     if (!profile?.id) return
     const { data, error } = await supabase.from('follow_ups')
-      .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, cadence_type, lead:leads ( id, name, company, phone, email, segment, stage, qualified_at, do_not_call, wa_opt_out, source ), quote:quotes ( id, client_name, client_phone, lead_id )')
+      .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, cadence_type, lead:leads ( id, name, company, city, phone, email, segment, stage, qualified_at, do_not_call, wa_opt_out, source ), quote:quotes ( id, client_name, client_phone, lead_id )')
       .eq('is_done', false).eq('assigned_to', profile.id)
       .lte('follow_up_date', weekEnd)
       .order('follow_up_date', { ascending: true })
@@ -81,16 +85,24 @@ export default function TcFollowUpsV2() {
         note: first.note || first.lead?.company || '',
         late: d < today,
         nurture: list.every(r => r.cadence_type === 'nurture'),
+        meeting: sales && /^Meeting/i.test(first.note || '') && !!first.lead,
         when: d < today ? dayMonth(d) : d === today || d === tomorrow ? (time12(first.follow_up_time) || 'Any time') : weekday(d),
       }
       out[d <= today ? 'today' : d === tomorrow ? 'tom' : 'week'].push({ ...item, d })
     }
     // Due today first (by time), then overdue newest-first, so old ones don't bury today's.
     out.today = [...out.today.filter(x => !x.late), ...out.today.filter(x => x.late).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0))]
-    // Phase 848: Nurture check-ins go after the real call-backs.
-    out.today.sort((a, b) => a.nurture - b.nurture)
+    if (sales) {
+      // Sales (design dayList): late ones first, then by time.
+      const t = x => `${x.d} ${x.rows[0].follow_up_time || '99'}`
+      out.today = [...out.today.filter(x => x.late), ...out.today.filter(x => !x.late)].sort((a, b) => (b.late - a.late) || (t(a) < t(b) ? -1 : t(a) > t(b) ? 1 : 0))
+    } else {
+      // Phase 848: Nurture check-ins go after the real call-backs.
+      out.today.sort((a, b) => a.nurture - b.nurture)
+    }
     return out
-  }, [rows, today, tomorrow])
+  }, [rows, today, tomorrow, sales])
+  const asBooking = item => ({ ...item.rows[0], leads: item.lead })
 
   // Buying chance ring per row (Phase 813): re-fetched for the open tab on every reload (so a call just made counts), 200 per lookup
   const [chance, setChance] = useState({})
@@ -121,10 +133,7 @@ export default function TcFollowUpsV2() {
     if (!item || busy) return
     setBusy(true)
     try {
-      if (kind === 'pay10') {
-        const nd = await pushPaymentDays(item.rows.filter(r => (r.note || '').startsWith('Payment collection')))
-        setSheet(null); pushToast(`Payment follow-up moved to ${dayMonth(nd)}.`, 'success'); load()
-      } else if (kind === 'done') {
+      if (kind === 'done') {
         const ok = await markFollowUpsDone(item.rows, { userId: profile.id, name: item.name, phone: item.phone })
         if (ok) { setSheet(null); pushToast('Follow-up closed.', 'success'); load() }
       } else {
@@ -150,26 +159,44 @@ export default function TcFollowUpsV2() {
       </div>
       {err ? <div className="err" role="alert">Could not load follow-ups: {err}<button type="button" onClick={load}>Try again</button></div>
         : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
-        : list.length === 0 ? <div className="list"><div className="done"><b>Nothing here</b><span>No follow-ups {tab === 'today' ? 'due today' : tab === 'tom' ? 'for tomorrow' : 'later this week'}.</span></div></div>
+        : list.length === 0 ? <div className="list"><div className="done"><b>Nothing here</b><span>{sales ? 'No follow-ups in this list.' : `No follow-ups ${tab === 'today' ? 'due today' : tab === 'tom' ? 'for tomorrow' : 'later this week'}.`}</span></div></div>
         : <div className="list">{list.map(item => (
             <div key={item.key} className="row tap" role="button" tabIndex={0}
               onClick={() => setSheet(item)} onKeyDown={e => { if (e.key === 'Enter') setSheet(item) }}>
               {(() => { const c = item.scoreId ? chance[item.scoreId] : null; return (
-                <span className="bc-ring xs" style={{ '--p': c?.score || 0, '--c': c ? BAND_COLOR[c.band] : 'var(--v2-line)' }}
+                <span className={`bc-ring ${sales ? 'sm' : 'xs'}`} style={{ '--p': c?.score || 0, '--c': c ? BAND_COLOR[c.band] : 'var(--v2-line)' }}
                   aria-label={c ? `Buying chance ${c.score}, ${c.band}` : 'Buying chance not shown'}><b className="num">{c ? c.score : ''}</b></span>
               ) })()}
               <div className="tx"><b>{item.name}</b><span className="one">{item.note || (item.rows.length > 1 ? `${item.rows.length} follow-ups open` : 'Follow up')}</span>
-                <span className="tags"><span className={`tag sm ${item.late ? 't-rose' : 't-cb'}`}>{sales && /^Meeting/i.test(item.rows[0].note || '') ? <><MapPin size={14} strokeWidth={1.6} />Meeting · </> : <Clock size={14} strokeWidth={1.6} />}{item.late ? 'Overdue · ' : ''}{item.when}</span>{item.nurture && <span className="tag sm" style={{ whiteSpace: 'nowrap' }}>Nurture · after hot leads</span>}{item.lead?.source && <span className="tag sm t-new" style={{ whiteSpace: 'nowrap' }}>{item.lead.source}</span>}</span></div>
-              <button type="button" className="callmini" aria-label={`Call ${item.name}`} onClick={e => { e.stopPropagation(); call(item) }}>
-                <Phone size={18} strokeWidth={1.6} />
-              </button>
+                <span className="tags"><span className={`tag sm ${item.late ? 't-rose' : 't-cb'}`}>{sales && /^Meeting/i.test(item.rows[0].note || '') ? <><MapPin size={14} strokeWidth={1.6} />Meeting · </> : <Clock size={14} strokeWidth={1.6} />}{item.late && !sales ? 'Overdue · ' : ''}{item.when}</span>{!sales && item.nurture && <span className="tag sm" style={{ whiteSpace: 'nowrap' }}>Nurture · after hot leads</span>}{!sales && item.lead?.source && <span className="tag sm t-new" style={{ whiteSpace: 'nowrap' }}>{item.lead.source}</span>}</span></div>
+              {item.meeting
+                ? <button type="button" className="callmini" aria-label={`Directions to ${item.name}`} onClick={e => { e.stopPropagation(); setMSheet({ kind: 'dir', fu: asBooking(item) }) }}>
+                    <MapPin size={18} strokeWidth={1.6} />
+                  </button>
+                : <button type="button" className="callmini" aria-label={`Call ${item.name}`} onClick={e => { e.stopPropagation(); call(item) }}>
+                    <Phone size={18} strokeWidth={1.6} />
+                  </button>}
             </div>
           ))}</div>}
       <p className="lead-in" style={{ marginTop: 12 }}>Tap a row to snooze or close it. Each lead is shown once, even if it has more than one follow-up open.</p>
 
       <Modal open={!!sheet} onClose={() => !busy && setSheet(null)} title={sheet?.name || ''} size="sm">
         <div className="tcn">
-          <div className="list menu">
+          {sales && sheet && <p className="lead-in">{[sheet.note, sheet.when].filter(Boolean).join(' · ')}</p>}
+          {sheet?.meeting ? <div className="list menu">
+            <button type="button" className="row mrow" onClick={() => { const it = sheet; setSheet(null); setHere({ lead: it.lead, fu: asBooking(it) }) }}>
+              <span className="mic"><MapPin size={16} strokeWidth={1.6} /></span><b>I'm here</b>
+            </button>
+            <button type="button" className="row mrow" onClick={() => { const it = sheet; setSheet(null); setMSheet({ kind: 'dir', fu: asBooking(it) }) }}>
+              <span className="mic"><Navigation size={16} strokeWidth={1.6} /></span><b>Directions</b>
+            </button>
+            <button type="button" className="row mrow" onClick={() => { const it = sheet; setSheet(null); setMSheet({ kind: 'move', fu: asBooking(it) }) }}>
+              <span className="mic"><CalendarClock size={16} strokeWidth={1.6} /></span><b>Move this meeting</b>
+            </button>
+            <button type="button" className="row mrow" onClick={() => { const it = sheet; setSheet(null); call(it) }}>
+              <span className="mic"><Phone size={16} strokeWidth={1.6} /></span><b>Call</b>
+            </button>
+          </div> : <div className="list menu">
             <button type="button" className="row mrow" disabled={busy} onClick={() => { const it = sheet; setSheet(null); call(it) }}>
               <span className="mic"><Phone size={16} strokeWidth={1.6} /></span><b>Call now</b>
             </button>
@@ -179,19 +206,16 @@ export default function TcFollowUpsV2() {
             <button type="button" className="row mrow" disabled={busy} onClick={() => act('done')}>
               <span className="mic">{busy ? <Loader2 size={16} strokeWidth={1.6} className="spin" /> : <Check size={16} strokeWidth={1.6} />}</span><b>Mark done</b>
             </button>
-            {sales && sheet?.rows.some(r => (r.note || '').startsWith('Payment collection')) && (
-              <button type="button" className="row mrow" disabled={busy} onClick={() => act('pay10')}>
-                <span className="mic"><Clock size={16} strokeWidth={1.6} /></span><b>Move 10 days</b>
-              </button>
-            )}
             {sheet?.lead && (
               <button type="button" className="row mrow" disabled={busy} onClick={() => navigate(`/tc/lead/${sheet.lead.id}`)}>
                 <span className="mic"><ExternalLink size={16} strokeWidth={1.6} /></span><b>Open lead</b>
               </button>
             )}
-          </div>
+          </div>}
         </div>
       </Modal>
+      {sales && <MeetingSheets open={mSheet} setOpen={setMSheet} chance={chance} onChanged={load} />}
+      {here && <MeetingSheet lead={here.lead} booking={here.fu} booked={groups.today.filter(x => x.meeting).map(asBooking)} onClose={() => setHere(null)} onSaved={() => load()} />}
       {callModals}
     </div>
   )

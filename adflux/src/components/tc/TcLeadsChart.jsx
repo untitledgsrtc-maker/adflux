@@ -15,7 +15,12 @@ const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5)
 const dayLabel = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const niceMax = m => { for (const s of [4, 8, 12, 20, 40, 60, 80, 100, 120, 160, 200, 300, 400, 600, 800, 1000]) if (m <= s) return s; return Math.ceil(m / 400) * 400 }
 
-export default function TcLeadsChart({ day, onDay }) {
+// sales: design sales_minimal.html leadsChart() - tap shows that day's number (does not filter),
+// pill under the chart, no y-axis numbers, no numbers table.
+export default function TcLeadsChart({ day: dayProp, onDay: onDayProp, sales = false }) {
+  const [pickDay, setPickDay] = useState('')
+  const day = sales ? pickDay : dayProp
+  const onDay = sales ? setPickDay : onDayProp
   const [period, setPeriod] = useState(30)
   const [data, setData] = useState(null)      // { cur: [{date,count}], prev: [count] }
   const [err, setErr] = useState('')
@@ -62,7 +67,7 @@ export default function TcLeadsChart({ day, onDay }) {
     <div className="panel">{head}{seg}<div className="done"><b>No leads added in the last {period} days</b><span>New leads you add or get assigned show here.</span></div></div>
   )
 
-  const change = prevTotal ? Math.round((total - prevTotal) / prevTotal * 100) : null
+  const change = prevTotal >= (sales ? 5 : 1) ? Math.round((total - prevTotal) / prevTotal * 100) : null   // sales: small base shows a plain count, not a huge %
   const up = total >= prevTotal
   const best = cur.reduce((b, r, i) => (r.count > cur[b].count ? i : b), 0)
   const last = cur.length - 1
@@ -88,7 +93,7 @@ export default function TcLeadsChart({ day, onDay }) {
         <b className="big num">{total.toLocaleString('en-IN')}</b>
         <span className={up ? 'lc-up' : 'lc-down'}>
           {up ? <TrendingUp size={16} strokeWidth={1.6} /> : <TrendingDown size={16} strokeWidth={1.6} />}
-          {change == null ? 'none in the previous period' : `${Math.abs(change)}% ${up ? 'more' : 'less'} than the previous ${period} days`}
+          {change == null ? (sales ? `${Math.abs(total - prevTotal)} ${up ? 'more' : 'less'} than the previous ${period} days` : 'none in the previous period') : `${Math.abs(change)}% ${up ? 'more' : 'less'} than the previous ${period} days`}
         </span>
       </div>
       {seg}
@@ -100,7 +105,7 @@ export default function TcLeadsChart({ day, onDay }) {
             <stop offset="1" stopColor="var(--v2-yellow, #FFE600)" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {ticks.map(v => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="gl" /><text x={L - 6} y={y(v) + 4} textAnchor="end" className="cx">{Math.round(v)}</text></g>)}
+        {ticks.map(v => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="gl" />{!sales && <text x={L - 6} y={y(v) + 4} textAnchor="end" className="cx">{Math.round(v)}</text>}</g>)}
         <path d={line(prev)} className="lc-prev" />
         <path d={area} fill="url(#lcFade)" className="lc-area" />
         <path d={curLine} className="lc-line" pathLength="1" />
@@ -109,22 +114,23 @@ export default function TcLeadsChart({ day, onDay }) {
         <circle cx={x(last)} cy={y(cur[last].count)} r="9" className="lc-glow" />
         <circle cx={x(last)} cy={y(cur[last].count)} r="4.5" className="lc-dot" />
         {sel >= 0 && sel !== best && sel !== last && <circle cx={x(sel)} cy={y(cur[sel].count)} r="4.5" className="lc-dot" />}
-        {sel >= 0 ? pill(sel, `${dayLabel(cur[sel].date)} · ${cur[sel].count}`) : pill(best, `Best ${cur[best].count}`)}
+        {!sales && (sel >= 0 ? pill(sel, `${dayLabel(cur[sel].date)} · ${cur[sel].count}`) : pill(best, `Best ${cur[best].count}`))}
         {labelIdx.map(i => <text key={i} x={x(i)} y={H + 18} textAnchor={i === 0 ? 'start' : i === last ? 'end' : 'middle'} className="cx">{i === last ? 'Today' : dayLabel(cur[i].date)}</text>)}
         {cur.map((r, i) => (
           <rect key={r.date} x={x(i) - (W - L - R) / (cur.length - 1) / 2} y="0" width={(W - L - R) / (cur.length - 1)} height={H} className="lc-hit"
             onClick={() => onDay?.(day === r.date ? '' : r.date)}><title>{`${dayLabel(r.date)}: ${r.count}`}</title></rect>
         ))}
       </svg>
+      {sales && <div className="lcpill">{sel >= 0 ? `${dayLabel(cur[sel].date)} · ${cur[sel].count} leads` : `Best day ${cur[best].count}`}</div>}
       <div className="legend lc-legend">
         <div><i style={{ background: 'var(--v2-yellow, #FFE600)' }} /><span>Last {period} days</span><b className="num">{total.toLocaleString('en-IN')}</b></div>
         <div><i style={{ background: 'var(--v2-ink-2)' }} /><span>Previous {period} days</span><b className="num">{prevTotal.toLocaleString('en-IN')}</b></div>
       </div>
-      <p className="lead-in lc-hint">Tap a day to see only those leads.</p>
-      <button type="button" className="linkbtn lc-more" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+      <p className="lead-in lc-hint">{sales ? 'Tap a day to see its number.' : 'Tap a day to see only those leads.'}</p>
+      {!sales && <button type="button" className="linkbtn lc-more" aria-expanded={open} onClick={() => setOpen(o => !o)}>
         {open ? 'Hide the numbers' : 'See the numbers'}<ChevronDown size={16} strokeWidth={1.6} style={{ transform: open ? 'rotate(180deg)' : 'none' }} />
-      </button>
-      {open && (
+      </button>}
+      {!sales && open && (
         <div className="lc-table">
           {[...cur].reverse().map(r => (
             <button key={r.date} type="button" className={`kv${day === r.date ? ' on' : ''}`} onClick={() => onDay?.(day === r.date ? '' : r.date)}>

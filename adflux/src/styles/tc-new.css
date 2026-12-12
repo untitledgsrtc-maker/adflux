@@ -519,3 +519,15 @@
 .tcn .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .tcn .offbar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; margin: 10px 0; border-radius: var(--v2-r-sm, 10px); background: var(--tint-warning-bg, rgba(245,158,11,.12)); color: var(--v2-amber); font-size: 13px; font-weight: 600; }
 .tcn .cta.soft { background: var(--v2-bg-2); color: var(--v2-ink-0); box-shadow: none; }
+/* Phase 854: sales leads chart pill (design .lcpill) */
+.tcn .lcpill { display: inline-block; margin-top: 6px; padding: 4px 10px; border-radius: 999px; background: var(--v2-bg-2); font-size: 13px; font-weight: 600; }
+/* Phase 854: sales new lead form (design .lf-scan / .lf-gps / .lf-chips / .lf-dup) */
+.tcn .lf-scan { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border: 1px dashed var(--tcn-line-2); border-radius: var(--v2-r-sm, 10px); margin-bottom: 12px; }
+.tcn .lf-scan > span { flex: 1; min-width: 150px; font-size: 13px; color: var(--v2-ink-1); }
+.tcn .lf-gps { font-size: 12px; color: var(--v2-ink-1); margin: -4px 0 12px; display: flex; gap: 6px; align-items: center; }
+.tcn .lf-gps i { width: 8px; height: 8px; border-radius: 50%; background: var(--v2-line); }
+.tcn .lf-gps i.on { background: var(--v2-green); }
+.tcn .lf-chips { flex-wrap: wrap; overflow: visible; }
+.tcn .lf-chips .chip { height: 40px; }
+.tcn .lf-dup { padding: 10px 12px; border-radius: var(--v2-r-sm, 10px); background: var(--tint-warning); font-size: 13px; margin: -4px 0 10px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.tcn .lf-dup .sec { height: 36px; padding: 0 10px; flex: none; }

@@ -32,10 +32,11 @@ export const OUTCOME_LABEL = {
   nurture: 'Maybe later',
 }
 
-// Date the 15-day check-in lands on (mirrors next_workday(today + 15): Sunday -> Monday). Phase 848.
-export function nurtureCheckInDate() {
+// Date the check-in lands on (mirrors next_workday(today + days): Sunday -> Monday). Phase 848.
+// Sales trial reps use 30 days (owner, 12 Dec 2026); telecallers stay on 15.
+export function nurtureCheckInDate(days = 15) {
   const d = new Date(`${istTodayISO()}T00:00:00`)
-  d.setDate(d.getDate() + 15)
+  d.setDate(d.getDate() + days)
   if (d.getDay() === 0) d.setDate(d.getDate() + 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
@@ -43,7 +44,7 @@ export function nurtureCheckInDate() {
 // follow: null = no new follow-up, else { date: 'YYYY-MM-DD', time: 'HH:MM' | '', note }
 // Returns true when the core write worked.
 // note: extra words after the outcome on the call's history line; doneMsg: the success toast.
-export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, follow, note: extraNote, doneMsg, onSettled }) {
+export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, follow, note: extraNote, doneMsg, onSettled, nurtureDays = 15 }) {
   if (!userId || !lead?.id) { toastError(new Error('not signed in'), 'Could not save call outcome. Sign in again.'); return false }
   const label = OUTCOME_LABEL[outcome] || outcome
   const note = [`Call · ${label}`, extraNote].filter(Boolean).join(' · ')
@@ -106,10 +107,10 @@ export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, 
           .eq('lead_id', lead.id).eq('is_done', false).limit(1)
         if (!stageErr && !openFu?.length) {
           const { error: fuErr } = await supabase.from('follow_ups').insert([{
-            lead_id: lead.id, assigned_to: userId, follow_up_date: nurtureCheckInDate(), follow_up_time: '10:00',
-            note: 'Auto: 15-day check-in', is_done: false, cadence_type: lead.stage === 'Won' ? null : 'nurture',
+            lead_id: lead.id, assigned_to: userId, follow_up_date: nurtureCheckInDate(nurtureDays), follow_up_time: '10:00',
+            note: `Auto: ${nurtureDays}-day check-in`, is_done: false, cadence_type: lead.stage === 'Won' ? null : 'nurture',
           }])
-          if (fuErr) toastError(fuErr, 'Could not book the 15-day check-in. Add a follow-up by hand.')
+          if (fuErr) toastError(fuErr, `Could not book the ${nurtureDays}-day check-in. Add a follow-up by hand.`)
         }
       } else {
         const { error: closeErr } = await callClosable(supabase.from('follow_ups')
