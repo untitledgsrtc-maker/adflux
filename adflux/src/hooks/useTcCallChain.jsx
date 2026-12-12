@@ -31,12 +31,13 @@ export function cleanPhone(raw) {
   return d.length === 10 ? '91' + d : d
 }
 
-export default function useTcCallChain({ onSaved } = {}) {
+export default function useTcCallChain({ onSaved, home = '/tc/today' } = {}) {
   const navigate = useNavigate()
   const location = useLocation()
   // Design: after an outcome she lands on Today with the next lead. Done once the WhatsApp step ends,
   // because the pop-ups live on the page that made the call.
-  const goToday = () => { if (location.pathname !== '/tc/today') navigate('/tc/today') }
+  // home: sales trial pages pass '/s/today'; telecallers keep the default.
+  const goToday = () => { if (location.pathname !== home) navigate(home) }
   const profile = useAuthStore(s => s.profile)
   const [callLead, setCallLead] = useState(null)
   const [postCallOpen, setPostCallOpen] = useState(false)
@@ -135,7 +136,8 @@ export default function useTcCallChain({ onSaved } = {}) {
           if (!lead?.id) return
           // Step 4: "Send a quote" opens the quote form with the lead filled in (same prefill as LeadDetailV2).
           if (quote) {
-            navigate(lead.segment === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new', { state: { prefill: {
+            // Sales trial (home !== /tc/today) keeps the reps' own quote wizard until step 3.
+            navigate(lead.segment === 'GOVERNMENT' || home !== '/tc/today' ? '/quotes/new' : '/tc/quote/new', { state: { prefill: {
               client_name: lead.name || '', client_company: lead.company || '',
               client_phone: lead.phone || '', client_email: lead.email || '',
               client_address: '', client_notes: lead.notes || '',

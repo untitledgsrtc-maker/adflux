@@ -16,6 +16,7 @@ const MyPerformanceV2 = lazyWithRetry(() => import('./pages/v2/MyPerformanceV2')
 const CheckInV2 = lazyWithRetry(() => import('./pages/v2/CheckInV2'))   // Phase 60
 const PresentView = lazyWithRetry(() => import('./pages/v2/PresentView'))  // Phase 181 — in-app deck + timer
 const QuotePrintDoc = lazyWithRetry(() => import('./pages/QuotePrintDoc'))  // AI real-PDF — login-less print page for the headless-Chromium render service
+import { isSalesNew } from './utils/salesTrial'
 import CheckInGate        from './components/v2/CheckInGate'   // Phase 60
 const ManagerDashboardV2 = lazyWithRetry(() => import('./pages/v2/ManagerDashboardV2')) // Phase 61
 const CoachTeamV2 = lazyWithRetry(() => import('./pages/v2/CoachTeamV2')) // Phase 574
@@ -73,6 +74,7 @@ const CampaignIntegrationsV2 = lazyWithRetry(() => import('./pages/v2/CampaignIn
 const CampaignChatbotV2 = lazyWithRetry(() => import('./pages/v2/CampaignChatbotV2'))
 const CampaignTeamChatsV2 = lazyWithRetry(() => import('./pages/v2/CampaignTeamChatsV2'))
 const WorkV2 = lazyWithRetry(() => import('./pages/v2/WorkV2'))
+const SalesTodayV2 = lazyWithRetry(() => import('./pages/v2/SalesTodayV2'))
 // Phase 230 — Operations module (screen-maintenance field app + Head overview).
 const OpsWorkV2 = lazyWithRetry(() => import('./pages/v2/OpsWorkV2'))
 // Phase 230 (Phase 2) — Operation Head desk console.
@@ -401,6 +403,22 @@ function TcRedirect({ children, to = '/tc/today' }) {
   return children
 }
 
+// New sales pages trial (SALES_NEW_PAGES_PLAN.md): trial reps open the new Today page instead of /work.
+// "Open the old Work page" passes state.full and skips this.
+function SalesNewRedirect({ children }) {
+  const { profile, loading } = useAuth()
+  const location = useLocation()
+  if (loading) return <LoadingScreen />
+  if (location.state?.full || !isSalesNew(profile)) return children
+  return <Navigate to="/s/today" replace />
+}
+
+function SalesNewOnly({ children }) {
+  const { profile, loading } = useAuth()
+  if (loading) return <LoadingScreen />
+  return isSalesNew(profile) ? children : <Navigate to="/" replace />
+}
+
 function RootRedirect() {
   const { user, profile, loading } = useAuth()
   if (loading) return <LoadingScreen />
@@ -444,6 +462,7 @@ function RootRedirect() {
   // their sidebar — the landing just defaults to the team view.
   if (teamRole === 'sales_manager')               return <Navigate to="/manager" replace />
   if (teamRole === 'telecaller')                  return <Navigate to="/tc/today" replace />
+  if (isSalesNew(profile))                        return <Navigate to="/s/today" replace />
   if (teamRole === 'sales' || role === 'sales')   return <Navigate to="/work" replace />
   // Phase 101.B — agency now lands on /dashboard (DashboardV2
   // switcher routes them to AgencyHomeView). Was /quotes per
@@ -568,7 +587,8 @@ export default function App() {
           <Route path="/campaigns"                 element={<RequirePrivileged><CampaignsV2 /></RequirePrivileged>} />
           <Route path="/leads/new"                 element={<RequireNonAgency><LeadFormV2 /></RequireNonAgency>} />
           <Route path="/leads/:id"                 element={<RequireNonAgency><TcRedirect to="/tc/lead/:id"><LeadDetailV2 /></TcRedirect></RequireNonAgency>} />
-          <Route path="/work"                      element={<StaffToMyWork><WorkV2 /></StaffToMyWork>} />
+          <Route path="/work"                      element={<StaffToMyWork><SalesNewRedirect><WorkV2 /></SalesNewRedirect></StaffToMyWork>} />
+          <Route path="/s/today"                   element={<SalesNewOnly><ErrorBoundary label="Sales Today (new)"><SalesTodayV2 /></ErrorBoundary></SalesNewOnly>} />
           {/* Phase 230 — Operations field app (exec) + Head desk console. */}
           <Route path="/ops"                       element={<RequireOps execToHome><OpsWorkV2 /></RequireOps>} />
           <Route path="/ops-command"               element={<RequireOps><OpsHeadApp /></RequireOps>} />
