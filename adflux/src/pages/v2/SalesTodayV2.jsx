@@ -224,7 +224,7 @@ export default function SalesTodayV2() {
   const directions = (l) => openExternalUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.company || l.name, l.city].filter(Boolean).join(', '))}`)
 
   return (
-    <div className="tcn">
+    <div className="tcn tcn-sales">
       <EveningWrapBanner />
       <MorningGreetGate />
       <div className="tcn-grid">

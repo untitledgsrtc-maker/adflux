@@ -505,3 +505,6 @@
 .tcn .row .add:hover { background: var(--v2-bg-2); }
 .tcn .row .add:focus-visible { outline: 2px solid var(--v2-yellow); outline-offset: 2px; }
 .tcn .fu-action-btn { width: 44px; height: 44px; }
+/* Phase 852.2: sales pages keep the sales purple (owner 12 Dec 2026); telecaller stays blue */
+.tcn.tcn-sales .inc { background: var(--v2-grad-incentive); }
+.tcn.tcn-sales .inc .lbl { color: #fff; }
