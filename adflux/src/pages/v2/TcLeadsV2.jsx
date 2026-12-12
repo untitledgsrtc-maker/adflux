@@ -50,6 +50,15 @@ const LABEL = l => l.stage === 'Working' ? (l.heat === 'hot' ? 'Interested' : 'F
   : l.stage === 'QuoteSent' ? 'Quote sent' : l.stage
 const TAG = { New: 't-new', Interested: 't-int', 'Follow-up': 't-cb', 'Quote sent': 't-vi', Nurture: 't-old', Won: 't-int', Lost: 't-ni' }
 const inr = n => Number(n || 0).toLocaleString('en-IN')
+// Sales (design l.when): Today / Yesterday / 9 Dec, by IST day.
+const istDay = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+const dayWord = ts => {
+  if (!ts) return ''
+  const d = istDay(ts), t = istTodayISO()
+  if (d === t) return 'Today'
+  if (d === istDay(Date.parse(t + 'T12:00:00+05:30') - 864e5)) return 'Yesterday'
+  return new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
+}
 
 export default function TcLeadsV2() {
   const navigate = useNavigate()
@@ -168,7 +177,7 @@ export default function TcLeadsV2() {
                     <b className="hd"><span>{l.name || l.company || l.phone || 'Lead'}</span></b>
                     <span className={`tag sm ${(sales ? SALES_TAG : TAG)[label] || 't-old'}`}>{label}</span>
                   </div>
-                  <div className="rt">{formatRelative(l.last_contact_at || l.created_at)}</div>
+                  <div className="rt">{sales ? dayWord(l.last_contact_at || l.created_at) : formatRelative(l.last_contact_at || l.created_at)}</div>
                 </div>
               )
             })}
