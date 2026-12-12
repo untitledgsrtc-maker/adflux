@@ -6,7 +6,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Phone } from 'lucide-react'
+import { isSalesNew } from '../../utils/salesTrial'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
@@ -92,6 +93,7 @@ export default function TcCallsV2() {
   const counted = (rows || []).filter(r => Number(r.duration_seconds) >= 10 && r.lead_id && r.direction !== 'missed'
     && new Date(r.call_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) === today).length
   const list = groups[tab]
+  const sales = isSalesNew(profile)
   const tabs = [['today', `Today · ${counted}`], ['missed', `Missed · ${groups.missed.length}`], ['yday', 'Yesterday']]
 
   return (
@@ -116,9 +118,13 @@ export default function TcCallsV2() {
                 tabIndex={open ? 0 : undefined} onKeyDown={open ? e => { if (e.key === 'Enter') open() } : undefined}>
                 <span className="time num">{time(r.call_at)}</span>
                 <div className="tx"><b>{name}</b><span>{sub}</span></div>
+                {sales && tab === 'missed' && (r.lead_id
+                  ? <button type="button" className="callmini" aria-label="Call back" onClick={e => { e.stopPropagation(); open() }}><Phone size={16} strokeWidth={1.6} /></button>
+                  : r.client_phone && <a className="callmini" href={`tel:${r.client_phone}`} aria-label="Call back" onClick={e => e.stopPropagation()}><Phone size={16} strokeWidth={1.6} /></a>)}
               </div>
             )
           })}</div>}
+      {sales && <p className="lead-in" style={{ marginTop: 12 }}>Faded rows: the Call button was tapped but the phone did not dial. They do not count.</p>}
     </div>
   )
 }

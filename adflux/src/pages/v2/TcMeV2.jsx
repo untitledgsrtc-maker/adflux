@@ -6,11 +6,13 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, ChevronRight, LogOut, Contact2, FileText } from 'lucide-react'
+import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, ChevronRight, LogOut, Contact2, FileText, MapPin } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { supabase } from '../../lib/supabase'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import TcBar from '../../components/tc/TcBar'
+import Sheet from '../../components/tc/TcSheet'
+import { isSalesNew } from '../../utils/salesTrial'
 import '../../styles/tc-new.css'
 
 const ITEMS = [
@@ -22,6 +24,8 @@ const ITEMS = [
 ]
 // Sales keep Clients + My Offer (they were on the old sales menu; telecallers dropped them, Phase 809).
 const SALES_EXTRA = [[Contact2, 'Clients', '/clients'], [FileText, 'My Offer', '/my-offer']]
+// Sales trial (design profile()): Today's route after My Calls, then the two old pages.
+const SALES_NEW = ITEMS.concat([[MapPin, "Today's route", '/s/route']], SALES_EXTRA)
 
 export default function TcMeV2() {
   const navigate = useNavigate()
@@ -29,6 +33,9 @@ export default function TcMeV2() {
   // Design: counts beside WhatsApp (chats waiting for her reply) and Renewals (campaigns ending in 60 days),
   // same rules as those two pages. Counts only; a failed read just shows no number.
   const [counts, setCounts] = useState({})
+  const [askOut, setAskOut] = useState(false)
+  const sales = isSalesNew(profile)
+  const doSignOut = async () => { await signOut(); navigate('/login') }
   useEffect(() => {
     if (!profile?.id) return
     let off = false
@@ -46,7 +53,7 @@ export default function TcMeV2() {
     <div className="tcn pg">
       <TcBar title="Me" sub={`${profile?.name ? profile.name + ' · ' : ''}${profile?.team_role === 'telecaller' ? 'Telecaller' : 'Sales'}`} back={profile?.team_role === 'telecaller' ? ['/tc/today', 'Back to Today'] : ['/s/today', 'Back to Today']} />
       <div className="list menu">
-        {(profile?.team_role === 'telecaller' ? ITEMS : ITEMS.concat(SALES_EXTRA)).map(([Icon, label, to]) => (
+        {(profile?.team_role === 'telecaller' ? ITEMS : sales ? SALES_NEW : ITEMS.concat(SALES_EXTRA)).map(([Icon, label, to]) => (
           <button key={to} type="button" className="row" onClick={() => navigate(to)}>
             <span className="mic"><Icon size={16} strokeWidth={1.6} /></span>
             <b>{label}</b>
@@ -56,9 +63,18 @@ export default function TcMeV2() {
         ))}
       </div>
       <div style={{ height: 12 }} />
-      <button type="button" className="signout" onClick={async () => { await signOut(); navigate('/login') }}>
+      <button type="button" className="signout" onClick={() => sales ? setAskOut(true) : doSignOut()}>
         <LogOut size={16} strokeWidth={1.6} />Sign out
       </button>
+      {askOut && (
+        <Sheet open onClose={() => setAskOut(false)} title="Sign out?">
+          <div className="tcn tcl-sheet">
+            <p className="lead-in">Your day stays saved.</p>
+            <button type="button" className="cta" onClick={doSignOut}>Sign out</button>
+            <button type="button" className="linkbtn" onClick={() => setAskOut(false)}>Stay signed in</button>
+          </div>
+        </Sheet>
+      )}
     </div>
   )
 }

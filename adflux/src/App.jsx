@@ -75,6 +75,7 @@ const CampaignChatbotV2 = lazyWithRetry(() => import('./pages/v2/CampaignChatbot
 const CampaignTeamChatsV2 = lazyWithRetry(() => import('./pages/v2/CampaignTeamChatsV2'))
 const WorkV2 = lazyWithRetry(() => import('./pages/v2/WorkV2'))
 const SalesTodayV2 = lazyWithRetry(() => import('./pages/v2/SalesTodayV2'))
+const SalesRouteV2 = lazyWithRetry(() => import('./pages/v2/SalesRouteV2'))
 // Phase 230 — Operations module (screen-maintenance field app + Head overview).
 const OpsWorkV2 = lazyWithRetry(() => import('./pages/v2/OpsWorkV2'))
 // Phase 230 (Phase 2) — Operation Head desk console.
@@ -589,6 +590,7 @@ export default function App() {
           <Route path="/leads/new"                 element={<RequireNonAgency><LeadFormV2 /></RequireNonAgency>} />
           <Route path="/leads/:id"                 element={<RequireNonAgency><TcRedirect to="/tc/lead/:id"><SalesNewRedirect to="/tc/lead/:id"><LeadDetailV2 /></SalesNewRedirect></TcRedirect></RequireNonAgency>} />
           <Route path="/work"                      element={<StaffToMyWork><SalesNewRedirect><WorkV2 /></SalesNewRedirect></StaffToMyWork>} />
+          <Route path="/s/route"                   element={<SalesNewOnly><ErrorBoundary label="Sales route"><SalesRouteV2 /></ErrorBoundary></SalesNewOnly>} />
           <Route path="/s/today"                   element={<SalesNewOnly><ErrorBoundary label="Sales Today (new)"><SalesTodayV2 /></ErrorBoundary></SalesNewOnly>} />
           {/* Phase 230 — Operations field app (exec) + Head desk console. */}
           <Route path="/ops"                       element={<RequireOps execToHome><OpsWorkV2 /></RequireOps>} />
