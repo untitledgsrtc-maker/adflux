@@ -358,6 +358,56 @@ body{background:var(--bg);color:var(--ink);font-family:var(--sans)}
  .nowb{flex-wrap:wrap;top:8px}.nowb .tm{font-size:24px}.nowb .acts{display:flex;gap:8px;width:100%}.nowb .acts .btn{flex:1}
  .guidebtn{bottom:76px}.guide{bottom:128px}.gh>span[style]{display:none}.row{padding:8px 6px 8px 4px;gap:6px}.row .ib.mo{width:36px} .md{grid-template-columns:1fr}.bd{grid-template-columns:1fr}.row .tg .tag{display:none}.row .tim{display:none}.hd h1{font-size:20px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.st2{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:12px}
+.sti{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px 12px 18px;position:relative;overflow:hidden;animation:rise .38s var(--ease) both;animation-delay:calc(var(--i)*40ms)}
+.sti::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--tc)}
+.sti span{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.sti b{display:block;font-family:var(--display);font-size:26px;margin:2px 0;color:var(--ink)}
+.sti small{font-size:12px;color:var(--muted)}.sti .pg{margin-top:8px}
+.pg{height:6px;border-radius:999px;background:var(--line-2);overflow:hidden}
+.pg i{display:block;height:100%;background:var(--tc,var(--cc,var(--green)));border-radius:999px;animation:grow .9s var(--ease) both}
+.pg.live i{background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent) 0 0/50% 100% no-repeat,var(--yellow);animation:grow .9s var(--ease) both,stripe 1.6s linear infinite}
+@keyframes stripe{from{background-position:-50% 0,0 0}to{background-position:150% 0,0 0}}
+.ds{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
+.dsh{display:flex;gap:10px;font-size:12px;color:var(--muted);margin-bottom:8px;align-items:center}.dsh b{color:var(--ink);font-size:13px}.dsh .sp{flex:1}
+.dsh .lg2{display:inline-flex;gap:5px;align-items:center}.dsh .lg2 i{width:8px;height:8px;border-radius:50%}
+.dsb{position:relative;height:16px;border-radius:999px;background:var(--card-2)}
+.dsb i{position:absolute;top:0;bottom:0;border-radius:999px;transform-origin:left;animation:sx .6s var(--ease) both;animation-delay:calc(var(--i)*80ms)}
+@keyframes sx{from{transform:scaleX(0)}}
+.dsb em{position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:var(--yellow);box-shadow:0 0 10px var(--yellow)}
+.fc{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.fc .chip{height:40px;cursor:pointer}.fc .chip i{width:8px;height:8px;border-radius:50%}
+.fc .chip.on{background:var(--yellow);color:var(--on-yellow);border-color:var(--yellow)}
+.bd4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch}
+.bc2{border-radius:var(--r-lg);padding:10px;min-height:calc(100vh - 440px);background:color-mix(in srgb,var(--col) 8%,var(--card-2));border:1px solid var(--line);border-top:3px solid var(--col);transition:border-color .15s}
+.bc2.over{border-color:var(--yellow)}
+.bc2 h3{display:flex;align-items:center;gap:8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);margin:4px 4px 10px}
+.bc2 h3 i{width:8px;height:8px;border-radius:50%;background:var(--col)}
+.bc2 h3 span{margin-left:auto;font-family:var(--display);min-width:24px;height:22px;padding:0 8px;border-radius:999px;background:var(--card);display:grid;place-items:center}
+.kc2{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--cc);border-radius:var(--r);padding:10px 12px;margin-bottom:8px;cursor:grab;animation:rise .38s var(--ease) both;animation-delay:calc(var(--i)*40ms);transition:transform .15s,box-shadow .15s}
+.kc2:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.kc2.run{border-color:var(--yellow);box-shadow:0 0 0 3px rgba(255,230,0,.16)}
+.k1{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.cl2{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;margin-right:auto}.cl2 i{width:8px;height:8px;border-radius:50%;background:var(--cc)}
+.kc2>b{display:block;font-size:14px;line-height:1.35;margin-bottom:8px}
+.k3{font-size:12px;color:var(--muted);margin:5px 0 8px}.k3 span{color:var(--ink);font-weight:700}
+.k2{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.who{display:inline-flex;align-items:center;gap:6px}.av3{width:24px;height:24px;border-radius:50%;background:var(--card-2);color:var(--ink);display:grid;place-items:center;font-weight:700;font-size:12px;border:1px solid var(--line-2)}
+.cmn{display:inline-flex;gap:4px;align-items:center}
+.kc2 svg,.rb svg,.dr svg,.tag svg,.fc svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tag svg{width:12px;height:12px}.cmn svg{width:14px;height:14px}
+.k2 .sp{flex:1}.kc2 .ib{width:40px;height:40px}.kc2 .ib.on{background:var(--yellow);color:var(--on-yellow);border-color:var(--yellow)}
+.rb{background:var(--card);border:1px dashed var(--line-2);border-radius:var(--r);padding:10px 12px;--tc:var(--violet)}
+.rh{display:flex;font-size:13px;margin-bottom:6px}.rh span{margin-left:auto;color:var(--muted)}.rb .pg{margin-bottom:6px}
+.rr{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;text-align:left;font-size:13px;color:var(--ink-2);border-radius:10px;padding:0 4px}
+.rr:hover{background:var(--card-2)}.rr .bx{width:18px;height:18px;border-radius:6px;border:2px solid var(--line-2);flex:none}.rr:hover .bx{border-color:var(--green)}
+.dr{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;margin-bottom:6px;animation:rise .38s var(--ease) both;animation-delay:calc(var(--i)*40ms)}
+.dr .ok{width:24px;height:24px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;flex:none}.dr .ok svg{width:14px;height:14px;stroke-width:2.4}
+.dr div{flex:1;min-width:0}.dr b{display:block;font-size:13px;color:var(--muted);text-decoration:line-through;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dr span{font-size:12px;color:var(--subtle)}
+.dr .ib{width:36px;height:36px;border-color:transparent}
+.emp{color:var(--muted);font-size:13px;text-align:center;padding:24px 8px}
+@media (max-width:1100px){.st2{grid-template-columns:repeat(3,1fr)}.bd4{grid-template-columns:1fr 1fr}}
+@media (max-width:720px){.st2{display:flex;overflow-x:auto;gap:8px}.sti{flex:0 0 116px;padding:8px 10px 8px 14px}.sti b{font-size:20px}.sti small{display:none}.dsh .lg2{display:none}.fc{flex-wrap:nowrap;overflow-x:auto}.fc .chip{flex:none}.bd4{grid-template-columns:1fr}.bc2{min-height:0}}
 </style></head><body>
 <div class="fx"><nav class="sd" id="sd"></nav><main class="mn" id="mn"></main></div>
 <nav class="mt" id="mt"></nav>
@@ -371,10 +421,10 @@ play:P('<path d="m7 4 13 8-13 8z"/>'),pause:P('<path d="M8 5v14M16 5v14"/>'),che
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let S,page='today',sel=null;
 function seed(){return{runId:1,sec:84*60+19,today:262,inAt:'9:58 AM',tk:[
- {id:1,g:'given',t:'Diwali hoarding design, 3 sizes',c:'Mehta Clinic',by:'Kiran',due:'Today 5 PM',m:84,cm:2,urg:1},
- {id:2,g:'late',t:'Resize GSRTC LED video to 1920x1080',c:'Kuntawala Traders',by:'Kiran',due:'Was due 12 PM',m:0,cm:1},
- {id:3,g:'given',t:'Auto hood mock-up for Anand',c:'Shree Agro Centre',by:'Dhara',due:'Today 6 PM',m:35,cm:0},
- {id:4,g:'given',t:'Mall standee print file',c:'Amin Interiors',by:'Kiran',due:'Mon 11 AM',m:0,cm:0},
+ {id:1,g:'given',t:'Diwali hoarding design, 3 sizes',c:'Mehta Clinic',by:'Kiran',due:'Today 5 PM',m:84,est:180,cm:2,urg:1},
+ {id:2,g:'late',t:'Resize GSRTC LED video to 1920x1080',c:'Kuntawala Traders',by:'Kiran',due:'Was due 12 PM',m:0,est:60,cm:1},
+ {id:3,g:'given',t:'Auto hood mock-up for Anand',c:'Shree Agro Centre',by:'Dhara',due:'Today 6 PM',m:35,est:60,cm:0},
+ {id:4,g:'given',t:'Mall standee print file',c:'Amin Interiors',by:'Kiran',due:'Mon 11 AM',m:0,est:90,cm:0},
  {id:5,g:'routine',t:'Post today\'s Instagram story',c:'Untitled',m:6,dn:1},
  {id:6,g:'routine',t:'Back up yesterday\'s design files',c:'Office work',m:4,dn:1},
  {id:7,g:'routine',t:'Check the design request sheet',c:'Office work',m:3,dn:1},
@@ -382,7 +432,7 @@ function seed(){return{runId:1,sec:84*60+19,today:262,inAt:'9:58 AM',tk:[
  {id:9,g:'routine',t:'Reply to client comments on posts',c:'Untitled',m:0},
  {id:10,g:'routine',t:'Update the print vendor sheet',c:'Office work',m:0},
  {id:11,g:'own',t:'Logo cleanup',c:'Kaival Enterprise',m:40,dn:1},
- {id:12,g:'own',t:'Reel cover page',c:'CollabKeep',m:12}]}}
+ {id:12,g:'own',t:'Reel cover page',c:'CollabKeep',m:12,est:30}]}}
 const tk=id=>S.tk.find(x=>x.id===id),run=()=>S.runId&&tk(S.runId);
 const hm=m=>`${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`,mm=m=>m?`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`:'';
 const hms=s=>`${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
@@ -414,10 +464,32 @@ function today(){const late=S.tk.filter(x=>x.g==='late'&&!x.dn).length;
  return `<header class="hd"><div><h1>Today</h1><div class="d">Saturday, 12 December${late?` · <span style="color:var(--rose-t)">${late} late</span>`:''}</div></div><div class="sp"></div><button class="btn o" onclick="toast('Ask someone for work: pick person, task, day')">${I.plus}Ask someone</button></header>`+nowBar()+
  `<div class="lay"><div>${grp('late','Late')}${grp('given','Given to me')}${grp('routine','Daily routine','<span style="font-size:12px;color:var(--muted)">tick when done, no timer needed</span>')}${grp('own','My own work')}${grp('later','Later')}
  <section class="grp"><div class="gh"><h2>Done today</h2><span class="c num">${S.tk.filter(x=>x.dn&&x.g!=='routine').length}</span></div><div class="lst">${S.tk.filter(x=>x.dn&&x.g!=='routine').map(rowHTML).join('')||'<p style="padding:16px;color:var(--muted)">Nothing yet.</p>'}</div></section></div>${myDay()}</div>`}
-const COLS=[['todo','To do','var(--blue)'],['doing','Doing','var(--green)'],['done','Done today','var(--subtle)']];
-const colOf=x=>x.g==='later'?'none':x.dn?'done':(S.runId===x.id||x.m>0)?'doing':'todo';
-function board(){return `<header class="hd"><div><h1>Board</h1><div class="d">Today and late · drag a card or use its buttons</div></div></header>`+nowBar()+
- `<div class="bd">${COLS.map(([k,l,c])=>{const xs=S.tk.filter(x=>colOf(x)===k);return `<section class="bc" data-col="${k}" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="dropTo('${k}',this)"><h3><i style="background:${c}"></i>${l}<span>${xs.length}</span></h3>${xs.map((x,i)=>`<div class="kc${S.runId===x.id?' run':''}" style="--i:${i}" draggable="true" ondragstart="drag=${x.id}" onclick="if(event.target.closest('button'))return;openTask(${x.id})"><b>${esc(x.t)}</b><span>${esc(x.c)}${x.by?' · from '+esc(x.by):''}</span><div class="f">${x.g==='late'?'<span class="tag t-red">Late</span>':x.g==='routine'?'<span class="tag t-violet">Routine</span>':x.due?`<span class="tag t-grey">${x.due}</span>`:''}<span class="sp"></span>${x.dn?`<button class="ib" aria-label="Reopen" onclick="toggle(${x.id})">${I.x}</button>`:`<button class="ib" aria-label="Start" onclick="start(${x.id})">${S.runId===x.id?I.pause:I.play}</button><button class="ib" aria-label="Done" onclick="toggle(${x.id})">${I.check}</button>`}</div></div>`).join('')}</section>`}).join('')}</div>`}
+const CC={'Mehta Clinic':'violet','Kuntawala Traders':'blue','Shree Agro Centre':'green','Amin Interiors':'amber','Kaival Enterprise':'rose','CollabKeep':'blue'};
+const km=m=>m<60?m+'m':m%60?Math.floor(m/60)+'h '+(m%60)+'m':(m/60)+'h';
+const cc=c=>CC[c]?`var(--${CC[c]})`:'var(--subtle)',cct=c=>CC[c]?`var(--${CC[c]}-t)`:'var(--muted)';
+let flt='';
+const COLS=[['late','Late','var(--rose)'],['todo','To do','var(--blue)'],['doing','Doing','var(--green)'],['done','Done today','var(--violet)']];
+const colOf=x=>x.g==='later'?'none':x.dn?'done':(S.runId===x.id||x.m>0)?'doing':x.g==='late'?'late':'todo';
+function kcard(x,i){const r=S.runId===x.id,mins=r?Math.floor(S.sec/60):x.m,p=x.est?Math.min(100,100*mins/x.est):0;
+ return `<div class="kc2${r?' run':''}" style="--i:${i};--cc:${cc(x.c)}" draggable="true" ondragstart="drag=${x.id}" onclick="if(event.target.closest('button'))return;openTask(${x.id})">
+ <div class="k1"><span class="cl2" style="color:${cct(x.c)}"><i></i>${esc(x.c)}</span>${x.urg?'<span class="tag t-red">Urgent</span>':''}${x.due?`<span class="tag ${x.g==='late'?'t-red':/Today/.test(x.due)?'t-amber':'t-grey'}">${I.clock}${x.due.replace('Was due','Due')}</span>`:''}</div>
+ <b>${esc(x.t)}</b>
+ ${x.est?`<div class="pg${r?' live':''}"><i style="width:${p}%"></i></div><div class="k3">${mins||r?`<span class="num"${r?' data-live':''}>${km(mins)}</span> of about ${km(x.est)}${r?' · running':''}`:`Not started · about ${km(x.est)}`}</div>`:''}
+ <div class="k2">${x.by?`<span class="who"><span class="av3">${x.by[0]}</span>from ${esc(x.by)}</span>`:'<span class="who">My own</span>'}${x.cm?`<span class="cmn">${I.msg} ${x.cm}</span>`:''}<span class="sp"></span>
+ <button class="ib${r?' on':''}" aria-label="${r?'Pause':'Start'}" onclick="${r?'pause()':'start('+x.id+')'}">${r?I.pause:I.play}</button><button class="ib" aria-label="Done" onclick="toggle(${x.id})">${I.check}</button></div></div>`}
+function routineBox(){const xs=S.tk.filter(x=>x.g==='routine'&&(!flt||x.c===flt));if(!xs.length)return '';const d=xs.filter(x=>x.dn).length;
+ return `<div class="rb"><div class="rh"><b>Daily routine</b><span class="num">${d} of ${xs.length} ticked</span></div><div class="pg"><i style="width:${100*d/xs.length}%"></i></div>${xs.filter(x=>!x.dn).map(x=>`<button class="rr" onclick="toggle(${x.id})"><span class="bx"></span>${esc(x.t)}</button>`).join('')}</div>`}
+const drow=(x,i)=>`<div class="dr" style="--i:${i}"><span class="ok">${I.check}</span><div><b>${esc(x.t)}</b><span>${esc(x.c)}${x.m?' · '+km(x.m):''}</span></div><button class="ib" aria-label="Reopen" onclick="toggle(${x.id})">${I.x}</button></div>`;
+function stats(){const c=k=>S.tk.filter(x=>colOf(x)===k).length,t=S.tk.filter(x=>x.g!=='later').length,dn=c('done');
+ const T=[['Late',c('late'),'rose','do these first'],['To do',c('todo'),'blue','not started'],['Doing',c('doing'),'green','started'],['Done today',`${dn}/${t}`,'violet',`${Math.round(100*dn/t)}% of today`,100*dn/t],['Hours',hm(S.today),'yellow','of 8h today',100*S.today/480]];
+ return `<div class="st2">${T.map(([l,v,col,sm,p],i)=>`<div class="sti" style="--i:${i};--tc:var(--${col})"><span>${l}</span><b class="num">${v}</b><small>${sm}</small>${p!=null?`<div class="pg"><i style="width:${p}%"></i></div>`:''}</div>`).join('')}</div>`}
+function dayStrip(){const B=[[0,14,'Office work'],[15,60,'Kaival Enterprise'],[62,74,'CollabKeep'],[78,113,'Shree Agro Centre'],[118,150,'Office work'],[210,294,'Mehta Clinic']],now=294,cs=[...new Set(B.map(b=>b[2]))];
+ return `<div class="ds"><div class="dsh"><b>Your day</b>${cs.map(c=>`<span class="lg2"><i style="background:${cc(c)}"></i>${esc(c)}</span>`).join('')}<span class="sp"></span><span>10 AM to 7 PM</span></div><div class="dsb">${B.map(([a,b,c],i)=>`<i title="${esc(c)}" style="--i:${i};left:${a/540*100}%;width:${(b-a)/540*100}%;background:${cc(c)}"></i>`).join('')}<em style="left:${now/540*100}%"></em></div></div>`}
+function board(){const F=x=>!flt||x.c===flt,cl=[...new Set(S.tk.filter(x=>x.g!=='later'&&x.g!=='routine').map(x=>x.c))];
+ return `<header class="hd"><div><h1>Board</h1><div class="d">Saturday, 12 December · drag a card or use its buttons</div></div><div class="sp"></div><button class="btn o" onclick="toast('Ask someone for work: pick person, task, day')">${I.plus}Ask someone</button></header>`+nowBar()+stats()+dayStrip()+
+ `<div class="fc"><button class="chip${flt?'':' on'}" onclick="flt='';draw()">All clients</button>${cl.map(c=>`<button class="chip${flt===c?' on':''}" onclick="flt='${esc(c)}';draw()"><i style="background:${cc(c)}"></i>${esc(c)}</button>`).join('')}</div>`+
+ `<div class="bd4">${COLS.map(([k,l,c])=>{const xs=S.tk.filter(x=>colOf(x)===k&&F(x)),cards=k==='todo'?xs.filter(x=>x.g!=='routine'):xs;
+ return `<section class="bc2" style="--col:${c}" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="dropTo('${k}',this)"><h3><i></i>${l}<span>${xs.length}</span></h3>${k==='done'?cards.map(drow).join(''):cards.map(kcard).join('')}${k==='todo'?routineBox():''}${!xs.length?`<p class="emp">${k==='late'?'Nothing late.':'Nothing here yet.'}</p>`:''}</section>`}).join('')}</div>`}
 let drag=0;function dropTo(k,el){el.classList.remove('over');const x=tk(drag);if(!x)return;if(k==='done'&&!x.dn)toggle(x.id);else if(k==='doing')start(x.id);else if(k==='todo'){if(x.dn)x.dn=0;if(S.runId===x.id)S.runId=0;x.m=0;draw()}}
 function hours(){const W=[['Mon',462],['Tue',488],['Wed',431],['Thu',502],['Fri',470],['Sat',S.today]];return `<header class="hd"><div><h1>My hours</h1><div class="d">This week</div></div><div class="sp"></div><button class="btn y" onclick="forgot()">${I.plus}Add forgotten time</button></header>
  <div class="box" style="margin-bottom:16px"><h3>Hours this week<span class="num">${hm(W.reduce((a,b)=>a+b[1],0))}</span></h3><div style="display:flex;gap:14px;align-items:flex-end;height:170px">${W.map(([d,m],i)=>`<div style="flex:1;text-align:center"><div style="height:${m/5.5}px;background:${i===5?'var(--yellow)':'var(--card-2)'};border-radius:10px 10px 4px 4px;animation:rise .5s var(--ease) both;animation-delay:${i*60}ms"></div><div style="font-size:12px;color:var(--muted);margin-top:6px">${d}</div><b class="num" style="font-size:13px">${hm(m)}</b></div>`).join('')}</div></div>
@@ -455,6 +527,6 @@ function forgot(){openSh(`<div class="h"><h3>Add forgotten time</h3><button clas
  <div style="display:flex;gap:8px;margin-top:8px"><input class="fld" value="2:40" aria-label="To"><div class="chips" style="flex:none"><button class="chip">AM</button><button class="chip on">PM</button></div></div>
  <div class="lbl">What</div><input class="fld" placeholder="Client call, meeting...">
  <p class="note">Up to 12 hours, last 7 days. Your head approves it.</p></div><div class="f"><button class="btn o" onclick="closeSh()">Cancel</button><button class="btn y" onclick="closeSh();toast('Sent to your head for OK')">Send</button></div>`)}
-setInterval(()=>{if(!run())return;S.sec++;const e=$('tm');if(e)e.textContent=hms(S.sec)},1000);
+setInterval(()=>{if(!run())return;S.sec++;const e=$('tm');if(e)e.textContent=hms(S.sec);document.querySelectorAll('[data-live]').forEach(n=>n.textContent=km(Math.floor(S.sec/60)))},1000);
 S=seed();const h=location.hash.slice(1);if(PAGES[h])page=h;if(location.search.includes('day'))document.documentElement.dataset.theme='day';draw();
 </script></body></html>
