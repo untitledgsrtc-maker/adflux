@@ -162,9 +162,11 @@ export default function useTcCallChain({ onSaved } = {}) {
             const stage = outcome === 'no_answer' ? 'no_answer' : outcome === 'nurture' ? 'Nurture'
               : outcome === 'negative' && cur !== 'Won' ? 'Lost'
               : outcome === 'positive' && cur === 'New' ? 'Working'
+              : cur === 'Lost' ? 'Working'   // Phase 848: a call-back booked on a Lost lead reopens it (DB, in the background)
               : (cur || 'post_call')
             // ring on the WhatsApp box reads the stage: a just-lost lead shows 0, not its old score
-            setTimeout(() => setWaPrompt({ stage, lead: stage === 'Lost' ? { ...lead, stage: 'Lost' } : lead }), 200)
+            const shown = stage === 'Lost' ? 'Lost' : cur === 'Lost' ? 'Working' : null
+            setTimeout(() => setWaPrompt({ stage, lead: shown ? { ...lead, stage: shown } : lead }), 200)
           } else goToday()
         }}
       />
