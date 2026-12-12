@@ -23,7 +23,6 @@ import LogMeetingModal from '../../components/leads/LogMeetingModal'
 import LogActivityModal from '../../components/leads/LogActivityModal'
 import Modal from '../../components/tc/TcSheet'
 import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
-import ProposedIncentiveCard from '../../components/incentives/ProposedIncentiveCard'
 import usePendingOutcomes from '../../hooks/usePendingOutcomes'
 import useTcCallChain from '../../hooks/useTcCallChain'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
@@ -206,7 +205,6 @@ export default function SalesTodayV2() {
       <div className="tcn-grid">
       <div className="tcn-main">
       <h1 style={{ font: '600 20px var(--v2-display, inherit)', margin: '4px 2px 0' }}>{greetingFor(profile)}</h1>
-      <ProposedIncentiveCard compact onOpen={() => navigate('/my-performance')} />
 
       <div className={`dayline${meetDone >= meetTarget ? ' met' : ''}`}>
         <b className="num">{meetDone}</b>

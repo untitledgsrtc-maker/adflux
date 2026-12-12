@@ -78,7 +78,8 @@ export default function ProposedIncentiveCard({ compact = false, variant, onOpen
   useEffect(() => {
     if (!profile?.id) return
     const ch = supabase
-      .channel(`incentive-${profile.id}`)
+      // unique per mount: two cards on one screen shared a topic and crashed ("cannot add postgres_changes after subscribe()")
+      .channel(`incentive-${profile.id}-${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes',
           { event: '*', schema: 'public', table: 'quotes', filter: `created_by=eq.${profile.id}` },
           () => setRefreshKey(k => k + 1))
