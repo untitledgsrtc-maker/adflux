@@ -7,6 +7,7 @@
 // staff_incentive_profiles, quotes/payments, hr_offers). Nothing is written.
 
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Loader2, Plus, FileText } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -34,6 +35,7 @@ export default function TcPayV2() {
   const profile = useAuthStore(s => s.profile)
   const { fetchMyOffer } = useOffers()
   const nowYm = istCurrentMonthYM()
+  const navigate = useNavigate()
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   const [month, setMonth] = useState(nowYm)
@@ -227,6 +229,8 @@ export default function TcPayV2() {
             <div className="kv"><span>Monthly salary</span><b className="num">{inr(salary)}</b></div>
             <div className="kv"><span>Fixed part (70%)</span><b className="num">{inr(salary * 0.7)}</b></div>
             <div className="kv"><span>Score-linked part (30%)</span><b className="num">{inr(salary * 0.3)}</b></div>
+            {/* Full offer page (letter, TA/DA, leave rules); left the telecaller menu in Phase 809 */}
+            <button type="button" className="sec" style={{ width: '100%', marginTop: 12 }} onClick={() => navigate('/my-offer')}><FileText size={16} strokeWidth={1.6} />Open my offer</button>
           </div>
 
           <div className="panel">
