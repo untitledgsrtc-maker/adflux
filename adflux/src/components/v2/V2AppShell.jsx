@@ -1128,6 +1128,7 @@ export function V2AppShell() {
             && !isStaff /* Phase 365 — no sales incentive card for creative / office staff */
             && !isOfficeAdmin /* Phase 391 */
             && !onTc /* telecaller redesign: Today shows the small card itself */
+            && !(isSalesNew(profile) && /^\/(s|tc)\//.test(location.pathname)) /* Phase 852: sales new pages, Today shows the small card (design) */
             && !location.pathname.startsWith('/quotes/')
             && location.pathname !== '/quotes/new' && (
             <div style={{ marginBottom: 0 }}>
