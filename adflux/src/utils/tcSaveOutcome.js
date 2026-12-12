@@ -22,6 +22,7 @@ import { fetchAndPatchCallDuration } from './callLogReader'
 import { getCallElapsed } from './callTimer'
 import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from './scheduleFollowUpAlarm'
 import { istTodayISO } from './istDate'
+import { callClosable } from './followups'
 
 export const OUTCOME_LABEL = {
   no_answer: 'Not answered',
@@ -31,10 +32,10 @@ export const OUTCOME_LABEL = {
   nurture: 'Maybe later',
 }
 
-// Date the 30-day check-in lands on (mirrors next_workday(today + 30): Sunday -> Monday).
+// Date the 15-day check-in lands on (mirrors next_workday(today + 15): Sunday -> Monday). Phase 848.
 export function nurtureCheckInDate() {
   const d = new Date(`${istTodayISO()}T00:00:00`)
-  d.setDate(d.getDate() + 30)
+  d.setDate(d.getDate() + 15)
   if (d.getDay() === 0) d.setDate(d.getDate() + 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
@@ -57,8 +58,8 @@ export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, 
 
   ;(async () => {
     try {
-      const { data: ids, error: earlySelErr } = await supabase.from('follow_ups')
-        .select('id').eq('lead_id', lead.id).eq('is_done', false)
+      const { data: ids, error: earlySelErr } = await callClosable(supabase.from('follow_ups')
+        .select('id').eq('lead_id', lead.id).eq('is_done', false), istTodayISO())
       if (earlySelErr) console.warn('[tc-outcome] early SELECT failed; alarm cancel may miss:', earlySelErr.message)
       const earlyClosingIds = Array.isArray(ids) ? ids : []
 
@@ -91,9 +92,9 @@ export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, 
 
       if (outcome === 'nurture') {
         // Close first: the stage change below books the check-in, which must stay open.
-        const { error: closeErr } = await supabase.from('follow_ups')
+        const { error: closeErr } = await callClosable(supabase.from('follow_ups')
           .update({ is_done: true, done_at: new Date().toISOString() })
-          .eq('lead_id', lead.id).eq('is_done', false)
+          .eq('lead_id', lead.id).eq('is_done', false), istTodayISO())
         if (closeErr) toastError(closeErr, 'Could not close the old follow-up — it may reappear; mark it done from Follow-ups.')
         if (earlyClosingIds.length) Promise.allSettled(earlyClosingIds.map(r => cancelFollowUpAlarm(r.id)))
         let stageErr = null
@@ -106,14 +107,14 @@ export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, 
         if (!stageErr && !openFu?.length) {
           const { error: fuErr } = await supabase.from('follow_ups').insert([{
             lead_id: lead.id, assigned_to: userId, follow_up_date: nurtureCheckInDate(), follow_up_time: '10:00',
-            note: 'Auto: 30-day check-in', is_done: false, cadence_type: lead.stage === 'Won' ? null : 'nurture',
+            note: 'Auto: 15-day check-in', is_done: false, cadence_type: lead.stage === 'Won' ? null : 'nurture',
           }])
-          if (fuErr) toastError(fuErr, 'Could not book the 30-day check-in. Add a follow-up by hand.')
+          if (fuErr) toastError(fuErr, 'Could not book the 15-day check-in. Add a follow-up by hand.')
         }
       } else {
-        const { error: closeErr } = await supabase.from('follow_ups')
+        const { error: closeErr } = await callClosable(supabase.from('follow_ups')
           .update({ is_done: true, done_at: new Date().toISOString() })
-          .eq('lead_id', lead.id).eq('is_done', false)
+          .eq('lead_id', lead.id).eq('is_done', false), istTodayISO())
         if (closeErr) toastError(closeErr, 'Could not close the old follow-up — it may reappear; mark it done from Follow-ups.')
         if (earlyClosingIds.length) Promise.allSettled(earlyClosingIds.map(r => cancelFollowUpAlarm(r.id)))
       }

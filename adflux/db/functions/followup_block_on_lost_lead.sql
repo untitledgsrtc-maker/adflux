@@ -25,6 +25,11 @@
 --      * quote-linked rows (lead_id NULL: payment collection) - already pass-through.
 --    Name kept (trigger wiring + the §211 re-lock reference it); it guards Lost AND Won.
 --
+-- 🆕 PHASE 848 (owner 12-12-2026): EXCEPTION to born-close — a follow-up the rep books
+--    himself (assigned_to = auth.uid(), not auto_generated, not an Auto/HOT/handover/payment
+--    note, lead not do_not_call) REOPENS the Lost lead to Working with reopened_at/by set.
+--    Every other row on a Lost lead is still born-closed. Owner decision, see CLAUDE.md §848.
+--
 -- 🔒 LOCKED CONTRACTS (§174 — a diff that breaks any is a BLOCK):
 --    • Born-close ALL follow-ups on a Lost lead — manual AND cadence. §174
 --      SUPERSEDED §135's "manual (cadence_type NULL) only" skip; there is
@@ -58,17 +63,39 @@ CREATE OR REPLACE FUNCTION public.followup_block_on_lost_lead()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-DECLARE v_stage text;
+DECLARE v_stage text; v_dnc boolean; v_reopened boolean := false;
 BEGIN
   IF NEW.lead_id IS NULL OR NEW.is_done IS TRUE THEN
     RETURN NEW;
   END IF;
   BEGIN
-    SELECT l.stage INTO v_stage FROM public.leads l WHERE l.id = NEW.lead_id;
+    SELECT l.stage, l.do_not_call INTO v_stage, v_dnc FROM public.leads l WHERE l.id = NEW.lead_id;
     IF v_stage = 'Lost' THEN
-      NEW.is_done   := true;
-      NEW.done_at   := COALESCE(NEW.done_at, now());
-      NEW.done_note := COALESCE(NEW.done_note, 'Auto-closed: lead is Lost (Phase 174)');
+      -- Phase 848 (owner 12-12-2026): a date the rep books HIMSELF on a Lost lead reopens it
+      -- (stage Working + reopened_at/by tag) instead of vanishing. System/auto rows stay born-closed.
+      IF auth.uid() IS NOT NULL AND NEW.assigned_to = auth.uid()
+         AND COALESCE(NEW.auto_generated, false) = false
+         AND COALESCE(v_dnc, false) = false
+         AND COALESCE(NEW.note, '') NOT LIKE 'Auto%'
+         AND COALESCE(NEW.note, '') NOT LIKE 'HOT —%'
+         AND COALESCE(NEW.note, '') NOT LIKE 'New lead handed to you%'
+         AND COALESCE(NEW.note, '') NOT LIKE 'Payment collection%' THEN
+        BEGIN
+          PERFORM set_config('app.lead_reopen', '1', true);   -- lead_stage_change_cadence: no lead_intro spawn
+          UPDATE public.leads
+             SET stage = 'Working', reopened_at = now(), reopened_by = auth.uid(), updated_at = now()
+           WHERE id = NEW.lead_id;
+          PERFORM set_config('app.lead_reopen', '', true);
+          v_reopened := true;
+        EXCEPTION WHEN OTHERS THEN
+          RAISE WARNING 'followup_block_on_lost_lead reopen failed for lead %: %', NEW.lead_id, SQLERRM;
+        END;
+      END IF;
+      IF NOT v_reopened THEN
+        NEW.is_done   := true;
+        NEW.done_at   := COALESCE(NEW.done_at, now());
+        NEW.done_note := COALESCE(NEW.done_note, 'Auto-closed: lead is Lost (Phase 174)');
+      END IF;
     ELSIF v_stage = 'Won'
           AND COALESCE(NEW.note, '') NOT LIKE 'HOT —%'
           AND COALESCE(NEW.note, '') NOT LIKE 'New lead handed to you%' THEN
@@ -86,7 +113,7 @@ END $function$;
 NOTIFY pgrst, 'reload schema';
 
 -- ============================================================================
--- VERIFY / TRIPWIRE — read-only. All nine must be TRUE.
+-- VERIFY / TRIPWIRE — read-only. All ten must be TRUE.
 -- no_cadence_skip is the §174 lock (must stay TRUE — re-adding a cadence_type
 -- condition would let cadence FUs survive on a Lost lead, the bug §174 killed).
 -- ============================================================================
@@ -96,6 +123,7 @@ NOTIFY pgrst, 'reload schema';
 --   pg_get_functiondef(p.oid) LIKE '%NEW.is_done   := true%'           AS born_closed,
 --   pg_get_functiondef(p.oid) LIKE '%Auto-closed: lead is Lost%'       AS system_close_note,
 --   pg_get_functiondef(p.oid) NOT LIKE '%cadence_type%'                AS no_cadence_skip,
+--   pg_get_functiondef(p.oid) LIKE '%app.lead_reopen%'                 AS reopen_848,
 --   pg_get_functiondef(p.oid) LIKE '%EXCEPTION WHEN OTHERS%'           AS never_break_insert,
 --   pg_get_functiondef(p.oid) LIKE '%v_stage = ''Won''%'               AS won_check,
 --   pg_get_functiondef(p.oid) LIKE '%NOT LIKE ''HOT —%'                AS hot_exempt,

@@ -46,3 +46,9 @@ export function keepInFollowupQueue(row) {
   if (stage === 'Nurture') return row?.cadence_type === 'nurture'
   return true
 }
+
+// Phase 848: a call closes the lead's open follow-ups, but NOT a Nurture check-in that is not
+// due yet (closing it made followup_after_done respawn it further out, so every call pushed the
+// check-in away). today = IST yyyy-mm-dd.
+export const callClosable = (q, today) =>
+  q.or(`cadence_type.is.null,cadence_type.neq.nurture,follow_up_date.lte.${today}`)

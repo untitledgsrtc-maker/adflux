@@ -44,6 +44,7 @@ import { getCallElapsed } from '../../utils/callTimer'
 // UPDATE-fail would erase the alarm but leave the row open =
 // missed reminder (worse than phantom).
 import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
+import { callClosable } from '../../utils/followups'
 
 // Phase 34Z.53 — client-side intent parser. When the rep speaks
 // (Whisper transcript appended to the notes field), scan for outcome
@@ -223,7 +224,7 @@ const OUTCOMES = [
   // (lead_stage_change_cadence) auto-spawns the 30-day re-pitch follow-up,
   // so the modal forces nextAction='none' (no double insert). Blue (info)
   // tone keeps it visually distinct from the red Lost tile.
-  { value: 'nurture',  label: 'Nurture',     sub: 'Re-pitch in 30 days',    tone: 'info' },
+  { value: 'nurture',  label: 'Nurture',     sub: 'Re-pitch in 15 days',    tone: 'info' },
   { value: 'negative', label: 'Lost',       sub: 'Politely refused',       tone: 'danger' },
 ]
 
@@ -501,10 +502,10 @@ export default function PostCallOutcomeModal({
     // ids returned here are exactly the ids the UPDATE will close.
     let earlyClosingIds = []
     if (profile?.id && lead.id) {
-      const { data: ids, error: earlySelErr } = await supabase.from('follow_ups')
+      const { data: ids, error: earlySelErr } = await callClosable(supabase.from('follow_ups')
         .select('id')
         .eq('lead_id', lead.id)
-        .eq('is_done', false)
+        .eq('is_done', false), istTodayISO())
       if (earlySelErr) {
         console.warn('[phase-97.3.1] early SELECT failed; alarm cancel may miss:', earlySelErr.message)
       }
@@ -661,10 +662,10 @@ export default function PostCallOutcomeModal({
       // to Lost/Won) but the UPDATE still fires safely. The ids we
       // need for alarm cancel were captured BEFORE the stage advance
       // in earlyClosingIds.
-      const { error: closeErr } = await supabase.from('follow_ups')
+      const { error: closeErr } = await callClosable(supabase.from('follow_ups')
         .update({ is_done: true, done_at: new Date().toISOString() })
         .eq('lead_id', lead.id)
-        .eq('is_done', false)
+        .eq('is_done', false), istTodayISO())
       if (closeErr) {
         // Truth 3b — was console.warn only (88.1 optimistic path): the old
         // follow-up silently stayed open → duplicate task tomorrow. Surface
@@ -975,7 +976,7 @@ export default function PostCallOutcomeModal({
                 <div style={{ fontSize: 13, lineHeight: 1.4 }}>
                   <div style={{ fontWeight: 600, marginBottom: 2 }}>Parked in Nurture</div>
                   <div style={{ color: 'var(--text-muted)' }}>
-                    Stage → Nurture. Auto re-pitch follow-up in 30 days — no action needed now.
+                    Stage → Nurture. Auto re-pitch follow-up in 15 days — no action needed now.
                   </div>
                 </div>
               </div>

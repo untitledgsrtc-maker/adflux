@@ -22617,3 +22617,15 @@ Owner OK. V2AppShell SALES_NEW_DESK_NAV for isSalesNew (branch after agency, bef
 ## 847 · Sales trial Follow-ups on the new page (12-12-2026)
 
 isSalesNew: /follow-ups -> /tc/followups (App.jsx SalesNewRedirect inside TcRedirect; state.full skips). Desktop menu Follow-ups -> /tc/followups; new phone tabs MOBILE_NAV_SALES_NEW (/s/today, /tc/followups, /tc/leads, /tc/quotes) so the right tab lights up. TcFollowUpsV2 for the trial rep only: booked meetings (note starts "Meeting") tagged "Meeting ·" with a pin; payment follow-ups get "Move 10 days" (`pushPaymentDays` in utils/tcFollowUpActions.js, copy of FollowUpsV2.pushDays, Phase 186). Telecallers unchanged. Guardian FLAG fixed (payment +10d); its P1 (?filter= links dropped on redirect) only comes from TodaySummaryCard on /work, which the trial rep no longer sees. Commit 28d26176, checked live as Devang: 3 due today, matches Dashboard tile.
+
+## 848 · Sales follow-up flow fixes (12-12-2026, owner approved, SQL RUN)
+
+Audit: reports/Sales follow up flow audit.md. SQL supabase_phase848_followup_flow_fixes.sql (run + verified live).
+1. Phase 814 fill-lead trigger renamed trg_followup_z_fill_lead -> trg_followup_a_fill_lead so it runs BEFORE the Lost/Won block (quote follow-ups were born OPEN on Lost/Won leads). Heal closed 15.
+2. OWNER DECISION, supersedes §174 born-close for one case: a follow-up the rep books HIMSELF on a Lost lead (assigned_to = auth.uid(), not auto_generated, note not Auto%/HOT —%/New lead handed%/Payment collection%, lead not do_not_call) REOPENS the lead to Working, stamps leads.reopened_at/reopened_by; lead_stage_change_cadence skips the lead_intro spawn when GUC app.lead_reopen='1'. TcLeadV2 header shows "Reopened" for 30 days. Everything else on a Lost lead is still born-closed.
+3. Nurture check-in 30 -> 15 days (spawn_nurture_followup, tcSaveOutcome, labels). Meeting modals' "Come back in 30 days" (revisit_date) NOT changed.
+4. Bug: every call on a Nurture lead closed the not-yet-due check-in -> followup_after_done respawned it +30 (517 in 30 days). utils/followups.js callClosable() now keeps future nurture rows out of the after-call close (PostCallOutcomeModal + tcSaveOutcome, same filter on the alarm-cancel SELECT).
+5. Quote lost -> lead Lost only when no other quote on the lead is sent/negotiating (quote_status_propagate_to_lead + _on_insert).
+6. SalesTodayV2 / TcFollowUpsV2 list Nurture check-ins after real call-backs, tag "Nurture · after hot leads".
+REVERT RISK: spawn_nurture_followup, quote_status_propagate_*, and the trigger name have NO db/functions canonical; phase848 is their source. Re-running supabase_phase814 or older propagate files reverts them.
+Not done yet: deactivate -> hand over leads (next phase); old FollowUpsV2 still hides a rep's own follow-ups on Nurture leads (keepInFollowupQueue, Phase 316).

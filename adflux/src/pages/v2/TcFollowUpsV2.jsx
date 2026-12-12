@@ -48,7 +48,7 @@ export default function TcFollowUpsV2() {
   async function load() {
     if (!profile?.id) return
     const { data, error } = await supabase.from('follow_ups')
-      .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, lead:leads ( id, name, company, phone, email, segment, stage, qualified_at, do_not_call, wa_opt_out, source ), quote:quotes ( id, client_name, client_phone, lead_id )')
+      .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, cadence_type, lead:leads ( id, name, company, phone, email, segment, stage, qualified_at, do_not_call, wa_opt_out, source ), quote:quotes ( id, client_name, client_phone, lead_id )')
       .eq('is_done', false).eq('assigned_to', profile.id)
       .lte('follow_up_date', weekEnd)
       .order('follow_up_date', { ascending: true })
@@ -80,12 +80,15 @@ export default function TcFollowUpsV2() {
         phone: first.lead?.phone || first.quote?.client_phone,
         note: first.note || first.lead?.company || '',
         late: d < today,
+        nurture: list.every(r => r.cadence_type === 'nurture'),
         when: d < today ? dayMonth(d) : d === today || d === tomorrow ? (time12(first.follow_up_time) || 'Any time') : weekday(d),
       }
       out[d <= today ? 'today' : d === tomorrow ? 'tom' : 'week'].push({ ...item, d })
     }
     // Due today first (by time), then overdue newest-first, so old ones don't bury today's.
     out.today = [...out.today.filter(x => !x.late), ...out.today.filter(x => x.late).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0))]
+    // Phase 848: Nurture check-ins go after the real call-backs.
+    out.today.sort((a, b) => a.nurture - b.nurture)
     return out
   }, [rows, today, tomorrow])
 
@@ -156,7 +159,7 @@ export default function TcFollowUpsV2() {
                   aria-label={c ? `Buying chance ${c.score}, ${c.band}` : 'Buying chance not shown'}><b className="num">{c ? c.score : ''}</b></span>
               ) })()}
               <div className="tx"><b>{item.name}</b><span className="one">{item.note || (item.rows.length > 1 ? `${item.rows.length} follow-ups open` : 'Follow up')}</span>
-                <span className="tags"><span className={`tag sm ${item.late ? 't-rose' : 't-cb'}`}>{sales && /^Meeting/i.test(item.rows[0].note || '') ? <><MapPin size={14} strokeWidth={1.6} />Meeting · </> : <Clock size={14} strokeWidth={1.6} />}{item.late ? 'Overdue · ' : ''}{item.when}</span>{item.lead?.source && <span className="tag sm t-new" style={{ whiteSpace: 'nowrap' }}>{item.lead.source}</span>}</span></div>
+                <span className="tags"><span className={`tag sm ${item.late ? 't-rose' : 't-cb'}`}>{sales && /^Meeting/i.test(item.rows[0].note || '') ? <><MapPin size={14} strokeWidth={1.6} />Meeting · </> : <Clock size={14} strokeWidth={1.6} />}{item.late ? 'Overdue · ' : ''}{item.when}</span>{item.nurture && <span className="tag sm" style={{ whiteSpace: 'nowrap' }}>Nurture · after hot leads</span>}{item.lead?.source && <span className="tag sm t-new" style={{ whiteSpace: 'nowrap' }}>{item.lead.source}</span>}</span></div>
               <button type="button" className="callmini" aria-label={`Call ${item.name}`} onClick={e => { e.stopPropagation(); call(item) }}>
                 <Phone size={18} strokeWidth={1.6} />
               </button>

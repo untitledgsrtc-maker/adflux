@@ -185,11 +185,12 @@ export default function SalesTodayV2() {
       if (seen.has(f.lead_id) || (isMeetingFu(f) && f.follow_up_date === today)) continue
       seen.add(f.lead_id)
       const late = f.follow_up_date < today
-      out.push({ ...f, late, why: late
-        ? `${isMeetingFu(f) ? 'Meeting' : 'Call-back'} was due ${shortDay(f.follow_up_date)}`
+      out.push({ ...f, late, why: f.cadence_type === 'nurture' ? 'Nurture check-in · after hot leads'
+        : late ? `${isMeetingFu(f) ? 'Meeting' : 'Call-back'} was due ${shortDay(f.follow_up_date)}`
         : f.follow_up_time ? `Call-back · ${time12(f.follow_up_time)}` : 'Call-back · today' })
     }
-    return out
+    // Phase 848: Nurture check-ins wait until the real call-backs are done.
+    return out.sort((a, b) => (a.cadence_type === 'nurture') - (b.cadence_type === 'nurture'))
   }, [fus, meetings, today])
 
   async function startDay(gpsOverride) {

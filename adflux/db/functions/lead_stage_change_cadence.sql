@@ -87,7 +87,8 @@ BEGIN
     PERFORM public.spawn_nurture_followup(NEW.id, v_owner, CURRENT_DATE, 'nurture');
   ELSIF NEW.stage = 'Lost' AND OLD.stage <> 'Lost' THEN
     PERFORM public.spawn_nurture_followup(NEW.id, v_owner, CURRENT_DATE, 'lost_nurture');
-  ELSIF NEW.stage IN ('New','Working') AND OLD.stage IN ('Nurture','Lost') THEN
+  ELSIF NEW.stage IN ('New','Working') AND OLD.stage IN ('Nurture','Lost')
+        AND COALESCE(current_setting('app.lead_reopen', true), '') <> '1' THEN   -- Phase 848: rep-booked reopen keeps only his own date
     PERFORM public.spawn_lead_intro_cadence(NEW.id, v_owner, CURRENT_DATE);
   END IF;
 
