@@ -234,7 +234,7 @@ export default function TcLeadV2() {
   if (err) return <div className="tcn pg">{bar}<div className="err">{err}<button type="button" onClick={load}>Try again</button></div></div>
   if (!lead) return <div className="tcn pg">{bar}<div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /></div></div>
 
-  const fullPage = label => [label, () => { setMore(false); navigate(`/leads/${lead.id}`) }]
+  const fullPage = label => [label, () => { setMore(false); navigate(`/leads/${lead.id}`, { state: { full: true } }) }]
   const MORE = [
     [StickyNote, 'Add a note', () => { setMore(false); setLogType('note') }],
     [CalendarDays, 'Book a meeting', () => { setMore(false); setSheetErr(''); setMeet({ date: istTodayPlusDays(1), time: '11:00', note: '' }) }],
@@ -301,7 +301,7 @@ export default function TcLeadV2() {
               {kv('Created', new Date(lead.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }))}
               {kv('Segment', lead.segment === 'GOVERNMENT' ? 'Government' : 'Private')}
               <button type="button" className="linkbtn" onClick={() => { setSheetErr(''); setEdit({ company: lead.company || '', email: lead.email || '', city: lead.city || '', industry: lead.industry || '' }) }}>Edit details</button>
-              <button type="button" className="linkbtn" onClick={() => navigate(`/leads/${lead.id}`)}>Change name or phone on the full lead page</button>
+              <button type="button" className="linkbtn" onClick={() => navigate(`/leads/${lead.id}`, { state: { full: true } })}>Change name or phone on the full lead page</button>
             </details>
             <div className="list tcl-flags">
               {[['Do not call', 'Call button turns off for everyone', 'do_not_call'], ['No WhatsApp', 'Client asked for no WhatsApp', 'wa_opt_out']].map(([label, sub, f]) => (

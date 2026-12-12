@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth'
 import { V2AppShell } from './components/v2/V2AppShell'
 const Login = lazyWithRetry(() => import('./pages/Login'))
@@ -389,10 +389,15 @@ function RequireOps({ children, execToHome }) {
 
 // Telecaller switch (owner, 12 Dec 2026): every telecaller uses the new /tc pages, even when the app
 // reopens on Home or the old Today page. Was Rima only (step 7, 10 Dec).
-function TcRedirect({ children }) {
+function TcRedirect({ children, to = '/tc/today' }) {
   const { profile, loading } = useAuth()
+  const { id } = useParams()
+  const location = useLocation()
   if (loading) return <LoadingScreen />
-  if (profile?.team_role === 'telecaller') return <Navigate to="/tc/today" replace />
+  // The new lead page opens the full page on purpose (email, card scan, files, edit).
+  if (location.state?.full) return children
+  // Old sales pages reached by a push / notification link send a telecaller to her new page.
+  if (profile?.team_role === 'telecaller') return <Navigate to={to.replace(':id', id || '')} replace />
   return children
 }
 
@@ -541,7 +546,7 @@ export default function App() {
               /leads/:id, otherwise React Router matches /:id with
               id="new" and the lead-detail loader sends "new" to a
               uuid column ("invalid input syntax for type uuid: new"). */}
-          <Route path="/leads"                     element={<RequireNonAgency><LeadsV2 /></RequireNonAgency>} />
+          <Route path="/leads"                     element={<RequireNonAgency><TcRedirect to="/tc/leads"><LeadsV2 /></TcRedirect></RequireNonAgency>} />
           <Route path="/lead-dashboard"            element={<LeadDashboardV2 />} />
           {/* Phase 193 — the REAL team dashboard, admin OR a per-user
               can_view_team_dashboard viewer. The viewer's team data comes from
@@ -562,7 +567,7 @@ export default function App() {
           <Route path="/campaigns/team"            element={<RequirePrivileged><CampaignTeamChatsV2 /></RequirePrivileged>} />
           <Route path="/campaigns"                 element={<RequirePrivileged><CampaignsV2 /></RequirePrivileged>} />
           <Route path="/leads/new"                 element={<RequireNonAgency><LeadFormV2 /></RequireNonAgency>} />
-          <Route path="/leads/:id"                 element={<RequireNonAgency><LeadDetailV2 /></RequireNonAgency>} />
+          <Route path="/leads/:id"                 element={<RequireNonAgency><TcRedirect to="/tc/lead/:id"><LeadDetailV2 /></TcRedirect></RequireNonAgency>} />
           <Route path="/work"                      element={<StaffToMyWork><WorkV2 /></StaffToMyWork>} />
           {/* Phase 230 — Operations field app (exec) + Head desk console. */}
           <Route path="/ops"                       element={<RequireOps execToHome><OpsWorkV2 /></RequireOps>} />
@@ -624,7 +629,7 @@ export default function App() {
           <Route path="/voice/evening"             element={<EveningVoiceV2 />} />
           {/* Phase 31K — dedicated follow-ups list. Sales sees their own;
               admin/co_owner sees all (component handles the toggle). */}
-          <Route path="/follow-ups"                element={<FollowUpsV2 />} />
+          <Route path="/follow-ups"                element={<TcRedirect to="/tc/followups"><FollowUpsV2 /></TcRedirect>} />
           {/* Phase 30F — admin map view of a rep's day track. Date is
               optional (defaults to today). Specific BEFORE the
               two-segment fallback so it never gets shadowed. */}
