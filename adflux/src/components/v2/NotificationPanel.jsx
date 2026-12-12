@@ -24,7 +24,6 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { istTodayISO } from '../../utils/istDate'
 
-const TC_TEST_USER = '058b3000-7630-4112-a01f-c42e7e24b6e8'
 
 // Phase 103.F.1 — `message` = an admin push saved to admin_messages
 // (the rep can re-read it). Brand-yellow tint so it stands out as a
@@ -376,8 +375,8 @@ export default function NotificationPanel() {
   const groups = useMemo(() => groupItems(visibleItems), [visibleItems])
   const count = groups.length
 
-  // Rima (new-page tester, same id as App.jsx TC_TEST_USER) opens a lead on her own /tc/lead page
-  const go = to => navigate(profile?.id === TC_TEST_USER ? String(to).replace(/^\/leads\/(?=[0-9a-f-]{36}$)/, '/tc/lead/') : to)
+  // A telecaller opens a lead on her own /tc/lead page
+  const go = to => navigate(profile?.team_role === 'telecaller' ? String(to).replace(/^\/leads\/(?=[0-9a-f-]{36}$)/, '/tc/lead/') : to)
   function pick(item) {
     setOpen(false)
     go(item.to)

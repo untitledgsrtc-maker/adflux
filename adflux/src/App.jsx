@@ -387,13 +387,12 @@ function RequireOps({ children, execToHome }) {
   return <Navigate to="/dashboard" replace />
 }
 
-// Telecaller redesign step 7 (10 Dec 2026): Rima's test day. She sees the new pages, even when the
-// app reopens on Home or the old Today page. Matched on the login (user), which is ready before the
-// profile. Remove TC_TEST_USER and its three uses at the switch (step 8).
-const TC_TEST_USER = '058b3000-7630-4112-a01f-c42e7e24b6e8'
-function TcTestRedirect({ children }) {
-  const { user } = useAuth()
-  if (user?.id === TC_TEST_USER) return <Navigate to="/tc/today" replace />
+// Telecaller switch (owner, 12 Dec 2026): every telecaller uses the new /tc pages, even when the app
+// reopens on Home or the old Today page. Was Rima only (step 7, 10 Dec).
+function TcRedirect({ children }) {
+  const { profile, loading } = useAuth()
+  if (loading) return <LoadingScreen />
+  if (profile?.team_role === 'telecaller') return <Navigate to="/tc/today" replace />
   return children
 }
 
@@ -439,10 +438,7 @@ function RootRedirect() {
   // /telecaller. They can still reach /work or /telecaller from
   // their sidebar — the landing just defaults to the team view.
   if (teamRole === 'sales_manager')               return <Navigate to="/manager" replace />
-  // Telecaller redesign step 7 (10 Dec 2026): Rima's test day, she opens the app on the new pages.
-  // Remove this line at the switch (step 8), when every telecaller lands on /tc/today.
-  if (user?.id === TC_TEST_USER) return <Navigate to="/tc/today" replace />
-  if (teamRole === 'telecaller')                  return <Navigate to="/telecaller" replace />
+  if (teamRole === 'telecaller')                  return <Navigate to="/tc/today" replace />
   if (teamRole === 'sales' || role === 'sales')   return <Navigate to="/work" replace />
   // Phase 101.B — agency now lands on /dashboard (DashboardV2
   // switcher routes them to AgencyHomeView). Was /quotes per
@@ -504,7 +500,7 @@ export default function App() {
             runs on every authenticated page mount; the gate only
             applies to sales + telecaller roles. */}
         <Route element={<RequireAuth><CheckInGate><V2AppShell /></CheckInGate></RequireAuth>}>
-          <Route path="/dashboard"    element={<TcTestRedirect><DashboardV2 /></TcTestRedirect>} />
+          <Route path="/dashboard"    element={<TcRedirect><DashboardV2 /></TcRedirect>} />
           <Route path="/v2/dashboard" element={<DashboardV2 />} />
           {/* Shared — admin + sales */}
           <Route path="/quotes"                    element={<QuotesV2 />} />
@@ -609,7 +605,7 @@ export default function App() {
               tooling (Send test push, registered devices list) is
               gated inside PushDebugV2 itself. */}
           <Route path="/push-debug"                element={<PushDebugV2 />} />
-          <Route path="/telecaller"                element={<ErrorBoundary label="Telecaller Today"><TcTestRedirect><TelecallerV2 /></TcTestRedirect></ErrorBoundary>} />
+          <Route path="/telecaller"                element={<ErrorBoundary label="Telecaller Today"><TcRedirect><TelecallerV2 /></TcRedirect></ErrorBoundary>} />
           <Route path="/tc/today"                  element={<ErrorBoundary label="Telecaller Today (new)"><TcTodayV2 /></ErrorBoundary>} />
           <Route path="/tc/pay"                    element={<ErrorBoundary label="Telecaller My Pay (new)"><TcPayV2 /></ErrorBoundary>} />
           <Route path="/tc/me"                     element={<ErrorBoundary label="Telecaller Me (new)"><TcMeV2 /></ErrorBoundary>} />

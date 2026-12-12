@@ -194,51 +194,6 @@ const AGENCY_NAV = [
   { to: '/my-offer',          label: 'My Offer',       icon: FileText },
 ]
 
-// Telecaller-specific nav: queue-first, lighter than the full sales nav.
-// Phase 28c — owner correction (7 May 2026): telecallers DO escalate
-// leads to quotes and need to track their own clients (Rima reported
-// not seeing Quotes / Clients tabs after she upgraded a lead). Added
-// both with the same routes as sales — RLS scopes them to the
-// telecaller's own rows. Order matches sales for muscle memory.
-// Phase 31D — owner reported (9 May 2026) telecaller sidebar had no
-// Dashboard entry. Added at the top so reps can see the same
-// pipeline / KPI / leaderboard widgets the sales role gets.
-const TELECALLER_NAV = [
-  // Phase 61.1 (19 May 2026) — /work dropped per owner directive
-  // "telecaller seen 2 page /work and /telecaller". TC daily flow
-  // IS the queue at /telecaller; /work is the sales-only Plan-A
-  // morning page. /work route + page kept as a deep-link so reps
-  // who hit the URL directly still render — just not surfaced in
-  // the TC nav anymore.
-  { to: '/dashboard',         label: 'Dashboard',      icon: LayoutDashboard },
-  // Phase 104 — owner directive: telecaller landing reframed as a
-  // "Today" hub (incentive + day stats + queue), mirroring the sales
-  // /work Today page. Route unchanged (/telecaller); just the label +
-  // icon flip to Today/Sun so it reads as the daily command center.
-  { to: '/telecaller',        label: 'Today',          icon: Sun },
-  { to: '/follow-ups',        label: 'Follow-ups',     icon: ClockIcon },
-  { to: '/leads',             label: 'Leads',          icon: Inbox },
-  { to: '/quotes',            label: 'Quotes',         icon: FileText },
-  { to: '/campaigns/inbox',   label: 'WhatsApp',       icon: MessageCircle },   // Phase 205 — assigned WhatsApp chats
-  // Phase 159 — TC closes deals too (§30, same incentive) so they have
-  // renewable campaigns. Renewals was in admin + sales navs but missing
-  // here. Sidebar/drawer only; mobile bottom nav stays at 4 thumb tabs.
-  { to: '/renewal-tools',     label: 'Renewals',       icon: Repeat },
-  { to: '/clients',           label: 'Clients',        icon: Contact2 },
-  { to: '/my-work',           label: 'My Work',        icon: Briefcase },   // Phase 510
-  // Phase 43.1 — /voice dropped per Phase 33N (sales already removed
-  // it). Voice input lives inside lead activity note flow now, not as
-  // a standalone surface. /voice route + page kept as deep-link.
-  { to: '/my-performance',    label: 'My Performance', icon: TrendingUp },
-  // Phase 56m — TC also gets My Calls (same view sales reps have).
-  // Lists outgoing / incoming / missed per day with duration totals.
-  { to: '/calls',             label: 'My Calls',       icon: Phone },
-  // Phase 52 — TC needs /my-offer for leave + TA/DA + offer letter
-  // (same access sales reps have). Sidebar entry only; mobile stays
-  // at 4 thumb-zone tabs (drawer reaches /my-offer).
-  { to: '/my-offer',          label: 'My Offer',       icon: FileText },
-]
-
 // Phase 61 (19 May 2026) — manager nav for team_role='sales_manager'
 // users (Jubin = sales head, Renuka = TC head). Extends their base
 // role's daily flow with a "My Team" entry at the top.
@@ -403,35 +358,11 @@ const MOBILE_NAV_SALES = [
   { to: '/quotes',            label: 'Quotes',         icon: FileText },
 ]
 
-// Phase 31G — owner reported (9 May 2026) Dhara (telecaller) was
-// getting MOBILE_NAV_SALES on her phone, which doesn't include Call
-// Queue or Today — her two most-used screens. Telecaller now has a
-// dedicated mobile bottom nav matching her sidebar's top entries
-// (Today / Queue / Leads / Voice). Drops Quotes / Perf / Offer from
-// the mobile thumb-zone — telecallers rarely create quotes from
-// mobile and can still reach those via the sidebar drawer.
-const MOBILE_NAV_TELECALLER = [
-  // Phase 61.1 (19 May 2026) — /work dropped; /follow-ups in its
-  // place. TC daily flow doesn't include the Plan-A morning page.
-  // Phase 104 — telecaller landing reframed as "Today" hub (see
-  // TELECALLER_NAV note). Bottom-tab label + icon match.
-  { to: '/telecaller',        label: 'Today',          icon: Sun },
-  { to: '/follow-ups',        label: 'Follow-ups',     icon: ClockIcon },
-  { to: '/leads',             label: 'Leads',          icon: Inbox },
-  // Phase 43.1 — /voice swap to /quotes (more useful daily for
-  // telecaller who escalates leads). Voice route still works as
-  // deep-link.
-  { to: '/quotes',            label: 'Quotes',         icon: FileText },
-]
-
 // Telecaller redesign frame: on the new /tc pages the side menu opens the new page where one exists.
 // Phase 809 (owner, 10 Dec 2026): telecaller desktop side menu = the phone's 4 tabs + Dashboard + Me
 // (WhatsApp, Renewals, My Work, My Pay & Leave, My Calls live on Me). Was 12 items. Clients + My Offer
 // dropped from the menu; their pages still open by link.
-// Phase 815 (owner, 10 Dec 2026): only Rima (the new-page tester, same id as App.jsx TC_TEST_USER) gets the
-// new menu; Aayushi + Aarti keep the old one until all telecallers switch together (planned 11 Dec).
-// shortcut: one hard-coded id, remove this check at the full switch.
-const TC_NEW_MENU_USER = '058b3000-7630-4112-a01f-c42e7e24b6e8'
+// Switch (owner, 12 Dec 2026): every telecaller gets this menu (was Rima only, Phase 815).
 const TC_DESK_NAV = [
   { to: '/tc/today',     label: 'Today',      icon: Sun },
   { to: '/tc/followups', label: 'Follow-ups', icon: ClockIcon },
@@ -694,12 +625,12 @@ export function V2AppShell() {
   // Nav variants by role:
   //   admin / co_owner                → ADMIN_NAV (full chrome including govt masters)
   //   team_role='sales_manager'       → MANAGER_NAV (Phase 61, leads with My Team)
-  //   team_role='telecaller'          → TELECALLER_NAV (queue-first, minimal)
+  //   team_role='telecaller'          → TC_DESK_NAV / MOBILE_NAV_TC_NEW (new /tc pages)
   //   agency                          → AGENCY_NAV (Quotes + Earnings + Offer only)
   //   sales (default)                 → SALES_NAV (full daily flow)
   // Phase 61 — Manager branch sits ABOVE telecaller so Renuka
   // (role='telecaller' + team_role='sales_manager') gets MANAGER_NAV
-  // instead of TELECALLER_NAV.
+  // instead of the telecaller menu.
   const isTelecaller = profile?.team_role === 'telecaller'
   // Telecaller redesign: /tc pages draw their own top bar + incentive card (TcBar, TcTodayV2).
   const onTc = isTelecaller && location.pathname.startsWith('/tc/')
@@ -717,7 +648,7 @@ export function V2AppShell() {
     isAccounts     ? ACCOUNTS_NAV :
     isOps          ? (profile?.role === 'operation_head' ? OPS_HEAD_NAV : OPS_EXEC_NAV) :
     isStaff        ? STAFF_NAV :
-    isTelecaller   ? (profile?.id === TC_NEW_MENU_USER ? TC_DESK_NAV : TELECALLER_NAV) :
+    isTelecaller   ? TC_DESK_NAV :
     isAgency       ? AGENCY_NAV :
                      SALES_NAV
   // Mobile bottom nav — telecaller + agency get tighter nav rows.
@@ -732,7 +663,7 @@ export function V2AppShell() {
     isAccounts     ? ACCOUNTS_NAV :
     isOps          ? (profile?.role === 'operation_head' ? MOBILE_NAV_OPS_HEAD : MOBILE_NAV_OPS_EXEC) :
     isStaff        ? STAFF_NAV :
-    isTelecaller   ? (onTc ? MOBILE_NAV_TC_NEW : MOBILE_NAV_TELECALLER) :
+    isTelecaller   ? MOBILE_NAV_TC_NEW :
     isAgency       ? AGENCY_NAV :
                      MOBILE_NAV_SALES
   // Phase 193 — a per-user viewer (e.g. a plain telecaller the owner grants
