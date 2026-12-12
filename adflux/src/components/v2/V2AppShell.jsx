@@ -368,6 +368,7 @@ const TC_DESK_NAV = [
   { to: '/tc/followups', label: 'Follow-ups', icon: ClockIcon },
   { to: '/tc/leads',     label: 'Leads',      icon: Inbox },
   { to: '/tc/quotes',    label: 'Quotes',     icon: FileText },
+  { to: '/tc/whatsapp',  label: 'WhatsApp',   icon: MessageCircle },
   { to: '/tc/dashboard', label: 'Dashboard',  icon: LayoutDashboard },
   { to: '/tc/me',        label: 'Me',         icon: UserRound },
 ]
