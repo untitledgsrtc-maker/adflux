@@ -4,8 +4,8 @@
 // step 1). Trial reps only (utils/salesTrial); the old /work page is not changed. Additive (§45):
 // - Check-in stays on the existing /check-in gate (record_checkin), so no check-in code here.
 // - Calls use the telecallers' shared chain (hooks/useTcCallChain = frozen §28 chain copy).
-// - "I'm here" opens the existing LogActivityModal (meeting), "Log meeting" the existing
-//   LogMeetingModal: the same saves as today, so score, the 3-per-lead limit and TA are unchanged.
+// - "I'm here" and "Log meeting" open MeetingSheet (Phase 851, design flow); its saves are the same
+//   as the old popups, so score, the 3-per-lead limit and TA are unchanged.
 // - Meetings done = daily_performance.meetings_done (the score's own count, §33 exclusions applied).
 // - A booked meeting shows as done when a real meeting on that lead was saved today (display only).
 
@@ -21,9 +21,7 @@ import EveningWrapBanner from '../../components/work/EveningWrapBanner'
 import GpsOffBanner from '../../components/work/GpsOffBanner'
 import OffsiteCheckinPrompt from '../../components/work/OffsiteCheckinPrompt'
 import { fenceErrorKind } from '../../utils/checkinFence'
-import LogMeetingModal from '../../components/leads/LogMeetingModal'
-import { closeMeetingBooking } from '../../utils/tcFollowUpActions'
-import LogActivityModal from '../../components/leads/LogActivityModal'
+import MeetingSheet from '../../components/tc/MeetingSheet'
 import Modal from '../../components/tc/TcSheet'
 import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
 import usePendingOutcomes from '../../hooks/usePendingOutcomes'
@@ -354,8 +352,7 @@ export default function SalesTodayV2() {
       </div>
 
       {fenceMsg && <OffsiteCheckinPrompt message={fenceMsg} onClose={() => setFenceMsg('')} onRetry={(gps) => { setFenceMsg(''); startDay(gps) }} />}
-      {logOpen && <LogMeetingModal onClose={() => setLogOpen(false)} onSaved={() => { setLogOpen(false); load(true) }} />}
-      {here && <LogActivityModal lead={here.lead} type="meeting" onClose={() => setHere(null)} onSaved={async () => { const fu = here.fu; setHere(null); await closeMeetingBooking(fu); load(true) }} />}
+      {(logOpen || here) && <MeetingSheet lead={here?.lead} booking={here?.fu} booked={meetings.filter(m => !m.done)} onClose={() => { setLogOpen(false); setHere(null) }} onSaved={() => load(true)} />}
       <Modal open={!!move} onClose={() => !moveBusy && setMove(null)} title="Move meeting" size="sm">
         {move && <div className="tcn tcl-sheet">
           <p className="tcl-sub">{leadName(move.fu.leads)}</p>

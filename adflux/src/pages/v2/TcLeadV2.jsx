@@ -20,6 +20,7 @@ import TcBar from '../../components/tc/TcBar'
 import Modal from '../../components/tc/TcSheet'   // bottom sheet, same props as primitives/Modal
 import WhatsAppSendModal from '../../components/leads/WhatsAppSendModal'
 import LogActivityModal from '../../components/leads/LogActivityModal'
+import MeetingSheet from '../../components/tc/MeetingSheet'
 import useTcCallChain from '../../hooks/useTcCallChain'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { STAGE_LABELS } from '../../hooks/useLeads'
@@ -29,7 +30,6 @@ import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import { formatCurrency } from '../../utils/formatters'
 import { buyingChance } from '../../utils/buyingChance'
 import { scheduleFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
-import { closeMeetingBooking } from '../../utils/tcFollowUpActions'
 import { isSalesNew } from '../../utils/salesTrial'
 import '../../styles/tc-new.css'
 
@@ -379,8 +379,7 @@ export default function TcLeadV2() {
       </Modal>
       <WhatsAppSendModal open={waOpen} lead={lead} initialTemplateId={tpl?.id} onClose={() => setWaOpen(false)} onSent={() => { setWaOpen(false); load() }} />
       {here && (
-        <LogActivityModal lead={lead} type="meeting"
-          onClose={() => setHere(false)} onSaved={async () => { setHere(false); await closeMeetingBooking(meetFu); load() }} />
+        <MeetingSheet lead={lead} booking={meetFu} onClose={() => setHere(false)} onSaved={() => load()} />
       )}
       {logType && (
         <LogActivityModal lead={lead} type="note" focusFollowup={logType === 'followup'}
