@@ -52,6 +52,8 @@ export default function TcQuoteFormV2() {
   const busyRef = useRef(false)   // section 47 latch: one tap = one quote
 
   useEffect(() => { fetchCities() /* eslint-disable-next-line */ }, [])
+  const copiedRef = useRef(false)   // copy once, never over lines the rep already edited
+  useEffect(() => { if (state?.copyFrom && profile?.id && !copiedRef.current) { copiedRef.current = true; copyLast(state.copyFrom) } /* eslint-disable-next-line */ }, [profile?.id])
   useEffect(() => {
     supabase.from('media_types').select('name').eq('is_active', true).order('display_order')
       .then(({ data }) => setMedia((data || []).map(x => x.name)))
@@ -74,13 +76,14 @@ export default function TcQuoteFormV2() {
   const openSheet = (s, d = {}) => { setDraft(d); setSheetErr(''); setSheet(s) }
   const setLine = (i, p) => setLines(ls => ls.map((x, j) => j === i ? { ...x, ...p } : x))
 
-  async function copyLast() {
+  // fromId: copy that quote (Copy on the quote page, sales trial); none: the rep's last quote.
+  async function copyLast(fromId) {
     if (copying || !profile?.id) return
     setCopying(true)
     try {
-      const { data, error } = await supabase.from('quotes').select('media_type, gst_rate, quote_cities(*)')
-        .eq('created_by', profile.id).neq('status', 'lost').eq('segment', 'PRIVATE')
-        .order('created_at', { ascending: false }).limit(1).maybeSingle()
+      let q = supabase.from('quotes').select('media_type, gst_rate, quote_cities(*)')
+      q = fromId ? q.eq('id', fromId) : q.eq('created_by', profile.id).neq('status', 'lost').eq('segment', 'PRIVATE').order('created_at', { ascending: false }).limit(1)
+      const { data, error } = await q.maybeSingle()
       if (error) throw error
       const rows = data?.quote_cities || []
       if (!rows.length) { toastError(null, 'No earlier quote to copy.'); return }
@@ -96,7 +99,7 @@ export default function TcQuoteFormV2() {
           slot_seconds: Number(r.slot_seconds) || 10, slots_per_day: Number(r.slots_per_day) || 100 })))
       }
       if (data.gst_rate !== null && data.gst_rate !== undefined) setGst(Number(data.gst_rate) > 0)
-      toastSuccess('Copied from your last quote. Check the prices.')
+      toastSuccess(fromId ? 'Copied. Check the prices, then save.' : 'Copied from your last quote. Check the prices.')
     } catch (e) { toastError(e, 'Could not copy the last quote.') }
     finally { setCopying(false) }
   }
@@ -168,7 +171,7 @@ export default function TcQuoteFormV2() {
   return (
     <div className="tcn tcq">
       <TcBar title="New quote" sub={who.client_company || who.client_name || 'Private client'} back={['/tc/quotes', 'Back to Quotes']} backToHistory />
-      <button type="button" className="linkbtn" disabled={copying} onClick={copyLast}>
+      <button type="button" className="linkbtn" disabled={copying} onClick={() => copyLast()}>
         {copying ? <Loader2 size={14} strokeWidth={1.6} className="spin" /> : <Copy size={14} strokeWidth={1.6} />}Copy from your last quote</button>
 
       <div className="sh"><b>1 · Who</b></div>

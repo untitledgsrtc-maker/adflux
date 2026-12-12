@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Loader2, MessageCircle, Download, Pencil, Trash2, Repeat, Contact, ChevronRight, X, CircleCheck, CreditCard, Info } from 'lucide-react'
+import { Loader2, MessageCircle, Download, Pencil, Trash2, Repeat, Contact, ChevronRight, X, CircleCheck, CreditCard, Info, Copy, Mail } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useQuotes } from '../../hooks/useQuotes'
 import { usePayments } from '../../hooks/usePayments'
@@ -31,6 +31,8 @@ import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import Modal from '../../components/tc/TcSheet'   // bottom sheet, same props as primitives/Modal
 import TcBar from '../../components/tc/TcBar'
 import { quoteDurationLabel, durationShort } from '../../utils/quoteDuration'
+import { isSalesNew } from '../../utils/salesTrial'
+import SendEmailModal from '../../components/v2/SendEmailModal'
 import '../../styles/tc-new.css'
 
 const inr = n => Math.round(Number(n) || 0).toLocaleString('en-IN')
@@ -54,6 +56,9 @@ export default function TcQuoteV2() {
   const [whyErr, setWhyErr] = useState('')
   const [opsKey, setOpsKey] = useState(0)
   const busyRef = useRef(false)   // §47 latch: one status save per tap
+  const sales = isSalesNew(profile)
+  const [mail, setMail] = useState(null)        // sales: { pdfUrl, ref } while the email box is open
+  const [lostWhyTxt, setLostWhyTxt] = useState('')
 
   useEffect(() => { setLoading(true); fetchQuoteById(id).finally(() => setLoading(false)) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (id) fetchPayments() }, [id, fetchPayments])
@@ -61,6 +66,14 @@ export default function TcQuoteV2() {
   const quote = currentQuote && (String(currentQuote.id).toLowerCase() === String(id).toLowerCase() || currentQuote.quote_number === id) ? currentQuote : null
   // Government quotes have their own page (same rule as QuoteDetail).
   useEffect(() => { if (quote?.segment === 'GOVERNMENT') navigate(`/proposal/${quote.id}`, { replace: true }) }, [quote?.segment, quote?.id, navigate])
+
+  // Sales: the Lost panel shows the reason saved by saveLost (a lead history note).
+  useEffect(() => {
+    if (!sales || quote?.status !== 'lost' || !quote?.lead_id) return
+    supabase.from('lead_activities').select('notes').eq('lead_id', quote.lead_id).eq('activity_type', 'note')
+      .like('notes', `Quote ${quote.quote_number || ''} lost · %`).order('created_at', { ascending: false }).limit(1)
+      .then(({ data }) => setLostWhyTxt((data?.[0]?.notes || '').split(' lost · ')[1] || ''))
+  }, [sales, quote?.status, quote?.lead_id, quote?.quote_number])
 
   const viewOnly = quote?.view_only === true
   const payments = viewOnly ? (quote.payments || []) : hookPayments
@@ -98,6 +111,7 @@ export default function TcQuoteV2() {
     const ok = await setStatus('lost', `Marked lost: ${why}.`)
     if (!ok) return
     // quotes has no reason field: the reason goes on the lead's history as a note.
+    setLostWhyTxt(why)
     logTouch('note', `Quote ${quote.quote_number || ''} lost · ${why}`)
     setLostOpen(false); setWhy('')
   }
@@ -167,8 +181,32 @@ export default function TcQuoteV2() {
           else if (s.type === 'downloaded_local') toastSuccess(s.message)
         },
       })
-      if (r.method !== 'cancelled') logTouch('whatsapp', `WhatsApp · proposal ${r.ref || ''}${r.method === 'attach' ? ' · PDF attached' : (r.pdfUrl ? ' · PDF link sent' : '')}`)
+      if (r.method === 'cancelled') return false
+      logTouch('whatsapp', `WhatsApp · proposal ${r.ref || ''}${r.method === 'attach' ? ' · PDF attached' : (r.pdfUrl ? ' · PDF link sent' : '')}`)
+      return true
     } finally { setBusy(false) }
+  }
+
+  // Sales: one tap sends on WhatsApp and marks a draft as sent (design: no separate Mark as sent).
+  const sendRef = useRef(false)   // §47 latch: one send per tap
+  async function sendWa() {
+    if (sendRef.current) return
+    sendRef.current = true
+    try {
+      const sent = await onWhatsApp()
+      if (sent && quote.status === 'draft') await setStatus('sent', 'Sent on WhatsApp. Marked as sent.')
+    } finally { sendRef.current = false }
+  }
+  // Sales: email from the app, same as QuoteDetail.handleEmail (Resend, PDF link attached).
+  async function openMail() {
+    if (sendLocked) { toastError(new Error('locked'), 'Waiting for admin to approve the price.'); return }
+    if (sendRef.current) return
+    sendRef.current = true; setBusy(true)
+    let pdfUrl = ''
+    try { pdfUrl = (await uploadQuotePDF(quote, cities)) || '' }
+    catch (e) { toastError(e, 'PDF upload failed. You can still send the email without it.') }
+    finally { setBusy(false); sendRef.current = false }
+    setMail({ pdfUrl, ref: quote.quote_number || quote.ref_number || '' })
   }
 
   async function deleteDraft() {
@@ -198,7 +236,8 @@ export default function TcQuoteV2() {
 
       <div className="panel">
         <div className="kv"><span>{quoteDurationLabel(quote.quote_cities, quote.duration_months)} · {dayMonth(quote.created_at)}</span><span className={`tag sm ${tone}`}>{label}</span></div>
-        <div className="kv total"><span>Total incl. GST</span><b className="num">₹{inr(quote.total_amount)}</b></div>
+        {sales ? <b className="num" style={{ display: 'block', fontSize: 26, marginTop: 4 }}>₹{inr(quote.total_amount)}</b>
+          : <div className="kv total"><span>Total incl. GST</span><b className="num">₹{inr(quote.total_amount)}</b></div>}
       </div>
 
       {viewOnly && <div className="info"><Info size={16} strokeWidth={1.6} /><span>Created by {quote.sales_person_name || 'another team member'}. This lead is yours now: you can view and send this quote, not change it.</span></div>}
@@ -215,39 +254,74 @@ export default function TcQuoteV2() {
 
 
       <div className="lacts">
-        <button type="button" disabled={busy || sendLocked} onClick={onWhatsApp}><MessageCircle size={16} strokeWidth={1.6} />WhatsApp</button>
+        {!sales && <button type="button" disabled={busy || sendLocked} onClick={onWhatsApp}><MessageCircle size={16} strokeWidth={1.6} />WhatsApp</button>}
         <button type="button" disabled={busy || sendLocked} onClick={onPdf}>{busy ? <Loader2 size={16} strokeWidth={1.6} className="spin" /> : <Download size={16} strokeWidth={1.6} />}PDF</button>
         {!viewOnly && quote.status !== 'lost' && <button type="button" disabled={busy} onClick={edit}><Pencil size={16} strokeWidth={1.6} />Edit</button>}
+        {sales && <button type="button" disabled={busy} onClick={() => navigate('/tc/quote/new', { state: { copyFrom: quote.id, prefill: {
+          client_name: quote.client_name || '', client_company: quote.client_company || '', client_phone: quote.client_phone || '',
+          client_email: quote.client_email || '', client_address: quote.client_address || '', lead_id: quote.lead_id || null } } })}><Copy size={16} strokeWidth={1.6} />Copy</button>}
       </div>
 
+      {sales && <>
+        {quote.status === 'draft' && !sendLocked && <>
+          <button type="button" className="cta" disabled={busy} onClick={sendWa}><MessageCircle size={18} strokeWidth={1.6} />Send on WhatsApp</button>
+          <button type="button" className="linkbtn" disabled={busy} onClick={openMail}><Mail size={16} strokeWidth={1.6} />Send by email instead</button>
+        </>}
+        {!viewOnly && quote.status === 'draft' && <>
+          <p className="lead-in" style={{ fontSize: 13, margin: '8px 0 0' }}>Send the quote first. Then you can mark it won.</p>
+          <button type="button" className="linkbtn" onClick={() => setLostOpen(true)}><X size={16} strokeWidth={1.6} />Mark lost</button>
+          <button type="button" className="linkbtn" onClick={deleteDraft}><Trash2 size={16} strokeWidth={1.6} />Delete draft</button>
+        </>}
+        {(quote.status === 'sent' || quote.status === 'negotiating') && <>
+          {!viewOnly && <div className="tcl-duo">
+            <button type="button" className="sec" disabled={busy} onClick={() => setLostOpen(true)}><X size={16} strokeWidth={1.6} />Mark lost</button>
+            <button type="button" className="cta" style={{ height: 46, fontSize: 15 }} disabled={busy} onClick={() => setWonOpen(true)}><CircleCheck size={16} strokeWidth={1.6} />Mark won</button>
+          </div>}
+          {!viewOnly && quote.status === 'sent' && <button type="button" className="linkbtn" disabled={busy} onClick={() => setStatus('negotiating', 'Marked as talking.')}><MessageCircle size={16} strokeWidth={1.6} />Client is discussing the price</button>}
+          <div className="tcl-duo" style={{ marginTop: 12 }}>
+            <button type="button" className="sec" disabled={busy || sendLocked} onClick={onWhatsApp}><MessageCircle size={16} strokeWidth={1.6} />Send again</button>
+            <button type="button" className="sec" disabled={busy || sendLocked} onClick={openMail}><Mail size={16} strokeWidth={1.6} />Email</button>
+          </div>
+        </>}
+        {quote.status === 'lost' && <>
+          <div className="panel" style={{ marginTop: 12 }}>
+            <h3>Lost<span>{lostWhyTxt || 'No reason saved'}</span></h3>
+            <p className="lead-in" style={{ margin: 0 }}>The lead moved to Lost. Its open follow-ups are closed.</p>
+          </div>
+          {!viewOnly && <button type="button" className="sec" style={{ width: '100%' }} disabled={busy} onClick={() => setStatus('negotiating', 'Reopened. The client is talking again.')}>Client is talking again, reopen</button>}
+        </>}
+      </>}
+
       {/* What to do next, by status (design qFlow) */}
-      {!viewOnly && quote.status === 'draft' && <>
+      {!sales && !viewOnly && quote.status === 'draft' && <>
         {!sendLocked && <button type="button" className="cta" disabled={busy} onClick={() => setStatus('sent', 'Marked as sent.')}><CircleCheck size={18} strokeWidth={1.6} />Mark as sent</button>}
         <p className="lead-in" style={{ fontSize: 13, margin: '8px 0 0' }}>Send the quote first. Then you can mark it won.</p>
         <button type="button" className="linkbtn" onClick={() => setLostOpen(true)}><X size={16} strokeWidth={1.6} />Mark lost</button>
         <button type="button" className="linkbtn" onClick={deleteDraft}><Trash2 size={16} strokeWidth={1.6} />Delete draft</button>
       </>}
-      {!viewOnly && (quote.status === 'sent' || quote.status === 'negotiating') && <>
+      {!sales && !viewOnly && (quote.status === 'sent' || quote.status === 'negotiating') && <>
         <div className="tcl-duo">
           <button type="button" className="sec" disabled={busy} onClick={() => setLostOpen(true)}><X size={16} strokeWidth={1.6} />Mark lost</button>
           <button type="button" className="cta" style={{ height: 46, fontSize: 15 }} disabled={busy} onClick={() => setWonOpen(true)}><CircleCheck size={16} strokeWidth={1.6} />Mark won</button>
         </div>
         {quote.status === 'sent' && <button type="button" className="linkbtn" disabled={busy} onClick={() => setStatus('negotiating', 'Marked as talking.')}>Client is talking about it</button>}
       </>}
-      {!viewOnly && quote.status === 'lost' && (
+      {!sales && !viewOnly && quote.status === 'lost' && (
         <button type="button" className="sec" style={{ width: '100%' }} disabled={busy} onClick={() => setStatus('negotiating', 'Reopened. The client is talking again.')}>Client is talking again, reopen</button>
       )}
 
       {(quote.status === 'won' || payments.length > 0) && (
         <div className="panel" style={{ marginTop: 14 }}>
           <h3>Payment<span>{hasFinal ? 'Fully paid' : left === 0 ? 'All recorded, waiting for admin' : `₹${inr(left)} left to collect`}</span></h3>
+          {sales && Number(quote.total_amount) > 0 && <div className="pymbar" aria-hidden="true"><i style={{ width: `${Math.min(100, totalPaid / quote.total_amount * 100)}%` }} /><i className="w" style={{ width: `${Math.min(100, waiting / quote.total_amount * 100)}%` }} /></div>}
           {quote.campaign_start_date && <div className="kv"><span>Campaign</span><b>{dayMonth(quote.campaign_start_date)} to {quote.campaign_end_date ? dayMonth(quote.campaign_end_date) : '-'}</b></div>}
           <div className="kv"><span>Quote total</span><b className="num">₹{inr(quote.total_amount)}</b></div>
           <div className="kv"><span>Approved</span><b className="num" style={{ color: 'var(--v2-green)' }}>₹{inr(totalPaid)}</b></div>
           {waiting > 0 && <div className="kv"><span>Waiting for admin</span><b className="num" style={{ color: 'var(--v2-amber)' }}>₹{inr(waiting)}</b></div>}
           <div className="kv"><span>Left to collect</span><b className="num">₹{inr(left)}</b></div>
           {canPay && <button type="button" className="cta" style={{ marginTop: 12 }} onClick={() => { fetchPayments(); setPayOpen(true) }}><CreditCard size={18} strokeWidth={1.6} />Add payment</button>}
-          {quote.status === 'won' && !hasFinal && !viewOnly && <button type="button" className="linkbtn" onClick={() => setLostOpen(true)}><X size={16} strokeWidth={1.6} />Not happening, mark lost</button>}
+          {sales && hasFinal && <p className="lead-in" style={{ margin: '10px 0 0' }}>Fully paid. Payment reminders are closed.</p>}
+          {!sales && quote.status === 'won' && !hasFinal && !viewOnly && <button type="button" className="linkbtn" onClick={() => setLostOpen(true)}><X size={16} strokeWidth={1.6} />Not happening, mark lost</button>}
         </div>
       )}
       {payments.length > 0 && (
@@ -262,6 +336,31 @@ export default function TcQuoteV2() {
       {quote.status === 'won' && !viewOnly && (
         <button type="button" className="sec" style={{ width: '100%', margin: '12px 0' }} onClick={() => navigate(`/quotes/renew/${quote.id}`)}><Repeat size={16} strokeWidth={1.6} />Create renewal quote</button>
       )}
+      {sales && (
+        <details className="ldet">
+          <summary>Client and campaign<span className="chev"><ChevronRight size={18} strokeWidth={1.6} /></span></summary>
+          <div className="kv"><span>Company</span><b>{quote.client_company || '-'}</b></div>
+          <div className="kv"><span>Phone</span><b className="num">{quote.client_phone || '-'}</b></div>
+          <div className="kv"><span>Email</span>{quote.client_email ? <b>{quote.client_email}</b> : <b style={{ color: 'var(--v2-ink-2)' }}>Not added</b>}</div>
+          <div className="kv"><span>Duration</span><b>{quoteDurationLabel(quote.quote_cities, quote.duration_months)}</b></div>
+          <div className="kv"><span>Type</span><b>{quote.revenue_type === 'renewal' ? 'Renewal' : 'New'}</b></div>
+          <div className="kv"><span>Prepared by</span><b>{quote.created_by === profile?.id ? `${profile?.name || 'You'} (you)` : (quote.sales_person_name || '-')}</b></div>
+          {cities.length > 0 && <>
+            <div className="sh" style={{ marginTop: 10 }}><b>{quote.media_type === 'OTHER_MEDIA' ? 'Lines' : 'Cities'}</b></div>
+            <div className="list">{cities.map((c, i) => {
+              const off = Number(c.offered_rate) || 0, lst = Number(c.listed_rate) || 0
+              return (
+                <div key={i} className="row"><div className="tx"><b>{c.city_name}{quote.media_type === 'OTHER_MEDIA' ? '' : ` · ${c.screens} screen${c.screens === 1 ? '' : 's'}`}</b>
+                  <span>{quote.media_type === 'OTHER_MEDIA' ? (c.description || '') : `${lst && lst !== off ? `List ₹${inr(lst)} · offered ₹${inr(off)}` : `₹${inr(off)}`} a screen · ${durationShort(c)}`}</span></div>
+                  <b className="num">₹{inr(c.campaign_total)}</b></div>)
+            })}</div>
+            <div className="kv"><span>Subtotal</span><b className="num">₹{inr(quote.subtotal)}</b></div>
+            <div className="kv"><span>{gst > 0 ? `GST ${Math.round(gst * 100)}%` : 'No GST'}</span><b className="num">{gst > 0 ? `₹${inr(quote.gst_amount)}` : '-'}</b></div>
+          </>}
+          {quote.client_notes && <p className="lead-in" style={{ margin: '10px 0 0' }}>{quote.client_notes}</p>}
+        </details>
+      )}
+      {!sales && <>
       <div className="sh" style={{ marginTop: 16 }}><b>Client</b></div>
       <div className="panel">
         {[['Company', quote.client_company], ['Phone', quote.client_phone], ['Email', quote.client_email], ['Address', quote.client_address], ['GSTIN', quote.client_gst]]
@@ -279,6 +378,7 @@ export default function TcQuoteV2() {
           <div className="kv"><span>{gst > 0 ? `GST ${Math.round(gst * 100)}%` : 'No GST'}</span><b className="num">{gst > 0 ? `₹${inr(quote.gst_amount)}` : '-'}</b></div>
           <div className="kv total"><span>Total</span><b className="num">₹{inr(quote.total_amount)}</b></div>
         </div>
+      </>}
       </>}
 
       {/* FollowUpList draws its own "Follow-ups" header */}
@@ -307,6 +407,14 @@ export default function TcQuoteV2() {
         </div>
       </Modal>
 
+      {sales && mail && (
+        <SendEmailModal open kind="quote" title="Send email"
+          defaultTo={(quote.client_email || '').trim()} defaultSubject={`Quotation ${mail.ref} from Untitled Adflux`}
+          defaultBody={`Dear ${quote.client_name || 'Sir/Madam'},\n\nPlease find our quotation ${mail.ref}.\nTotal: Rs. ${inr(quote.total_amount)}\n\nRegards,\n${profile?.name || ''}\nUntitled Adflux Pvt Ltd`}
+          pdfUrl={mail.pdfUrl} pdfName={`quotation-${mail.ref || 'untitled'}.pdf`} relatedId={quote.id}
+          onClose={() => setMail(null)}
+          onSent={() => { logTouch('email', `Email · proposal ${mail.ref} · sent from app${mail.pdfUrl ? ' · PDF attached' : ''}`); if (quote.status === 'draft') setStatus('sent', 'Email sent. Marked as sent.') }} />
+      )}
       {payOpen && (
         <PaymentModal quote={quote} totalPaid={totalPaid} existingPayments={payments} onClose={() => setPayOpen(false)}
           onSave={async data => { const r = await addPayment(data); if (!r.error) { fetchPayments(); fetchQuoteById(id) } return r }} />

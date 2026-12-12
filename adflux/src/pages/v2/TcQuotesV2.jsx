@@ -9,12 +9,14 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Loader2, Plus, Search } from 'lucide-react'
+import { Loader2, Plus, Search, ChevronRight } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import TcBar from '../../components/tc/TcBar'
 import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
+import { isSalesNew } from '../../utils/salesTrial'
+import Sheet from '../../components/tc/TcSheet'
 import '../../styles/tc-new.css'
 
 // Copy of QuotesV2.computeBalance.
@@ -34,6 +36,9 @@ const inr = n => Math.round(Number(n) || 0).toLocaleString('en-IN')
 const lakh = n => (n >= 100000 ? `₹${(n / 100000).toFixed(2)} L` : `₹${inr(n)}`)
 const dayMonth = d => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
 const FILTERS = [['All', () => true], ['Sent', q => q.status === 'sent' || q.status === 'negotiating'], ['Won', q => q.status === 'won'], ['Lost', q => q.status === 'lost']]
+// Sales trial (design sales_minimal.html quotes()): one chip per status.
+const SALES_FILTERS = [['All', () => true], ['Draft', q => q.status === 'draft'], ['Sent', q => q.status === 'sent'], ['Talking', q => q.status === 'negotiating'], ['Won', q => q.status === 'won'], ['Lost', q => q.status === 'lost']]
+const paidOf = q => (q.payments || []).filter(p => p.approval_status === 'approved').reduce((s, p) => s + Number(p.amount_received || 0), 0)
 const TAG = { draft: ['Draft', 't-old'], sent: ['Sent', 't-vi'], negotiating: ['Talking', 't-cb'], won: ['Won', 't-int'], lost: ['Lost', 't-ni'] }
 
 export default function TcQuotesV2() {
@@ -44,6 +49,9 @@ export default function TcQuotesV2() {
   const [f, setF] = useState('All')
   const [term, setTerm] = useState('')
   const [chance, setChance] = useState({})
+  const sales = isSalesNew(profile)
+  const FL = sales ? SALES_FILTERS : FILTERS
+  const [pick, setPick] = useState(null)   // sales: 'Quote for which client?' sheet, null | 'loading' | leads[]
 
   async function load() {
     if (!profile?.id) return
@@ -74,7 +82,7 @@ export default function TcQuotesV2() {
   }, [rows])
 
   const t = term.trim().toLowerCase()
-  const shown = rows ? rows.filter(FILTERS.find(x => x[0] === f)[1])
+  const shown = rows ? rows.filter(FL.find(x => x[0] === f)[1])
     .filter(q => !t || [q.client_name, q.client_company, q.quote_number].some(v => (v || '').toLowerCase().includes(t))) : []
   const open = q => navigate(q.segment === 'GOVERNMENT' ? `/proposal/${q.id}` : `/tc/quote/${q.id}`)
 
@@ -90,14 +98,45 @@ export default function TcQuotesV2() {
     return () => { live = false }
   }, [leadKey, rows]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  async function openPick() {
+    setPick('loading')
+    const { data, error } = await supabase.from('leads').select('id, name, company, phone, email, notes, stage, segment')
+      .or(`assigned_to.eq.${profile.id},telecaller_id.eq.${profile.id}`).not('stage', 'in', '(Won,Lost)')
+      .order('updated_at', { ascending: false }).limit(200)
+    if (error) { setPick(null); setErr(error.message); return }
+    setPick(data || [])
+  }
+  function quoteFor(l) {
+    setPick(null)
+    if (!l) { navigate(profile?.segment_access === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new'); return }
+    navigate(l.segment === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new', { state: { prefill: {
+      client_name: l.name, client_company: l.company || '', client_phone: l.phone || '', client_email: l.email || '',
+      client_address: '', client_notes: l.notes || '', lead_id: l.id, segment: l.segment,
+    } } })
+  }
+
   return (
     <div className="tcn pg">
       <TcBar title="My quotes" />
+      {sales && pick !== null && (
+        <Sheet open onClose={() => setPick(null)} title="Quote for which client?">
+          <div className="tcn tcl-sheet">
+            <button type="button" className="sec" style={{ width: '100%', marginBottom: 12 }} onClick={() => quoteFor(null)}><Plus size={16} strokeWidth={1.6} />New client, not in my leads</button>
+            {pick === 'loading' ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
+              : pick.length === 0 ? <p className="lead-in">No open leads. Use New client.</p>
+              : <div className="list">{pick.map(l => (
+                  <button key={l.id} type="button" className="row tap" style={{ width: '100%', textAlign: 'left' }} onClick={() => quoteFor(l)}>
+                    <div className="tx"><b>{l.name || l.company || 'Lead'}</b><span className="one">{l.company && l.name ? `${l.company} · ` : ''}{l.stage === 'QuoteSent' ? 'Quote sent' : l.stage}</span></div>
+                    <span className="chev"><ChevronRight size={18} strokeWidth={1.6} /></span>
+                  </button>))}</div>}
+          </div>
+        </Sheet>
+      )}
       {err ? <div className="err" role="alert">Could not load quotes: {err}<button type="button" onClick={load}>Try again</button></div>
         : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
         : <>
           <div className="sgrid">
-            <div className="stat"><span>To collect</span><b className="num">{lakh(stats.due)}</b><small>{stats.dueN} quote{stats.dueN === 1 ? '' : 's'}</small></div>
+            <div className="stat"><span>To collect</span><b className="num">{sales ? `₹${inr(stats.due)}` : lakh(stats.due)}</b><small>{stats.dueN} quote{stats.dueN === 1 ? '' : 's'}</small></div>
             <div className="stat"><span>Win rate</span><b className="num">{stats.win}%</b><small>of money sent</small></div>
           </div>
           <label className="search">
@@ -105,7 +144,7 @@ export default function TcQuotesV2() {
             <input value={term} onChange={e => setTerm(e.target.value)} placeholder="Search client or quote number" aria-label="Search quotes" />
           </label>
           <div className="chips">
-            {FILTERS.map(([k, fn]) => (
+            {FL.map(([k, fn]) => (
               <button key={k} type="button" className={`chip${f === k ? ' on' : ''}`} aria-pressed={f === k} onClick={() => setF(k)}>
                 {k}<em>{inr(rows.filter(fn).length)}</em>
               </button>
@@ -113,7 +152,7 @@ export default function TcQuotesV2() {
           </div>
           <div className="sh">
             <b>Latest first</b>
-            <button type="button" className="add" onClick={() => navigate(profile?.segment_access === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new')}><Plus size={14} strokeWidth={1.6} />New quote</button>
+            <button type="button" className="add" onClick={() => sales ? openPick() : navigate(profile?.segment_access === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new')}><Plus size={14} strokeWidth={1.6} />New quote</button>
           </div>
           {shown.length === 0
             ? <div className="list"><div className="done"><b>No quotes here</b><span>Try another filter or search.</span></div></div>
@@ -126,7 +165,7 @@ export default function TcQuotesV2() {
                   <div key={q.id} className="row tap" role="button" tabIndex={0} onClick={() => open(q)} onKeyDown={e => { if (e.key === 'Enter') open(q) }}>
                     <span className="bc-ring xs" style={{ '--p': c?.score || 0, '--c': c ? BAND_COLOR[c.band] : 'var(--v2-line)' }} aria-label={c ? `Buying chance ${c.score}` : 'Buying chance not known'}><b className="num">{c ? c.score : '-'}</b></span>
                     <div className="tx"><b>{q.client_name || q.client_company || 'Client'}</b><span className="one">{q.quote_number} · {dayMonth(q.created_at)}</span>
-                      {b && b.kind !== 'none' && <span className="one" style={{ color: b.kind === 'paid' ? 'var(--v2-green)' : 'var(--v2-amber)' }}>{b.kind === 'paid' ? 'Paid' : `₹${inr(b.amount)} due`}</span>}</div>
+                      {b && b.kind !== 'none' && <span className="one" style={{ color: b.kind === 'paid' ? 'var(--v2-green)' : 'var(--v2-amber)' }}>{b.kind === 'paid' ? 'Paid' : `${sales && paidOf(q) > 0 ? 'Partial, ' : ''}₹${inr(b.amount)} due`}</span>}</div>
                     <div className="rt"><b className="num">₹{inr(q.total_amount)}</b><span className={`tag sm ${tone}`} style={{ display: 'inline-flex', padding: '2px 8px', marginTop: 4 }}>{label}</span></div>
                   </div>
                 )

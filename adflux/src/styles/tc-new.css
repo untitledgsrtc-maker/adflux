@@ -534,3 +534,7 @@
 .tcn .lf-chips .chip { height: 40px; }
 .tcn .lf-dup { padding: 10px 12px; border-radius: var(--v2-r-sm, 10px); background: var(--tint-warning); font-size: 13px; margin: -4px 0 10px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .tcn .lf-dup .sec { height: 36px; padding: 0 10px; flex: none; }
+/* Phase 856: sales quote page payment bar (design .pymbar) */
+.tcn .pymbar { display: flex; height: 8px; border-radius: 999px; background: var(--v2-bg-2); overflow: hidden; margin: 2px 0 10px; }
+.tcn .pymbar i { display: block; height: 100%; background: var(--v2-green); }
+.tcn .pymbar i.w { background: var(--v2-amber); }
