@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { ChevronRight, MapPin, MoreVertical, Edit3, UserX } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { dayStartISO } from '../../utils/workUtils'
 import UserAvatar from '../common/UserAvatar'
 import { TeamMemberModal } from './TeamMemberModal'
 import { confirmDialog } from '../v2/ConfirmDialog'
@@ -40,7 +41,7 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
     ;(async () => {
       const today = istTodayISO()
       const monthStart = today.slice(0, 8) + '01'
-      const [ws, lv, dp, qt] = await Promise.all([
+      const [ws, lv, dp, qt, wt] = await Promise.all([
         supabase.from('work_sessions').select('user_id, check_in_at, check_out_at').eq('work_date', today),
         supabase.from('leaves').select('user_id, is_half_day').eq('leave_date', today).eq('status', 'approved'),
         supabase.from('daily_performance').select('user_id, score_pct').gte('work_date', monthStart).lte('work_date', today)
@@ -48,10 +49,13 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
         // Phase 803 - won this month by the real win date (won_at, filled on every won quote);
         // updated_at counted an old win again whenever it was edited this month.
         supabase.from('quotes').select('created_by, total_amount').eq('status', 'won').gte('won_at', monthStart),
+        // Office staff start their day on the Work timer, not the attendance check-in
+        supabase.from('work_time_entries').select('user_id, started_at').gte('started_at', dayStartISO(today)).order('started_at'),
       ])
       if (off) return
       const sessions = {}
       for (const s of ws.data || []) sessions[s.user_id] = s
+      for (const e of wt.data || []) if (!sessions[e.user_id]?.check_in_at) sessions[e.user_id] = { check_in_at: e.started_at }
       const sums = {}
       for (const r of dp.data || []) {
         const a = sums[r.user_id] || (sums[r.user_id] = [0, 0])

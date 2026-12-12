@@ -20,6 +20,7 @@ import V2Hero from '../../components/v2/V2Hero'
 import SegmentToggle from '../../components/v2/SegmentToggle'
 import { formatCurrency } from '../../utils/formatters'
 import { istTodayISO, istCurrentMonthLabel } from '../../utils/istDate'
+import { dayStartISO } from '../../utils/workUtils'
 
 import TeamV2            from './TeamV2'
 import IncentivesV2      from './IncentivesV2'
@@ -92,13 +93,15 @@ export default function PeopleV2() {
     ;(async () => {
       const today = istTodayISO()
       const monthStart = today.slice(0, 8) + '01'
-      const [peopleRes, inRes, waitRes, scoreRes] = await Promise.all([
+      const [peopleRes, inRes, waitRes, scoreRes, wtRes] = await Promise.all([
         supabase.from('users').select('id, role').neq('role', 'agency').eq('is_active', true),
-        supabase.from('work_sessions').select('user_id', { count: 'exact', head: true }).eq('work_date', today).not('check_in_at', 'is', null),
+        supabase.from('work_sessions').select('user_id').eq('work_date', today).not('check_in_at', 'is', null),
         // Phase 803 - same "waiting" count as the Waiting list and the sidebar badge (one per request / per person's travel days)
         countPeopleWaiting(supabase),
         supabase.from('daily_performance').select('user_id, score_pct').gte('work_date', monthStart).lte('work_date', today)
           .eq('is_excluded', false).not('score_pct', 'is', null),
+        // Office staff start their day on the Work timer (same rule as the Team table)
+        supabase.from('work_time_entries').select('user_id').gte('started_at', dayStartISO(today)),
       ])
       if (cancelled) return
       // Phase 803 - same rule as the Team table total: sales + telecaller, averaged per person
@@ -113,7 +116,7 @@ export default function PeopleV2() {
       setS(p => ({
         ...p,
         people: peopleRes.data ? peopleRes.data.length : null,
-        inToday: inRes.count ?? null,
+        inToday: inRes.error ? null : new Set([...(inRes.data || []), ...(wtRes.data || [])].map(r => r.user_id)).size,
         leaves: waitRes ? waitRes.leave : null,
         ta: waitRes ? waitRes.claims + waitRes.travel : null,
         wait: waitRes ? waitRes.total : null,
