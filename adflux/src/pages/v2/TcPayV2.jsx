@@ -156,7 +156,7 @@ export default function TcPayV2() {
                 <b className="num">{scorePct}%</b>
               </div>
               <p>Pay this month <b className="big num">{inr(payNow)}</b>
-                <small>{scorePct >= 100 ? 'Full pay unlocked.' : `${inr(salary - payNow)} more if your score reaches 100%.`} Score = calls done ÷ your daily target.</small></p>
+                <small>{scorePct >= 100 ? 'Full pay unlocked.' : `${inr(salary - payNow)} more if your score reaches 100%.`} Score = answered calls (10 sec or more) ÷ your daily target.</small></p>
             </div>
           </div>
 

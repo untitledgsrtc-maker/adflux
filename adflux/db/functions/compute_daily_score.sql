@@ -89,10 +89,11 @@
 --                             Same exclusions as above. A head_checklist insert/delete re-scores
 --                             him (trigger in supabase_phase799_head_score_targets.sql).
 --
--- OWNER DECISION (do NOT "fix" without his sign-off): the CALL branch counts a
---    call on  outcome IS NOT NULL OR ≥10s  — looser than the ≥10s-only counter.
---    Tightening it to ≥10s-only would lower some reps' scores/pay. Owner said
---    LEAVE IT (§65 / §67, 13–16 Jun 2026). The looseness is intentional.
+-- OWNER DECISION 2026-12-12 (Phase 833): the CALL branch counts ANSWERED calls only —
+--    call_logs rows >= 10 s, not missed, tied to a lead (the same rule the telecaller
+--    Today / Dashboard screens show). Replaces the looser 'outcome IS NOT NULL OR >= 10 s'
+--    rule (§65 / §67, Jun 2026). A call_logs insert/update re-scores the telecaller
+--    (db/functions/call_log_rescore.sql), since the scan can land after the outcome.
 --
 -- REVERT: re-run this file. It is the single source of truth.
 -- TRIPWIRE: the VERIFY block at the bottom proves the live function still
@@ -263,26 +264,20 @@ BEGIN
     v_activity := 'meeting';
   END IF;
 
-  -- Phase 110 (#5) — gate the CALL count so a tapped-but-not-dialed call
-  -- never earns score. PRESERVED byte-identical.
+  -- Phase 833 (owner 2026-12-12) — count answered calls only: call_logs rows >= 10 s,
+  -- not missed, tied to a lead, on this IST day. Same rule as the telecaller Today /
+  -- Dashboard 'calls today' (TcTodayV2, TcDashboardV2), so ring % = score %.
+  -- Was Phase 110: lead_activities calls with an outcome OR a >= 10 s call_logs row.
   IF v_activity = 'call' THEN
     SELECT COUNT(*)
       INTO v_done
-      FROM lead_activities la
-     WHERE la.created_by    = p_user_id
-       AND la.activity_type = 'call'
-       AND (la.created_at AT TIME ZONE 'Asia/Kolkata')::date = p_date
-       AND (
-         la.outcome IS NOT NULL
-         OR EXISTS (
-           SELECT 1 FROM call_logs cl
-            WHERE cl.user_id = p_user_id
-              AND cl.lead_id = la.lead_id
-              AND (cl.call_at AT TIME ZONE 'Asia/Kolkata')::date = p_date
-              AND cl.duration_seconds >= 10
-              AND (cl.direction IS NULL OR cl.direction <> 'missed')
-         )
-       );
+      FROM call_logs cl
+     WHERE cl.user_id = p_user_id
+       AND cl.call_at >= (p_date::timestamp AT TIME ZONE 'Asia/Kolkata')
+       AND cl.call_at <  ((p_date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
+       AND cl.duration_seconds >= 10
+       AND (cl.direction IS NULL OR cl.direction <> 'missed')
+       AND cl.lead_id IS NOT NULL;
   ELSE
     -- Phase 113 (#2) — apply the §33 done-meeting exclusions so the
     -- SCORE matches the live counter + GPS-track + evening-report
@@ -377,6 +372,7 @@ NOTIFY pgrst, 'reload schema';
 --   pg_get_functiondef(p.oid) LIKE '%No team score yet%'                   AS has_658_head_team_score,
 --   pg_get_functiondef(p.oid) LIKE '%dt.min_meetings%'                     AS has_665_meeting_target,
 --   pg_get_functiondef(p.oid) LIKE '%''staff'', ''agency'')%'               AS has_665_agency_unscored,
---   pg_get_functiondef(p.oid) LIKE '%head_checklist%'                      AS has_799_head_checklist
+--   pg_get_functiondef(p.oid) LIKE '%head_checklist%'                      AS has_799_head_checklist,
+--   pg_get_functiondef(p.oid) LIKE '%Phase 833%'                            AS has_833_answered_calls
 -- FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
 -- WHERE n.nspname = 'public' AND p.proname = 'compute_daily_score';
