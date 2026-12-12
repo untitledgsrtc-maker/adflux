@@ -847,6 +847,8 @@ function HoursTab({ uid, entries: todayEntries, projects, projName, onAddManual,
   const [from, setFrom] = useState('10:00')
   const [to, setTo] = useState('11:00')
   const [day, setDay] = useState(today)
+  const [asks, setAsks] = useState([])   // forgotten-time requests sent in the last 7 days, any day they are for
+  const [askTick, setAskTick] = useState(0)
   const [note, setNote] = useState('')
   const [rf, rt] = useMemo(() => {
     if (range === 'today') return [today, today]
@@ -865,7 +867,14 @@ function HoursTab({ uid, entries: todayEntries, projects, projName, onAddManual,
   }, [uid, rf, rt, todayEntries.length])
   const all = rows || []
   const approved = all.filter((e) => e.status === 'approved')
-  const asks = todayEntries.filter((e) => e.status !== 'approved')
+  useEffect(() => {
+    let live = true
+    supabase.from('work_time_entries').select('id,project_id,task_label,started_at,ended_at,status')
+      .eq('user_id', uid).eq('source', 'added_later').gte('created_at', dayStartISO(addDaysISO(today, -6)))
+      .order('created_at', { ascending: false }).limit(50)
+      .then(({ data }) => { if (live) setAsks(data || []) })
+    return () => { live = false }
+  }, [uid, today, askTick, todayEntries.length])
   const dur = (e) => Math.max(0, ((e.ended_at ? new Date(e.ended_at) : new Date()) - new Date(e.started_at)) / 1000 - (e.break_seconds || 0))
   const total = approved.reduce((n, e) => n + dur(e), 0)
   const byClient = Object.entries(approved.reduce((m, e) => { m[e.project_id || ''] = (m[e.project_id || ''] || 0) + dur(e); return m }, {})).sort((a, b) => b[1] - a[1])
@@ -899,11 +908,12 @@ function HoursTab({ uid, entries: todayEntries, projects, projName, onAddManual,
         }
       }
     }
-    await onAddManual({
+    const ok = await onAddManual({
       p_project: project, p_label: label.trim(),
       p_start: `${day}T${fromT}:00+05:30`, p_end: `${day}T${toT}:00+05:30`, p_note: note.trim() || null, ...(earlyOk ? { p_early_ok: true } : {}),   // only sent when AM was confirmed, so the app also works before Phase 520 SQL is applied
     })
-    setLabel(''); setNote('')
+    if (!ok) return   // server refused: keep what was typed
+    setLabel(''); setNote(''); setAskTick((n) => n + 1)
   }
   const rangeText = rf === rt ? fmtDateShort(rf) : `${fmtDateShort(rf)} to ${fmtDateShort(rt)}`
   return (
@@ -990,8 +1000,9 @@ function HoursTab({ uid, entries: todayEntries, projects, projName, onAddManual,
               <div className="wk-list">
                 {asks.map((e) => (
                   <div key={e.id} className="wk-row" style={{ padding: '12px 20px' }}>
-                    <div style={{ flex: 1 }}><div>{projName(e.project_id) || '-'}</div><div className="wk-sm wk-mono">{e.task_label}</div></div>
-                    <span className={`wk-pill ${e.status === 'declined' ? 'bad' : 'warn'}`}>{e.status === 'declined' ? 'Declined' : 'Waiting'}</span>
+                    <div style={{ flex: 1 }}><div>{projName(e.project_id) || '-'}</div><div className="wk-sm wk-mono">{e.task_label}</div>
+                      <div className="wk-sm">{fmtDateShort(new Date(new Date(e.started_at).getTime() + 5.5 * 3600e3).toISOString().slice(0, 10))} · {fmtTimeIST(e.started_at)} to {fmtTimeIST(e.ended_at)}</div></div>
+                    <span className={`wk-pill ${e.status === 'declined' ? 'bad' : e.status === 'approved' ? 'ok' : 'warn'}`}>{e.status === 'declined' ? 'Declined' : e.status === 'approved' ? 'Approved' : 'Waiting'}</span>
                   </div>
                 ))}
               </div>
