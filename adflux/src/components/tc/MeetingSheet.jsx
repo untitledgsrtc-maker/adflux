@@ -267,7 +267,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
   )
   const errBox = err && <p className="tcl-err" role="alert">{err}</p>
   const gpsLine = (
-    <p className="lead-in" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 12, fontSize: 13 }}>
+    <p className="lead-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4, fontSize: 13 }}>
       <MapPin size={14} strokeWidth={1.6} />
       {gpsBusy ? 'Finding your location…' : gps ? `Location saved with the meeting · ±${Math.round(gps.acc || 0)} m` : 'No location yet.'}
       {!gpsBusy && <button type="button" className="linkbtn" style={{ margin: 0, padding: '0 8px', minHeight: 44 }} onClick={() => getGps(true)}><RefreshCw size={14} strokeWidth={1.6} />Refresh</button>}
@@ -324,7 +324,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
         {opt(CircleCheck, 'Interested', 'Choose the next step', () => { setErr(''); setView('int') }, 'o-in')}
         {opt(CalendarDays, 'Meet again', 'Owner not there, or needs time', () => openBook('again'), '', true, { background: 'var(--v2-amber-soft, rgba(245,158,11,.14))', color: 'var(--v2-amber, #F59E0B)' })}
         {opt(CircleX, 'Not interested', 'Lead closes', () => quick('ni'), 'o-ni', false)}
-        {opt(CalendarClock, 'Maybe later', 'We check in again later', () => quick('later'), '', false, { background: 'var(--v2-tint-purple)', color: 'var(--tcn-violet)' })}
+        {opt(CalendarClock, 'Maybe later', 'We check in again later', () => quick('later'), '', false, { background: 'var(--tint-purple)', color: 'var(--purple)' })}
         {errBox}
         {busy && <p className="lead-in" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Loader2 size={14} strokeWidth={1.6} className="spin" />Saving…</p>}
         <button type="button" className="linkbtn" disabled={busy} onClick={() => setView('note')}><MessageSquare size={16} strokeWidth={1.6} />Add a note{note.trim() ? ' · added' : ''}</button>
@@ -354,14 +354,14 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
         {who}
         <h4>Next meeting</h4>
         <label className="fl">Day</label>
-        <div className="chips">
-          {days.map((d, i) => <button type="button" key={d} className={`chip ${book.date === d ? 'on' : ''}`} onClick={() => setBook(b => ({ ...b, date: d }))}>{dayLabel(d, i)}</button>)}
-          <input type="date" className="tin" style={{ width: 160, height: 44, flex: 'none' }} aria-label="Pick a date" min={istTodayISO()} value={days.includes(book.date) ? '' : book.date} onChange={e => e.target.value && setBook(b => ({ ...b, date: e.target.value }))} />
+        <div className="pick">
+          {days.map((d, i) => <button type="button" key={d} className={book.date === d ? 'on' : ''} onClick={() => setBook(b => ({ ...b, date: d }))}>{dayLabel(d, i)}</button>)}
+          <input type="date" className="tin" style={{ width: 160, height: 40 }} aria-label="Pick a date" min={istTodayISO()} value={days.includes(book.date) ? '' : book.date} onChange={e => e.target.value && setBook(b => ({ ...b, date: e.target.value }))} />
         </div>
         <label className="fl">Time</label>
-        <div className="chips">
-          {TIMES.map(t => <button type="button" key={t} className={`chip ${book.time === t ? 'on' : ''}`} onClick={() => setBook(b => ({ ...b, time: t }))}>{t12(t)}</button>)}
-          <input type="time" className="tin" style={{ width: 130, height: 44, flex: 'none' }} aria-label="Pick a time" value={TIMES.includes(book.time) ? '' : book.time} onChange={e => e.target.value && setBook(b => ({ ...b, time: e.target.value }))} />
+        <div className="pick">
+          {TIMES.map(t => <button type="button" key={t} className={book.time === t ? 'on' : ''} onClick={() => setBook(b => ({ ...b, time: t }))}>{t12(t)}</button>)}
+          <input type="time" className="tin" style={{ width: 130, height: 40 }} aria-label="Pick a time" value={TIMES.includes(book.time) ? '' : book.time} onChange={e => e.target.value && setBook(b => ({ ...b, time: e.target.value }))} />
         </div>
         <label className="fl" htmlFor="ms-pl">Place</label>
         <input id="ms-pl" className="tin" placeholder="Their shop" value={book.place} onChange={e => setBook(b => ({ ...b, place: e.target.value }))} />

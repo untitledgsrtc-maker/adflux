@@ -508,3 +508,9 @@
 /* Phase 852.2: sales pages keep the sales purple (owner 12 Dec 2026); telecaller stays blue */
 .tcn.tcn-sales .inc { background: var(--v2-grad-incentive); }
 .tcn.tcn-sales .inc .lbl { color: #fff; }
+/* Phase 852.3: day / time picker as the sales design (.pick): wraps, selected = yellow */
+.tcn .pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+.tcn .pick button { height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--tcn-line-2); background: transparent; color: var(--v2-ink-0); font-weight: 600; font-size: 13px; transition: background .18s, color .18s, border-color .18s; }
+.tcn .pick button:hover { border-color: var(--v2-ink-2); }
+.tcn .pick button.on { background: var(--v2-yellow, #FFE600); color: var(--accent-fg, #0f172a); border-color: var(--v2-yellow, #FFE600); }
+.tcn .pick button:focus-visible { outline: 2px solid var(--v2-yellow, #FFE600); outline-offset: 2px; }
