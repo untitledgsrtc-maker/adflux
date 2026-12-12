@@ -292,7 +292,10 @@ export default function TcTodayV2() {
       const late = cb.follow_up_date < istTodayISO()
       // never-called new lead: its call-back is the app's automatic first call, not a promise she made
       const neverCalled = l.stage === 'New' && !l.last_contact_at
+      // quote follow-ups are booked by the app when a quote is sent, not promised by her either
+      const quoteChk = cb.cadence_type === 'quote_chase' || /^Auto follow-up after quote/.test(cb.note || '')
       const why = neverCalled ? `New lead, not called yet · ${formatRelative(l.created_at)}`
+        : quoteChk && !late ? (cb.follow_up_time ? `Quote follow-up · ${time12(cb.follow_up_time)}` : 'Quote follow-up · today')
         : late
         ? `Call-back was due ${new Date(cb.follow_up_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
         : (cb.follow_up_time ? `Promised ${time12(cb.follow_up_time)} call-back` : 'Call-back due today')
