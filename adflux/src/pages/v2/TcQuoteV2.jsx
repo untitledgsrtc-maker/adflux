@@ -281,10 +281,8 @@ export default function TcQuoteV2() {
         </div>
       </>}
 
-      {!viewOnly && quote.status !== 'draft' && <>
-        <div className="sh"><b>Follow-ups</b></div>
-        <div className="panel"><FollowUpList quoteId={quote.id} assignedTo={quote.created_by} /></div>
-      </>}
+      {/* FollowUpList draws its own "Follow-ups" header */}
+      {!viewOnly && quote.status !== 'draft' && <div className="panel"><FollowUpList quoteId={quote.id} assignedTo={quote.created_by} /></div>}
 
       {quote.lead_id && (
         <div className="list menu">
