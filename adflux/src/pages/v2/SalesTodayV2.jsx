@@ -77,7 +77,6 @@ export default function SalesTodayV2() {
   const [pendingBump, setPendingBump] = useState(0)
 
   const { quickLogCall, openOutcome, callModals } = useTcCallChain({
-    home: '/s/today',
     onSaved: () => { setPendingBump(b => b + 1); load(true); setTimeout(() => load(true), 2500) },
   })
   const { items: pendingItems, count: pendingCount } = usePendingOutcomes(profile?.id, pendingBump)

@@ -356,7 +356,7 @@ export default function TcLeadV2() {
       </Modal>
       <Modal open={!!meet} onClose={() => !busy && setMeet(null)} title="Book a meeting" size="sm">
         {meet && <div className="tcn tcl-sheet">
-          <p className="tcl-sub">A sales rep meets the client. You book the time.</p>
+          <p className="tcl-sub">{profile?.team_role === 'telecaller' ? 'A sales rep meets the client. You book the time.' : 'Pick when you will meet them.'}</p>
           <div className="tcl-duo">
             <div><label className="fl" htmlFor="tcl-md">Date</label><input id="tcl-md" className="tin" type="date" min={istTodayISO()} value={meet.date} onChange={e => setMeet(x => ({ ...x, date: e.target.value }))} /></div>
             <div><label className="fl" htmlFor="tcl-mt">Time</label><input id="tcl-mt" className="tin" type="time" value={meet.time} onChange={e => setMeet(x => ({ ...x, time: e.target.value }))} /></div>

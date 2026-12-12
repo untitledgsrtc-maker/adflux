@@ -15,11 +15,13 @@ const todayLabel = () => new Date().toLocaleDateString('en-IN', { weekday: 'long
 export default function TcBar({ title, sub, eye, back, backToHistory }) {
   const navigate = useNavigate()
   const profile = useAuthStore(s => s.profile)
+  // Sales trial reps keep the app's own top bar (photo, menu, bell), so no second photo / bell here.
+  const tc = profile?.team_role === 'telecaller'
   return (
     <div className="bar">
       {back
         ? <button type="button" className="icbtn" onClick={() => (backToHistory && window.history.state?.idx > 0 ? navigate(-1) : navigate(back[0]))} aria-label={back[1]}><ChevronLeft size={18} strokeWidth={1.6} /></button>
-        : <button type="button" className="me" onClick={() => navigate('/tc/me')} aria-label="Open Me: all other pages">
+        : tc && <button type="button" className="me" onClick={() => navigate('/tc/me')} aria-label="Open Me: all other pages">
             <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={profile?.id} size={44} className="av" />
           </button>}
       <div className="who">
@@ -27,7 +29,7 @@ export default function TcBar({ title, sub, eye, back, backToHistory }) {
           ? <><span className="eye">{eye}</span><b>{title}</b></>
           : <><b>{title}</b><span>{sub ?? todayLabel()}</span></>}
       </div>
-      <NotificationPanel />
+      {tc && <NotificationPanel />}
     </div>
   )
 }

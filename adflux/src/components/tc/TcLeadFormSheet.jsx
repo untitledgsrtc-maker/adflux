@@ -47,7 +47,7 @@ export default function TcLeadFormSheet({ open, onClose, onSaved }) {
       const { data, error } = await supabase.from('leads').insert([{
         name: f.name.trim(), company: f.company.trim(), phone: f.phone.trim(), city: f.city.trim(),
         segment, source: f.source, heat: 'cold', stage: 'New',
-        assigned_to: profile.id, telecaller_id: profile.id, created_by: profile.id,
+        assigned_to: profile.id, telecaller_id: profile.team_role === 'telecaller' ? profile.id : null, created_by: profile.id,   // sales trial reps own by assigned_to only
       }]).select('id').single()
       if (error) { setErr(`Could not save: ${error.message}`); return }
       setF(blank())

@@ -22,6 +22,7 @@ import { markCallStart } from '../utils/callTimer'
 import { rememberPendingCall, attachPendingActivityId, clearPendingCall } from '../utils/pendingCall'
 import { dialPhone } from '../utils/openExternal'
 import { pushToast } from '../components/v2/Toast'
+import { isSalesNew } from '../utils/salesTrial'
 import { checkReassignNudge, dismissReassignNudge } from '../utils/reassignNudge'
 
 export function cleanPhone(raw) {
@@ -31,14 +32,15 @@ export function cleanPhone(raw) {
   return d.length === 10 ? '91' + d : d
 }
 
-export default function useTcCallChain({ onSaved, home = '/tc/today' } = {}) {
+export default function useTcCallChain({ onSaved } = {}) {
   const navigate = useNavigate()
   const location = useLocation()
+  const profile = useAuthStore(s => s.profile)
+  // Sales trial reps (utils/salesTrial) come back to their own Today page.
+  const home = isSalesNew(profile) ? '/s/today' : '/tc/today'
   // Design: after an outcome she lands on Today with the next lead. Done once the WhatsApp step ends,
   // because the pop-ups live on the page that made the call.
-  // home: sales trial pages pass '/s/today'; telecallers keep the default.
   const goToday = () => { if (location.pathname !== home) navigate(home) }
-  const profile = useAuthStore(s => s.profile)
   const [callLead, setCallLead] = useState(null)
   const [postCallOpen, setPostCallOpen] = useState(false)
   const [pendingActivityId, setPendingActivityId] = useState(null)
@@ -137,8 +139,7 @@ export default function useTcCallChain({ onSaved, home = '/tc/today' } = {}) {
           if (!lead?.id) return
           // Step 4: "Send a quote" opens the quote form with the lead filled in (same prefill as LeadDetailV2).
           if (quote) {
-            // Sales trial (home !== /tc/today) keeps the reps' own quote wizard until step 3.
-            navigate(lead.segment === 'GOVERNMENT' || home !== '/tc/today' ? '/quotes/new' : '/tc/quote/new', { state: { prefill: {
+            navigate(lead.segment === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new', { state: { prefill: {
               client_name: lead.name || '', client_company: lead.company || '',
               client_phone: lead.phone || '', client_email: lead.email || '',
               client_address: '', client_notes: lead.notes || '',

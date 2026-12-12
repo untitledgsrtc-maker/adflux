@@ -405,12 +405,13 @@ function TcRedirect({ children, to = '/tc/today' }) {
 
 // New sales pages trial (SALES_NEW_PAGES_PLAN.md): trial reps open the new Today page instead of /work.
 // "Open the old Work page" passes state.full and skips this.
-function SalesNewRedirect({ children }) {
+function SalesNewRedirect({ children, to = '/s/today' }) {
   const { profile, loading } = useAuth()
+  const { id } = useParams()
   const location = useLocation()
   if (loading) return <LoadingScreen />
   if (location.state?.full || !isSalesNew(profile)) return children
-  return <Navigate to="/s/today" replace />
+  return <Navigate to={to.replace(':id', id || '')} replace />
 }
 
 function SalesNewOnly({ children }) {
@@ -527,14 +528,14 @@ export default function App() {
           <Route path="/dashboard"    element={<TcRedirect><DashboardV2 /></TcRedirect>} />
           <Route path="/v2/dashboard" element={<DashboardV2 />} />
           {/* Shared — admin + sales */}
-          <Route path="/quotes"                    element={<QuotesV2 />} />
+          <Route path="/quotes"                    element={<SalesNewRedirect to="/tc/quotes"><QuotesV2 /></SalesNewRedirect>} />
           {/* Phase 94 (26 May 2026) — path-param edit / renew routes.
               MUST be registered BEFORE /quotes/:id so React Router
               matches the more-specific path first. */}
           <Route path="/quotes/edit/:id"              element={<CreateQuoteV2 />} />
           <Route path="/quotes/edit/:id/other-media"  element={<CreateQuoteOtherMediaV2 />} />
           <Route path="/quotes/renew/:id"             element={<CreateQuoteV2 />} />
-          <Route path="/quotes/:id"                element={<QuoteDetail />} />
+          <Route path="/quotes/:id"                element={<SalesNewRedirect to="/tc/quote/:id"><QuoteDetail /></SalesNewRedirect>} />
           {/* Quote chooser — Step 0 of new-quote flow. Sales reps
               with a single segment scope skip directly to the right
               wizard, but the chooser handles that case too. */}
@@ -565,7 +566,7 @@ export default function App() {
               /leads/:id, otherwise React Router matches /:id with
               id="new" and the lead-detail loader sends "new" to a
               uuid column ("invalid input syntax for type uuid: new"). */}
-          <Route path="/leads"                     element={<RequireNonAgency><TcRedirect to="/tc/leads"><LeadsV2 /></TcRedirect></RequireNonAgency>} />
+          <Route path="/leads"                     element={<RequireNonAgency><TcRedirect to="/tc/leads"><SalesNewRedirect to="/tc/leads"><LeadsV2 /></SalesNewRedirect></TcRedirect></RequireNonAgency>} />
           <Route path="/lead-dashboard"            element={<LeadDashboardV2 />} />
           {/* Phase 193 — the REAL team dashboard, admin OR a per-user
               can_view_team_dashboard viewer. The viewer's team data comes from
@@ -586,7 +587,7 @@ export default function App() {
           <Route path="/campaigns/team"            element={<RequirePrivileged><CampaignTeamChatsV2 /></RequirePrivileged>} />
           <Route path="/campaigns"                 element={<RequirePrivileged><CampaignsV2 /></RequirePrivileged>} />
           <Route path="/leads/new"                 element={<RequireNonAgency><LeadFormV2 /></RequireNonAgency>} />
-          <Route path="/leads/:id"                 element={<RequireNonAgency><TcRedirect to="/tc/lead/:id"><LeadDetailV2 /></TcRedirect></RequireNonAgency>} />
+          <Route path="/leads/:id"                 element={<RequireNonAgency><TcRedirect to="/tc/lead/:id"><SalesNewRedirect to="/tc/lead/:id"><LeadDetailV2 /></SalesNewRedirect></TcRedirect></RequireNonAgency>} />
           <Route path="/work"                      element={<StaffToMyWork><SalesNewRedirect><WorkV2 /></SalesNewRedirect></StaffToMyWork>} />
           <Route path="/s/today"                   element={<SalesNewOnly><ErrorBoundary label="Sales Today (new)"><SalesTodayV2 /></ErrorBoundary></SalesNewOnly>} />
           {/* Phase 230 — Operations field app (exec) + Head desk console. */}
