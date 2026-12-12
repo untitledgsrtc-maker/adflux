@@ -42,7 +42,7 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
       const monthStart = today.slice(0, 8) + '01'
       const [ws, lv, dp, qt] = await Promise.all([
         supabase.from('work_sessions').select('user_id, check_in_at, check_out_at').eq('work_date', today),
-        supabase.from('leaves').select('user_id').eq('leave_date', today).eq('status', 'approved'),
+        supabase.from('leaves').select('user_id, is_half_day').eq('leave_date', today).eq('status', 'approved'),
         supabase.from('daily_performance').select('user_id, score_pct').gte('work_date', monthStart).lte('work_date', today)
           .eq('is_excluded', false).not('score_pct', 'is', null),
         // Phase 803 - won this month by the real win date (won_at, filled on every won quote);
@@ -61,7 +61,7 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
       for (const [k, [t, n]] of Object.entries(sums)) score[k] = Math.round(t / n)
       const sales = {}
       for (const q of qt.data || []) sales[q.created_by] = (sales[q.created_by] || 0) + (Number(q.total_amount) || 0)
-      setLive({ sessions, leave: new Set((lv.data || []).map(l => l.user_id)), score, sales })
+      setLive({ sessions, leave: new Set((lv.data || []).map(l => l.user_id)), halfOnly: new Set((lv.data || []).filter(l => l.is_half_day && !(lv.data || []).some(x => x.user_id === l.user_id && !x.is_half_day)).map(l => l.user_id)), score, sales })
     })().catch(() => {})
     return () => { off = true }
   }, [])
@@ -69,8 +69,9 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
   const todayOf = (m) => {
     // Owner (5 Dec 2026): the admin does not check in, so leave them out of Today and the count.
     if (m.role === 'admin') return { tone: 'none', text: '', notIn: false }
-    if (live.leave.has(m.id)) return { tone: 'w', text: 'On leave today', notIn: false }
     const s = live.sessions[m.id]
+    // Half-day leave but checked in: show the check-in (owner, 12 Dec 2026)
+    if (live.leave.has(m.id) && !(live.halfOnly?.has(m.id) && s?.check_in_at)) return { tone: 'w', text: 'On leave today', notIn: false }
     if (s?.check_out_at) return { tone: 'm', text: `Checked out ${fmtTime(s.check_out_at)}`, notIn: false }
     if (s?.check_in_at) return { tone: 's', text: `Checked in ${fmtTime(s.check_in_at)}`, notIn: false }
     return { tone: 'd', text: 'Not checked in', notIn: true }
