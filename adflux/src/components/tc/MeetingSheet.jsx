@@ -267,10 +267,11 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
   )
   const errBox = err && <p className="tcl-err" role="alert">{err}</p>
   const gpsLine = (
-    <p className="lead-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4, fontSize: 13 }}>
+    // one fixed-height line in every state, so the buttons above never move when the location arrives
+    <p className="lead-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4, fontSize: 13, height: 44, whiteSpace: 'nowrap' }}>
       <MapPin size={14} strokeWidth={1.6} />
-      {gpsBusy ? 'Finding your location…' : gps ? `Location saved with the meeting · ±${Math.round(gps.acc || 0)} m` : 'No location yet.'}
-      {!gpsBusy && <button type="button" className="linkbtn" style={{ margin: 0, padding: '0 8px', minHeight: 44 }} onClick={() => getGps(true)}><RefreshCw size={14} strokeWidth={1.6} />Refresh</button>}
+      {gpsBusy ? 'Finding your location…' : gps ? `Location saved · ±${Math.round(gps.acc || 0)} m` : 'No location yet.'}
+      <button type="button" className="linkbtn" disabled={gpsBusy} style={{ margin: 0, padding: '0 8px', minHeight: 44, visibility: gpsBusy ? 'hidden' : 'visible' }} onClick={() => getGps(true)}><RefreshCw size={14} strokeWidth={1.6} />Refresh</button>
     </p>
   )
   const days = [snoozeDate(istTodayISO())]
