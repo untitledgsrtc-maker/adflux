@@ -237,6 +237,23 @@ td.r,th.r{text-align:right}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* options page */
+.vt{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);padding:4px}
+.vt button{height:36px;padding:0 14px;border-radius:8px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.vt button.on{background:var(--card-2);color:var(--ink)}
+.kb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+.kb .col{min-height:200px;padding:10px}
+.kb .card{padding:10px;margin-bottom:8px;cursor:pointer;animation:rise .4s var(--ease) both;animation-delay:calc(var(--i)*50ms + .1s)}
+.kb .card.sel{border-color:var(--yellow);box-shadow:0 0 0 1px var(--yellow)}
+.kb .card b{font-size:13px}
+.split{display:grid;grid-template-columns:1fr 440px;gap:0;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;background:var(--card);min-height:620px}
+.split .kbw{padding:12px;border-right:1px solid var(--line);background:var(--bg)}
+.split .kb{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.split .kb .col{background:var(--card)}
+.split .idt .cols2{grid-template-columns:1fr}
+.fboard{margin-top:26px;text-align:left}
+.fboard h3{font-family:var(--display);font-size:16px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.fboard h3 span{margin-left:auto;font-family:var(--sans);font-size:12px;color:var(--muted);font-weight:500}
+
 body{padding:0}
 .opt-top{display:flex;align-items:center;gap:14px;padding:16px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:20}
 .opt-top h1{font-family:var(--display);font-size:18px}
@@ -342,8 +359,9 @@ body{padding:0}
 <div class="fmain">
 
 <!-- C -->
-<section class="view on" id="v-c"><div class="fh"><div><h2>Today</h2><div class="d">Saturday, 12 December · 10:00 AM to 7:30 PM</div></div><div class="sp"></div><span class="tag t-green">4h 22m worked</span><button class="btn o sm">ICPLUS Plan a task</button></div>
-<div class="tl"><div class="tlb" id="tlb">HOURS</div>
+<section class="view on" id="v-c"><div class="fh"><div><h2>Today</h2><div class="d">Saturday, 12 December · 10:00 AM to 7:30 PM</div></div><div class="sp"></div><div class="vt"><button class="on" onclick="cv(0,this)">ICCAL Day</button><button onclick="cv(1,this)">ICGRID Board</button></div><span class="tag t-green">4h 22m worked</span><button class="btn o sm">ICPLUS Plan a task</button></div>
+<div id="c-board" style="display:none"></div>
+<div class="tl" id="c-day"><div class="tlb" id="tlb">HOURS</div>
 <div class="side2"><div class="sbox"><h3>Not planned yet<span>drag onto the day</span></h3>
 <div class="li"><span class="drag">⋮⋮</span><div class="tx"><b>Mall standee print file</b><span>Amin Interiors · due Mon 11 AM</span></div></div>
 <div class="li"><span class="drag">⋮⋮</span><div class="tx"><b>Brochure for clinic opening</b><span>Mehta Clinic · due Wed</span></div></div></div>
@@ -353,8 +371,8 @@ body{padding:0}
 </section>
 
 <!-- D -->
-<section class="view" id="v-d"><div class="fh"><div><h2>My Work</h2><div class="d">Saturday, 12 December</div></div><div class="sp"></div><label class="search">ICS<input placeholder="Search  ( / )"></label><button class="btn y sm">ICPLUS New  <span class="kbd">N</span></button></div>
-<div class="ib"><div class="il" id="il">LIST</div><div id="idt">DETAIL</div></div>
+<section class="view" id="v-d"><div class="fh"><div><h2>My Work</h2><div class="d">Saturday, 12 December</div></div><div class="sp"></div><div class="vt"><button class="on" onclick="dv(1,this)">ICGRID Board</button><button onclick="dv(0,this)">ICLIST List</button></div><label class="search">ICS<input placeholder="Search  ( / )"></label><button class="btn y sm">ICPLUS New  <span class="kbd">N</span></button></div>
+<div class="split" id="d-split"><div class="kbw" id="d-kb"></div><div id="idt2"></div></div><div class="ib" id="d-list" style="display:none"><div class="il" id="il">LIST</div><div id="idt">DETAIL</div></div>
 </section>
 
 <!-- E -->
@@ -365,6 +383,7 @@ body{padding:0}
 <div class="btns"><button class="btn o">ICPAUSE Pause</button><button class="btn y">ICCHECK Finish and go next</button><button class="btn o">ICCAL Postpone</button></div>
 <div class="card2"><h4>Steps</h4><button class="step dn"><span class="bx">ICCHECK</span><span>Get logo files</span></button><button class="step dn"><span class="bx">ICCHECK</span><span>20x10 ft layout</span></button><button class="step"><span class="bx"></span><span>10x10 and 6x3 sizes</span></button></div>
 <div class="card2"><h4>Latest comment</h4><div class="cm" style="margin:0"><span class="av s">K</span><div class="bb"><small>Kiran · 10:05 AM</small>Use the new phone number on all sizes.</div></div></div></div>
+<div class="fboard"><h3>Your board<span>Waiting · Doing · Done · Postponed</span></h3><div id="e-kb"></div></div>
 <div class="nextbar"><b style="font-size:13px">Next</b><div class="q"><span class="pill late">ICPLAY Resize GSRTC LED video · late</span><span class="pill">ICPLAY Auto hood mock-up · 6 PM</span><span class="pill">ICPLAY Mall standee · Mon</span></div><span class="muted">3 more</span></div>
 </section>
 </div></div></div>
@@ -372,11 +391,11 @@ body{padding:0}
 <script>
 const P=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const IC={W:P('<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>'),H:P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),C:P('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),U:P('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
- PLUS:P('<path d="M12 5v14M5 12h14"/>'),S:P('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'),PAUSE:P('<path d="M8 5v14M16 5v14"/>'),CHECK:P('<path d="m5 12 5 5L20 7"/>'),CAL:P('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),PLAY:P('<path d="m7 4 13 8-13 8z"/>'),GRID:P('<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/>'),MSG:P('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),FILE:P('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>')};
-document.body.innerHTML=document.body.innerHTML.replace(/IC(W|H|C|U|PLUS|S|PAUSE|CHECK|CAL|PLAY|GRID)\b/g,(m,k)=>IC[k]).replace(/⋮⋮/g,P('<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>'));
+ PLUS:P('<path d="M12 5v14M5 12h14"/>'),S:P('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'),PAUSE:P('<path d="M8 5v14M16 5v14"/>'),CHECK:P('<path d="m5 12 5 5L20 7"/>'),CAL:P('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),PLAY:P('<path d="m7 4 13 8-13 8z"/>'),LIST:P('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),FLAG:P('<path d="M4 22V4h13l-2 4 2 4H4"/>'),GRID:P('<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/>'),MSG:P('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),FILE:P('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>')};
+document.body.innerHTML=document.body.innerHTML.replace(/IC(W|H|C|U|PLUS|S|PAUSE|CHECK|CAL|PLAY|GRID|LIST)\b/g,(m,k)=>IC[k]).replace(/⋮⋮/g,P('<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>'));
 const $=id=>document.getElementById(id);
 const WHY={c:[['How it works','Today as a timeline, 10 AM to 7:30 PM. Each task is a block at its time; the one running grows live. Hatched = time not on a task.'],['Good for','Designers working to deadlines through the day. Heads see where the day went.'],['Weak point','Less useful when the day is many small unplanned jobs.']],
- d:[['How it works','All tasks in one list (Late, Today, This week, Done), like email. Click one and it opens on the right: timer, steps, comments, files, history. Keyboard: S start, F finish, P postpone.'],['Good for','Office staff at a laptop all day with many small tasks. No pop-ups.'],['Weak point','No board columns. The groups do the same job.']],
+ d:[['How it works','The board on the left, the open task on the right. Click a card and it opens on the right: timer, steps, comments, files, history. Keyboard: S start, F finish, P postpone.'],['Good for','Office staff at a laptop all day with many small tasks. No pop-ups.'],['Weak point','Board and the open task share the screen, so the board columns are narrower. Switch to List for long task names.']],
  e:[['How it works','Only the job you are on: big timer, steps, latest comment. "Finish and go next" brings in the next task. Next ones wait in a bar at the bottom.'],['Good for','Creative work; stops hopping between tasks.'],['Weak point','Hides the overview. Full board is one click away.']]};
 function show(k,b){document.querySelectorAll('.ot button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+k));$('why').innerHTML=WHY[k].map(([a,t])=>`<div><b>${a}</b>${t}</div>`).join('')}
 /* C hours + blocks */
@@ -389,7 +408,7 @@ const T=[['late','Late','var(--rose)',[[2,'Resize GSRTC LED video to 1920x1080',
  ['today','Today','var(--yellow)',[[1,'Diwali hoarding design, 3 sizes','Mehta Clinic · from Kiran · due 5 PM','1h 24m','run'],[3,'Auto hood mock-up for Anand','Shree Agro Centre · from Dhara · due 6 PM','0h 35m'],[6,'Logo cleanup','Kaival Enterprise · my own','0h 40m','dn']]],
  ['week','This week','var(--blue)',[[4,'Mall standee print file','Amin Interiors · due Mon 11 AM',''],[5,'Brochure for clinic opening','Mehta Clinic · due Wed',''],[8,'Bus shelter artwork','Kuntawala · postponed to Thu','0h 20m']]]];
 let sel=1;
-function list(){$('il').innerHTML=T.map(([k,l,c,r])=>`<div class="ig"><i style="background:${c}"></i>${l}<span>${r.length}</span></div>`+r.map(x=>`<div class="ir ${x[0]===sel?'on':''} ${x[4]||''}" onclick="sel=${x[0]};list();detail()"><span class="cb"></span><div class="tx"><b>${x[1]}</b><span>${x[2]}</span></div><span class="tm">${x[4]==='run'?'<span class="tag t-green">Now</span><br>':''}${x[3]}</span></div>`).join('')).join('')}
+function list(){$('il').innerHTML=T.map(([k,l,c,r])=>`<div class="ig"><i style="background:${c}"></i>${l}<span>${r.length}</span></div>`+r.map(x=>`<div class="ir ${x[0]===sel?'on':''} ${x[4]||''}" onclick="sel=${x[0]};drawD()"><span class="cb"></span><div class="tx"><b>${x[1]}</b><span>${x[2]}</span></div><span class="tm">${x[4]==='run'?'<span class="tag t-green">Now</span><br>':''}${x[3]}</span></div>`).join('')).join('')}
 function detail(){const x=T.flatMap(g=>g[3]).find(r=>r[0]===sel),run=x[4]==='run';
  $('idt').innerHTML=`<div class="idt" key="${sel}"><div style="display:flex;gap:6px;flex-wrap:wrap">${sel===1?'<span class="tag t-red">Urgent</span>':''}<span class="tag ${sel===2?'t-red':'t-grey'}">${x[2].split('· ').pop()}</span></div><h3>${x[1]}</h3><div class="meta">${x[2]}</div>
  <div class="tbig"><div><div style="font-size:12px;color:#94a3b8">${run?'Timer on':'Time so far'}</div><b class="num" id="dt">${run?'1:24:19':x[3]||'0h 00m'}</b></div><div class="sp"></div>${run?`<button class="btn o">${IC.PAUSE}Pause <span class="kbd">S</span></button><button class="btn y">${IC.CHECK}Finish <span class="kbd">F</span></button>`:x[4]==='dn'?`<button class="btn o">Reopen</button>`:`<button class="btn y">${IC.PLAY}Start <span class="kbd">S</span></button>`}</div>
@@ -398,8 +417,19 @@ function detail(){const x=T.flatMap(g=>g[3]).find(r=>r[0]===sel),run=x[4]==='run
  <div><div class="sec" style="margin-top:0">Comments</div><div class="cm"><span class="av s">K</span><div class="bb"><small>Kiran · 10:05 AM</small>Use the new phone number on all sizes.</div></div><input class="fld" placeholder="Write a comment  ( C )">
  <div class="sec">History</div><div class="log">Kiran gave it to you · 11 Dec 4:10 PM</div><div class="log">You started · 10:01 AM</div></div></div>
  <div class="keys"><span><span class="kbd">J</span><span class="kbd">K</span> next / previous</span><span><span class="kbd">S</span> start / pause</span><span><span class="kbd">F</span> finish</span><span><span class="kbd">P</span> postpone</span><span><span class="kbd">C</span> comment</span><span><span class="kbd">N</span> new task</span></div></div>`}
-list();detail();show('c',document.querySelector('.ot button'));
-document.addEventListener('keydown',e=>{if(!$('v-d').classList.contains('on')||e.target.tagName==='INPUT')return;const ids=T.flatMap(g=>g[3]).map(r=>r[0]),i=ids.indexOf(sel);if(e.key==='j'&&i<ids.length-1)sel=ids[i+1];else if(e.key==='k'&&i>0)sel=ids[i-1];else return;list();detail()});
+const K=[['wait','Waiting','var(--blue)',[[2,'Resize GSRTC LED video to 1920x1080','Kuntawala · from Kiran','Late · 12 PM','t-red'],[4,'Mall standee print file','Amin Interiors · from Kiran','Mon 11 AM','t-grey'],[5,'Brochure for clinic opening','Mehta Clinic · from Kiran','Wed 16 Dec','t-grey']]],
+ ['doing','Doing','var(--green)',[[1,'Diwali hoarding design, 3 sizes','Mehta Clinic · from Kiran','Today 5 PM','t-grey','run','1h 24m'],[3,'Auto hood mock-up for Anand','Shree Agro · from Dhara','Today 6 PM','t-grey','','0h 35m']]],
+ ['done','Done','var(--subtle)',[[6,'Logo cleanup','Kaival · my own','Done 11:20 AM','t-green','','0h 40m'],[7,'Instagram post set (6)','Amin Interiors · from Kiran','Done yesterday','t-green','','3h 10m']]],
+ ['later','Postponed','var(--violet)',[[8,'Bus shelter artwork','Kuntawala · from Kiran','To Thu 17 Dec','t-violet','','0h 20m']]]];
+function kb(selId){return `<div class="kb">${K.map(([k,l,c,r])=>`<section class="col"><h3><i style="background:${c}"></i>${l}<span class="n num">${r.length}</span></h3>${r.map((x,i)=>`<div class="card${x[5]==='run'?' run':''}${x[0]===selId?' sel':''}" style="--i:${i}" onclick="sel=${x[0]};drawD()">${x[0]===1?`<span class="flag">${IC.FLAG}</span>`:''}<b>${x[1]}</b><div class="cl">${x[2]}</div><div class="ft"><span class="tag ${x[4]}">${x[3]}</span>${x[5]==='run'?'<span class="tag t-green">Timer on</span>':''}${x[6]?`<span class="meta"><span class="num">${x[6]}</span></span>`:''}</div></div>`).join('')}</section>`).join('')}</div>`}
+function drawD(){$('d-kb').innerHTML=kb(sel);list();detail();$('idt2').innerHTML=$('idt').innerHTML}
+function dv(b,btn){btn.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===btn));$('d-split').style.display=b?'':'none';$('d-list').style.display=b?'none':''}
+function cv(b,btn){btn.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===btn));$('c-board').style.display=b?'':'none';$('c-day').style.display=b?'none':''}
+$('c-board').innerHTML=kb(0);$('e-kb').innerHTML=kb(1);drawD();
+const hv=location.hash.slice(1).split('-');show(hv[0]&&WHY[hv[0]]?hv[0]:'c',document.querySelectorAll('.ot button')['cde'.indexOf(hv[0]||'c')]);
+if(hv[0]==='c'&&hv[1]==='board')cv(1,document.querySelectorAll('#v-c .vt button')[1]);
+if(hv[0]==='d'&&hv[1]==='list')dv(0,document.querySelectorAll('#v-d .vt button')[1]);
+document.addEventListener('keydown',e=>{if(!$('v-d').classList.contains('on')||e.target.tagName==='INPUT')return;const ids=T.flatMap(g=>g[3]).map(r=>r[0]),i=ids.indexOf(sel);if(e.key==='j'&&i<ids.length-1)sel=ids[i+1];else if(e.key==='k'&&i>0)sel=ids[i-1];else return;drawD()});
 /* live seconds */
-let sec=84*60+19;setInterval(()=>{sec++;const h=Math.floor(sec/3600),m=String(Math.floor(sec/60)%60).padStart(2,'0'),s2=String(sec%60).padStart(2,'0');$('fot').innerHTML=`${h}:${m}<small>:${s2}</small>`;const d=$('dt');if(d&&sel===1)d.textContent=`${h}:${m}:${s2}`},1000);
+let sec=84*60+19;setInterval(()=>{sec++;const h=Math.floor(sec/3600),m=String(Math.floor(sec/60)%60).padStart(2,'0'),s2=String(sec%60).padStart(2,'0');$('fot').innerHTML=`${h}:${m}<small>:${s2}</small>`;document.querySelectorAll('#dt').forEach(d=>{if(sel===1)d.textContent=`${h}:${m}:${s2}`})},1000);
 </script></body></html>
