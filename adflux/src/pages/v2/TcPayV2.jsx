@@ -47,7 +47,7 @@ export default function TcPayV2() {
     const uid = profile.id
     const months6 = [-5, -4, -3, -2, -1, 0].map(k => ymShift(nowYm, k))
     ;(async () => {
-      const [cur, prev, hist, weekly, sales, sip, sett, camps, myQuotes, offer, lv] = await Promise.all([
+      const [cur, prev, hist, weekly, sales, sip, sett, camps, myQuotes, offer, lv, meets] = await Promise.all([
         salaryFor(uid, nowYm),
         salaryFor(uid, ymShift(nowYm, -1)),
         supabase.rpc('score_history', { p_user_id: uid, p_months_back: 6 }),
@@ -59,6 +59,9 @@ export default function TcPayV2() {
         supabase.from('quotes').select('id, status, revenue_type, subtotal').eq('created_by', uid),
         fetchMyOffer(),
         supabase.from('leaves').select('id, leave_date, leave_type, status, is_half_day, is_paid_request').eq('user_id', uid).order('leave_date', { ascending: false }).limit(50),
+        // sales: meetings a day this month = the score's own counts (daily_performance)
+        profile.team_role === 'telecaller' ? Promise.resolve({ data: null })
+          : supabase.from('daily_performance').select('meetings_done, meetings_target').eq('user_id', uid).eq('is_excluded', false).gte('work_date', `${nowYm}-01`).order('work_date'),
       ])
       if (off) return
       if (cur.error) { setErr(cur.error.message); return }
@@ -82,7 +85,7 @@ export default function TcPayV2() {
         cur: cur.data || {}, prev: prev.data || {},
         hist: hist.data || [], weekly: Array.isArray(weekly.data) ? (weekly.data[0] || null) : (weekly.data || null),
         sales: sales.data || [], sip: sip.data || null, sett: sett.data || null,
-        camps: camps.data || [], pipe, offer: offer?.data || null, months6, leaves: lv.data || [],
+        camps: camps.data || [], pipe, offer: offer?.data || null, months6, leaves: lv.data || [], meets: meets.data,
       })
     })().catch(e => { if (!off) setErr(e?.message || 'network error') })
     return () => { off = true }
@@ -131,6 +134,10 @@ export default function TcPayV2() {
   ]
 
   const w = d.weekly
+  const tc = profile?.team_role === 'telecaller'
+  const mRows = d.meets || []
+  const mPerDay = mRows.length ? Math.round(mRows.reduce((a, r) => a + (Number(r.meetings_done) || 0), 0) / mRows.length * 10) / 10 : 0
+  const mAim = Number(mRows[mRows.length - 1]?.meetings_target) || 5
   const connect = Math.round(Number(w?.connect_pct) || 0)
   const connectAim = Number(w?.connect_target_pct) || 30
   const quotesWk = Number(w?.quotes_count) || 0
@@ -156,7 +163,7 @@ export default function TcPayV2() {
                 <b className="num">{scorePct}%</b>
               </div>
               <p>Pay this month <b className="big num">{inr(payNow)}</b>
-                <small>{scorePct >= 100 ? 'Full pay unlocked.' : `${inr(salary - payNow)} more if your score reaches 100%.`} Score = answered calls (10 sec or more) ÷ your daily target.</small></p>
+                <small>{scorePct >= 100 ? 'Full pay unlocked.' : `${inr(salary - payNow)} more if your score reaches 100%.`} {tc ? 'Score = answered calls (10 sec or more) ÷ your daily target.' : 'Score = meetings done ÷ your daily target.'}</small></p>
             </div>
           </div>
 
@@ -177,7 +184,8 @@ export default function TcPayV2() {
           </div>
 
           <div className="sgrid">
-            <div className="stat"><span>Picked up</span><b className="num" style={{ color: connect >= connectAim ? 'var(--v2-green)' : 'var(--v2-amber)' }}>{connect}%</b><small>aim {connectAim}%</small></div>
+            {tc ? <div className="stat"><span>Picked up</span><b className="num" style={{ color: connect >= connectAim ? 'var(--v2-green)' : 'var(--v2-amber)' }}>{connect}%</b><small>aim {connectAim}%</small></div>
+              : <div className="stat"><span>Meetings a day</span><b className="num" style={{ color: mPerDay >= mAim ? 'var(--v2-green)' : 'var(--v2-amber)' }}>{mPerDay}</b><small>aim {mAim}</small></div>}
             <div className="stat"><span>Quotes · week</span><b className="num">{quotesWk}</b><small style={quotesWk >= quotesAim ? { color: 'var(--v2-green)' } : undefined}>aim {quotesAim}{quotesWk >= quotesAim ? ' · done' : ''}</small></div>
           </div>
 

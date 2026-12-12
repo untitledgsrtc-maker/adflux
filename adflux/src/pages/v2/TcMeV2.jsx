@@ -42,7 +42,7 @@ export default function TcMeV2() {
   }, [profile?.id])
   return (
     <div className="tcn pg">
-      <TcBar title="Me" sub={`${profile?.name ? profile.name + ' · ' : ''}Telecaller`} back={['/tc/today', 'Back to Today']} />
+      <TcBar title="Me" sub={`${profile?.name ? profile.name + ' · ' : ''}${profile?.team_role === 'telecaller' ? 'Telecaller' : 'Sales'}`} back={profile?.team_role === 'telecaller' ? ['/tc/today', 'Back to Today'] : ['/s/today', 'Back to Today']} />
       <div className="list menu">
         {ITEMS.map(([Icon, label, to]) => (
           <button key={to} type="button" className="row" onClick={() => navigate(to)}>

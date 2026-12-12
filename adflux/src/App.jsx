@@ -619,7 +619,7 @@ export default function App() {
           {/* Phase 61 — Admin reassigns reps to managers. */}
           <Route path="/admin/team-assign"         element={<RequirePrivileged><TeamManagerAssignV2 /></RequirePrivileged>} />
           {/* Phase 56m — per-rep call log (own + admin view of any rep). */}
-          <Route path="/calls"                     element={<CallLogsV2 />} />
+          <Route path="/calls"                     element={<SalesNewRedirect to="/tc/calls"><CallLogsV2 /></SalesNewRedirect>} />
           <Route path="/admin/calls/:userId"       element={<RequireTeamView><CallLogsV2 /></RequireTeamView>} />{/* Phase 592: sales head opens his reps' call logs from My Team */}
           {/* Phase 34Z.55 — push notification diagnostics + test send.
               Surfaces all six gates (Notification API, Push API, VAPID,
@@ -662,7 +662,7 @@ export default function App() {
           {/* Phase 12 rev3 — /cockpit retired. Folded into /dashboard. */}
 
           {/* Sales-only */}
-          <Route path="/my-performance"            element={<MyPerformanceV2 />} />
+          <Route path="/my-performance"            element={<SalesNewRedirect to="/tc/pay"><MyPerformanceV2 /></SalesNewRedirect>} />
           <Route path="/my-offer"                  element={<MyOfferV2 />} />
           {/* Phase 282 — every role's own onboarding (empty state if none assigned). */}
           <Route path="/my-onboarding"             element={<MyOnboardingV2 />} />

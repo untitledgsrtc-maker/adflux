@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom'
 import { Phone, MapPin, Navigation, Plus, ChevronRight, CheckCircle2, AlertTriangle, MessageSquare, Loader2, CalendarClock } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
+import RepMapPanel from '../../components/leads/RepMapPanel'
 import DaySummaryCard from '../../components/work/DaySummaryCard'
 import MorningGreetGate from '../../components/work/MorningGreetGate'
 import EveningWrapBanner from '../../components/work/EveningWrapBanner'
@@ -308,6 +309,7 @@ export default function SalesTodayV2() {
 
       <div className="tcn-side">
         <DaySummaryCard onCheckOut={doCheckOut} checkedOut={!!session?.check_out_at} checkOutBusy={checkingOut} />
+        <RepMapPanel userId={profile.id} />
       </div>
       </div>
 
