@@ -45,7 +45,7 @@ export default function TcLeaveV2() {
       <button type="button" className="sec" style={{ width: '100%', marginBottom: 12 }} onClick={() => setOpen(true)}>
         <Plus size={16} strokeWidth={1.6} />Request leave
       </button>
-      <div className="sh"><b>Past leave</b>{allApproved && <span>all approved</span>}</div>
+      <div className="sh"><b>Your leave</b>{allApproved && <span>all approved</span>}</div>
       {err ? <div className="err" role="alert">Could not load your leave: {err}<button type="button" onClick={() => setTick(t => t + 1)}>Try again</button></div>
         : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
         : rows.length === 0 ? <div className="list"><div className="row"><div className="tx"><span>No leave taken yet.</span></div></div></div>
