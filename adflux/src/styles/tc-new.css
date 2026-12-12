@@ -198,7 +198,7 @@
 .tcn .o-in { border-color: var(--tint-success-bd, var(--v2-green)); }
 .tcn .o-q .oi { background: var(--accent-soft, rgba(255,230,0,.14)); color: var(--v2-ink-0); }
 .tcn .o-cb .oi { background: var(--tint-blue); color: var(--v2-blue); }
-.tcn .back { display: inline-flex; align-items: center; gap: 4px; height: 36px; color: var(--tcn-muted); font-weight: 600; font-size: 14px; margin-bottom: 6px; background: none; border: 0; cursor: pointer; }
+.tcn .back { display: inline-flex; align-items: center; gap: 4px; height: 44px; color: var(--tcn-muted); font-weight: 600; font-size: 14px; margin-bottom: 6px; background: none; border: 0; cursor: pointer; }
 .tcn .back:hover { color: var(--v2-ink-0); }
 .tcn .tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .tcn .tbtn { height: 56px; border-radius: var(--v2-r-sm, 10px); background: var(--v2-bg-1); border: 1.5px solid var(--v2-line); color: var(--v2-ink-0); font-weight: 600; font-size: 15px; cursor: pointer; }
@@ -499,7 +499,7 @@
 .tcn .lpick:hover { border-color: var(--tcn-line-2, var(--v2-line)); }
 .tcn .lpick.on { border-color: var(--v2-rose); background: var(--tint-danger); }
 .tcn .lpick:focus-visible, .tcn .lacts button:focus-visible, .tcn .linkbtn:focus-visible { outline: 2px solid var(--v2-yellow); outline-offset: 2px; }
-.tcn .cta.danger { background: var(--danger); color: var(--v2-ink-0); }
+.tcn .cta.danger { background: var(--tint-danger); border: 1px solid var(--tint-danger-bd); color: var(--danger); }   /* design: red outline, not solid */
 .tcn .lacts button:disabled { opacity: .5; cursor: default; }
 
 /* Design check 12 Dec 2026: 44 px tap targets for the quote form's Edit button and the
@@ -513,7 +513,7 @@
 .tcn.tcn-sales .inc .lbl { color: #fff; }
 /* Phase 852.3: day / time picker as the sales design (.pick): wraps, selected = yellow */
 .tcn .pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
-.tcn .pick button { height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--tcn-line-2); background: transparent; color: var(--v2-ink-0); font-weight: 600; font-size: 13px; transition: background .18s, color .18s, border-color .18s; }
+.tcn .pick button { height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--tcn-line-2); background: transparent; color: var(--v2-ink-0); font-weight: 600; font-size: 13px; transition: background .18s, color .18s, border-color .18s; }
 .tcn .pick button:hover { border-color: var(--v2-ink-2); }
 .tcn .pick button.on { background: var(--v2-yellow, #FFE600); color: var(--accent-fg, #0f172a); border-color: var(--v2-yellow, #FFE600); }
 .tcn .pick button:focus-visible { outline: 2px solid var(--v2-yellow, #FFE600); outline-offset: 2px; }
@@ -531,9 +531,8 @@
 .tcn .lf-gps i { width: 8px; height: 8px; border-radius: 50%; background: var(--v2-line); }
 .tcn .lf-gps i.on { background: var(--v2-green); }
 .tcn .lf-chips { flex-wrap: wrap; overflow: visible; }
-.tcn .lf-chips .chip { height: 40px; }
 .tcn .lf-dup { padding: 10px 12px; border-radius: var(--v2-r-sm, 10px); background: var(--tint-warning); font-size: 13px; margin: -4px 0 10px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-.tcn .lf-dup .sec { height: 36px; padding: 0 10px; flex: none; }
+.tcn .lf-dup .sec { height: 44px; padding: 0 10px; flex: none; }
 /* Phase 856: sales quote page payment bar (design .pymbar) */
 .tcn .pymbar { display: flex; height: 8px; border-radius: 999px; background: var(--v2-bg-2); overflow: hidden; margin: 2px 0 10px; }
 .tcn .pymbar i { display: block; height: 100%; background: var(--v2-green); }

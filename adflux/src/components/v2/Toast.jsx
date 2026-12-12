@@ -18,7 +18,7 @@
 //   pushToast('Profile updated.', 'info')           // default
 //
 // Mounted once via <ToastViewport /> inside V2AppShell. Toasts queue
-// in the bottom-right corner and auto-dismiss after 5s (8s for
+// in the bottom-right corner and auto-dismiss after 3s (6s warning, 8s for
 // danger). The user can dismiss any toast manually via the close
 // button. Pass { ttl: 0 } to keep a toast on screen until dismissed.
 //
@@ -36,7 +36,7 @@ const useToastStore = create((set, get) => ({
   toasts: [],
   push: (message, type = 'info', opts = {}) => {
     const id = ++nextId
-    const ttl = opts.ttl ?? (type === 'danger' ? 8000 : 5000)
+    const ttl = opts.ttl ?? (type === 'danger' ? 8000 : type === 'warning' ? 6000 : 3000)   // design: saved/sent toasts ~3 s; warnings carry instructions, errors stay longer
     set((s) => ({ toasts: [...s.toasts, { id, message, type }] }))
     if (ttl > 0) {
       setTimeout(() => get().dismiss(id), ttl)

@@ -952,7 +952,7 @@ td{padding:10px 12px;border-bottom:1px solid var(--border-soft);vertical-align:t
 <tr><td>Short form or detail on desktop</td><td>Modal</td><td>Max 560 px wide, title + close button, main button bottom right</td></tr>
 <tr><td>Delete, lock month, mark lost</td><td>Confirm dialog</td><td>Says exactly what will happen; red button with the verb ("Delete lead")</td></tr>
 <tr><td>Filters, long settings</td><td>Side drawer</td><td>From the right on desktop, full screen on phone</td></tr>
-<tr><td>Saved, sent, failed</td><td>Toast</td><td>Bottom centre on desktop; on phone, full width just above the bottom menu. About 3 seconds (errors stay until Retry or closed), never steals focus; errors include Retry</td></tr>
+<tr><td>Saved, sent, failed</td><td>Toast</td><td>Bottom centre on desktop; on phone, full width just above the bottom menu. About 3 seconds (warnings 6, errors 8), never steals focus; errors include Retry</td></tr>
 </tbody></table></div>
 <p class="small muted">Layer order, low to high: top bar · bottom menu · drop-downs · side drawer · filters · modal · toast · confirm dialog. New overlays fit into this order.</p>
 
@@ -1267,7 +1267,7 @@ td{padding:10px 12px;border-bottom:1px solid var(--border-soft);vertical-align:t
 <div class="mgrid">
 <div class="mcard"><div class="mstage"><button class="btn primary press" type="button">Send quote</button></div><div class="mcap"><b>Press</b><span>Scale to 97% in 120 ms, back on release. Feedback within 0.1 s of the tap.</span></div></div>
 
-<div class="mcard"><div class="mstage" id="mToastStage"><div class="mtoast" id="mToast" role="status"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Quote sent to Dr. Mehta.</div></div><div class="mcap"><b>Toast</b><span>Slides up 12 px and fades in over 200 ms; leaves after about 3 s. Errors stay until closed.</span></div><button class="play" data-play="toast" type="button">Play</button></div>
+<div class="mcard"><div class="mstage" id="mToastStage"><div class="mtoast" id="mToast" role="status"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Quote sent to Dr. Mehta.</div></div><div class="mcap"><b>Toast</b><span>Slides up 12 px and fades in over 200 ms; leaves after about 3 s. Warnings stay 6 s, errors 8 s.</span></div><button class="play" data-play="toast" type="button">Play</button></div>
 
 <div class="mcard"><div class="mstage"><div class="mhero"><span class="l">Added today</span><span class="v" data-count="380000">₹3,80,000</span></div></div><div class="mcap"><b>Count up</b><span>Hero number counts from 0 in 600 ms. Only the hero; table figures never animate.</span></div><button class="play" data-play="count" type="button">Play</button></div>
 
