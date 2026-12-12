@@ -180,3 +180,7 @@ Owner asked for a design check. All 14 /tc routes measured on the emulator at ph
 ## 836 · Telecallers sent from old Follow-ups / Leads / lead pages to the new ones (12-12-2026)
 
 Read-only check after the switch: Aayushi 38 calls + Aarti 11 saved through the new outcome sheet, but Aayushi saved 1 call from the old /follow-ups at 4:59 PM (a reminder / notification link still opens the old page: push_followup_due_reminders, NotificationPanel last resort, etc. use '/follow-ups'). App.jsx `TcRedirect` now takes a `to` (supports ':id'); /follow-ups, /leads, /leads/:id send team_role telecaller to /tc/followups, /tc/leads, /tc/lead/:id. TcLeadV2's full-page actions (email, card scan, files, edit) navigate with state.full and skip the redirect. Other roles unchanged, /leads/new untouched. Guardian: no P0; its P1 (those 4 actions dead-ended) fixed before push. Commit d7e6ff5c, checked live as Rima (all 3 redirect; full-page link stays).
+
+## 837 · Owner sign-off on the telecaller module (12-12-2026)
+
+Owner: "im happy with tc module" (12 Dec 2026, after Phases 832-836). Remaining, not blockers: Monday 14 Dec read-only check of Aayushi + Aarti calls (new pages only) and Aarti allowing notifications (0 push devices on 12 Dec). Other media quotes stay off by owner choice.
