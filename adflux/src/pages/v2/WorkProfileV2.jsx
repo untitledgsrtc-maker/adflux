@@ -1,7 +1,7 @@
 // src/pages/v2/WorkProfileV2.jsx - Phase 365. A person's work profile: details, photo,
 // monthly check-in attendance calendar, hours + tasks this month. Own profile by default;
 // a head opens anyone's with ?user=<id>. Check-in = the first timer start of the IST day
-// (by 10:15 on time for office staff, same as pay - 9:30 for sales / telecaller - to 11:30 late, after that half day).
+// (by 9:55 on time for office staff - 9:30 for sales / telecaller - to 11:30 late, after that half day).
 // Attendance here does NOT change pay: leave deduction still comes from the leave requests.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -48,7 +48,7 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
     const t0 = `${start}T00:00:00+05:30`, t1 = `${end}T00:00:00+05:30`
     const [u, en, lv, ho, pa] = await Promise.all([
       supabase.from('users').select('id,name,email,role,designation,city,manager_id,profile_image_url,created_at').eq('id', targetId).maybeSingle(),
-      supabase.from('work_time_entries').select('started_at,ended_at,status,break_seconds,source').eq('user_id', targetId).eq('status', 'approved').gte('started_at', t0).lt('started_at', t1).limit(1500),
+      supabase.from('work_time_entries').select('started_at,ended_at,status,break_seconds').eq('user_id', targetId).eq('status', 'approved').gte('started_at', t0).lt('started_at', t1).limit(1500),
       supabase.from('leaves').select('leave_date,status,is_half_day').eq('user_id', targetId).gte('leave_date', start).lt('leave_date', end).limit(100),
       supabase.from('holidays').select('holiday_date,name').eq('is_active', true).gte('holiday_date', start).lt('holiday_date', end),
       supabase.from('work_task_parts').select('id,status,due_date,finished_at').eq('assignee_id', targetId).gte('due_date', start).lt('due_date', end).limit(1000),
@@ -70,9 +70,8 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
     entries.forEach((e) => {
       const { ymd, mins } = istParts(e.started_at)
       const secs = e.ended_at ? Math.max(0, (new Date(e.ended_at) - new Date(e.started_at)) / 1000 - (e.break_seconds || 0)) : 0
-      const d = m[ymd] || (m[ymd] = { first: null, firstMins: null, secs: 0 })
-      // check-in = first LIVE timer start, as in pay (work_office_score); hand-added time counts for hours only
-      if (e.source === 'timer' && (!d.first || new Date(e.started_at) < new Date(d.first))) { d.first = e.started_at; d.firstMins = mins }
+      const d = m[ymd] || (m[ymd] = { first: e.started_at, firstMins: mins, secs: 0 })
+      if (new Date(e.started_at) < new Date(d.first)) { d.first = e.started_at; d.firstMins = mins }
       d.secs += secs
     })
     return m
@@ -80,9 +79,9 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
   const leaveBy = useMemo(() => { const m = {}; leaves.forEach((l) => { if (l.status === 'approved') m[l.leave_date] = l }); return m }, [leaves])
   const holBy = useMemo(() => { const m = {}; holidays.forEach((h) => { m[h.holiday_date] = h }); return m }, [holidays])
 
-  // office staff: on time by 10:15, the pay rule (owner 25 Nov 2026, work_office_score); sales + telecaller (field) stay at 9:30
-  const onTimeMins = ['sales', 'telecaller'].includes(person?.role) ? 9 * 60 + 30 : 10 * 60 + 15
-  const onTimeLabel = onTimeMins === 10 * 60 + 15 ? '10:15' : '09:30'
+  // owner 16 Oct 2026: office staff are on time by 9:55; sales + telecaller (field) stay at 9:30
+  const onTimeMins = ['sales', 'telecaller'].includes(person?.role) ? 9 * 60 + 30 : 9 * 60 + 55
+  const onTimeLabel = onTimeMins === 9 * 60 + 55 ? '09:55' : '09:30'
   const cells = useMemo(() => {
     const first = new Date(`${ym}-01T00:00:00Z`)
     const dow = (first.getUTCDay() + 6) % 7                       // Monday first
@@ -95,11 +94,8 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
       let kind = 'future', label = ''
       if (ymd > today) kind = 'future'
       else if (day) {
-        if (day.firstMins == null) { kind = 'late'; label = 'Added only' }   // only hand-added time: pay counts no clock-in
-        else {
-          kind = day.firstMins <= onTimeMins ? 'ok' : day.firstMins <= 11 * 60 + 30 ? 'late' : 'half'
-          label = fmtTimeIST(day.first)
-        }
+        kind = day.firstMins <= onTimeMins ? 'ok' : day.firstMins <= 11 * 60 + 30 ? 'late' : 'half'
+        label = fmtTimeIST(day.first)
       } else if (leaveBy[ymd]) { kind = 'leave'; label = 'Leave' }
       else if (holBy[ymd]) { kind = 'off'; label = 'Holiday' }
       else if (isSun) { kind = 'off'; label = 'Sunday' }
@@ -112,8 +108,7 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
   const present = cells.filter((c) => c && ['ok', 'late', 'half'].includes(c.kind))
   const onTime = cells.filter((c) => c?.kind === 'ok').length
   const late = cells.filter((c) => c?.kind === 'late' || c?.kind === 'half').length
-  const timed = present.filter((c) => days[c.ymd].firstMins != null)
-  const avgIn = timed.length ? Math.round(timed.reduce((s, c) => s + days[c.ymd].firstMins, 0) / timed.length) : null
+  const avgIn = present.length ? Math.round(present.reduce((s, c) => s + days[c.ymd].firstMins, 0) / present.length) : null
   const monthSecs = Object.values(days).reduce((s, d) => s + d.secs, 0)
   // Tasks DUE this month: total, finished on/before the due date, and overdue (not done, due date passed
   // or finished after the due date).
