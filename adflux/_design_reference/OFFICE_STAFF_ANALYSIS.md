@@ -56,7 +56,7 @@ Checked in data and NOT a problem: no timer runs twice; no request waits more th
 
 | # | What breaks | Proof | Effect |
 |---|---|---|---|
-| 1 | Timer stops itself when the PC is idle (Windows agent), most at lunch | 407 stops in 30 days, 8 people, 148 of them at 1 PM; 196 restarted within 15 min, 210 followed by time added later | People restart all day and send time for the head to approve |
+| 1 | NOT A PROBLEM (owner, 13 Dec): timer stopping when the PC is idle is by design; 1-2 PM is lunch | 407 stops, most at 1 PM | Working as intended |
 | 2 | Reopen keeps the old due date, so the job counts late in pay; 2-day limit is only in the app, not the server | 63 reopens in 30 days | Pay score can drop; an old month can change |
 | 3 | Forgotten time for an earlier day is not shown on My Work | page loads today only (MyWorkV2) | Person cannot see if it was approved or declined |
 | 4 | Profile "on time" = 9:55 and counts added time; pay = 10:15 and timer only | WorkProfileV2 vs work_office_score | Profile and pay disagree |
