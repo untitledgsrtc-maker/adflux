@@ -334,12 +334,15 @@ body{background:var(--bg);color:var(--ink);font-family:var(--sans)}
 /* sheet */
 .veil{position:fixed;inset:0;background:rgba(2,6,23,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
 .veil.on{opacity:1;pointer-events:auto}
-.sh{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:100%;background:var(--bg);border-left:1px solid var(--line);transform:translateX(100%);transition:transform .3s var(--ease);z-index:41;display:flex;flex-direction:column}
-.sh.on{transform:none}
-.sh .h{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+/* same sheet as the telecaller app: centred card on a laptop, bottom sheet on a phone, no side window */
+.sh{position:fixed;left:50%;top:50%;width:560px;max-width:calc(100% - 32px);max-height:min(86vh,760px);background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 64px rgba(2,6,23,.45);transform:translate(-50%,-46%);opacity:0;pointer-events:none;transition:transform .28s var(--ease),opacity .2s;z-index:41;display:flex;flex-direction:column;overflow:hidden}
+.sh.on{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}
+.sh .h{display:flex;align-items:center;gap:10px;padding:18px 20px 12px}
+@media(max-width:720px){.sh{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;max-height:88vh;border-radius:20px 20px 0 0;border-bottom:0;transform:translateY(105%);opacity:1}
+ .sh.on{transform:none}.sh::before{content:"";display:block;width:40px;height:4px;border-radius:999px;background:var(--line-2);margin:10px auto 0;flex:none}}
 .sh .h h3{font-family:var(--display);font-size:18px;flex:1}
-.sh .c{padding:18px;overflow:auto;flex:1}
-.sh .f{padding:14px 18px;border-top:1px solid var(--line);display:flex;gap:10px}.sh .f .btn{flex:1}
+.sh .c{padding:4px 20px 12px;overflow:auto;flex:1}
+.sh .f{padding:14px 20px 18px;display:flex;gap:10px}.sh .f .btn{flex:1}
 .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin:16px 0 8px;font-weight:700}
 .chips{display:flex;gap:8px;flex-wrap:wrap}.chips .chip{height:44px;padding:0 16px}
 
