@@ -89,6 +89,7 @@ import {
   IndianRupee, GraduationCap, Activity, Gauge, Briefcase,
   ClipboardList, Lightbulb, Calculator, HeartHandshake, UserRound,
 } from 'lucide-react'
+import { isSalesNew } from '../../utils/salesTrial'
 import { useAuth } from '../../hooks/useAuth'
 import { useQuoteStore } from '../../store/quoteStore'
 import { initials } from '../../utils/formatters'
@@ -366,6 +367,18 @@ const MOBILE_NAV_SALES = [
 const TC_DESK_NAV = [
   { to: '/tc/today',     label: 'Today',      icon: Sun },
   { to: '/tc/followups', label: 'Follow-ups', icon: ClockIcon },
+  { to: '/tc/leads',     label: 'Leads',      icon: Inbox },
+  { to: '/tc/quotes',    label: 'Quotes',     icon: FileText },
+  { to: '/tc/whatsapp',  label: 'WhatsApp',   icon: MessageCircle },
+  { to: '/tc/dashboard', label: 'Dashboard',  icon: LayoutDashboard },
+  { to: '/tc/me',        label: 'Me',         icon: UserRound },
+]
+
+// Sales trial (isSalesNew): same short desktop menu as telecallers, pointing at the sales pages.
+// Follow-ups stays the old page until it moves. The rest of the old menu lives on Me.
+const SALES_NEW_DESK_NAV = [
+  { to: '/s/today',      label: 'Today',      icon: Sun },
+  { to: '/follow-ups',   label: 'Follow-ups', icon: ClockIcon },
   { to: '/tc/leads',     label: 'Leads',      icon: Inbox },
   { to: '/tc/quotes',    label: 'Quotes',     icon: FileText },
   { to: '/tc/whatsapp',  label: 'WhatsApp',   icon: MessageCircle },
@@ -651,6 +664,7 @@ export function V2AppShell() {
     isStaff        ? STAFF_NAV :
     isTelecaller   ? TC_DESK_NAV :
     isAgency       ? AGENCY_NAV :
+    isSalesNew(profile) ? SALES_NEW_DESK_NAV :
                      SALES_NAV
   // Mobile bottom nav — telecaller + agency get tighter nav rows.
   // Agency mobile mirrors the sidebar (3 items + a hidden 4th slot

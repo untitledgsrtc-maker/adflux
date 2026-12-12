@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, ChevronRight, LogOut } from 'lucide-react'
+import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, ChevronRight, LogOut, Contact2, FileText } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { supabase } from '../../lib/supabase'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
@@ -20,6 +20,8 @@ const ITEMS = [
   [TrendingUp, 'My Pay & Leave', '/tc/pay'],
   [Phone, 'My Calls', '/tc/calls'],
 ]
+// Sales keep Clients + My Offer (they were on the old sales menu; telecallers dropped them, Phase 809).
+const SALES_EXTRA = [[Contact2, 'Clients', '/clients'], [FileText, 'My Offer', '/my-offer']]
 
 export default function TcMeV2() {
   const navigate = useNavigate()
@@ -44,7 +46,7 @@ export default function TcMeV2() {
     <div className="tcn pg">
       <TcBar title="Me" sub={`${profile?.name ? profile.name + ' · ' : ''}${profile?.team_role === 'telecaller' ? 'Telecaller' : 'Sales'}`} back={profile?.team_role === 'telecaller' ? ['/tc/today', 'Back to Today'] : ['/s/today', 'Back to Today']} />
       <div className="list menu">
-        {ITEMS.map(([Icon, label, to]) => (
+        {(profile?.team_role === 'telecaller' ? ITEMS : ITEMS.concat(SALES_EXTRA)).map(([Icon, label, to]) => (
           <button key={to} type="button" className="row" onClick={() => navigate(to)}>
             <span className="mic"><Icon size={16} strokeWidth={1.6} /></span>
             <b>{label}</b>
