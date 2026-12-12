@@ -8,18 +8,19 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Loader2, Phone, Clock, Check, ExternalLink } from 'lucide-react'
+import { Loader2, Phone, Clock, Check, ExternalLink, MapPin } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import useTcCallChain from '../../hooks/useTcCallChain'
 import Modal from '../../components/tc/TcSheet'   // bottom sheet, same props as primitives/Modal
 import { pushToast } from '../../components/v2/Toast'
-import { markFollowUpsDone, snoozeOneHour } from '../../utils/tcFollowUpActions'
+import { markFollowUpsDone, snoozeOneHour, pushPaymentDays } from '../../utils/tcFollowUpActions'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import TcBar from '../../components/tc/TcBar'
 import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
 import { dialPhone } from '../../utils/openExternal'
+import { isSalesNew } from '../../utils/salesTrial'
 import '../../styles/tc-new.css'
 
 function time12(t) {
@@ -40,6 +41,7 @@ export default function TcFollowUpsV2() {
   const [sheet, setSheet] = useState(null)
   const [busy, setBusy] = useState(false)
   const today = istTodayISO()
+  const sales = isSalesNew(profile)   // sales trial rep: booked meetings marked (design fu(): pin)
   const tomorrow = istTodayPlusDays(1)
   const weekEnd = istTodayPlusDays(7)
 
@@ -116,7 +118,10 @@ export default function TcFollowUpsV2() {
     if (!item || busy) return
     setBusy(true)
     try {
-      if (kind === 'done') {
+      if (kind === 'pay10') {
+        const nd = await pushPaymentDays(item.rows.filter(r => (r.note || '').startsWith('Payment collection')))
+        setSheet(null); pushToast(`Payment follow-up moved to ${dayMonth(nd)}.`, 'success'); load()
+      } else if (kind === 'done') {
         const ok = await markFollowUpsDone(item.rows, { userId: profile.id, name: item.name, phone: item.phone })
         if (ok) { setSheet(null); pushToast('Follow-up closed.', 'success'); load() }
       } else {
@@ -151,7 +156,7 @@ export default function TcFollowUpsV2() {
                   aria-label={c ? `Buying chance ${c.score}, ${c.band}` : 'Buying chance not shown'}><b className="num">{c ? c.score : ''}</b></span>
               ) })()}
               <div className="tx"><b>{item.name}</b><span className="one">{item.note || (item.rows.length > 1 ? `${item.rows.length} follow-ups open` : 'Follow up')}</span>
-                <span className="tags"><span className={`tag sm ${item.late ? 't-rose' : 't-cb'}`}><Clock size={14} strokeWidth={1.6} />{item.late ? 'Overdue · ' : ''}{item.when}</span>{item.lead?.source && <span className="tag sm t-new" style={{ whiteSpace: 'nowrap' }}>{item.lead.source}</span>}</span></div>
+                <span className="tags"><span className={`tag sm ${item.late ? 't-rose' : 't-cb'}`}>{sales && /^Meeting/i.test(item.rows[0].note || '') ? <><MapPin size={14} strokeWidth={1.6} />Meeting · </> : <Clock size={14} strokeWidth={1.6} />}{item.late ? 'Overdue · ' : ''}{item.when}</span>{item.lead?.source && <span className="tag sm t-new" style={{ whiteSpace: 'nowrap' }}>{item.lead.source}</span>}</span></div>
               <button type="button" className="callmini" aria-label={`Call ${item.name}`} onClick={e => { e.stopPropagation(); call(item) }}>
                 <Phone size={18} strokeWidth={1.6} />
               </button>
@@ -171,6 +176,11 @@ export default function TcFollowUpsV2() {
             <button type="button" className="row mrow" disabled={busy} onClick={() => act('done')}>
               <span className="mic">{busy ? <Loader2 size={16} strokeWidth={1.6} className="spin" /> : <Check size={16} strokeWidth={1.6} />}</span><b>Mark done</b>
             </button>
+            {sales && sheet?.rows.some(r => (r.note || '').startsWith('Payment collection')) && (
+              <button type="button" className="row mrow" disabled={busy} onClick={() => act('pay10')}>
+                <span className="mic"><Clock size={16} strokeWidth={1.6} /></span><b>Move 10 days</b>
+              </button>
+            )}
             {sheet?.lead && (
               <button type="button" className="row mrow" disabled={busy} onClick={() => navigate(`/tc/lead/${sheet.lead.id}`)}>
                 <span className="mic"><ExternalLink size={16} strokeWidth={1.6} /></span><b>Open lead</b>

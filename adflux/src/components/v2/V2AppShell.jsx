@@ -375,15 +375,23 @@ const TC_DESK_NAV = [
 ]
 
 // Sales trial (isSalesNew): same short desktop menu as telecallers, pointing at the sales pages.
-// Follow-ups stays the old page until it moves. The rest of the old menu lives on Me.
+// The rest of the old menu lives on Me.
 const SALES_NEW_DESK_NAV = [
   { to: '/s/today',      label: 'Today',      icon: Sun },
-  { to: '/follow-ups',   label: 'Follow-ups', icon: ClockIcon },
+  { to: '/tc/followups', label: 'Follow-ups', icon: ClockIcon },
   { to: '/tc/leads',     label: 'Leads',      icon: Inbox },
   { to: '/tc/quotes',    label: 'Quotes',     icon: FileText },
   { to: '/tc/whatsapp',  label: 'WhatsApp',   icon: MessageCircle },
   { to: '/tc/dashboard', label: 'Dashboard',  icon: LayoutDashboard },
   { to: '/tc/me',        label: 'Me',         icon: UserRound },
+]
+
+// Sales trial phone tabs: open the new pages directly (old /work etc redirect, but then no tab lit up).
+const MOBILE_NAV_SALES_NEW = [
+  { to: '/s/today',      label: 'Today',      icon: Sun },
+  { to: '/tc/followups', label: 'Follow-ups', icon: ClockIcon },
+  { to: '/tc/leads',     label: 'Leads',      icon: Inbox },
+  { to: '/tc/quotes',    label: 'Quotes',     icon: FileText },
 ]
 
 // Telecaller redesign frame: on the new /tc pages the bottom bar opens the new pages.
@@ -680,6 +688,7 @@ export function V2AppShell() {
     isStaff        ? STAFF_NAV :
     isTelecaller   ? MOBILE_NAV_TC_NEW :
     isAgency       ? AGENCY_NAV :
+    isSalesNew(profile) ? MOBILE_NAV_SALES_NEW :
                      MOBILE_NAV_SALES
   // Phase 193 — a per-user viewer (e.g. a plain telecaller the owner grants
   // can_view_team_dashboard) gets a "Team Live" link to the REAL /team-dashboard

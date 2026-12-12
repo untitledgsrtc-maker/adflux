@@ -650,7 +650,7 @@ export default function App() {
           <Route path="/voice/evening"             element={<EveningVoiceV2 />} />
           {/* Phase 31K — dedicated follow-ups list. Sales sees their own;
               admin/co_owner sees all (component handles the toggle). */}
-          <Route path="/follow-ups"                element={<TcRedirect to="/tc/followups"><FollowUpsV2 /></TcRedirect>} />
+          <Route path="/follow-ups"                element={<TcRedirect to="/tc/followups"><SalesNewRedirect to="/tc/followups"><FollowUpsV2 /></SalesNewRedirect></TcRedirect>} />
           {/* Phase 30F — admin map view of a rep's day track. Date is
               optional (defaults to today). Specific BEFORE the
               two-segment fallback so it never gets shadowed. */}

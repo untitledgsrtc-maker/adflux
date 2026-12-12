@@ -98,3 +98,21 @@ export async function snoozeFollowUps(rows) {
   }
   return snoozeDate(rows[0].follow_up_date)
 }
+
+// Payment chase "+10 days" (copy of FollowUpsV2.pushDays, Phase 186): from max(today, its date),
+// Sunday -> Monday, date only, alarm moved. No call gate (a payment chase is not a call).
+export async function pushPaymentDays(rows, n = 10) {
+  const today = istTodayISO()
+  let first = null
+  for (const row of rows) {
+    const d = new Date(`${row.follow_up_date && row.follow_up_date > today ? row.follow_up_date : today}T00:00:00`)
+    d.setDate(d.getDate() + n)
+    if (d.getDay() === 0) d.setDate(d.getDate() + 1)
+    const nd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const { error } = await supabase.from('follow_ups').update({ follow_up_date: nd }).eq('id', row.id)
+    if (error) throw error
+    cancelFollowUpAlarm(row.id).then(() => scheduleFollowUpAlarm({ ...row, follow_up_date: nd })).catch(() => {})
+    first = first || nd
+  }
+  return first
+}
