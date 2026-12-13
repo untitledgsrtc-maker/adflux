@@ -1,8 +1,7 @@
 // HR Hiring (design hr_simple.html hire(), checklist H1-H12): one list, one status line, one button per person.
 // Every button opens a popup here: call / interview / add / not selected (CandidateSheets), offer / link / login / joining (OfferSheets).
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Phone, Clock, Calendar, Send, UserPlus, Plus, List, User, MessageSquare, Briefcase, RotateCw } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Phone, Clock, Calendar, Send, UserPlus, Plus, List, User, MessageSquare, Briefcase, RotateCw, Copy, Check } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import HrSheet from '../../components/hr/HrSheet'
@@ -11,6 +10,7 @@ import { candidateStep, callLine, daysAgoText } from '../../utils/hrRules'
 import { istTodayISO } from '../../utils/istDate'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { CandidateFile, CallSheet, InterviewSheet, RejectSheet, AddSheet, AddManySheet } from './CandidateSheets'
+import TrainingStepsSheet from './TrainingStepsSheet'
 import { OfferSheet, OwnerSheet, LinkSheet, CancelOfferSheet, LoginSheet, JoiningSheet } from './OfferSheets'
 
 const IC = { call: Phone, fixint: Calendar, result: Calendar, offer: Send, fix: MessageSquare, send: Send, owner: User, link: Send, login: UserPlus, joining: List }
@@ -21,6 +21,7 @@ const istDay = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkat
 const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN')
 const shortDate = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const ago = (d, today) => { const a = daysAgoText(d + 'T06:00:00Z', today); return a === 'today' ? 'today' : a + ' ago' }
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10)
 const sameRole = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase()
 
 async function loadAll() {
@@ -40,15 +41,17 @@ async function loadAll() {
   const callsBy = {}
   for (const k of kr.data) (callsBy[k.candidate_id] ||= []).push(k)
   const userIds = [...new Set(cr.data.map(c => c.converted_user_id || offerBy[c.id]?.converted_user_id).filter(Boolean))]
-  const runBy = {}, joinedBy = {}
+  const runBy = {}, joinedBy = {}, hasRun = new Set()
   if (userIds.length) {
     const [rr, pr, hp] = await Promise.all([
-      supabase.from('onboarding_runs').select('id, user_id, template_id').in('user_id', userIds).eq('status', 'active'),
+      supabase.from('onboarding_runs').select('id, user_id, template_id, status').in('user_id', userIds),
       supabase.from('onboarding_steps').select('id, template_id, owner').eq('is_active', true).limit(2000),
       supabase.from('hr_people').select('user_id, joined_on').in('user_id', userIds),
     ])
     const e2 = rr.error || pr.error || hp.error
     if (e2) throw e2
+    rr.data.forEach(r => hasRun.add(r.user_id)) // any run, finished ones too
+    rr.data = rr.data.filter(r => r.status === 'active')
     const runIds = rr.data.map(r => r.id)
     const { data: prog, error: e3 } = runIds.length
       ? await supabase.from('onboarding_progress').select('run_id, step_id, status').in('run_id', runIds).limit(5000)
@@ -64,16 +67,16 @@ async function loadAll() {
     }
   }
   const roles = dr.data.filter(d => !['admin', 'co_owner'].includes(d.auth_role)).map(d => d.name)
-  return { cands: cr.data, offerBy, callsBy, runBy, joinedBy, jobs: jr.data, roles, team: ur.data.map(u => u.name).filter(Boolean) }
+  return { cands: cr.data, offerBy, callsBy, runBy, joinedBy, hasRun, jobs: jr.data, roles, team: ur.data.map(u => u.name).filter(Boolean) }
 }
 
 export default function HiringV2() {
-  const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [tab, setTab] = useState('open')
   const [q, setQ] = useState('')
   const [job, setJob] = useState(null) // job being added / edited
+  const [post, setPost] = useState(null) // job whose ready post text is shown
   const [sheet, setSheet] = useState(null) // { kind, id } of the open candidate popup
 
   const load = useCallback(async () => {
@@ -89,9 +92,14 @@ export default function HiringV2() {
       const offer = data.offerBy[c.id] || null, calls = data.callsBy[c.id] || []
       const uid = c.converted_user_id || offer?.converted_user_id
       const run = data.runBy[uid] || null
-      const step = candidateStep(c, offer, calls, run, today)
+      let step = candidateStep(c, offer, calls, run, today)
+      const joinedOn = data.joinedBy[uid] || offer?.joining_date || null
+      // Joined but training never started: show in New people with Start training (the joining list starts it).
+      // shortcut: only joins from the last 30 days or later, so people from before training steps existed stay out
+      if (uid && step.stage === 'done' && !data.hasRun.has(uid) && (!joinedOn || joinedOn >= addDays(today, -30)))
+        step = { ...step, stage: 'joining', status: 'Joined · training not started', tone: 'amber', button: { key: 'joining', label: 'Start training' } }
       const sub = offer && OPEN.has(step.stage) ? `${rupees(offer.fixed_salary_monthly)} a month${offer.joining_date ? ' · joins ' + shortDate(offer.joining_date) : ''}` : callLine(calls, c.created_at, today)
-      return { c, offer, calls, run, step, sub, since: offer?.created_at || c.created_at, joinedOn: data.joinedBy[uid] || offer?.joining_date || null }
+      return { c, offer, calls, run, step, sub, since: offer?.created_at || c.created_at, joinedOn }
     })
     const mine = rows.filter(r => r.step.mine).sort((a, b) => Date.parse(a.since) - Date.parse(b.since))
     const callsToday = Object.values(data.callsBy).flat().filter(k => istDay(k.call_at) === today)
@@ -148,6 +156,9 @@ export default function HiringV2() {
     toastSuccess(`${r.c.name} is back in Your turn`); setTab('open'); load()
   }
   const first = mine[0]
+  const isTimed = r => r.c.next_at && (r.c.stage === 'interview' || r.step.stage === 'again') && !r.offer
+  const timedToday = mine.filter(r => isTimed(r) && istDay(r.c.next_at) === today).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
+  const hhmm = ts => ist({ hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ts)).replace(':00', '').toUpperCase()
   const match = r => !q || `${r.c.name} ${r.c.role_applied || ''} ${r.c.phone || ''}`.toLowerCase().includes(q.toLowerCase())
   const open = rows.filter(r => OPEN.has(r.step.stage))
   const joining = rows.filter(r => r.step.stage === 'joining')
@@ -165,6 +176,7 @@ export default function HiringV2() {
             <div className="tx">
               <b className="ht">{first.c.name}{first.c.role_applied ? ` · ${first.c.role_applied}` : ''}</b>
               <span className="hc">{first.step.status} · {first.sub}</span>
+              {timedToday.length > 0 && !(isTimed(first) && istDay(first.c.next_at) === today) && <span className="hc" style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}><Clock size={14} strokeWidth={1.6} />Fixed time today: {timedToday.map(r => `${hhmm(r.c.next_at)} ${r.c.name.split(' ')[0]}`).join(' · ')}</span>}
             </div>
             <span className="hn num">1<small> of {mine.length}</small></span>
           </div>
@@ -198,7 +210,7 @@ export default function HiringV2() {
       </div>
 
       {tab === 'open' && (() => {
-        const isSet = r => r.c.next_at && (r.c.stage === 'interview' || r.step.stage === 'again') && !r.offer && istDay(r.c.next_at) <= today
+        const isSet = r => isTimed(r) && istDay(r.c.next_at) <= today
         const setToday = mine.filter(r => isSet(r) && match(r)).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
         const yours = mine.filter(r => !isSet(r) && match(r)), waiting = open.filter(r => !r.step.mine && match(r))
         return setToday.length || yours.length || waiting.length ? <>
@@ -210,7 +222,7 @@ export default function HiringV2() {
 
       {tab === 'join' && <>
         {joining.filter(match).length ? <Group title="New people" note="joining jobs and training" rows={joining.filter(match)} btn={btn} onOpen={open1} /> : <p className="emp">No one here.</p>}
-        <button type="button" className="btn o" onClick={() => navigate('/hr/onboarding/templates')}><List size={16} strokeWidth={1.6} />Training steps by role</button>
+        <button type="button" className="btn o" onClick={() => setSheet({ kind: 'train' })}><List size={16} strokeWidth={1.6} />Training steps by role</button>
       </>}
 
       {tab === 'rej' && <div className="lst">
@@ -233,7 +245,7 @@ export default function HiringV2() {
               <div className="tx"><b>{j.title}{j.city && <small>{j.city}</small>}</b>
                 <span className="s2">Need {j.need} · {j.inList} in the list · {j.joined} joined</span>
                 <span className="s2">{j.site ? `Posted on ${j.site}${j.posted_on ? ' · ' + ago(j.posted_on, today) : ''}` : <span className="late">Not posted yet</span>}</span></div>
-              <button type="button" className="btn o sm bw" onClick={() => setJob(j)}>{j.site ? 'Edit post' : 'Post job'}</button>
+              <button type="button" className="btn o sm bw" onClick={() => j.site ? setJob(j) : setPost(j)}>{j.site ? 'Edit post' : 'Post job'}</button>
             </div>
           ))}
         </div> : <p className="emp">No open jobs. Add the jobs you are hiring for.</p>}
@@ -242,10 +254,12 @@ export default function HiringV2() {
       </>}
 
       <JobSheet job={job} onClose={() => setJob(null)} onSaved={() => { setJob(null); load() }} />
+      {post && <PostSheet job={post} onClose={() => setPost(null)} onSaved={() => { setPost(null); load() }} />}
       {(() => {
         const r = sheet?.id && rows.find(x => x.c.id === sheet.id)
         const p = { r, onClose: () => setSheet(null), onSaved: saved, onCancelOffer: x => open1(x, 'cancel') }
         if (sheet?.kind === 'add') return <AddSheet cands={data.cands} roles={data.roles} team={data.team} onClose={() => setSheet(null)} onSaved={saved} onMany={() => setSheet({ kind: 'many' })} onOpenId={id => setSheet({ kind: 'file', id })} />
+        if (sheet?.kind === 'train') return <TrainingStepsSheet onClose={() => setSheet(null)} />
         if (sheet?.kind === 'many') return <AddManySheet cands={data.cands} roles={data.roles} onClose={() => setSheet(null)} onSaved={saved} />
         if (!r) return null
         if (sheet.kind === 'call') return <CallSheet key={r.c.id} {...p} />
@@ -314,6 +328,51 @@ function JobSheet({ job, onClose, onSaved }) {
       <label className="lbl" htmlFor="job-need" style={{ display: 'block' }}>How many people</label><input id="job-need" className="fld" inputMode="numeric" value={f.need ?? ''} onChange={set('need')} />
       <label className="lbl" htmlFor="job-site" style={{ display: 'block' }}>Posted on (site)</label><input id="job-site" className="fld" value={f.site || ''} onChange={set('site')} placeholder="Work India" />
       <label className="lbl" htmlFor="job-posted_on" style={{ display: 'block' }}>Posted date</label><input id="job-posted_on" className="fld" type="date" value={f.posted_on || ''} onChange={set('posted_on')} />
+    </HrSheet>
+  )
+}
+
+// Post job (design H10 "Post job"): ready text to copy for the job site, then mark it as posted (same hr_jobs update as JobSheet).
+// Salary range is typed here only for the text; hr_jobs has no salary column, so it is not saved.
+const SITES = ['Work India', 'Naukri', 'Indeed', 'Instagram', 'WhatsApp']
+function PostSheet({ job, onClose, onSaved }) {
+  const [pay, setPay] = useState('')
+  const [site, setSite] = useState('')
+  const [busy, setBusy] = useState(false)
+  const lock = useRef(false)
+  const text = [
+    `We are hiring: ${job.title}${job.city ? ' · ' + job.city : ''}`,
+    `People needed: ${job.need}`,
+    pay.trim() ? `Salary: ${pay.trim()} a month` : null,
+    'Send your name, phone number and resume to apply.',
+  ].filter(Boolean).join('\n')
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); toastSuccess('Job post copied') } catch { window.prompt('Copy this:', text) }
+  }
+  async function mark() {
+    if (lock.current) return
+    if (!site) return toastError(null, 'Pick where you posted it.')
+    lock.current = true; setBusy(true)
+    const { error } = await supabase.from('hr_jobs').update({ site, posted_on: istTodayISO() }).eq('id', job.id)
+    lock.current = false; setBusy(false)
+    if (error) return toastError(error, 'Could not mark as posted.')
+    toastSuccess(`Marked as posted on ${site}`); onSaved()
+  }
+  return (
+    <HrSheet open onClose={() => !busy && onClose()} title={'Post job · ' + job.title}
+      footer={<>
+        <button type="button" className="btn o" disabled={busy} onClick={copy}><Copy size={16} strokeWidth={1.6} />Copy</button>
+        <button type="button" className="btn y" style={{ flex: 1 }} disabled={busy} onClick={mark}><Check size={16} strokeWidth={1.6} />{busy ? 'Saving…' : 'Mark as posted'}</button>
+      </>}>
+      <label className="lbl" htmlFor="pj-pay" style={{ display: 'block' }}>Salary range (optional)</label>
+      <input id="pj-pay" className="fld" value={pay} onChange={e => setPay(e.target.value)} placeholder="₹12,000 to ₹15,000" />
+      <div className="lbl">Ready to copy</div>
+      <div className="msgb" style={{ whiteSpace: 'pre-line' }}>{text}</div>
+      <div className="lbl">Posted on</div>
+      <div className="chips" role="group" aria-label="Posted on">
+        {SITES.map(x => <button key={x} type="button" className={'chip' + (site === x ? ' on' : '')} aria-pressed={site === x} onClick={() => setSite(x)}>{x}</button>)}
+      </div>
+      <p className="note">Copy the text, post it on the job site, then tap Mark as posted.</p>
     </HrSheet>
   )
 }

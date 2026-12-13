@@ -8,6 +8,7 @@ import { toastSuccess } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { useAuthStore } from '../../store/authStore'
 import { openExternalUrl } from '../../utils/openExternal'
+import { useOffers, buildOfferUrl } from '../../hooks/useOffers'
 import { parseCandidates, findDuplicate, dupKey, cleanMobile, whenText } from '../../utils/hrRules'
 import { istTodayISO } from '../../utils/istDate'
 
@@ -186,6 +187,7 @@ export function CandidateFile({ r, roles, onClose, onSaved, onOpen }) {
   const [note, setNote] = useState(r.c.notes || '')
   const [edit, setEdit] = useState(null)
   const s = useSave()
+  const { fetchOfferById } = useOffers()
   const fileRef = useRef(null)
   const today = istTodayISO()
   const day = (ts) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
@@ -219,6 +221,16 @@ export function CandidateFile({ r, roles, onClose, onSaved, onOpen }) {
     if (ok) s.run(async () => { must(await supabase.from('hr_offers').update({ status }).eq('id', r.offer.id)); toastSuccess('Moved to Not selected'); onSaved() })
   }
   const os = r.offer?.status
+  // Offer letter = the candidate's offer page, same link as the Offer link popup (works once the owner said yes).
+  // Token loaded when the file opens, so the tap opens the page at once (no popup block after an await).
+  const [letterUrl, setLetterUrl] = useState(null)
+  const hasLetter = ['approved', 'sent', 'filled', 'accepted', 'converted_to_user'].includes(os) && r.offer?.fixed_salary_monthly != null
+  useEffect(() => {
+    if (!hasLetter) return
+    let live = true
+    fetchOfferById(r.offer.id).then(({ data }) => { if (live && data?.invite_token) setLetterUrl(buildOfferUrl(data.invite_token)) })
+    return () => { live = false }
+  }, [hasLetter, r.offer?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <HrSheet open onClose={() => !s.busy && onClose()} title={r.c.name}
       footer={edit
@@ -243,6 +255,8 @@ export function CandidateFile({ r, roles, onClose, onSaved, onOpen }) {
             ? <button type="button" className="chip" onClick={openResume}><FileText size={18} strokeWidth={1.6} />Resume</button>
             : <button type="button" className="chip" onClick={() => fileRef.current?.click()}><Upload size={18} strokeWidth={1.6} />Upload resume</button>}
           <button type="button" className="chip" onClick={() => setEdit({ name: r.c.name, phone: r.c.phone || '', role: r.c.role_applied || '' })}><User size={18} strokeWidth={1.6} />Edit details</button>
+          {hasLetter && <button type="button" className="chip" disabled={!letterUrl} onClick={() => openExternalUrl(letterUrl)}><FileText size={18} strokeWidth={1.6} />Offer letter</button>}
+          {['draft', 'pending_approval', 'approved', 'sent', 'filled'].includes(os) && <button type="button" className="chip" onClick={() => onOpen(r, 'cancel')}><X size={18} strokeWidth={1.6} />Cancel offer</button>}
           {['approved', 'sent', 'filled'].includes(os) && <button type="button" className="chip" onClick={() => offerOut('declined')}><X size={18} strokeWidth={1.6} />Does not want the job</button>}
           {os === 'accepted' && <button type="button" className="chip" onClick={() => offerOut('no_show')}><X size={18} strokeWidth={1.6} />Did not join</button>}
           {!r.offer && r.step.stage !== 'joining' && r.step.stage !== 'dropped' && <button type="button" className="chip" onClick={() => onOpen(r, 'reject')}><X size={18} strokeWidth={1.6} />Not selected</button>}

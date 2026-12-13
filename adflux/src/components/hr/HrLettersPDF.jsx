@@ -53,6 +53,21 @@ export function ExperienceLetter({ p, today }) {
   )
 }
 
+// c = the latest hr_change_requests row the owner approved { new_role, new_salary, from_date }
+export function SalaryChangeLetter({ p, today, c }) {
+  return (
+    <Letter refNo={`UA/HR/SAL/${today.slice(0, 4)}/${p.id.slice(0, 6).toUpperCase()}`} today={today} title="Salary Revision Letter">
+      <Text style={S.p}>To,{'\n'}<Text style={S.b}>{p.name}</Text>{'\n'}{p.designation || c.new_role || ''}</Text>
+      <Text style={S.p}>
+        We are pleased to inform you that your monthly salary is revised to{' '}
+        <Text style={S.b}>₹{Math.round(Number(c.new_salary)).toLocaleString('en-IN')}</Text> with effect from{' '}
+        <Text style={S.b}>{dmy(c.from_date)}</Text>, in your role as <Text style={S.b}>{p.designation || c.new_role || 'a team member'}</Text>.
+      </Text>
+      <Text style={S.p}>All other terms of your letter of appointment stay the same.</Text>
+    </Letter>
+  )
+}
+
 // w = { reason, details } typed by HR
 export function WarningLetter({ p, today, w }) {
   return (

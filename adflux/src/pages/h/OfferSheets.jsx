@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase'
 import HrSheet from '../../components/hr/HrSheet'
 import SendEmailModal from '../../components/v2/SendEmailModal'
 import { toastSuccess, toastError } from '../../components/v2/Toast'
+import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { useAuthStore } from '../../store/authStore'
 import { useOffers, buildOfferUrl } from '../../hooks/useOffers'
 import { offerWhatsAppText, designationTargetKind, offerLoginArgs, offerTargets } from '../../utils/hrOffer'
@@ -66,6 +67,7 @@ export function OfferSheet({ r, onClose, onSaved, onCancelOffer }) {
   const [loadErr, setLoadErr] = useState(null)
   const [f, setF] = useState(null)
   const [zeroOk, setZeroOk] = useState(false)
+  const [incOpen, setIncOpen] = useState(false)
   const s = useSave()
   const today = istTodayISO()
   const isHR = useAuthStore(st => st.profile?.role) === 'hr'
@@ -89,14 +91,16 @@ export function OfferSheet({ r, onClose, onSaved, onCancelOffer }) {
     if (e) return setLoadErr(e)
     const desigs = dr.data.filter(d => !['admin', 'co_owner'].includes(d.auth_role)) // Phase 677: no owner logins from HR
     const o = or.data
+    const pct = (v, dflt) => String(+((Number(v ?? dflt) || 0) * 100).toFixed(4))
+    const inc = { mult: String(o ? Number(o.incentive_sales_multiplier ?? 5) || 5 : 5), nc: pct(o?.incentive_new_client_rate, 0.05), rr: pct(o?.incentive_renewal_rate, 0.02), flat: String(o ? Number(o.incentive_flat_bonus ?? 10000) : 10000) }
     const d = desigs.find(x => x.name === (o ? (o.designation_name || o.position) : r.c.role_applied)) || desigs.find(x => x.name.toLowerCase() === (r.c.role_applied || '').trim().toLowerCase()) || null
-    setRef({ desigs, heads: hr.data, offer: o })
+    setRef({ desigs, heads: hr.data, offer: o, inc })
     setF(o ? {
       desig: d?.id || '', salary: String(o.fixed_salary_monthly ?? ''), join: o.joining_date || '', email: o.candidate_email || '',
       mgr: o.manager_id || '', seg: o.segment_access || 'PRIVATE',
       allow_ta: !!o.allow_ta, allow_da: !!o.allow_da, allow_hotel: !!o.allow_hotel, allow_other: o.allow_other !== false,
-      target: String(Number(o.min_calls) || Number(o.min_meetings) || ''), min_quotes: Number(o.min_quotes) || 0, min_followups: Number(o.min_followups) || 0,
-    } : { desig: d?.id || '', salary: '', join: '', email: '', mgr: '', seg: 'PRIVATE', ...(d ? roleBits(d) : { allow_ta: false, allow_da: false, allow_hotel: false, allow_other: true, target: '', min_quotes: 0, min_followups: 0 }) })
+      target: String(Number(o.min_calls) || Number(o.min_meetings) || ''), min_quotes: Number(o.min_quotes) || 0, min_followups: Number(o.min_followups) || 0, ...inc,
+    } : { ...inc, desig: d?.id || '', salary: '', join: '', email: '', mgr: '', seg: 'PRIVATE', ...(d ? roleBits(d) : { allow_ta: false, allow_da: false, allow_hotel: false, allow_other: true, target: '', min_quotes: 0, min_followups: 0 }) })
   }
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -116,14 +120,19 @@ export function OfferSheet({ r, onClose, onSaved, onCancelOffer }) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) throw 'Check the email address.'
     if ((kind === 'telecaller' || kind === 'sales') && !(Number(f.target) > 0)) throw 'Type the daily target.'
     const o = ref.offer
-    const keep = (k, dflt) => o ? Number(o[k] ?? dflt) : dflt // incentive terms: kept from the saved offer, else the standard plan
+    // incentive terms: start as the saved offer's (else the standard plan); "Change" lets HR edit them
+    const num = (v) => Number(String(v).replace(/[^\d.]/g, ''))
+    if (hasInc && !(num(f.mult) > 0)) throw 'Incentive: sales target times salary must be more than 0.'
+    if (hasInc && [f.nc, f.rr, f.flat].some(v => String(v).trim() === '' || Number.isNaN(num(v)))) throw 'Incentive: fill every number (0 is fine).'
+    // untouched box = the stored value exactly (the owner-approval guard compares terms); typed % rounded so 0.35 stays 0.0035
+    const rate = (k, col, dflt) => f[k] === ref.inc[k] ? (o ? Number(o[col] ?? dflt) : dflt) : +(num(f[k]) / 100).toFixed(6)
     const payload = {
       candidate_name: r.c.name.trim(), candidate_email: f.email.trim().toLowerCase(),
       position: d.name, territory: o?.territory || null, joining_date: f.join, fixed_salary_monthly: Number(sal),
-      incentive_sales_multiplier: hasInc ? keep('incentive_sales_multiplier', 5) || 5 : 0,
-      incentive_new_client_rate: hasInc ? keep('incentive_new_client_rate', 0.05) : 0,
-      incentive_renewal_rate: hasInc ? keep('incentive_renewal_rate', 0.02) : 0,
-      incentive_flat_bonus: hasInc ? keep('incentive_flat_bonus', 10000) : 0,
+      incentive_sales_multiplier: hasInc ? num(f.mult) : 0,
+      incentive_new_client_rate: hasInc ? rate('nc', 'incentive_new_client_rate', 0.05) : 0,
+      incentive_renewal_rate: hasInc ? rate('rr', 'incentive_renewal_rate', 0.02) : 0,
+      incentive_flat_bonus: hasInc ? num(f.flat) : 0,
       incentive_text: null, place: o?.place || 'Vadodara',
       designation_auth_role: d.auth_role ?? null, designation_team_role: d.team_role ?? null, designation_has_incentive: d.has_incentive ?? null, designation_name: d.name,
       manager_id: f.mgr || null, segment_access: f.seg,
@@ -176,14 +185,19 @@ export function OfferSheet({ r, onClose, onSaved, onCancelOffer }) {
             <label className="lbl" htmlFor="of-tv" style={{ display: 'block' }}>{kind === 'telecaller' ? 'Calls a day' : 'Meetings a day'} · daily target</label>
             <input id="of-tv" className="fld" inputMode="numeric" value={f.target} onChange={e => set('target', e.target.value.replace(/\D/g, ''))} />
           </>}
-          {hasInc && <><div className="lbl">Incentive</div><p style={{ fontSize: 14 }}>Standard plan · monthly sales target is {Number(ref.offer?.incentive_sales_multiplier) || 5} times the salary.</p></>}
+          {hasInc && <><div className="lbl">Incentive</div>
+            <p style={{ fontSize: 14 }}>{f.mult === '5' && f.nc === '5' && f.rr === '2' && f.flat === '10000' ? 'Standard plan' : 'Own plan'} · monthly sales target is {f.mult || 0} times the salary. {!incOpen && <button type="button" className="link" style={{ minHeight: 44 }} onClick={() => setIncOpen(true)}>Change</button>}</p>
+            {incOpen && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
+              {[['mult', 'Sales target (times salary)'], ['nc', 'New client sales (%)'], ['rr', 'Renewals (%)'], ['flat', 'Bonus above target (₹)']].map(([k, l]) => <label key={k} className="lbl" style={{ display: 'block', margin: 0 }}>{l}
+                <input className="fld" inputMode="decimal" value={f[k]} onChange={e => set(k, e.target.value)} /></label>)}
+            </div>}</>}
           <div className="lbl">Travel money allowed</div>
           <div className="chips" role="group" aria-label="Travel money allowed">
             {TRAVEL.map(([k, l]) => <button key={k} type="button" className={'chip' + (f[k] ? ' on' : '')} aria-pressed={!!f[k]} onClick={() => set(k, !f[k])}>{l}</button>)}
           </div>
           <p className="note">Off means ₹0 for that part, even if the phone records the km.</p>
         </details>
-        <p className="note">Place of work: Vadodara. Probation: 3 months. {isHR || fixing ? 'The offer goes to the owner first. The candidate gets the link only after he says yes.' : 'You are the owner, so your offer is approved when you save it.'}</p>
+        <p className="note">Place of work: Vadodara. Probation: 6 months. {isHR || fixing ? 'The offer goes to the owner first. The candidate gets the link only after he says yes.' : 'You are the owner, so your offer is approved when you save it.'}</p>
       </>}
       <p className="err" role="alert">{s.err}</p>
     </HrSheet>
@@ -485,6 +499,7 @@ export function JoiningSheet({ r, onClose, onSaved }) {
   const navigate = useNavigate()
   const uid = r.c.converted_user_id || r.offer?.converted_user_id
   const [st, setSt] = useState(null) // { run, items } | { none: true }
+  const [peek, setPeek] = useState(false)
   const [err, setErr] = useState(null)
   const s = useSave()
   const me = useAuthStore(x => x.profile?.id) ?? null
@@ -521,9 +536,42 @@ export function JoiningSheet({ r, onClose, onSaved }) {
   const training = st?.items?.filter(x => x.owner !== 'hr') || [], jobs = st?.items?.filter(x => x.owner === 'hr') || []
   const nDone = (xs) => xs.filter(x => x.p.status === 'done').length
   const joined = r.joinedOn
+  // Same as the candidate file's "Did not join": offer -> no_show, candidate -> Not selected. Login is not switched off here.
+  const noShow = async () => {
+    const ok = await confirmDialog({ title: 'Did not join?', message: `${r.c.name} moves to Not selected. The offer stays on record. If a login was made, switch it off from People.`, confirmLabel: 'Yes', danger: true })
+    if (ok) s.run(async () => {
+      must(await supabase.from('hr_offers').update({ status: 'no_show' }).eq('id', r.offer.id)) // offer first: a retry just repeats it
+      must(await supabase.from('hr_candidates').update(rejectPatch('Did not join')).eq('id', r.c.id))
+      toastSuccess('Moved to Not selected'); onSaved()
+    })
+  }
+  if (peek && st?.items) {
+    const mineSteps = training
+    const d = nDone(mineSteps)
+    return (
+      <HrSheet open onClose={() => setPeek(false)} title={fn + "'s phone · My training"}
+        footer={<button type="button" className="btn o" style={{ flex: 1 }} onClick={() => setPeek(false)}>Back</button>}>
+        <p className="note" style={{ marginTop: 0 }}>This is what {fn} sees in the app until training is done. Read only.</p>
+        <b style={{ fontFamily: 'var(--display)', fontSize: 20, display: 'block', marginTop: 10 }}>Welcome, {fn}</b>
+        <p style={{ color: 'var(--muted)', fontSize: 13 }}>{d} of {mineSteps.length} steps done</p>
+        <div className="pg" style={{ margin: '8px 0 4px' }}><i style={{ width: `${mineSteps.length ? d / mineSteps.length * 100 : 0}%` }} /></div>
+        {mineSteps.map((it, i) => (
+          <div key={it.id} className="hs"><b>{i + 1}. {it.title}</b><br />
+            <span style={it.p.status === 'done' ? { color: 'var(--green-t)', fontWeight: 600 } : { color: 'var(--muted)' }}>
+              {it.p.status === 'done' ? 'Done' + (it.p.test_score != null ? ` · test ${it.p.test_score}%` : '')
+                : it.owner === 'manager' ? 'Your manager does this with you'
+                : it.owner !== 'hire' ? 'HR is setting this up'
+                : it.has_test ? (it.p.test_score != null ? `Test not passed yet · last ${it.p.test_score}%` : 'Test not taken yet') : 'Not done yet'}
+            </span></div>
+        ))}
+      </HrSheet>
+    )
+  }
   return (
     <HrSheet open onClose={() => !s.busy && (onSaved || onClose)()} title={'Joining · ' + r.c.name}
       footer={<>
+        {r.offer && joined && joined > today && <button type="button" className="btn r" disabled={s.busy} onClick={noShow}>Did not join</button>}
+        {st?.items && <button type="button" className="btn o" disabled={s.busy} onClick={() => setPeek(true)}><User size={16} strokeWidth={1.6} />See {fn}'s screen</button>}
         <button type="button" className="btn o" onClick={() => navigate('/hr/onboarding')}><List size={16} strokeWidth={1.6} />Open in Onboarding</button>
         <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={onSaved}>Done</button>
       </>}>

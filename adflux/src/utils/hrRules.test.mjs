@@ -156,3 +156,30 @@ test('canEditPerson_rules', () => {
   assert.deepEqual(canEditPerson({ role: 'hr' }, { role: 'sales' }), { travel: true, salesHead: true, payRole: true })
   assert.equal(canEditPerson({ role: 'hr' }, { role: 'telecaller' }).salesHead, false)
 })
+
+import { paidLeaveLeft, absentDays, leavingJobs } from './hrRules.js'
+test('peopleReminders_joining_late_and_failed_test_first', () => {
+  const r = peopleReminders({ lateJobs: ['ID card given', 'Email signature made'], failedTests: [['Company rules', 60]], photo: true }, { today: '2026-12-13' })
+  assert.deepEqual(r, [
+    { key: 'join', text: '2 joining jobs late: ID card given, Email signature made', tone: 'rose' },
+    { key: 'test', text: 'Training test not passed: Company rules · 60%', tone: 'amber' },
+  ])
+})
+test('paidLeaveLeft_live_rule', () => {
+  assert.equal(paidLeaveLeft({ joined: '2025-01-10' }, { today: '2027-03-31' }), null) // before 1 Apr 2027: no paid days
+  assert.deepEqual(paidLeaveLeft({ joined: '2026-12-01' }, { today: '2027-05-01' }), { left: 0, from: '2027-12-01' })
+  const leaves = [{ leave_date: '2027-03-20' }, { leave_date: '2027-04-05' }, { leave_date: '2027-06-01', is_half_day: true }]
+  assert.deepEqual(paidLeaveLeft({ joined: '2025-01-10', leaves }, { today: '2027-07-01' }), { left: 4.5 })
+  // only days after the 12-month mark count
+  assert.deepEqual(paidLeaveLeft({ joined: '2026-05-10', leaves: [{ leave_date: '2027-05-01' }, { leave_date: '2027-05-20' }] }, { today: '2027-06-01' }), { left: 5 })
+  assert.deepEqual(paidLeaveLeft({ joined: '2025-01-10', leaves: Array.from({ length: 8 }, (_, i) => ({ leave_date: `2027-04-1${i}` })) }, { today: '2027-05-01' }), { left: 0 })
+})
+test('absentDays_skips_sunday_holiday_leave_and_present', () => {
+  // 7-12 Dec 2026 = Mon..Sat, 13 = Sunday
+  assert.equal(absentDays('2026-12-07', '2026-12-13', { present: ['2026-12-07'], holidays: ['2026-12-08'], leave: ['2026-12-09'] }), 3)
+  assert.equal(absentDays('2026-12-14', '2026-12-13'), 0)
+})
+test('leavingJobs_from_facts', () => {
+  assert.deepEqual(leavingJobs({ left_on: '2026-11-30', left_reason: 'Took another job', is_active: false }).map(x => x[1]), [true, true])
+  assert.deepEqual(leavingJobs({ is_active: false }).map(x => x[1]), [false, true])
+})

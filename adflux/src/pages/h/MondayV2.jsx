@@ -65,7 +65,7 @@ export default function MondayV2() {
     <HrFrame title="Monday meeting" sub={sub}>
       <div className="tbar"><div className="tabs">
         {[['thanks', 'Thank-you', todayThanks.length], ['one', 'One-on-one', `${met} of ${people.length}`]].map(([k, l, n]) => (
-          <button key={k} type="button" className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => setParams(k === 'one' ? { tab: 'one' } : {})}>{l}<span className="num">{n}</span></button>
+          <button key={k} type="button" className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => setParams(k === 'one' ? { tab: 'one' } : {})}>{l}{n ? <span className="num">{n}</span> : null}</button>
         ))}
       </div></div>
       {tab === 'thanks'

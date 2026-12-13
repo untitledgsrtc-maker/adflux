@@ -78,7 +78,7 @@ function dropClosedAlarms() {
   })
 }
 import { supabase } from '../../lib/supabase'
-import { countPeopleWaiting } from '../../utils/peopleWaiting'
+import { countPeopleWaiting, groupLeaves } from '../../utils/peopleWaiting'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import NativeOnboarding from '../native/NativeOnboarding'
 import {
@@ -761,13 +761,26 @@ export function V2AppShell() {
       // Phase 783 - locked apps (Phase 748) wait on Pending Approvals too; they were missing from the badge.
       supabase.from('app_locks').select('id', { count: 'exact', head: true }).is('unlocked_at', null),
     ]).then(([p, q, w, k]) => {
-      if (alive) setNavBadges({
+      if (alive) setNavBadges(b => ({ ...b,
         '/pending-approvals': (p.count || 0) + (q.count || 0) + (k.count || 0),
         '/people': w?.total || 0,
-      })
+      }))
     })
     return () => { alive = false }
   }, [isPrivileged, location.pathname])
+  // HR menu: Approvals = leave requests (a range saved together is one) + forgotten time, the same list ApprovalsV2 shows.
+  // Merges, because admin/co_owner on /h/ also run the badge read above.
+  useEffect(() => {
+    if (!onHrNew) return
+    let alive = true
+    Promise.all([
+      supabase.from('leaves').select('id, user_id, leave_date, leave_type, reason, status, is_half_day, is_paid_request, created_at').eq('status', 'pending').limit(500),
+      supabase.from('work_time_entries').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    ]).then(([l, t]) => {
+      if (alive && !l.error && !t.error) setNavBadges(b => ({ ...b, '/h/approvals': groupLeaves(l.data || []).length + (t.count || 0) }))
+    })
+    return () => { alive = false }
+  }, [onHrNew, location.pathname])
   // Phase 895 - office trial (Safika only): open jobs on her Today menu item (head-count read, re-read on page change).
   const officeNewNav = isOfficeNew(profile)
   useEffect(() => {

@@ -3,14 +3,16 @@
 // use the server's check_in_status; office has no server flag, so after 10:15 IST on the first Work timer start (design rule).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Users, Clock, Calendar, FileText, Undo2, Phone, RotateCw, Send, Check, User, MessageSquare } from 'lucide-react'
+import { Users, Clock, Calendar, FileText, Undo2, Phone, RotateCw, Send, Check, User, MessageSquare, List } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import { toastError } from '../../components/v2/Toast'
 import { useAuthStore } from '../../store/authStore'
 import { istTodayISO } from '../../utils/istDate'
-import { peopleReminders, dupKey } from '../../utils/hrRules'
+import { peopleReminders, dupKey, paidLeaveLeft, leavingJobs } from '../../utils/hrRules'
 import { openExternalUrl } from '../../utils/openExternal'
+import { JoiningSheet } from './OfferSheets'
+import { AddLeaveSheet } from './ApprovalsV2'
 import { PersonSheet, ChangeSheet, HeadSheet, NoteSheet, ProbationSheet, JoinedSheet, LeavingSheet, WarningSheet, dmy } from './PersonSheet'
 
 const FIELD = ['sales', 'telecaller']
@@ -20,26 +22,51 @@ const COL = { rose: 'var(--rose-t)', amber: 'var(--amber-t)', violet: 'var(--vio
 
 export async function loadPeople(meId, { includeMe = false } = {}) {
   const today = istTodayISO()
-  const [ur, hp, of, nt, cr, sp, ws, wt, lv, po, dg] = await Promise.all([
+  const lvFrom = today.slice(5, 7) >= '04' ? today.slice(0, 4) + '-01-01' : (+today.slice(0, 4) - 1) + '-04-01' // this calendar year + this Apr-Mar
+  const [ur, hp, of, nt, cr, sp, ws, wt, lv, po, dg, rn, st, rs, hd] = await Promise.all([
     supabase.from('users').select('id, name, role, team_role, designation, manager_id, profile_image_url, whatsapp_number, allow_ta, allow_da, allow_hotel, allow_other, is_active, is_sales_head, created_at').neq('role', 'agency').order('name'),
     supabase.from('hr_people').select('*'),
-    supabase.from('hr_offers').select('converted_user_id, mobile, dob, joining_date, emergency_contact_name, emergency_contact_phone, emergency_contact_rel, pan_card_path, aadhaar_card_path, bank_account_number, accepted_terms_at, created_at').not('converted_user_id', 'is', null).order('created_at', { ascending: false }),
+    supabase.from('hr_offers').select('converted_user_id, mobile, dob, joining_date, emergency_contact_name, emergency_contact_phone, emergency_contact_rel, pan_card_path, aadhaar_card_path, bank_account_number, bank_name, bank_ifsc, invite_token, accepted_terms_at, created_at').not('converted_user_id', 'is', null).order('created_at', { ascending: false }),
     supabase.from('person_notes').select('id, user_id, kind, body, for_owner, created_at').gte('created_at', new Date(Date.now() - 365 * 86400000).toISOString()).order('created_at', { ascending: false }).limit(1000),
     supabase.from('hr_change_requests').select('user_id, new_role, new_salary, new_manager_id, from_date').eq('status', 'pending'),
     supabase.from('staff_incentive_profiles').select('user_id, monthly_salary'),
-    supabase.from('work_sessions').select('user_id, check_in_at, check_out_at, check_in_status').eq('work_date', today),
+    supabase.from('work_sessions').select('user_id, check_in_at, check_out_at, check_in_status, evening_summary_sent_at').eq('work_date', today),
     supabase.from('work_time_entries').select('user_id, started_at').gte('started_at', today + 'T00:00:00+05:30').order('started_at'),
-    supabase.from('leaves').select('user_id, leave_date, is_half_day').eq('status', 'approved').gte('leave_date', today.slice(0, 4) + '-01-01').lte('leave_date', today),
+    supabase.from('leaves').select('user_id, leave_date, is_half_day').eq('status', 'approved').gte('leave_date', lvFrom).lte('leave_date', today),
     supabase.from('salary_policy').select('unpaid_divisor, unpaid_divisor_new, unpaid_divisor_from').order('effective_from', { ascending: false }).limit(1),
     supabase.from('designations').select('name').eq('is_active', true).order('display_order'),
+    // same joining data the Hiring joining list reads (JoiningSheet)
+    supabase.from('onboarding_runs').select('id, user_id').eq('status', 'active'),
+    supabase.from('onboarding_steps').select('id, template_id, title, owner, has_test').eq('is_active', true).limit(2000),
+    // evening report sent today: same sources as work_daily_checkin (+ HR's own day report)
+    supabase.from('work_report_shares').select('user_id').eq('work_date', today),
+    supabase.from('hr_day_reports').select('user_id').eq('report_date', today),
   ])
+  const sentToday = new Set([...(rs.error ? [] : rs.data), ...(hd.error ? [] : hd.data)].map(r => r.user_id))
   const e = [ur, hp, of, nt, cr, sp, ws, wt, lv, po, dg].find(x => x.error)?.error
   if (e) throw e
+  // joining reminders are extra: if those reads fail, the page still loads without them
+  const runs = rn.error ? [] : rn.data, steps = st.error ? [] : st.data
+  const pgr = runs.length ? await supabase.from('onboarding_progress').select('run_id, step_id, status, test_score, test_passed').in('run_id', runs.map(r => r.id)).limit(5000) : { data: [] }
+  const pg = { data: pgr.error ? [] : pgr.data }
+  const stepOf = Object.fromEntries(steps.map(x => [x.id, x])), runUser = Object.fromEntries(runs.map(r => [r.id, r.user_id]))
+  const join = {} // user -> { late: [hr job titles not done], failed: [[title, score]] }
+  for (const g of pg.data) {
+    const x = stepOf[g.step_id], u = runUser[g.run_id]
+    if (!x || g.status === 'done') continue
+    const j = (join[u] ||= { late: [], failed: [] })
+    if (x.owner === 'hr') j.late.push(x.title)
+    else if (x.has_test && g.test_score != null && !g.test_passed) j.failed.push([x.title, g.test_score])
+  }
   const by = (rows, k = 'user_id') => { const m = {}; for (const r of rows) if (!m[r[k]]) m[r[k]] = r; return m }
   const hpm = by(hp.data), ofm = by(of.data, 'converted_user_id'), crm = by(cr.data), wsm = by(ws.data), wtm = by(wt.data)
   const names = Object.fromEntries(ur.data.map(u => [u.id, u.name]))
   const notes = {}; for (const n of nt.data) (notes[n.user_id] ||= []).push(n)
-  const leaveDays = {}; for (const l of lv.data) leaveDays[l.user_id] = (leaveDays[l.user_id] || 0) + (l.is_half_day ? 0.5 : 1)
+  const leaveDays = {}, leaveRows = {}
+  for (const l of lv.data) {
+    (leaveRows[l.user_id] ||= []).push(l)
+    if (l.leave_date.slice(0, 4) === today.slice(0, 4)) leaveDays[l.user_id] = (leaveDays[l.user_id] || 0) + (l.is_half_day ? 0.5 : 1)
+  }
   const leaveToday = {} // user -> true when every leave row today is a half day
   for (const l of lv.data) if (l.leave_date === today) leaveToday[l.user_id] = (leaveToday[l.user_id] ?? true) && !!l.is_half_day
   const p = po.data[0]
@@ -53,16 +80,18 @@ export async function loadPeople(meId, { includeMe = false } = {}) {
     const s = wsm[u.id], first = wtm[u.id]
     const checkIn = s?.check_in_at || first?.started_at // same as TeamTable: the Work timer counts as being in
     const onLeave = u.id in leaveToday && !(leaveToday[u.id] && checkIn) // half day + checked in shows the check-in
+    const joined = h.joined_on || o?.joining_date || (u.created_at && new Date(u.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))
+    const jn = join[u.id] || {}, lateJobs = joined && joined < today ? jn.late || [] : [] // HR joining jobs are due on the joining day, as on the joining list
     const late = checkIn && (FIELD.includes(u.role) ? ['late', 'half_day'].includes(s?.check_in_status) : istHM(checkIn) > '10:15')
     const r = {
       ...u, ...h, name: u.name || 'No name', offer: o, missing, notes: notes[u.id] || [], phone: u.whatsapp_number || o?.mobile || '',
-      joined: h.joined_on || o?.joining_date || (u.created_at && new Date(u.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })), head: u.team_role === 'sales_manager' || u.is_sales_head,
+      joined, paid: paidLeaveLeft({ joined, leaves: leaveRows[u.id] }, { today }), evening: !!s?.evening_summary_sent_at || sentToday.has(u.id), head: u.team_role === 'sales_manager' || u.is_sales_head,
       leaveDays: leaveDays[u.id] || 0, today: onLeave ? 'leave' : s?.check_out_at ? 'out' : checkIn ? (late ? 'late' : 'in') : 'not', checkIn, checkOut: s?.check_out_at,
       pending: c && [c.new_role, c.new_salary && '₹' + Number(c.new_salary).toLocaleString('en-IN'), c.new_manager_id && 'reports to ' + (names[c.new_manager_id] || ''), 'from ' + dmy(c.from_date)].filter(Boolean).join(' · '),
     }
     r.reminders = u.is_active ? [
       ...(r.left_on ? [{ key: 'leaving', text: `Leaving ${dmy(r.left_on)} · ${r.left_reason}`, tone: 'rose' }] : []),
-      ...peopleReminders({ probation_until: h.probation_until, probation_decision: h.probation_decision, missing, ownerNote, dob: o?.dob, photo: !!u.profile_image_url }, { today }),
+      ...peopleReminders({ lateJobs, failedTests: jn.failed, probation_until: h.probation_until, probation_decision: h.probation_decision, missing, ownerNote, dob: o?.dob, photo: !!u.profile_image_url }, { today }),
     ] : []
     return r
   })
@@ -76,6 +105,27 @@ export async function loadPeople(meId, { includeMe = false } = {}) {
 const ACTION = {
   leaving: ['Open file', User], probation: ['Decide', Check], papers: ['Ask on WhatsApp', Send],
   owner: ['Open file', MessageSquare], birthday: ['Wish on WhatsApp', Send], photo: ['Ask on WhatsApp', Send],
+  join: ['Joining list', List], test: ['Joining list', List],
+}
+const paidText = (p) => !p.paid ? 'No paid days yet' : p.paid.from ? 'Paid leave from ' + dmy(p.paid.from) : `${p.paid.left} paid day${p.paid.left === 1 ? '' : 's'} left`
+
+// Mark leave from Today: the Approvals add-leave popup, with this person picked. It needs the leave days and holidays near today.
+function MarkLeave({ p, data, me, onClose, onSaved }) {
+  const [x, setX] = useState(null)
+  useEffect(() => {
+    let off = false
+    const t = data.today, d = (n) => new Date(Date.parse(t + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10)
+    Promise.all([
+      supabase.from('leaves').select('user_id, leave_date, status').gte('leave_date', d(-40)).lte('leave_date', d(60)).limit(2000),
+      supabase.from('holidays').select('holiday_date').eq('is_active', true).gte('holiday_date', d(-40)),
+    ]).then(([l, h]) => {
+      if (off) return
+      if (l.error || h.error) { toastError(l.error || h.error, 'Could not open the leave form.'); return onClose() }
+      setX({ ...data, users: data.users.filter(u => u.is_active), monthLeaves: l.data, holidays: h.data.map(r => r.holiday_date) })
+    })
+    return () => { off = true }
+  }, [data, onClose])
+  return x ? <AddLeaveSheet data={x} me={me} who={p.id} onClose={onClose} onSaved={onSaved} /> : null
 }
 
 export default function PeopleV2() {
@@ -104,6 +154,7 @@ export default function PeopleV2() {
   }
   const act = (a) => {
     const first = a.p.name.split(' ')[0]
+    if (a.key === 'join' || a.key === 'test') return setSheet({ kind: 'joining', id: a.p.id })
     if (a.key === 'probation') return setSheet({ kind: 'probation', id: a.p.id })
     if (a.key === 'papers') return wa(a.p, `Hi ${first}, please send a photo of your ${a.p.missing.join(', ')} to HR on this number. Thank you.`)
     if (a.key === 'birthday') return wa(a.p, `Happy birthday ${first}! Wishing you a great year ahead, from all of us at Untitled Advertising.`)
@@ -111,6 +162,7 @@ export default function PeopleV2() {
     setSheet({ kind: 'file', id: a.p.id })
   }
   const done = () => { setSheet(sh => sh?.back ? { kind: 'file', id: sh.id } : null); load() }
+  const closeSheet = useCallback(() => setSheet(null), [])
   const back = () => setSheet(sh => sh?.back ? { kind: 'file', id: sh.id } : null)
 
   const sub = `${working.length} people working · one file for each person`
@@ -186,7 +238,7 @@ export default function PeopleV2() {
           <div className="lst">
             {working.filter(match).map((p, i) => row(p, i, <>
               <span className="s2">Reports to {data.names[p.manager_id] || 'no one'}{p.joined ? ' · joined ' + dmy(p.joined) : ''}</span>
-              <span className="s2">Leave {p.leaveDays} day{p.leaveDays === 1 ? '' : 's'} this year · {!p.offer ? 'no offer in the app' : p.missing.length ? <span style={{ color: 'var(--rose-t)', fontWeight: 600 }}>{p.missing.length} paper{p.missing.length > 1 ? 's' : ''} missing</span> : 'all papers in'}</span>
+              <span className="s2">Leave {p.leaveDays} day{p.leaveDays === 1 ? '' : 's'} this year · {paidText(p)} · {!p.offer ? 'no offer in the app' : p.missing.length ? <span style={{ color: 'var(--rose-t)', fontWeight: 600 }}>{p.missing.length} paper{p.missing.length > 1 ? 's' : ''} missing</span> : 'all papers in'}</span>
             </>))}
             {!working.filter(match).length && <p className="emp">No one matches.</p>}
           </div></section>
@@ -195,16 +247,25 @@ export default function PeopleV2() {
       {tab === 'td' && <>
         {group('Not in yet, no leave', notIn.filter(match), 'call them first', (p, i) => row(p, i, <span className="s2">Not in yet · no leave</span>, <>
           <a className="btn o sm" href={p.phone ? `tel:${dupKey(p.phone)}` : undefined} aria-disabled={!p.phone} onClick={e => { if (!p.phone) { e.preventDefault(); toastError(null, `No phone number for ${p.name}.`) } }}><Phone size={16} strokeWidth={1.6} />Call</a>
-          <button type="button" className="btn o sm" onClick={() => navigate('/h/approvals')}>Mark leave</button></>))}
+          <button type="button" className="btn o sm" onClick={() => setSheet({ kind: 'leave', id: p.id })}>Mark leave</button></>))}
         {group('Late today', working.filter(p => p.today === 'late' && match(p)), 'sales after 9:30 · office after 10:15', (p, i) => row(p, i, <span className="s2">In at {hm12(p.checkIn)}</span>))}
         {group('On leave', onLeave.filter(match), 'approved', (p, i) => row(p, i, <span className="s2">On leave today · approved</span>))}
         {group('In on time', working.filter(p => p.today === 'in' && match(p)), null, (p, i) => row(p, i, <span className="s2">In at {hm12(p.checkIn)}</span>))}
         {group('Checked out', working.filter(p => p.today === 'out' && match(p)), null, (p, i) => row(p, i, <span className="s2">In {p.checkIn ? hm12(p.checkIn) : ''} · out {hm12(p.checkOut)}</span>))}
+        {(() => {
+          const inToday = working.filter(p => p.checkIn), sent = inToday.filter(p => p.evening), notSent = inToday.filter(p => !p.evening)
+          return inToday.length > 0 && <div className="box" style={{ marginTop: 12 }}><h3>Evening report today<span>{sent.length} of {inToday.length} sent</span></h3>
+            <p style={{ fontSize: 14, margin: 0 }}>Evening report sent: {sent.length} of {inToday.length}{notSent.length ? <> · not sent: <b>{notSent.map(p => p.name.split(' ')[0]).join(', ')}</b></> : ''}</p></div>
+        })()}
         <p className="note">Times come from the check-in on their phone; office staff from the Work timer. Sales and telecalling are late by the app's own check-in rule; office after 10:15.</p>
       </>}
 
       {tab === 'left' && <div className="lst">
-        {left.filter(match).map((p, i) => row(p, i, <span className="s2">{p.left_on ? `Last day ${dmy(p.left_on)}` : 'Last day not recorded'}{p.left_reason ? ' · ' + p.left_reason : ''}</span>))}
+        {left.filter(match).map((p, i) => {
+          const jobs = leavingJobs(p), n = jobs.filter(x => x[1]).length
+          return row(p, i, <><span className="s2">{p.left_on ? `Last day ${dmy(p.left_on)}` : 'Last day not recorded'}{p.left_reason ? ' · ' + p.left_reason : ''}</span>
+            <span className="s2" style={n < jobs.length ? { color: 'var(--rose-t)', fontWeight: 600 } : undefined}>{n === jobs.length ? 'All leaving jobs done' : `Leaving jobs ${n} of ${jobs.length}`}</span></>)
+        })}
         {!left.filter(match).length && <p className="emp">No one here.</p>}
       </div>}
 
@@ -216,6 +277,9 @@ export default function PeopleV2() {
       {person && sheet.kind === 'note' && <NoteSheet p={person} me={me} onClose={back} onSaved={done} />}
       {person && sheet.kind === 'probation' && <ProbationSheet p={person} me={me} onClose={back} onSaved={done}
         onLetGo={() => setSheet(sh => ({ ...sh, kind: 'leaving', why: 'Did not pass probation' }))} />}
+      {person && sheet.kind === 'joining' && <JoiningSheet r={{ c: { converted_user_id: person.id, name: person.name, role_applied: person.designation || person.role }, joinedOn: person.joined }}
+        onClose={() => setSheet(null)} onSaved={done} />}
+      {person && sheet.kind === 'leave' && <MarkLeave p={person} data={data} me={me} onClose={closeSheet} onSaved={done} />}
       {person && sheet.kind === 'joined' && <JoinedSheet p={person} me={me} onClose={back} onSaved={done} />}
       {person && sheet.kind === 'leaving' && <LeavingSheet p={person} me={me} why={sheet.why} onClose={back} onSaved={done} />}
     </HrFrame>

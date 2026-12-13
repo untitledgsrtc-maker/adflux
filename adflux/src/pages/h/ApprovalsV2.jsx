@@ -10,7 +10,7 @@ import { toastSuccess, toastError } from '../../components/v2/Toast'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { groupLeaves } from '../../utils/peopleWaiting'
-import { leaveDates, daysAgoText } from '../../utils/hrRules'
+import { leaveDates } from '../../utils/hrRules'
 import { istTodayISO } from '../../utils/istDate'
 import { fmtTimeIST, istHourOf } from '../../utils/workUtils'
 import { Chips, useSave, must } from './CandidateSheets'
@@ -23,6 +23,13 @@ const day = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { week
 const istDay = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(ts))
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10)
 const daysText = (dates) => dates.length === 1 ? day(dates[0]) : `${day(dates[0])} to ${day(dates[dates.length - 1])}`
+// Design ago: "6 hours" under a day, "1 day 3 hours" after.
+const waitText = (ts) => {
+  const h = Math.max(0, Math.floor((Date.now() - Date.parse(ts)) / 3600000)), d = Math.floor(h / 24), r = h % 24
+  const hrs = (n) => `${n} hour${n === 1 ? '' : 's'}`
+  if (!d) return h ? hrs(h) : 'under an hour'
+  return `${d} day${d === 1 ? '' : 's'}${r ? ' ' + hrs(r) : ''}`
+}
 // shortcut: today's leave decisions live in this browser (leaves has no decided_at column); add one if Done today must follow Riya across devices
 const doneKey = (uid, today) => `hrApprDone:${uid}:${today}`
 const readDone = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]') } catch { return [] } }
@@ -144,7 +151,7 @@ export default function ApprovalsV2() {
     <HrFrame title="Approvals" sub={all.length ? `${all.length} waiting · oldest first` : 'Nothing is waiting'} action={action}>
       {first ? (
         <section className="hero">
-          <span className="eb"><span className="ld" />Oldest · waiting {daysAgoText(first.since, today) === 'today' ? 'since today' : daysAgoText(first.since, today)}</span>
+          <span className="eb"><span className="ld" />Oldest · waiting {waitText(first.since)}</span>
           <div className="hr1">
             <div className="tx"><b className="ht">{first.label} · {first.name}</b><span className="hc">{first.line}{first.warn ? ' · ' + first.warn : ''}</span></div>
             <span className="hn num">1<small> of {all.length}</small></span>
@@ -173,7 +180,7 @@ export default function ApprovalsV2() {
                 {x.early && <span className="s2" style={{ color: 'var(--rose-t)', fontWeight: 600 }}><AlertTriangle size={14} strokeWidth={1.6} /> {x.early}</span>}
                 {x.warn && <span className="s2" style={{ color: 'var(--amber-t)', fontWeight: 600 }}><AlertTriangle size={14} strokeWidth={1.6} /> {x.warn}</span>}
                 {x.pay && <span className="s2">{x.pay}</span>}
-                <span className="s2">waiting {daysAgoText(x.since, today) === 'today' ? 'since today' : daysAgoText(x.since, today)}</span>
+                <span className="s2">waiting {waitText(x.since)}</span>
               </div>
               {buttons(x)}
             </div>
@@ -223,11 +230,11 @@ function RejectSheet({ item, busy, onClose, onReject }) {
 }
 
 // AS2 Add leave for one or many people: saved as approved, one row per day (same insert as LeavesAdminV2.handleSave).
-function AddLeaveSheet({ data, me, onClose, onSaved }) {
+export function AddLeaveSheet({ data, me, onClose, onSaved, who: whoFirst }) { // whoFirst: pre-picked person (People > Today > Mark leave)
   const today = istTodayISO()
   const people = data.users.filter(u => !(u.id === me?.id && me?.role === 'hr')) // HR cannot add approved leave for herself (DB refuses)
   const [many, setMany] = useState(false)
-  const [who, setWho] = useState([])
+  const [who, setWho] = useState(whoFirst ? [whoFirst] : [])
   const [when, setWhen] = useState('Today')
   const [from, setFrom] = useState(today)
   const [to, setTo] = useState('')

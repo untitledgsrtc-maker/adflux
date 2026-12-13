@@ -125,8 +125,11 @@ export function leaveDates(from, to, { holidays = [], existing = [] } = {}) {
 
 
 // What a person's file asks HR to do, in the People list order. p = { probation_until, probation_decision, missing[], ownerNote, dob, photo }.
+// lateJobs = HR joining job titles past due; failedTests = [[step title, score]] of training tests not passed yet.
 export function peopleReminders(p, { today }) {
   const out = []
+  if (p.lateJobs?.length) out.push({ key: 'join', text: `${p.lateJobs.length} joining job${p.lateJobs.length > 1 ? 's' : ''} late: ${p.lateJobs.join(', ')}`, tone: 'rose' })
+  if (p.failedTests?.length) out.push({ key: 'test', text: 'Training test not passed: ' + p.failedTests.map(([t, sc]) => `${t} · ${sc}%`).join(', '), tone: 'amber' })
   if (p.probation_until && !p.probation_decision) {
     const n = dayDiff(today, p.probation_until)
     if (n <= 14) out.push({ key: 'probation', text: n < 0 ? `Probation ended ${-n} day${n === -1 ? '' : 's'} ago` : n === 0 ? 'Probation ends today' : `Probation ends in ${n} day${n === 1 ? '' : 's'}`, tone: 'amber' })
@@ -142,4 +145,31 @@ export function peopleReminders(p, { today }) {
 export function canEditPerson(viewer, person) {
   const ok = !(person.id && person.id === viewer.id) && !['admin', 'co_owner'].includes(person.role)
   return { travel: ok, salesHead: ok && person.role === 'sales', payRole: ok }
+}
+
+// Phase 893 paid leave: from 1 Apr 2027, 6 free days each Apr-Mar, counted only after 12 months of work.
+// Before that every leave day cuts pay, so null = no paid days. leaves = approved rows { leave_date, is_half_day }.
+export const PAID_LEAVE_FROM = '2027-04-01'
+export function paidLeaveLeft({ joined, leaves = [] }, { today }) {
+  if (today < PAID_LEAVE_FROM || !joined) return null
+  const y = +today.slice(0, 4), fy = today.slice(5, 7) >= '04' ? `${y}-04-01` : `${y - 1}-04-01`
+  const anniv = (+joined.slice(0, 4) + 1) + joined.slice(4, 10)
+  if (anniv > today) return { left: 0, from: anniv }
+  const start = [fy, anniv, PAID_LEAVE_FROM].sort().pop()
+  const used = leaves.filter(l => l.leave_date >= start && l.leave_date <= today).reduce((s, l) => s + (l.is_half_day ? 0.5 : 1), 0)
+  return { left: Math.max(0, 6 - used) }
+}
+
+// Working days from..to (both YYYY-MM-DD) with no check-in and no approved full-day leave. Sundays and holidays are off.
+export function absentDays(from, to, { present = [], holidays = [], leave = [] } = {}) {
+  const skip = new Set([...present, ...holidays, ...leave])
+  let n = 0
+  for (let d = from; d <= to; d = new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10))
+    if (new Date(d + 'T00:00:00Z').getUTCDay() !== 0 && !skip.has(d)) n++
+  return n
+}
+
+// What can be told from the file about someone leaving (the rest of the leaving jobs are not recorded in the app).
+export function leavingJobs(p) {
+  return [['Last day and reason in the file', !!(p.left_on && p.left_reason)], ['Login switched off', !p.is_active]]
 }

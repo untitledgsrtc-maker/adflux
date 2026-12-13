@@ -8,7 +8,10 @@ import HrSheet from '../../components/hr/HrSheet'
 import { toastSuccess, toastError } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { istTodayISO } from '../../utils/istDate'
-import { canEditPerson } from '../../utils/hrRules'
+import { canEditPerson, absentDays, leavingJobs, dupKey } from '../../utils/hrRules'
+import { openWhatsApp } from '../../utils/whatsapp'
+import { openExternalUrl } from '../../utils/openExternal'
+import { buildOfferUrl } from '../../hooks/useOffers'
 import { Chips, useSave, must, Footer } from './CandidateSheets'
 import { viewCard } from './OfferSheets'
 import { compressTo512 } from '../../components/profile/ProfilePicUploader'
@@ -20,8 +23,10 @@ const addMonths = (d, n) => { // 31 Jan + 1 month = 28 Feb, not 3 Mar
   const [y, m, day] = d.split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + n, 1)), last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate()
   return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), Math.min(day, last))).toISOString().slice(0, 10)
 }
+const istDate = (ts) => new Date(ts).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+const istHM = (ts) => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' })
 const dmyT = (ts) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
-const TA = [['allow_ta', 'Travel per km'], ['allow_da', 'Daily allowance'], ['allow_hotel', 'Hotel'], ['allow_other', 'Other costs']]
+const TA = [['allow_ta', 'Travel pay · ₹3 a km'], ['allow_da', 'Daily allowance'], ['allow_hotel', 'Hotel'], ['allow_other', 'Other claims']]
 const KIND = ['Talk', 'Warning', 'Praise', 'Salary talk']
 
 // Who the person file is about: one merged row from PeopleV2.loadPeople.
@@ -29,28 +34,43 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
   const navigate = useNavigate()
   const can = canEditPerson(me || {}, p)
   const s = useSave()
-  const [x, setX] = useState(null) // this month's attendance, thank-yous, last one-on-one
+  const [x, setX] = useState(null) // this month's attendance, thank-yous, last one-on-one, last approved salary change
+  const [bank, setBank] = useState(false)
   const today = istTodayISO(), month = today.slice(0, 8) + '01'
   const field = ['sales', 'telecaller'].includes(p.role)
 
   useEffect(() => {
     let off = false
     Promise.all([
-      field ? supabase.from('work_sessions').select('check_in_at, check_in_status').eq('user_id', p.id).gte('work_date', month)
-        : supabase.from('work_time_entries').select('started_at').eq('user_id', p.id).gte('started_at', month + 'T00:00:00+05:30'),
+      supabase.from('work_sessions').select('work_date, check_in_at, check_in_status').eq('user_id', p.id).gte('work_date', month),
       supabase.from('thank_you_recipients').select('thank_you_id, thank_yous!inner(meeting_date)').eq('user_id', p.id).gte('thank_yous.meeting_date', month),
       supabase.from('one_on_ones').select('meeting_date, has_issue, issue, status').eq('user_id', p.id).order('meeting_date', { ascending: false }).limit(1),
       p.role === 'hr' ? supabase.from('hr_day_reports').select('report_date, shared_at').eq('user_id', p.id).gte('report_date', addDays(today, -6)) : Promise.resolve({ data: null }),
-    ]).then(([a, t, o, rep]) => {
+      supabase.from('holidays').select('holiday_date').eq('is_active', true).gte('holiday_date', month).lte('holiday_date', today),
+      supabase.from('leaves').select('leave_date').eq('user_id', p.id).eq('status', 'approved').eq('is_half_day', false).gte('leave_date', month).lte('leave_date', today),
+      supabase.from('hr_change_requests').select('new_role, new_salary, from_date').eq('user_id', p.id).eq('status', 'approved').not('new_salary', 'is', null).order('from_date', { ascending: false }).limit(1),
+      field ? Promise.resolve({ data: [] }) : supabase.from('work_time_entries').select('started_at, source').eq('user_id', p.id).gte('started_at', month + 'T00:00:00+05:30'),
+    ]).then(([a, t, o, rep, hol, lv, ch, we]) => {
       if (off) return
       const rows = a.data || []
-      const att = field
-        ? { present: rows.filter(r => r.check_in_at).length, late: rows.filter(r => ['late', 'half_day'].includes(r.check_in_status)).length, absent: rows.filter(r => r.check_in_status === 'absent').length }
-        : { present: new Set(rows.map(r => new Date(r.started_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))).size }
-      setX({ att, err: a.error || t.error || o.error, thanks: (t.data || []).length, one: (o.data || [])[0], rep: rep.error ? null : rep.data })
+      // Late: sales/telecaller by the server's check-in flag; office when the day's first check-in is after 10:15.
+      // Office first check-in = same as pay (_compute_monthly_salary_base): earliest of the phone check-in and the Work timer,
+      // skipping hand-added timer entries that start before 07:00 IST.
+      const first = {} // IST day -> earliest check-in time
+      const put = (d, ts) => { if (!first[d] || Date.parse(ts) < Date.parse(first[d])) first[d] = ts }
+      for (const r of rows) if (r.check_in_at) put(field ? r.work_date : istDate(r.check_in_at), r.check_in_at)
+      if (!field) for (const r of we.data || []) if (!(r.source === 'added_later' && istHM(r.started_at) < '07:00')) put(istDate(r.started_at), r.started_at)
+      const days = Object.keys(first), from = [month, (p.joined || '').slice(0, 10)].sort().pop()
+      const to = [addDays(today, -1), p.left_on || '9999-12-31'].sort()[0]
+      const att = {
+        present: days.length,
+        late: field ? rows.filter(r => ['late', 'half_day'].includes(r.check_in_status)).length : days.filter(d => istHM(first[d]) > '10:15').length,
+        absent: absentDays(from, to, { present: days, holidays: (hol.data || []).map(h => h.holiday_date), leave: (lv.data || []).map(l => l.leave_date) }),
+      }
+      setX({ att, err: a.error || t.error || o.error || hol.error || lv.error || we.error, thanks: (t.data || []).length, one: (o.data || [])[0], rep: rep.error ? null : rep.data, sal: ch.error ? null : (ch.data || [])[0] })
     })
     return () => { off = true }
-  }, [p.id, p.role, field, month, today])
+  }, [p.id, p.role, p.joined, field, month, today])
 
   // Phase 891: HR (or the owner) puts a photo on someone else's file. Same resize as ProfilePicUploader; the link is set by
   // hr_set_profile_photo (HR has no write on users; it refuses owners and herself, as the storage rule does).
@@ -76,7 +96,11 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
     await onChanged() // keep the buttons locked until p has the new values
   })
 
-  const o = p.offer, sal = data.salary[p.id] || 0, monthName = new Date(today + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
+  const askPapers = () => {
+    if (!dupKey(p.phone)) return toastError(null, `No phone number for ${p.name}.`)
+    openWhatsApp(p.phone, `Hi ${p.name.split(' ')[0]}, please send a photo of your ${p.missing.join(', ')} to HR on this number. Thank you.`)
+  }
+  const o = p.offer, sal = data.salary[p.id] || 0, salOk = !!x?.sal && Math.round(Number(x.sal.new_salary)) === Math.round(sal), monthName = new Date(today + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
   const one = x?.one
   return (
     <HrSheet open onClose={() => !s.busy && onClose()} title={p.name}
@@ -99,7 +123,7 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
         <div><span>Salary</span><b>{sal ? rupees(sal) + ' a month' : 'Not set'}</b></div>
         <div><span>Phone</span><b>{p.phone || 'Not filled'}</b></div>
         <div><span>Emergency contact</span><b>{o?.emergency_contact_name ? [o.emergency_contact_rel, o.emergency_contact_name, o.emergency_contact_phone].filter(Boolean).join(' · ') : 'Not filled'}</b></div>
-        {can.salesHead && <div><span>Sales Head</span><b>{p.head ? 'Yes' : 'No'}</b><button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => onOpen('head')}>{p.head ? 'Remove' : 'Make Sales Head'}</button></div>}
+        {can.salesHead && <div><span>Sales Head</span><b>{p.head ? 'Yes · 1% of team sales' : 'No'}</b><button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => onOpen('head')}>{p.head ? 'Remove' : 'Make Sales Head'}</button></div>}
       </div>
 
       {can.travel && <>
@@ -114,8 +138,9 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
       <div className="lbl">Papers</div>
       {!o ? <p className="note" style={{ marginTop: 0 }}>No offer in the app for {p.name}, so the papers are not here.</p> : <div className="tl">
         {[['Aadhaar', o.aadhaar_card_path], ['PAN', o.pan_card_path], ['Bank details', o.bank_account_number && 'bank'], ['Signed offer letter', o.accepted_terms_at && 'signed']].map(([l, v]) => (
-          <div key={l}><span>{l}</span><b style={{ color: `var(--${v ? 'green' : 'rose'}-t)` }}>{v ? 'In the file' : 'Missing'}</b>
-            {v && !['bank', 'signed'].includes(v) && <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => viewCard(v)}>See</button>}</div>
+          <div key={l}><span>{l}</span><b style={{ color: `var(--${v ? 'green' : 'rose'}-t)` }}>{!v ? 'Missing' : v === 'bank' && bank ? [o.bank_name, 'account ending ' + String(o.bank_account_number).replace(/\s/g, '').slice(-4), o.bank_ifsc].filter(Boolean).join(' · ') : 'In the file'}</b>
+            {v ? <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => v === 'bank' ? setBank(b => !b) : v === 'signed' ? (o.invite_token ? openExternalUrl(buildOfferUrl(o.invite_token)) : toastError(null, 'No link for this offer.')) : viewCard(v)}>{v === 'bank' && bank ? 'Hide' : 'See'}</button>
+              : can.payRole && <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={askPapers}>Ask on WhatsApp</button>}</div>
         ))}
       </div>}
 
@@ -128,8 +153,9 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
       <div className="lbl">Attendance · {monthName}</div>
       {!x ? <div className="skel" style={{ height: 44 }} /> : x.err ? <p className="err">Could not load attendance.</p> : <div className="tl">
         <div><span>Present</span><b>{x.att.present} days</b></div>
-        {field && <><div><span>Late</span><b>{x.att.late} days</b></div><div><span>Absent</span><b>{x.att.absent} days</b></div></>}
+        <div><span>Late</span><b>{x.att.late} days</b></div><div><span>Absent</span><b>{x.att.absent} days</b></div>
       </div>}
+      {x && !x.err && <p className="note" style={{ marginTop: 6 }}>Absent = a working day up to yesterday with no check-in and no approved full-day leave. {field ? 'Late by the app check-in rule.' : 'Late = first Work timer start after 10:15.'}</p>}
 
       <div className="lbl">Monday meeting</div>
       {x && <div className="tl">
@@ -146,8 +172,10 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
         <button type="button" className="btn o" style={{ width: '100%', marginTop: 8 }} onClick={() => onOpen('note')}><Plus size={16} strokeWidth={1.6} />Add a note</button>
         <div className="lbl">Letters</div>
         <div className="chips"><button type="button" className="chip" onClick={() => navigate(`/hr/offer/${p.id}`)}><FileText size={14} strokeWidth={1.6} />Offer letter</button>
+          <button type="button" className="chip" disabled={!salOk} onClick={() => letter('sal', p, today, x.sal).catch(e => toastError(e, 'Could not make the letter.'))}><FileText size={14} strokeWidth={1.6} />Salary change letter</button>
           {p.left_on && <button type="button" className="chip" onClick={() => letter('exp', p, today).catch(e => toastError(e, 'Could not make the letter.'))}><FileText size={14} strokeWidth={1.6} />Experience letter</button>}
           <button type="button" className="chip" onClick={() => onOpen('warning')}><FileText size={14} strokeWidth={1.6} />Warning letter</button></div>
+        {x && !salOk && <p className="note">Salary change letter: {x.sal ? 'the new salary is not in the pay sheet yet.' : 'no salary change approved by the owner yet.'}</p>}
       </>}
       {!can.payRole && p.id === me?.id && <p className="note">Your pay, role and leave are set by the owner. Ask him if something is wrong.</p>}
     </HrSheet>
@@ -210,6 +238,7 @@ export function HeadSheet({ p, onClose, onSaved }) {
       {p.head
         ? <div className="rule" style={{ marginTop: 0 }}><User size={18} strokeWidth={1.6} /><div>{p.name} goes back to Sr. Sales Executive. Their team moves to the owner. The score goes back to their own work from tomorrow.</div></div>
         : <div className="rule" style={{ marginTop: 0 }}><User size={18} strokeWidth={1.6} /><div>{p.name} becomes Sales Head. Every private sales person and telecaller who reports to no one or to the owner moves under {p.name}. Their score becomes the team average from tomorrow.</div></div>}
+      <p className="note">Pay: the Sales Head gets 1% of all team sales each month, once the team's sales pass 3 times the team's salaries (head included).</p>
       <p className="err" role="alert">{s.err}</p>
     </HrSheet>
   )
@@ -249,7 +278,7 @@ function LeavingList({ p, can, today, busy, run, onChanged }) {
     toastSuccess(`${p.name}'s login is switched off`); await onChanged()
   })
   return (
-    <div className="box" style={{ margin: '12px 0' }}><h3>Leaving list<span>last day {dmy(p.left_on)}</span></h3>
+    <div className="box" style={{ margin: '12px 0' }}><h3>Leaving list<span>last day {dmy(p.left_on)} · {(j => `${j.filter(x => x[1]).length} of ${j.length} done`)(leavingJobs(p))}</span></h3>
       <div className="tl">
         <div><span>Why</span><b>{p.left_reason}</b></div>
         <div><span>Open leads</span><b style={{ fontWeight: 500 }}>The owner moves them to another person on his Approvals page.</b></div>
@@ -264,8 +293,8 @@ function LeavingList({ p, can, today, busy, run, onChanged }) {
 
 async function letter(kind, p, today, w) { // throws, so a caller never reports success after a failed PDF
   const L = await import('../../components/hr/HrLettersPDF')
-  const doc = kind === 'exp' ? <L.ExperienceLetter p={p} today={today} /> : <L.WarningLetter p={p} today={today} w={w} />
-  await L.downloadLetter(doc, `${kind === 'exp' ? 'Experience' : 'Warning'}_Letter_${p.name}`)
+  const doc = kind === 'exp' ? <L.ExperienceLetter p={p} today={today} /> : kind === 'sal' ? <L.SalaryChangeLetter p={p} today={today} c={w} /> : <L.WarningLetter p={p} today={today} w={w} />
+  await L.downloadLetter(doc, `${{ exp: 'Experience', sal: 'Salary_Change', wrn: 'Warning' }[kind]}_Letter_${p.name}`)
 }
 
 // Phase 890: warning letter. HR types the reason; the letter downloads and a "Warning" note is saved in the file.
