@@ -691,7 +691,7 @@ export function V2AppShell() {
     onHrNew        ? HR_NEW_NAV :
     isPrivileged   ? ADMIN_NAV :
     isManager      ? MANAGER_NAV :
-    isHR           ? (isHrNew(profile) ? [{ to: '/h/hiring', label: 'New HR pages', icon: UserPlus }, ...HR_NAV] : HR_NAV) :  // Phase 888.1: way back from old pages
+    isHR           ? (isHrNew(profile) ? [...HR_NEW_NAV, ...HR_NAV.filter(i => ['/admin/ta-payouts', '/team-dashboard', '/team-work', '/coach', '/my-work'].includes(i.to))] : HR_NAV) :  // Phase 899: new HR menu on old pages too (only pages with no new home stay)
     isOfficeAdmin  ? OFFICE_ADMIN_NAV :
     isAccounts     ? ACCOUNTS_NAV :
     isOps          ? (profile?.role === 'operation_head' ? OPS_HEAD_NAV : OPS_EXEC_NAV) :

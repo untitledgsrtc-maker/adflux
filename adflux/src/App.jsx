@@ -415,6 +415,13 @@ function TcRedirect({ children, to = '/tc/today' }) {
   return children
 }
 
+// Phase 899: people on the new HR pages never land on the old ones (old links, bookmarks, notifications).
+function HrNewRedirect({ children, to }) {
+  const { profile, loading } = useAuth()
+  if (loading) return <LoadingScreen />
+  return isHrNew(profile) ? <Navigate to={to} replace /> : children
+}
+
 // New sales pages trial (SALES_NEW_PAGES_PLAN.md): trial reps open the new Today page instead of /work.
 // "Open the old Work page" passes state.full and skips this.
 function SalesNewRedirect({ children, to = '/s/today' }) {
@@ -727,15 +734,15 @@ export default function App() {
           {/* Phase 280 — /hr is now the HR Home cockpit (HRHomeV2).
               The offer/invite list moved to /hr/offers. */}
           <Route path="/office"                    element={<RequireOfficeAdmin><OfficeAdminHomeV2 /></RequireOfficeAdmin>} />
-          <Route path="/hr"                        element={<RequireHROrPrivileged><HRHomeV2 /></RequireHROrPrivileged>} />
-          <Route path="/hr/candidates"             element={<RequireHROrPrivileged><HRCandidatesV2 /></RequireHROrPrivileged>} />
-          <Route path="/hr/monday"                 element={<RequireHROrPrivileged><MondayMeetingV2 /></RequireHROrPrivileged>} />
+          <Route path="/hr"                        element={<RequireHROrPrivileged><HrNewRedirect to="/h/hiring"><HRHomeV2 /></HrNewRedirect></RequireHROrPrivileged>} />
+          <Route path="/hr/candidates"             element={<RequireHROrPrivileged><HrNewRedirect to="/h/hiring"><HRCandidatesV2 /></HrNewRedirect></RequireHROrPrivileged>} />
+          <Route path="/hr/monday"                 element={<RequireHROrPrivileged><HrNewRedirect to="/h/monday"><MondayMeetingV2 /></HrNewRedirect></RequireHROrPrivileged>} />
           {/* Phase 282 — HR Onboard & train. /hr/onboarding/templates BEFORE
               /hr/onboarding (specific-before-less-specific, §10). /my-onboarding
               is a bare child (all roles) further below. */}
           <Route path="/hr/onboarding/templates"   element={<RequireHROrPrivileged><HROnboardTemplatesV2 /></RequireHROrPrivileged>} />
-          <Route path="/hr/onboarding"             element={<RequireHROrPrivileged><HROnboardingV2 /></RequireHROrPrivileged>} />
-          <Route path="/hr/offers"                 element={<RequireHROrPrivileged><HRV2 /></RequireHROrPrivileged>} />
+          <Route path="/hr/onboarding"             element={<RequireHROrPrivileged><HrNewRedirect to="/h/hiring?tab=join"><HROnboardingV2 /></HrNewRedirect></RequireHROrPrivileged>} />
+          <Route path="/hr/offers"                 element={<RequireHROrPrivileged><HrNewRedirect to="/h/hiring"><HRV2 /></HrNewRedirect></RequireHROrPrivileged>} />
           {/* Phase 618 - HR hires through the offer card (owner approval); the direct Add Member page is owner-only */}
           <Route path="/hr/new-user"               element={<RequirePrivileged><HRNewUserV2 /></RequirePrivileged>} />
           <Route path="/hr/offer/:userId"          element={<RequireHROrPrivileged><HROfferLetterV2 /></RequireHROrPrivileged>} />

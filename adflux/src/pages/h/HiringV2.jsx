@@ -74,7 +74,7 @@ async function loadAll() {
 export default function HiringV2() {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const [tab, setTab] = useState('open')
+  const [tab, setTab] = useState(() => { const t = new URLSearchParams(window.location.search).get('tab'); return ['open', 'join', 'rej', 'jobs'].includes(t) ? t : 'open' })
   const [q, setQ] = useState('')
   const [job, setJob] = useState(null) // job being added / edited
   const [post, setPost] = useState(null) // job whose ready post text is shown

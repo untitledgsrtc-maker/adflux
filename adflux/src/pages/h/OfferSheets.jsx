@@ -2,7 +2,7 @@
 // Saves are the same as the old HR pages (SendOfferModal, OfferDetailModal): keep them identical until switch day.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Send, Check, FileText, User, X, Copy, Mail, Clock, AlertTriangle, UserPlus, Bell, List, History, ChevronLeft } from 'lucide-react'
+import { Send, Check, FileText, User, X, Copy, Mail, Clock, AlertTriangle, UserPlus, Bell, History, ChevronLeft } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import HrSheet from '../../components/hr/HrSheet'
 import SendEmailModal from '../../components/v2/SendEmailModal'
@@ -570,7 +570,6 @@ export function LoginSheet({ r, onClose, onSaved }) {
 
 // HS12 Joining list: the role's training steps + HR's joining jobs (onboarding_progress), tick HR's own.
 export function JoiningSheet({ r, onClose, onSaved }) {
-  const navigate = useNavigate()
   const uid = r.c.converted_user_id || r.offer?.converted_user_id
   const [st, setSt] = useState(null) // { run, items } | { none: true }
   const [peek, setPeek] = useState(false)
@@ -646,7 +645,6 @@ export function JoiningSheet({ r, onClose, onSaved }) {
       footer={<>
         {r.offer && joined && joined > today && <button type="button" className="btn r" disabled={s.busy} onClick={noShow}>Did not join</button>}
         {st?.items && <button type="button" className="btn o" disabled={s.busy} onClick={() => setPeek(true)}><User size={16} strokeWidth={1.6} />See {fn}'s screen</button>}
-        <button type="button" className="btn o" onClick={() => navigate('/hr/onboarding')}><List size={16} strokeWidth={1.6} />Open in Onboarding</button>
         <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={onSaved}>Done</button>
       </>}>
       <p className="gd">{r.c.role_applied || 'No role'} · {joined ? (joined > today ? 'joins ' : 'joined ') + dmy(joined) : 'joining date not set'}</p>

@@ -310,3 +310,7 @@ Commit 862f1e8b. Side-by-side check list in `adflux/_design_reference/HR_DESIGN_
 ## 898.3 · Profile photos on every HR page (14-12-2026)
 
 Owner rule (restates section 71): a person's photo shows everywhere a person is shown. HR pages drew bare initials; now the shared `UserAvatar` (photo, else initials) is used on People rows + top card, person file header (56 px), Monday rows + next-person card, Approvals rows + oldest card, Hiring rows (candidates who have a login; others keep initials). Any new HR screen showing a person must use `UserAvatar`, never `name[0]`.
+
+## 899 · Riya never lands on old HR pages (14-12-2026)
+
+Owner: old /hr/onboarding still opened ("not wired, we already planned"). For `isHrNew` (Riya) only: App.jsx `HrNewRedirect` sends /hr, /hr/candidates, /hr/offers -> /h/hiring, /hr/onboarding -> /h/hiring?tab=join (Hiring reads ?tab=), /hr/monday -> /h/monday. Her desktop menu on old pages = the new 6 items + TA Claims, Sales attendance, Team Work, Team Evening, My Work (no new home yet). Removed "Old HR pages" (Me) and "Open in Onboarding" (joining list). /hr/onboarding/templates kept (new pages link to it for training material). Other HR users and admin unchanged. Guardian PASS.
