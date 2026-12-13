@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Phone, MapPin, Navigation, Plus, ChevronRight, CheckCircle2, MessageSquare, Sun, Clock, WifiOff } from 'lucide-react'
+import NoLeadFollowUps from '../../components/tc/NoLeadFollowUps'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import DaySummaryCard from '../../components/work/DaySummaryCard'
@@ -76,6 +77,7 @@ export default function SalesTodayV2() {
   const { gpsOn, requestEnable, isNative: gpsIsNative } = useGpsLock()
 
   const [fus, setFus] = useState([])
+  const [noLead, setNoLead] = useState([])
   const [doneLeads, setDoneLeads] = useState(new Set())
   const [meetDone, setMeetDone] = useState(0)
   const [meetTarget, setMeetTarget] = useState(5)
@@ -111,7 +113,7 @@ export default function SalesTodayV2() {
     const today = istTodayISO()
     const [fuRes, dpRes, dtRes, callsRes, actRes, payRes, wsRes] = await Promise.all([
       supabase.from('follow_ups')
-        .select('id, follow_up_date, follow_up_time, note, lead_id, cadence_type, leads(id, name, phone, company, city, segment, stage, source, heat, do_not_call, wa_opt_out, notes, last_contact_at, created_at)')
+        .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, cadence_type, leads(id, name, phone, company, city, segment, stage, source, heat, do_not_call, wa_opt_out, notes, last_contact_at, created_at)')
         .eq('assigned_to', profile.id).eq('is_done', false).lte('follow_up_date', today)
         .order('follow_up_date', { ascending: true })
         .order('follow_up_time', { ascending: true, nullsFirst: false })
@@ -135,7 +137,7 @@ export default function SalesTodayV2() {
         .eq('user_id', profile.id).eq('work_date', today).maybeSingle(),
     ])
     if (fuRes.error) setLoadError(fuRes.error.message || 'Could not load your day.')
-    else { setLoadError(null); setFus((fuRes.data || []).filter(f => f.leads && !['Won', 'Lost'].includes(f.leads.stage))) }
+    else { setLoadError(null); setNoLead((fuRes.data || []).filter(f => !f.lead_id)); setFus((fuRes.data || []).filter(f => f.leads && !['Won', 'Lost'].includes(f.leads.stage))) }
     setDoneLeads(new Set((actRes.data || []).filter(a => a.lead_id && !NOT_DONE.some(p => (a.notes || '').startsWith(p))).map(a => a.lead_id)))
     setMeetDone(dpRes.data?.meetings_done || 0)
     setMeetTarget(dpRes.data?.meetings_target || Number(dtRes.data?.min_meetings) || Number(profile?.daily_targets?.meetings) || 5)
@@ -294,6 +296,7 @@ export default function SalesTodayV2() {
           <button type="button" onClick={() => navigate(`/tc/quote/${rejected.quote_id}`)}>Re-record</button>
         </div>
       )}
+      <NoLeadFollowUps rows={noLead} today={today} />
 
       {pendingCount > 0 && firstPending && (
         <div className="alertrow amber">

@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Phone, MessageSquare, ChevronRight, CheckCircle2, AlertTriangle, Clock } from 'lucide-react'
+import NoLeadFollowUps from '../../components/tc/NoLeadFollowUps'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { formatRelative } from '../../utils/formatters'
@@ -153,7 +154,7 @@ export default function TcTodayV2() {
         .maybeSingle(),
       // Every open call-back due up to today, same rows as the Follow-ups page (owner 10 Dec 2026: was 30 rows, 7 days).
       supabase.from('follow_ups')
-        .select('id, follow_up_date, follow_up_time, note, lead_id, cadence_type, created_at, leads(id, name, phone, email, company, city, segment, stage, qualified_at, source, heat, last_contact_at, do_not_call, wa_opt_out, created_at, notes)')
+        .select('id, follow_up_date, follow_up_time, note, lead_id, quote_id, cadence_type, created_at, leads(id, name, phone, email, company, city, segment, stage, qualified_at, source, heat, last_contact_at, do_not_call, wa_opt_out, created_at, notes)')
         .eq('assigned_to', profile.id)
         .eq('is_done', false)
         .lte('follow_up_date', today)
@@ -401,6 +402,7 @@ export default function TcTodayV2() {
           <button type="button" onClick={() => navigate(`/tc/quote/${rejected.quote_id}`)}>Re-record</button>
         </div>
       )}
+      <NoLeadFollowUps rows={callbacks.filter(c => !c.lead_id)} today={istTodayISO()} />
 
       {pendingCount > 0 && firstPending && (
         <div className="alertrow amber">
