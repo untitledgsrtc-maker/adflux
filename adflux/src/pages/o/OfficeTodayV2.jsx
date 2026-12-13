@@ -1,0 +1,509 @@
+// src/pages/o/OfficeTodayV2.jsx - new office Today page (design _design_reference/office_simple.html today()), Safika trial
+// (utils/officeTrial.js). Saves ONLY through the same work_* functions the old /my-work page uses, so hours, on-time score
+// and approvals come out the same. Old /my-work stays for everyone else (and for her hours tab + evening report until batch 3).
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Play, Pause, Check, Plus, Clock, Send, Coffee, AlertTriangle, X } from 'lucide-react'
+import '../../styles/office-new.css'
+import { supabase } from '../../lib/supabase'
+import { workRpc } from '../../utils/workFinish'
+import { useAuth } from '../../hooks/useAuth'
+import useAutoRefresh from '../../hooks/useAutoRefresh'
+import { istTodayISO } from '../../utils/istDate'
+import { istGreeting } from '../../utils/hrRules'
+import { toastError, toastSuccess } from '../../components/v2/Toast'
+import { confirmDialog } from '../../components/v2/ConfirmDialog'
+import { fmtDur, fmtClock, dayStartISO, addDaysISO, fmtTimeIST, fmtDateShort, istHourOf } from '../../utils/workUtils'
+import NewTaskModal from '../../components/work/NewTaskModal'
+import TaskDetailModal from '../../components/work/TaskDetailModal'
+import { paidOnTime, loadOfficeScores, monthRange, scoreBand } from '../../components/work/OnTimeScoreCard'
+import UserAvatar from '../../components/common/UserAvatar'
+import NotificationPanel from '../../components/v2/NotificationPanel'
+
+const DAY_TARGET = 8 * 3600                 // owner 13 Dec 2026: full hours points at 8 timer hours (same as live pay)
+const LUNCH_FROM = 13 * 60, LUNCH_TO = 14 * 60   // owner 13 Dec 2026: 1-2 PM is lunch, not work
+const istMin = (ms) => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)); return Number(p[0].value) * 60 + Number(p[2].value) }
+// Start minute taken from a stop time rounds UP, so an "ask for minutes" never overlaps the stopped entry (the server refuses overlaps).
+const istMinUp = (ms) => istMin(ms + 59999)
+const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+const store = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k) => { try { localStorage.setItem(k, '1') } catch { /* storage blocked */ } } }
+
+// Same "is this one of my open jobs?" test as the old Start box (MyWorkV2 matchCard): 2 shared words, or all words of a short title.
+const MATCH_SKIP = new Set(['work', 'and', 'the', 'for', 'edit', 'new', 'with', 'from', 'task'])
+const words = (t) => new Set((t || '').toLowerCase().replace(/[^a-z0-9ऀ-෿ ]+/g, ' ').split(/\s+/).filter((w) => w.length >= 3 && !MATCH_SKIP.has(w)))
+function matchCard(label, cards) {
+  const a = words(label); if (a.size === 0) return null
+  let best = null; let bestScore = 0
+  for (const c of cards) {
+    const b = words(c.title); if (b.size === 0) continue
+    let n = 0; a.forEach((w) => { if (b.has(w)) n += 1 })
+    if ((n >= 2 || (n >= 1 && b.size <= 2 && n === b.size)) && n > bestScore) { best = c; bestScore = n }
+  }
+  return best
+}
+
+export default function OfficeTodayV2() {
+  const { profile } = useAuth()
+  const navigate = useNavigate()
+  const uid = profile?.id
+  const today = istTodayISO()
+  const [loading, setLoading] = useState(true)
+  const [err, setErr] = useState('')
+  const [projects, setProjects] = useState([])
+  const [users, setUsers] = useState([])
+  const [running, setRunning] = useState(null)
+  const [entries, setEntries] = useState([])
+  const [parts, setParts] = useState([])
+  const [nudged, setNudged] = useState([])
+  const [history, setHistory] = useState([])
+  const [score, setScore] = useState(null)
+  const [now, setNow] = useState(Date.now())
+  const [skew, setSkew] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const latch = useRef(false)
+  const [newTask, setNewTask] = useState(false)
+  const [openTask, setOpenTask] = useState(null)
+  const [newJob, setNewJob] = useState(null)
+  const [askTime, setAskTime] = useState(null)   // { from, to, label, project } for "ask for these minutes"
+  const [open, setOpen] = useState({})           // folds: later / done / all of To do
+  const [, setHidden] = useState(0)              // re-render after a banner is dismissed (dismissals live in localStorage)
+
+  const load = useCallback(async () => {
+    if (!uid) return
+    setErr('')
+    const [pr, us, run, en, pa] = await Promise.all([
+      supabase.from('work_projects').select('id,name,kind').eq('is_active', true).order('name'),
+      supabase.from('users').select('id,name,profile_image_url').eq('is_active', true).neq('role', 'agency').order('name'),
+      supabase.from('work_time_entries').select('*').eq('user_id', uid).is('ended_at', null).maybeSingle(),
+      supabase.from('work_time_entries').select('*').eq('user_id', uid).gte('started_at', dayStartISO(today)).order('started_at'),
+      supabase.from('work_task_parts')
+        .select('id,task_id,assignee_id,due_date,due_time,created_at,status,finished_at,postponed_until,task:work_tasks(id,title,project_id,created_by,due_date,is_auto,is_urgent)')
+        .eq('assignee_id', uid).or(`status.neq.finished,finished_at.gte.${dayStartISO(addDaysISO(today, -2))}`).limit(300),
+    ])
+    const e = [pr, us, run, en, pa].find((r) => r.error)
+    if (e) { setErr(e.error.message || 'Could not load.'); setLoading(false); return }
+    setProjects(pr.data || []); setUsers(us.data || []); setRunning(run.data || null); setEntries(en.data || []); setParts(pa.data || [])
+    setLoading(false)
+    try {
+      const t0 = Date.now()
+      const { data: srv } = await supabase.rpc('work_server_time')
+      if (srv) setSkew(Date.parse(srv) - (t0 + (Date.now() - t0) / 2))
+    } catch { /* keep the last value */ }
+    supabase.from('work_task_nudges').select('part_id').eq('user_id', uid).gte('created_at', dayStartISO(addDaysISO(today, -2)))
+      .then(({ data }) => setNudged((data || []).map((r) => r.part_id)))
+    supabase.from('work_time_entries').select('task_label,project_id').eq('user_id', uid).order('started_at', { ascending: false }).limit(60)
+      .then(({ data }) => setHistory(data || []))
+  }, [uid, today])
+
+  useEffect(() => { load() }, [load])
+  useAutoRefresh(load, { userId: uid, pollSeconds: 60 })
+  useEffect(() => {
+    const r = monthRange()
+    if (!uid || !paidOnTime(profile?.role) || !r) return
+    loadOfficeScores(r[0], r[1]).then((rows) => setScore((rows || []).find((x) => x.user_id === uid)?.score ?? null))
+  }, [uid, profile?.role])
+  // A job given to her appears at once, with a "New job from ..." line (same live channel as the old page).
+  const loadRef = useRef(load)
+  useEffect(() => { loadRef.current = load }, [load])
+  useEffect(() => {
+    if (!uid) return undefined
+    const ch = supabase.channel(`office-today-${uid}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'work_task_parts', filter: `assignee_id=eq.${uid}` }, async (ev) => {
+        loadRef.current?.()
+        if (ev.eventType !== 'INSERT') return
+        const { data } = await supabase.from('work_tasks').select('title,created_by').eq('id', ev.new?.task_id).maybeSingle()
+        if (data?.created_by === uid) return
+        setNewJob({ taskId: ev.new?.task_id, title: data?.title || 'A new job', by: data?.created_by })
+        try { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('New job for you', { body: data?.title || '', tag: `wk-part-${ev.new?.id}` }) } catch { /* not supported */ }
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(ch) }
+  }, [uid])
+  useEffect(() => {
+    const tick = () => setNow(Date.now())
+    const i = setInterval(tick, 1000)
+    document.addEventListener('visibilitychange', tick); window.addEventListener('focus', tick)
+    return () => { clearInterval(i); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick) }
+  }, [])
+  const [idleFreeze, setIdleFreeze] = useState(null)
+  useEffect(() => {
+    const h = (e) => setIdleFreeze(e.detail?.began || null)
+    window.addEventListener('wk-idle-freeze', h)
+    return () => window.removeEventListener('wk-idle-freeze', h)
+  }, [])
+
+  const projName = useMemo(() => { const m = new Map(projects.map((p) => [p.id, p.name])); return (id) => m.get(id) || '' }, [projects])
+  const nameOf = useMemo(() => { const m = new Map(users.map((u) => [u.id, u.name])); return (id) => m.get(id) || 'Someone' }, [users])
+
+  const rpc = async (name, args, okMsg) => {
+    if (latch.current) return false
+    latch.current = true; setBusy(true)
+    try {
+      const { error } = await workRpc(name, args)
+      if (error) throw error
+      if (okMsg) toastSuccess(okMsg)
+      await load()
+      return true
+    } catch (e) { toastError(e, 'That did not work.'); return false } finally { latch.current = false; setBusy(false) }
+  }
+  const addProject = async (name) => {
+    const { data, error } = await supabase.rpc('work_add_project', { p_name: name, p_kind: 'client' })
+    if (error) throw error
+    await load()
+    return data
+  }
+  // A typed job becomes a real job card for herself (due today) and the timer moves onto it (same as the old page).
+  const createCardAndStart = async (project, label) => {
+    if (latch.current) return
+    latch.current = true; setBusy(true)   // a double tap must not make two jobs
+    let partId = null
+    try {
+      const { data: taskId, error } = await supabase.rpc('work_create_task', {
+        p_title: label, p_project: project, p_note: null, p_due: today, p_parts: [{ assignee: uid, label: '', due: null }], p_steps: [],
+      })
+      if (error) throw error
+      const { data: pr, error: e2 } = await supabase.from('work_task_parts').select('id').eq('task_id', taskId).eq('assignee_id', uid).maybeSingle()
+      if (e2 || !pr) throw e2 || new Error('job card not found')
+      partId = pr.id
+    } catch (e) { toastError(e, 'Could not start the job.') } finally { latch.current = false; setBusy(false) }
+    if (partId) await rpc('work_clock_start', { p_project: null, p_label: null, p_part: partId }, `Started ${label}`)
+  }
+
+  // Jobs
+  const nudgedSet = useMemo(() => new Set(nudged), [nudged])
+  const items = useMemo(() => parts.map((p) => ({
+    id: p.id, taskId: p.task_id, status: p.status, title: p.task?.title || 'Job', client: projName(p.task?.project_id),
+    by: p.task?.created_by && p.task.created_by !== uid ? nameOf(p.task.created_by) : '', urgent: !!p.task?.is_urgent, auto: !!p.task?.is_auto,
+    due: p.due_date || p.task?.due_date, dueTime: p.due_time, postponedUntil: p.postponed_until, finishedAt: p.finished_at,
+    createdDay: p.created_at ? new Date(p.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : null,
+    finishedDay: p.finished_at ? new Date(p.finished_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : null,
+  })), [parts, projName, nameOf, uid])
+  const isOpen = (i) => i.status !== 'finished' && i.status !== 'postponed'
+  // Same "on today's list" rule as the old board (MyWorkV2 showNow): no date / due within 2 days / given by hand today / nudged.
+  const showNow = (i) => !i.due || i.due <= addDaysISO(today, 2) || (!i.auto && i.createdDay === today) || nudgedSet.has(i.id)
+  const rank = (i) => (i.due && i.due < today ? 0 : i.urgent ? 1 : 2)
+  const todo = items.filter((i) => isOpen(i) && showNow(i))
+    .sort((a, b) => rank(a) - rank(b) || String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.dueTime || '').localeCompare(String(b.dueTime || '')))
+  const later = items.filter((i) => (isOpen(i) && !showNow(i)) || i.status === 'postponed')
+  const doneToday = items.filter((i) => i.status === 'finished' && i.finishedDay === today)
+  const lateN = todo.filter((i) => i.due && i.due < today).length
+
+  // Hours (same sums as the old page: away minutes skipped, timer stands still while "Still working?" is open)
+  const runSecs = running ? Math.max(0, ((idleFreeze ? new Date(idleFreeze).getTime() : now + skew) - new Date(running.started_at).getTime()) / 1000 - (running.break_seconds || 0)) : 0
+  const approved = entries.filter((e) => e.status === 'approved')
+  const doneSecs = approved.filter((e) => e.ended_at).reduce((s, e) => s + Math.max(0, (new Date(e.ended_at) - new Date(e.started_at)) / 1000 - (e.break_seconds || 0)), 0)
+  const todaySecs = doneSecs + runSecs
+  const firstIn = approved.find((e) => !(e.source === 'added_later' && istHourOf(e.started_at) < 7))?.started_at
+
+  // Banners
+  const nowMin = istMin(now + skew)
+  const lastEntry = approved.filter((e) => e.ended_at).sort((a, b) => new Date(a.ended_at) - new Date(b.ended_at)).slice(-1)[0]
+  const stoppedKey = lastEntry ? `ofn_stopped_${lastEntry.id}` : ''
+  const showStopped = !running && lastEntry?.auto_stopped && !store.get(stoppedKey)
+  const stillAsk = running && !window.__TAURI_INTERNALS__ && (now + skew) - Math.max(new Date(running.started_at).getTime(), running.last_confirmed_at ? new Date(running.last_confirmed_at).getTime() : 0) > 2.5 * 3600 * 1000
+  const lunchKey = `ofn_lunch_${today}`
+  const showLunch = !!running && nowMin >= LUNCH_FROM - 5 && nowMin < LUNCH_TO && !store.get(lunchKey)
+  // Long pause across lunch: a closed gap between two timer runs that covers lunch and is longer than it.
+  const longPause = useMemo(() => {
+    const rows = approved.filter((e) => e.ended_at || e.id === running?.id).sort((a, b) => new Date(a.started_at) - new Date(b.started_at))
+    for (let k = 1; k < rows.length; k += 1) {
+      const prev = rows[k - 1]; const next = rows[k]
+      if (!prev.ended_at) continue
+      const a = istMinUp(new Date(prev.ended_at).getTime()); const b = istMin(new Date(next.started_at).getTime())
+      const lunch = Math.max(0, Math.min(b, LUNCH_TO) - Math.max(a, LUNCH_FROM))
+      const extra = (b - a) - (LUNCH_TO - LUNCH_FROM)   // longer than the lunch hour itself
+      if (lunch > 0 && extra >= 15 && !store.get(`ofn_gap_${prev.id}`)) {
+        const after = Math.max(0, b - Math.max(a, LUNCH_TO)); const before = Math.max(0, Math.min(b, LUNCH_FROM) - a)
+        const part = after >= before ? [Math.max(a, LUNCH_TO), b] : [a, Math.min(b, LUNCH_FROM)]
+        return { key: `ofn_gap_${prev.id}`, a, b, extra, part, label: prev.task_label, project: prev.project_id }
+      }
+    }
+    return null
+  }, [approved, running])
+  const hide = (k) => { store.set(k); setHidden((n) => n + 1) }
+
+  const resume = (en) => {
+    if (en.part_id && items.some((i) => i.id === en.part_id && isOpen(i))) return rpc('work_clock_start', { p_project: null, p_label: null, p_part: en.part_id })
+    const same = items.find((i) => isOpen(i) && i.title.trim().toLowerCase() === String(en.task_label || '').trim().toLowerCase())
+    return same ? rpc('work_clock_start', { p_project: null, p_label: null, p_part: same.id }) : createCardAndStart(en.project_id, en.task_label)
+  }
+  const tick = async (i) => {
+    if (i.status === 'finished') {
+      if (!(await confirmDialog({ title: 'Reopen this job?', message: i.title, confirmLabel: 'Reopen', cancelLabel: 'Keep done' }))) return
+      return rpc('work_move_part', { p_part: i.id, p_to: 'in_process' }, 'Reopened')
+    }
+    return rpc('work_finish_part', { p_part: i.id, p_note: null }, i.by ? `Done. ${i.by} can see it.` : 'Done.')
+  }
+
+  if (!uid) return null
+  const first = (profile?.name || '').split(' ')[0]
+  const dateLine = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' })
+  const runItem = running?.part_id ? items.find((i) => i.id === running.part_id) : null
+  const band = scoreBand(score)
+
+  return (
+    <div className="ofn">
+      <div className="bar">
+        <button type="button" className="av2" onClick={() => navigate('/work-profile')} aria-label="Open my profile">
+          <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={44} />
+        </button>
+        <div className="who"><span className="eye">{profile?.designation || 'Office team'}</span><b>{istGreeting()}, {first}</b></div>
+        <NotificationPanel />
+      </div>
+
+      <header className="hd">
+        <div><h1>Today</h1><div className="d">{dateLine}{lateN > 0 && <> · <span style={{ color: 'var(--rose-t)' }}>{lateN} late</span></>}</div></div>
+        <div className="sp" />
+        <button type="button" className="btn o" onClick={() => setNewTask(true)}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />Ask someone</button>
+      </header>
+
+      {err && <div className="ban" role="alert"><AlertTriangle size={18} strokeWidth={1.6} aria-hidden="true" /><span>{err}</span><span className="sp" style={{ flex: 1 }} /><button type="button" className="btn o" onClick={load}>Try again</button></div>}
+      {loading && !err && <div className="lst" style={{ height: 220, opacity: 0.5 }} aria-busy="true" />}
+
+      {!loading && !err && <>
+        {running
+          ? <section className="hero mgmt">
+              <span className="eb"><span className="ld" /><span className="ec">Working on · {projName(running.project_id) || 'No client'}</span></span>
+              <div className="hr1">
+                <div className="tx"><b className="ht">{running.task_label || runItem?.title || 'Work'}</b><span className="hc">Started {fmtTimeIST(running.started_at)}</span></div>
+                <span className="hn num" aria-live="off">{fmtClock(runSecs)}</span>
+              </div>
+              <div className="acts">
+                <button type="button" className="btn o" disabled={busy} onClick={() => rpc('work_clock_stop', {}, 'Paused')}><Pause size={18} strokeWidth={1.6} aria-hidden="true" />Pause</button>
+                {running.part_id
+                  ? <button type="button" className="btn y" disabled={busy} onClick={() => rpc('work_finish_part', { p_part: running.part_id, p_note: null }, 'Done.')}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Done</button>
+                  : <button type="button" className="btn y" disabled={busy} onClick={() => createCardAndStart(running.project_id, running.task_label)}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />Make this a job</button>}
+              </div>
+            </section>
+          : <StartBox projects={projects} history={history} todaySecs={todaySecs} lastEntry={lastEntry} busy={busy}
+              openCards={items.filter(isOpen)} onResume={resume} onAddProject={addProject}
+              onStartCard={(id) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: id })}
+              onCreateAndStart={createCardAndStart} />}
+
+        {newJob && (
+          <div className="ban" role="status"><Plus size={18} strokeWidth={1.6} aria-hidden="true" />
+            <span><b>New job from {nameOf(newJob.by)}.</b> {newJob.title}</span><span style={{ flex: 1 }} />
+            <button type="button" className="btn o" onClick={() => { setOpenTask(newJob.taskId); setNewJob(null) }}>Open</button>
+            <button type="button" className="btn o" onClick={() => setNewJob(null)}>OK</button>
+          </div>
+        )}
+        {showStopped && (
+          <div className="ban" role="status"><Clock size={18} strokeWidth={1.6} aria-hidden="true" />
+            <span><b>Timer stopped at {fmtTimeIST(lastEntry.ended_at)}.</b> No mouse or keyboard for a while on {lastEntry.task_label || 'your job'}.</span><span style={{ flex: 1 }} />
+            <button type="button" className="btn o" disabled={busy} onClick={() => { hide(stoppedKey); resume(lastEntry) }}>Start again</button>
+            <button type="button" className="btn o" onClick={() => setAskTime({ from: istMinUp(new Date(lastEntry.ended_at).getTime()), to: nowMin, label: lastEntry.task_label, project: lastEntry.project_id, key: stoppedKey })}>I was still working</button>
+          </div>
+        )}
+        {stillAsk && (
+          <div className="ban" role="status"><Clock size={18} strokeWidth={1.6} aria-hidden="true" />
+            <span><b>Still working?</b> Your timer has run a long time with no check. It stops by itself if you do not answer.</span><span style={{ flex: 1 }} />
+            <button type="button" className="btn y" disabled={busy} onClick={() => rpc('work_confirm_working', {})}>Yes, still working</button>
+            <button type="button" className="btn o" disabled={busy} onClick={() => rpc('work_clock_stop', {}, 'Paused')}>Stop timer</button>
+          </div>
+        )}
+        {showLunch && (
+          <div className="ban" role="status"><Coffee size={18} strokeWidth={1.6} aria-hidden="true" />
+            <span><b>Lunch is 1 to 2 PM.</b> It is not work time. Pause your timer before you go.</span><span style={{ flex: 1 }} />
+            <button type="button" className="btn y" disabled={busy} onClick={() => rpc('work_clock_stop', {}, 'Paused for lunch')}>Pause now</button>
+            <button type="button" className="btn o" onClick={() => hide(lunchKey)}>I am working</button>
+          </div>
+        )}
+        {longPause && !askTime && !showStopped && (
+          <div className="ban" role="status"><Clock size={18} strokeWidth={1.6} aria-hidden="true" />
+            <span><b>You were away {fmt12(longPause.a)} to {fmt12(longPause.b)}.</b> Lunch is 1 hour. What about the other {fmtDur(longPause.extra * 60)}?</span><span style={{ flex: 1 }} />
+            <button type="button" className="btn o" onClick={() => setAskTime({ from: longPause.part[0], to: longPause.part[1], label: longPause.label, project: longPause.project, key: longPause.key })}>I was working</button>
+            <button type="button" className="btn o" onClick={() => hide(longPause.key)}>I was away</button>
+          </div>
+        )}
+
+        <div className="lay">
+          <div>
+            <JobList title="To do" xs={todo} all={open.todo} onAll={() => setOpen((o) => ({ ...o, todo: true }))}
+              runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)}
+              onPlay={(i) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: i.id })} onPause={() => rpc('work_clock_stop', {}, 'Paused')}
+              empty="List done for today" />
+            {later.length > 0 && <section className="grp">
+              <button type="button" className="more donet" onClick={() => setOpen((o) => ({ ...o, later: !o.later }))}>{later.length} for later days · {open.later ? 'Hide' : 'Show'}</button>
+              {open.later && <JobList xs={later} all runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)}
+                onPlay={(i) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: i.id })} onPause={() => rpc('work_clock_stop', {}, 'Paused')} bare />}
+            </section>}
+            {doneToday.length > 0 && <section className="grp">
+              <button type="button" className="more donet" onClick={() => setOpen((o) => ({ ...o, done: !o.done }))}>{doneToday.length} done today · {open.done ? 'Hide' : 'Show'}</button>
+              {open.done && <JobList xs={doneToday} all busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} bare />}
+            </section>}
+          </div>
+          <aside className="md"><div className="box">
+            <h3>My day<span>{firstIn ? `in at ${fmtTimeIST(firstIn)}` : 'not started'}</span></h3>
+            <div className="pt"><div>Hours today<b className="num">{fmtDur(todaySecs)} of 8h</b></div><i><em style={{ width: `${Math.min(100, todaySecs / DAY_TARGET * 100)}%` }} /></i></div>
+            {paidOnTime(profile?.role) && <div className="pt" style={{ marginTop: 14 }}><div>Work score · month so far<b className="num">{score == null ? '-' : `${Math.round(score)} of 100`}</b></div><i><em style={{ width: `${score == null ? 0 : Math.min(100, score)}%` }} /></i></div>}
+            {paidOnTime(profile?.role) && <p className="note">{band.pill}. Lunch 1 to 2 PM is not work time.</p>}
+            <Link to="/my-work" className="btn o" style={{ width: '100%', marginTop: 14, textDecoration: 'none' }}><Send size={18} strokeWidth={1.6} aria-hidden="true" />Day report and hours</Link>
+          </div></aside>
+        </div>
+      </>}
+
+      {askTime && <AskTimeSheet a={askTime} projects={projects} busy={busy} onClose={() => setAskTime(null)}
+        onSend={async (args) => { const ok = await rpc('work_add_manual_time', args, 'Sent for approval.'); if (ok) { hide(askTime.key); setAskTime(null) } }} today={today} />}
+      {newTask && <NewTaskModal projects={projects} users={users} meId={uid} onAddProject={addProject} onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} />}
+      {openTask && <TaskDetailModal taskId={openTask} uid={uid} isHead={false} nameOf={nameOf} projectName={projName} onClose={() => setOpenTask(null)} onChanged={load} />}
+    </div>
+  )
+}
+
+const fmt12 = (min) => { const h = Math.floor(min / 60); const m = String(min % 60).padStart(2, '0'); return `${((h + 11) % 12) + 1}:${m} ${h < 12 ? 'AM' : 'PM'}` }
+
+function dueText(i, today) {
+  if (!i.due || i.status === 'finished') return ''
+  if (i.status === 'postponed' && i.postponedUntil) return `Back ${fmtDateShort(i.postponedUntil)}`
+  const t = i.dueTime ? ` ${fmt12(Number(i.dueTime.slice(0, 2)) * 60 + Number(i.dueTime.slice(3, 5)))}` : ''
+  if (i.due < today) return `Late · was ${fmtDateShort(i.due)}`
+  if (i.due === today) return `Today${t}`
+  if (i.due === addDaysISO(today, 1)) return `Tomorrow${t}`
+  return fmtDateShort(i.due) + t
+}
+
+function JobList({ title, xs, all, onAll, runId, busy, today, onTick, onOpen, onPlay, onPause, empty, bare }) {
+  const cut = !all && xs.length > 8
+  const ys = cut ? xs.filter((x, k) => k < 6 || x.id === runId) : xs
+  if (!xs.length) return empty ? <section className="grp"><div className="lst"><p className="row" style={{ justifyContent: 'center', color: 'var(--muted)' }}><Check size={18} strokeWidth={1.6} aria-hidden="true" style={{ color: 'var(--green-t)' }} />{empty}</p></div></section> : null
+  const list = (
+    <div className="lst">
+      {ys.map((x, k) => {
+        const run = runId === x.id; const done = x.status === 'finished'
+        const red = (x.due && x.due < today && !done) || x.urgent; const td = x.due === today
+        const dt = dueText(x, today)
+        return (
+          <div key={x.id} className={`row${done ? ' dn' : ''}${run ? ' run' : ''}`} style={{ '--i': k }}>
+            <button type="button" className="tick" disabled={busy} aria-label={done ? 'Reopen' : 'Mark done'} onClick={() => onTick(x)}><span>{done && <Check size={16} strokeWidth={2.4} />}</span></button>
+            <div className="tx" role="button" tabIndex={0} onClick={() => onOpen(x)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(x) }}>
+              <b>{x.title}</b>
+              <span><i className="cl" style={{ fontStyle: 'normal' }}>{x.client || 'No client'}</i>{x.by ? ` · from ${x.by}` : ''}{x.urgent && !done ? ' · Urgent' : ''}</span>
+            </div>
+            {run ? <span className="tag t-green"><span className="ld" />Running</span>
+              : dt ? <span className={`tag ${red ? 't-red' : td ? 't-amber' : 't-grey'}`}>{dt}</span> : null}
+            {!done && onPlay && <button type="button" className="ib pl" disabled={busy} aria-label={run ? 'Pause' : 'Start'} onClick={() => (run ? onPause() : onPlay(x))}>
+              {run ? <Pause size={18} strokeWidth={1.6} /> : <Play size={18} strokeWidth={1.6} />}</button>}
+          </div>
+        )
+      })}
+      {cut && <button type="button" className="more" onClick={onAll}>Show {xs.length - ys.length} more</button>}
+    </div>
+  )
+  if (bare) return list
+  return <section className="grp"><div className="gh"><h2>{title}</h2><span className="c num">{xs.length}</span></div>{list}</section>
+}
+
+function StartBox({ projects, history, todaySecs, lastEntry, busy, openCards, onResume, onAddProject, onStartCard, onCreateAndStart }) {
+  const [project, setProject] = useState(() => { try { return localStorage.getItem('wk_last_project') || '' } catch { return '' } })
+  const [label, setLabel] = useState('')
+  const [newClient, setNewClient] = useState(null)   // null = pick from list
+  const [match, setMatch] = useState(null)
+  const recent = useMemo(() => {
+    const seen = new Set(); const out = []
+    for (const h of history) {
+      const l = (h.task_label || '').trim(); const k = l.toLowerCase()
+      if (!l || seen.has(k)) continue
+      seen.add(k); out.push(l); if (out.length >= 3) break
+    }
+    return out
+  }, [history])
+  const go = async (skipMatch) => {
+    let pid = project
+    try { if (newClient != null && newClient.trim()) pid = await onAddProject(newClient.trim()) } catch (e) { return toastError(e, 'Could not add the client.') }
+    if (!pid) return toastError('', 'Pick a client.')
+    if (!label.trim()) return toastError('', 'Type what you are working on.')
+    try { localStorage.setItem('wk_last_project', pid) } catch { /* ignore */ }
+    const same = openCards.find((c) => c.title.trim().toLowerCase() === label.trim().toLowerCase())
+    if (same) { await onStartCard(same.id); setLabel(''); return }
+    const card = !skipMatch && matchCard(label, openCards)
+    if (card) { setMatch(card); return }
+    await onCreateAndStart(pid, label.trim()); setLabel(''); setNewClient(null)
+  }
+  const canResume = lastEntry && (!lastEntry.part_id || openCards.some((c) => c.id === lastEntry.part_id))
+  return (
+    <section className="hero mgmt solo">
+      <span className="eb">Not working on anything</span>
+      <b className="hn num">{fmtDur(todaySecs)} <small>worked today</small></b>
+      <span className="hc">Tap play on a job below, or type what you are doing.</span>
+      {canResume && <div className="rec"><span>Paused at {fmtTimeIST(lastEntry.ended_at)}</span>
+        <button type="button" className="chip" disabled={busy} onClick={() => onResume(lastEntry)}><Play size={16} strokeWidth={1.6} aria-hidden="true" />Resume {lastEntry.task_label}</button></div>}
+      <div className="in">
+        {newClient == null
+          ? <select id="ncl" aria-label="Client" value={project} onChange={(e) => (e.target.value === '__new' ? setNewClient('') : setProject(e.target.value))}>
+              <option value="">Pick a client</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <option value="__new">+ New client</option>
+            </select>
+          : <input id="ncl" aria-label="New client name" placeholder="New client name" maxLength={80} value={newClient} autoFocus onChange={(e) => setNewClient(e.target.value)} />}
+        <input id="nwt" aria-label="What are you working on" placeholder="What are you working on?" maxLength={80} value={label}
+          onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go() }} />
+        <button type="button" className="btn y" disabled={busy} onClick={() => go()}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Start</button>
+      </div>
+      {recent.length > 0 && <div className="rec"><span>Recent</span>{recent.map((t) => <button key={t} type="button" className="chip" onClick={() => setLabel(t)}>{t}</button>)}</div>}
+      {match && <Sheet title="Is this your job?" onClose={() => setMatch(null)} foot={<>
+        <button type="button" className="btn o" disabled={busy} onClick={() => { setMatch(null); go(true) }}>No, new job</button>
+        <button type="button" className="btn y" disabled={busy} onClick={async () => { const id = match.id; setMatch(null); await onStartCard(id); setLabel('') }}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Yes, start it</button>
+      </>}>
+        <p style={{ color: 'var(--muted)' }}>You already have this job open:</p>
+        <div className="kv"><span><b style={{ display: 'block', color: 'var(--ink)' }}>{match.title}</b>{match.client}{match.by ? ` · from ${match.by}` : ''}</span></div>
+        <p className="note">Starting the open job keeps all time on one card.</p>
+      </Sheet>}
+    </section>
+  )
+}
+
+function Sheet({ title, onClose, foot, children }) {
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+  return <>
+    <div className="veil on" onClick={onClose} aria-hidden="true" />
+    <div className="sh on" role="dialog" aria-modal="true" aria-label={title} style={{ color: 'var(--ink)' }}>
+      <div className="h"><h3>{title}</h3><button type="button" className="ib mo" aria-label="Close" onClick={onClose}><X size={18} strokeWidth={1.6} /></button></div>
+      <div className="c">{children}</div>
+      <div className="f">{foot}</div>
+    </div>
+  </>
+}
+
+// "Ask for these minutes": the same work_add_manual_time save as "Add forgotten time" (goes for approval, as today).
+function AskTimeSheet({ a, projects, busy, onClose, onSend, today }) {
+  const [from, setFrom] = useState(hhmm(a.from))
+  const [to, setTo] = useState(hhmm(Math.min(1439, Math.max(a.from + 1, a.to))))
+  const [label, setLabel] = useState(a.label || '')
+  const [project, setProject] = useState(a.project || '')
+  const [why, setWhy] = useState('')
+  const [err, setErr] = useState('')
+  const send = () => {
+    if (!project) return setErr('Pick a client.')
+    if (!label.trim()) return setErr('Type what you were doing.')
+    if (!(from < to)) return setErr('The end time must be after the start time.')
+    if (why.trim().length < 10) return setErr('Say what you were doing in a few words (10 letters or more).')
+    setErr('')
+    onSend({ p_project: project, p_label: label.trim(), p_start: `${today}T${from}:00+05:30`, p_end: `${today}T${to}:00+05:30`, p_note: why.trim() })
+  }
+  const fld = { height: 44, width: '100%', borderRadius: 'var(--r-sm)', border: '1px solid var(--line-2)', background: 'var(--card-2)', padding: '0 12px', marginTop: 6 }
+  return (
+    <Sheet title="Ask for these minutes" onClose={onClose} foot={<>
+      <button type="button" className="btn o" onClick={onClose}>Cancel</button>
+      <button type="button" className="btn y" disabled={busy} onClick={send}><Send size={18} strokeWidth={1.6} aria-hidden="true" />Send for approval</button>
+    </>}>
+      <p className="note" style={{ marginTop: 0 }}>Your head or HR approves it, the same as forgotten time.</p>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }}>
+        <label>From<input type="time" value={from} onChange={(e) => setFrom(e.target.value)} style={fld} /></label>
+        <label>To<input type="time" value={to} onChange={(e) => setTo(e.target.value)} style={fld} /></label>
+      </div>
+      <label style={{ display: 'block', marginTop: 12 }}>Client
+        <select value={project} onChange={(e) => setProject(e.target.value)} style={fld}>
+          <option value="">Pick a client</option>
+          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select></label>
+      <label style={{ display: 'block', marginTop: 12 }}>What were you working on<input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} style={fld} /></label>
+      <label style={{ display: 'block', marginTop: 12 }}>Why the timer was off<textarea value={why} maxLength={300} rows={3} onChange={(e) => setWhy(e.target.value)}
+        style={{ ...fld, height: 'auto', padding: 12 }} placeholder="For example: client call on my phone about the hoarding size" /></label>
+      {err && <p className="note" role="alert" style={{ color: 'var(--rose-t)' }}>{err}</p>}
+    </Sheet>
+  )
+}

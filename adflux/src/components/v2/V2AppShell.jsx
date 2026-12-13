@@ -90,6 +90,7 @@ import {
   ClipboardList, Lightbulb, Calculator, HeartHandshake, UserRound,
 } from 'lucide-react'
 import { isSalesNew } from '../../utils/salesTrial'
+import { isOfficeNew } from '../../utils/officeTrial'
 import { canOpenHrNew } from '../../utils/hrTrial'
 import { useAuth } from '../../hooks/useAuth'
 import { useQuoteStore } from '../../store/quoteStore'
@@ -338,6 +339,13 @@ const STAFF_NAV = [
   { to: '/work-profile',      label: 'My profile',     icon: UserCircle2 },
   { to: '/my-performance',    label: 'Salary slips',   icon: TrendingUp },
   { to: '/my-offer',          label: 'My Offer',       icon: FileText },
+]
+
+// New office Work pages (office_simple.html), trial people only: Today first; the old page keeps hours + day report until batch 3.
+const OFFICE_NEW_NAV = [
+  { to: '/o/today',           label: 'Today',          icon: Briefcase },
+  { to: '/my-work',           label: 'Hours & report', icon: ClockIcon },
+  ...STAFF_NAV.slice(1),
 ]
 
 const MOBILE_NAV_ADMIN = [
@@ -672,6 +680,7 @@ export function V2AppShell() {
   const onTc = (isTelecaller && location.pathname.startsWith('/tc/'))
     || (isSalesNew(profile) && /^\/(s|tc)\//.test(location.pathname))
     || onHrNew   // Phase 880: the HR pages draw their own top bar (HrFrame)
+    || (isOfficeNew(profile) && location.pathname.startsWith('/o/'))   // office trial: OfficeTodayV2 draws its own bar
   const isAgency     = profile?.role === 'agency'
   const isHR         = profile?.role === 'hr'   // Phase 109 — HR login
   const isAccounts   = profile?.role === 'accounts'   // Phase 182 — Accounts login
@@ -686,7 +695,7 @@ export function V2AppShell() {
     isOfficeAdmin  ? OFFICE_ADMIN_NAV :
     isAccounts     ? ACCOUNTS_NAV :
     isOps          ? (profile?.role === 'operation_head' ? OPS_HEAD_NAV : OPS_EXEC_NAV) :
-    isStaff        ? STAFF_NAV :
+    isStaff        ? (isOfficeNew(profile) ? OFFICE_NEW_NAV : STAFF_NAV) :
     isTelecaller   ? TC_DESK_NAV :
     isAgency       ? AGENCY_NAV :
     isSalesNew(profile) ? SALES_NEW_DESK_NAV :
@@ -703,7 +712,7 @@ export function V2AppShell() {
     isOfficeAdmin  ? MOBILE_NAV_OFFICE_ADMIN :
     isAccounts     ? ACCOUNTS_NAV :
     isOps          ? (profile?.role === 'operation_head' ? MOBILE_NAV_OPS_HEAD : MOBILE_NAV_OPS_EXEC) :
-    isStaff        ? STAFF_NAV :
+    isStaff        ? (isOfficeNew(profile) ? OFFICE_NEW_NAV : STAFF_NAV) :
     isTelecaller   ? MOBILE_NAV_TC_NEW :
     isAgency       ? AGENCY_NAV :
     isSalesNew(profile) ? MOBILE_NAV_SALES_NEW :

@@ -18,6 +18,7 @@ const PresentView = lazyWithRetry(() => import('./pages/v2/PresentView'))  // Ph
 const QuotePrintDoc = lazyWithRetry(() => import('./pages/QuotePrintDoc'))  // AI real-PDF — login-less print page for the headless-Chromium render service
 import { isSalesNew } from './utils/salesTrial'
 import { canOpenHrNew } from './utils/hrTrial'
+import { isOfficeNew } from './utils/officeTrial'
 import CheckInGate        from './components/v2/CheckInGate'   // Phase 60
 const ManagerDashboardV2 = lazyWithRetry(() => import('./pages/v2/ManagerDashboardV2')) // Phase 61
 const CoachTeamV2 = lazyWithRetry(() => import('./pages/v2/CoachTeamV2')) // Phase 574
@@ -109,6 +110,7 @@ const TelecallerV2 = lazyWithRetry(() => import('./pages/v2/TelecallerV2'))
 const TcTodayV2 = lazyWithRetry(() => import('./pages/v2/TcTodayV2'))
 const TcPayV2 = lazyWithRetry(() => import('./pages/v2/TcPayV2'))
 const TcMeV2 = lazyWithRetry(() => import('./pages/v2/TcMeV2'))
+const OfficeTodayV2 = lazyWithRetry(() => import('./pages/o/OfficeTodayV2'))
 const HrHiringV2 = lazyWithRetry(() => import('./pages/h/HiringV2'))
 const HrApprovalsV2 = lazyWithRetry(() => import('./pages/h/ApprovalsV2'))
 const HrMondayV2 = lazyWithRetry(() => import('./pages/h/MondayV2'))
@@ -382,7 +384,7 @@ function RequireLeadUpload({ children }) {
 function StaffToMyWork({ children }) {
   const { profile, loading } = useAuth()
   if (loading) return <LoadingScreen />
-  if (profile?.role === 'staff') return <Navigate to="/my-work" replace />
+  if (profile?.role === 'staff') return <Navigate to={isOfficeNew(profile) ? '/o/today' : '/my-work'} replace />
   return children
 }
 
@@ -426,6 +428,13 @@ function SalesNewOnly({ children }) {
   const { profile, loading } = useAuth()
   if (loading) return <LoadingScreen />
   return isSalesNew(profile) ? children : <Navigate to="/" replace />
+}
+
+// New office Work pages (office_simple.html): trial people only (officeTrial.js).
+function OfficeNewOnly({ children }) {
+  const { profile, loading } = useAuth()
+  if (loading) return <LoadingScreen />
+  return isOfficeNew(profile) ? children : <Navigate to="/my-work" replace />
 }
 
 // New HR pages (hr_simple.html): admin / co_owner by link while built; Riya after her check (hrTrial.js).
@@ -494,7 +503,7 @@ function RootRedirect() {
   // Phase 182 — Accounts login lands on the payroll shell.
   if (role === 'accounts')                        return <Navigate to="/people" replace />
   // Phase 365 — creative / office staff land on their Work page (was the sales dashboard).
-  if (role === 'staff')                           return <Navigate to="/my-work" replace />
+  if (role === 'staff')                           return <Navigate to={isOfficeNew(profile) ? '/o/today' : '/my-work'} replace />
   // Phase 391 - office admin lands on the office home.
   if (role === 'office_admin')                    return <Navigate to="/office" replace />
   return <Navigate to="/dashboard" replace />
@@ -628,6 +637,7 @@ export default function App() {
           <Route path="/ops-home-classic"          element={<RequireOps execToHome><OpsHomeV2 /></RequireOps>} />
           {/* Phase 365 — Work module. /my-work is open to every signed-in user (non-members only ask + follow);
               /team-work checks head access itself and bounces everyone else to /my-work. */}
+          <Route path="/o/today"                   element={<OfficeNewOnly><ErrorBoundary label="Office Today (new)"><OfficeTodayV2 /></ErrorBoundary></OfficeNewOnly>} />
           <Route path="/my-work"                   element={<MyWorkV2 />} />
           <Route path="/team-work"                 element={<TeamWorkV2 />} />
           <Route path="/work-profile"              element={<WorkProfileV2 />} />
