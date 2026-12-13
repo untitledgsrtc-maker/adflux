@@ -146,6 +146,13 @@ export default function OfficeMeV2() {
             <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} onClick={() => navigate('/my-offer')}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />My Offer</button>
           </div>
 
+          {data.score && <div className="box">
+            <h3>What makes your score</h3>
+            {[['Work from others done on time', data.score.task_pts, 20], ['Hours (of 8 a day)', data.score.hours_pts, 50], ['In by 10:15 AM', data.score.punct_pts, 30]].map(([l, v, m], k) => (
+              <div key={l} className="pt" style={k ? { marginTop: 12 } : undefined}><div>{l}<b className="num">{Math.round(Number(v) || 0)} / {m}</b></div><i><em style={{ width: `${Math.min(100, (Number(v) || 0) / m * 100)}%` }} /></i></div>))}
+            <p className="note">85 or more = full variable pay. This is the same number your pay uses.</p>
+          </div>}
+
           <div className="box">
             <h3>Leave</h3>
             <button type="button" className="btn y" style={{ width: '100%' }} onClick={() => setLeave(true)}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />Ask for leave</button>

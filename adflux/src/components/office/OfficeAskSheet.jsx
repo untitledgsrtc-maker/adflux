@@ -11,7 +11,7 @@ import OfficeSheet from './OfficeSheet'
 
 const REPEATS = [['once', 'Once'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]
 
-export default function OfficeAskSheet({ users, projects, meId, onClose, onCreated }) {
+export default function OfficeAskSheet({ users, projects, meId, daily, onClose, onCreated }) {
   const today = istTodayISO()
   const tomorrow = addDaysISO(today, 1)
   const monday = addDaysISO(today, (8 - isoDow(today)) % 7 || 7)
@@ -20,7 +20,7 @@ export default function OfficeAskSheet({ users, projects, meId, onClose, onCreat
   const [project, setProject] = useState('')
   const [day, setDay] = useState(today)
   const [time, setTime] = useState('')
-  const [repeat, setRepeat] = useState('once')
+  const [repeat, setRepeat] = useState(daily ? 'daily' : 'once')
   const [stop, setStop] = useState('never')
   const [times, setTimes] = useState(10)
   const [endDate, setEndDate] = useState(addDaysISO(today, 90))

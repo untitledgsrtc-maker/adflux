@@ -16,7 +16,7 @@ const TIMES = [['11:00', '11 AM'], ['14:00', '2 PM'], ['17:00', '5 PM'], ['19:00
 const DECLINE = ['Too busy right now', 'Not my skill', 'Missing details', 'Wrong person']
 const fmt12 = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}` }
 
-export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, runId, onStart, onPause, onClose, onChanged }) {
+export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, runId, onStart, onPause, onFinishAsk, onClose, onChanged }) {
   const navigate = useNavigate()
   const today = istTodayISO()
   const [d, setD] = useState(null)
@@ -102,7 +102,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
     {open && (running
       ? <button type="button" className="btn y" disabled={busy} onClick={() => { onPause(); onClose() }}><Pause size={18} strokeWidth={1.6} aria-hidden="true" />Pause</button>
       : <button type="button" className="btn o" disabled={busy} onClick={() => { onStart(mine.id); onClose() }}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Start</button>)}
-    {open && <button type="button" className={`btn ${running ? 'o' : 'y'}`} disabled={busy} onClick={() => run('work_finish_part', { p_part: mine.id, p_note: null }, by ? `Done. ${by.split(' ')[0]} can see it.` : 'Done.', onClose)}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Done</button>}
+    {open && <button type="button" className={`btn ${running ? 'o' : 'y'}`} disabled={busy} onClick={() => (by && !task?.template_id && onFinishAsk ? (onClose(), onFinishAsk(mine.id)) : run('work_finish_part', { p_part: mine.id, p_note: null }, 'Done.', onClose))}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Done</button>}
     {canReopen && <button type="button" className="btn y" disabled={busy} onClick={() => run('work_move_part', { p_part: mine.id, p_to: 'in_process' }, 'Reopened')}><Undo2 size={18} strokeWidth={1.6} aria-hidden="true" />Reopen</button>}
   </>
 
