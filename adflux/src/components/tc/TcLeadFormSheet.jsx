@@ -198,7 +198,7 @@ function SalesLeadForm({ open, onClose, onSaved, onAdded }) {
           {field('value', 'Expected value (₹)', '3,80,000', 'text', { inputMode: 'numeric' })}</>}
         {err && <p className="tcl-err" role="alert">{err}</p>}
         <button type="button" className="cta" disabled={busy} onClick={() => save(false)}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Save lead'}</button>
-        <div className="two"><button type="button" className="sec" disabled={busy} onClick={close}>Cancel</button><button type="button" className="sec" disabled={busy} onClick={() => save(true)}>Save &amp; add another</button></div>
+        {onAdded && <div className="two"><button type="button" className="sec" disabled={busy} onClick={close}>Cancel</button><button type="button" className="sec" disabled={busy} onClick={() => save(true)}>Save &amp; add another</button></div>}
       </div>
     </Sheet>
   )

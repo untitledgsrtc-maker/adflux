@@ -30,7 +30,8 @@ export default function TcQuoteFormV2() {
   const navigate = useNavigate()
   const { state } = useLocation()
   const profile = useAuthStore(s => s.profile)
-  const { createQuote } = useQuotes()
+  const { createQuote, updateQuote } = useQuotes()
+  const editOf = state?.editOf || null, renewOf = state?.renewalOf || null   // Edit / Renew from the quote page
   const { activeCities, fetchCities } = useCities()
   const pre = state?.prefill || {}
   const [who, setWho] = useState({ client_name: pre.client_name || '', client_company: pre.client_company || '', client_phone: pre.client_phone || '',
@@ -49,11 +50,12 @@ export default function TcQuoteFormV2() {
   const [sheetErr, setSheetErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [copying, setCopying] = useState(false)
+  const [base, setBase] = useState(null)   // quote being edited / renewed
   const busyRef = useRef(false)   // section 47 latch: one tap = one quote
 
   useEffect(() => { fetchCities() /* eslint-disable-next-line */ }, [])
   const copiedRef = useRef(false)   // copy once, never over lines the rep already edited
-  useEffect(() => { if (state?.copyFrom && profile?.id && !copiedRef.current) { copiedRef.current = true; copyLast(state.copyFrom) } /* eslint-disable-next-line */ }, [profile?.id])
+  useEffect(() => { const from = editOf || renewOf || state?.copyFrom; if (from && profile?.id && !copiedRef.current) { copiedRef.current = true; copyLast(from, editOf ? 'edit' : renewOf ? 'renew' : null) } /* eslint-disable-next-line */ }, [profile?.id])
   useEffect(() => {
     supabase.from('media_types').select('name').eq('is_active', true).order('display_order')
       .then(({ data }) => setMedia((data || []).map(x => x.name)))
@@ -77,16 +79,24 @@ export default function TcQuoteFormV2() {
   const setLine = (i, p) => setLines(ls => ls.map((x, j) => j === i ? { ...x, ...p } : x))
 
   // fromId: copy that quote (Copy on the quote page, sales trial); none: the rep's last quote.
-  async function copyLast(fromId) {
+  // mode 'edit' / 'renew' (WizardShell edit/renewal): also loads the client, note and type.
+  async function copyLast(fromId, mode = null) {
     if (copying || !profile?.id) return
     setCopying(true)
     try {
-      let q = supabase.from('quotes').select('media_type, gst_rate, quote_cities(*)')
+      let q = supabase.from('quotes').select(mode ? '*, quote_cities(*)' : 'media_type, gst_rate, quote_cities(*)')
       q = fromId ? q.eq('id', fromId) : q.eq('created_by', profile.id).neq('status', 'lost').eq('segment', 'PRIVATE').order('created_at', { ascending: false }).limit(1)
       const { data, error } = await q.maybeSingle()
       if (error) throw error
       const rows = data?.quote_cities || []
-      if (!rows.length) { toastError(null, 'No earlier quote to copy.'); return }
+      if (mode && data) {
+        setBase(data)
+        setWho({ client_name: data.client_name || '', client_company: data.client_company || '', client_phone: data.client_phone || '',
+          client_email: data.client_email || '', client_gst: data.client_gst || '', client_address: data.client_address || '' })
+        setNote(data.client_notes || '')
+        setRev(mode === 'renew' ? 'renewal' : (data.revenue_type || 'new'))
+      }
+      if (!rows.length) { if (!mode) toastError(null, 'No earlier quote to copy.'); return }
       if (data.media_type === 'OTHER_MEDIA') {
         setKind('other')
         setLines(rows.map(r => ({ m: r.city_name || '', d: r.description || '', qty: r.qty || 1, rate: r.unit_rate || r.offered_rate || '' })))
@@ -99,8 +109,8 @@ export default function TcQuoteFormV2() {
           slot_seconds: Number(r.slot_seconds) || 10, slots_per_day: Number(r.slots_per_day) || 100 })))
       }
       if (data.gst_rate !== null && data.gst_rate !== undefined) setGst(Number(data.gst_rate) > 0)
-      toastSuccess(fromId ? 'Copied. Check the prices, then save.' : 'Copied from your last quote. Check the prices.')
-    } catch (e) { toastError(e, 'Could not copy the last quote.') }
+      if (!mode) toastSuccess(fromId ? 'Copied. Check the prices, then save.' : 'Copied from your last quote. Check the prices.')
+    } catch (e) { toastError(e, mode ? 'Could not open the quote.' : 'Could not copy the last quote.') }
     finally { setCopying(false) }
   }
 
@@ -143,7 +153,7 @@ export default function TcQuoteFormV2() {
     try {
       const base = { ...Object.fromEntries(Object.entries(who).map(([k, v]) => [k, (v || '').trim() || null])), client_notes: note.trim() || null,
         revenue_type: rev, status: 'draft', subtotal: sub, gst_rate: gst ? 0.18 : 0, gst_amount: gstAmt, total_amount: sub + gstAmt,
-        segment: 'PRIVATE', lead_id: pre.lead_id || null }
+        segment: 'PRIVATE', lead_id: pre.lead_id || null }   // renewal: no lead, as WizardShell (createQuote would move a Won lead back to QuoteSent)
       const rows = kind === 'led'
         ? cities.map(c => ({ city_id: c.city.id, city_name: c.city.name, screens: c.screens, grade: c.city.grade, listed_rate: c.listed_rate,
             offered_rate: c.offered_rate, override_reason: null, campaign_total: cityAmt(c, dur), duration_months: months(dur), duration_days: days(dur),
@@ -155,6 +165,19 @@ export default function TcQuoteFormV2() {
               duration_months: 1, slot_seconds: 0, slots_per_day: 0 } })
       const payload = kind === 'led' ? { ...base, duration_months: months(dur), media_type: 'LED_OTHER' }
         : { ...base, duration_months: 1, media_type: 'OTHER_MEDIA', proposal_date: istTodayISO() }
+      if (editOf) {
+        if (!base) { toastError(null, 'The quote is still loading. Try again.'); return }
+        // WizardShell edit order: content first with the status and owner unchanged, then replace the lines.
+        const { status: _s, lead_id: _l, ...content } = payload
+        const { error: uErr } = await updateQuote(editOf, content)
+        if (uErr) { toastError(uErr, 'Could not save the quote.'); return }
+        const { error: dErr } = await supabase.from('quote_cities').delete().eq('quote_id', editOf)
+        if (dErr) { toastError(dErr, 'Quote saved, but the old lines could not be replaced.'); return }
+        const { error: iErr } = await supabase.from('quote_cities').insert(rows.map(x => ({ ...x, quote_id: editOf })))
+        if (iErr) { toastError(iErr, 'Quote saved, but the lines did not save. Open Edit again.'); return }
+        toastSuccess(held ? `Saved. A price is below ₹${PRICE_FLOOR} a screen, so admin must approve before you can send it.` : 'Changes saved.')
+        navigate(`/tc/quote/${editOf}`, { replace: true }); return
+      }
       const { data, error } = await createQuote(payload, rows)
       if (error?.code === '23514' && kind === 'other') { toastError(null, 'Other media quotes cannot be saved yet. Ask admin to switch them on.'); return }   // shortcut: until supabase_phase830_other_media_allowed.sql runs
       if (error) { toastError(error, 'Could not save the quote.'); return }
@@ -170,9 +193,9 @@ export default function TcQuoteFormV2() {
 
   return (
     <div className="tcn tcq">
-      <TcBar title="New quote" sub={who.client_company || who.client_name || 'Private client'} back={['/tc/quotes', 'Back to Quotes']} backToHistory />
-      <button type="button" className="linkbtn" disabled={copying} onClick={() => copyLast()}>
-        {copying ? <Loader2 size={14} strokeWidth={1.6} className="spin" /> : <Copy size={14} strokeWidth={1.6} />}Copy from your last quote</button>
+      <TcBar title={editOf ? `Edit ${base?.quote_number || 'quote'}` : renewOf ? 'Renewal quote' : 'New quote'} sub={who.client_company || who.client_name || 'Private client'} back={['/tc/quotes', 'Back to Quotes']} backToHistory />
+      {!editOf && !renewOf && <button type="button" className="linkbtn" disabled={copying} onClick={() => copyLast()}>
+        {copying ? <Loader2 size={14} strokeWidth={1.6} className="spin" /> : <Copy size={14} strokeWidth={1.6} />}Copy from your last quote</button>}
 
       <div className="sh"><b>1 · Who</b></div>
       <div className="list"><div className="row">

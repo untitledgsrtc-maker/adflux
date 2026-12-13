@@ -239,7 +239,7 @@ export default function TcQuoteV2() {
   const left = Math.max(0, Number(quote.total_amount || 0) - totalPaid - waiting)
   const canPay = !viewOnly && quote.status !== 'lost' && !hasFinal
   const gst = quote.gst_rate != null ? Number(quote.gst_rate) : 0.18
-  const edit = () => navigate(quote.media_type === 'OTHER_MEDIA' ? `/quotes/edit/${quote.id}/other-media` : `/quotes/edit/${quote.id}`)
+  const edit = () => navigate('/tc/quote/new', { state: { editOf: quote.id } })   // one-screen form, edit mode (private quotes only reach this page)
 
   return (
     <div className="tcn pg">
@@ -345,7 +345,7 @@ export default function TcQuoteV2() {
       <OpsLivePhotos quote={quote} profile={profile} refreshKey={opsKey} />
       {!viewOnly && <OpsPhotoRequestButton quote={quote} profile={profile} onRequested={() => setOpsKey(k => k + 1)} />}
       {quote.status === 'won' && !viewOnly && (
-        <button type="button" className="sec" style={{ width: '100%', margin: '12px 0' }} onClick={() => navigate(`/quotes/renew/${quote.id}`)}><Repeat size={16} strokeWidth={1.6} />Create renewal quote</button>
+        <button type="button" className="sec" style={{ width: '100%', margin: '12px 0' }} onClick={() => navigate('/tc/quote/new', { state: { renewalOf: quote.id } })}><Repeat size={16} strokeWidth={1.6} />Create renewal quote</button>
       )}
       {sales && (
         <details className="ldet">

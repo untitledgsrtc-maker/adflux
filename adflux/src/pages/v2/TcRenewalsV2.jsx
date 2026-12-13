@@ -35,7 +35,7 @@ export default function TcRenewalsV2() {
     if (!profile?.id) return
     let off = false
     supabase.from('quotes')
-      .select('id, quote_number, client_name, client_phone, campaign_end_date, total_amount, lead_id')
+      .select('id, quote_number, client_name, client_phone, campaign_end_date, total_amount, lead_id, segment')
       .eq('status', 'won').eq('created_by', profile.id)
       .gte('campaign_end_date', today).lte('campaign_end_date', istTodayPlusDays(60))
       .order('campaign_end_date', { ascending: true })
@@ -74,7 +74,7 @@ export default function TcRenewalsV2() {
                   ) })()}
                   <div className="tx"><b>{q.client_name || 'Client'}</b><span>{q.quote_number}</span>
                     <span className="tags"><span className={`tag sm ${left <= 7 ? 't-ni' : 't-cb'}`}><Clock size={14} strokeWidth={1.6} />{left === 0 ? 'Ends today' : `${left} day${left === 1 ? '' : 's'} left`}</span></span>
-                    <button type="button" className="rq" onClick={() => navigate(`/quotes/renew/${q.id}`)} aria-label={`Make renewal quote for ${q.client_name || 'client'}`}><FileText size={14} strokeWidth={1.6} />Renewal quote</button></div>
+                    <button type="button" className="rq" onClick={() => q.segment === 'GOVERNMENT' ? navigate(`/quotes/renew/${q.id}`) : navigate('/tc/quote/new', { state: { renewalOf: q.id } })} aria-label={`Make renewal quote for ${q.client_name || 'client'}`}><FileText size={14} strokeWidth={1.6} />Renewal quote</button></div>
                   <div className="rt"><b className="num">₹{inr(q.total_amount)}</b>Ends {endLabel(q.campaign_end_date)}</div>
                   {(leads[q.lead_id]?.phone || phone) && <button type="button" className="callmini" onClick={() => (leads[q.lead_id] ? quickLogCall(leads[q.lead_id]) : dialPhone(phone))} aria-label={`Call ${q.client_name || 'client'}`}><Phone size={18} strokeWidth={1.6} /></button>}
                 </div>
