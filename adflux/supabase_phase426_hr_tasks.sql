@@ -164,7 +164,7 @@ BEGIN
   PERFORM public.work__plain_task(p || 'start role training (onboarding checklist and tests)', v_j + 1, v_hr, v_cr);
   PERFORM public.work__plain_task(p || '1-week check-in', v_j + 7, v_hr, v_cr);
   PERFORM public.work__plain_task(p || '30-day review', v_j + 30, v_hr, v_cr);
-  PERFORM public.work__plain_task(p || 'probation confirmation', v_j + 90, v_hr, v_cr);
+  PERFORM public.work__plain_task(p || 'probation confirmation', (v_j + interval '6 months')::date, -- Phase 894: was v_j + 90 v_hr, v_cr);
   PERFORM public.work__plain_task(p || 'add the new joiner''s bank details for salary payment', v_today + 2, v_bank, v_cr);
   PERFORM public.work_push(v_hr, 'New hire: ' || left(NEW.name, 50), '14 tasks added to your list', '/my-work', 'work-hire-' || NEW.id::text);
   RETURN NEW;
