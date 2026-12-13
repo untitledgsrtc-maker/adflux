@@ -8,11 +8,11 @@ import { supabase } from '../../lib/supabase'
 import { toastError } from '../v2/Toast'
 import { openWhatsAppShare } from '../../utils/whatsappSummary'
 import { openExternalUrl } from '../../utils/openExternal'
-import { fmtDur, fmtTimeIST, istHour, istHourOf, dueState } from '../../utils/workUtils'
+import { fmtDur, fmtTimeIST, istHour, dueState } from '../../utils/workUtils'
+import { istMin as minOf } from './officeDates'
 import { loadOfficeScores } from '../work/OnTimeScoreCard'
 import OfficeSheet from './OfficeSheet'
 
-const minOf = (iso) => { const [h, m] = new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).split(':').map(Number); return h * 60 + m }
 
 export default function OfficeReportSheet({ uid, name, today, entries, items, secs, projName, onClose }) {
   const [note, setNote] = useState('')
@@ -32,7 +32,7 @@ export default function OfficeReportSheet({ uid, name, today, entries, items, se
 
   const ap = (entries || []).filter((e) => e.status === 'approved')
   const running = ap.some((e) => !e.ended_at)
-  const inRow = ap.find((e) => !(e.source === 'added_later' && istHourOf(e.started_at) < 7)) || ap[0]
+  const inRow = ap.find((e) => e.source !== 'added_later')   // pay counts only timer starts as clock-in
   const last = ap.filter((e) => e.ended_at).slice(-1)[0]
   const lunchRan = ap.some((e) => minOf(e.started_at) < 840 && (e.ended_at ? minOf(e.ended_at) : minOf(new Date().toISOString())) > 780)
   const finished = items.filter((i) => i.status === 'finished' && i.finishedDay === today)
@@ -54,10 +54,10 @@ export default function OfficeReportSheet({ uid, name, today, entries, items, se
   }).length
   const dayScore = scored.length ? Math.round(onTimeToday / scored.length * 100) : null
   const span = (() => {
-    if (!ap.length) return null
+    if (!ap.length || !inRow) return null
     const end = running ? Date.now() : Math.max(...ap.filter((e) => e.ended_at).map((e) => new Date(e.ended_at).getTime()))
     const atWork = Math.max(0, (end - new Date(inRow.started_at).getTime()) / 1000)
-    return { atWork, gap: Math.max(0, atWork - secs) }
+    return { atWork }
   })()
 
   // WhatsApp must open straight from the tap (iPhone blocks a link opened after an await), so the text is built from what
@@ -104,7 +104,7 @@ export default function OfficeReportSheet({ uid, name, today, entries, items, se
       if (Capacitor.isNativePlatform()) openWhatsAppShare(text)
       else openExternalUrl(`https://wa.me/?text=${encodeURIComponent(text)}`)
       supabase.rpc('work_mark_report_shared', { p_date: today, p_note: note.trim() || null })
-        .then(({ error }) => { if (error) console.warn('report mark failed', error.message); else setShared({ shared_at: new Date().toISOString() }) })
+        .then(({ error }) => { if (error) toastError(error, 'WhatsApp opened, but the share was not recorded.'); else setShared({ shared_at: new Date().toISOString() }) })
     } catch (e) { toastError(e, 'Could not open WhatsApp.') } finally { setTimeout(() => { latch.current = false; setBusy(false) }, 1500) }
   }
 

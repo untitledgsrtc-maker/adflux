@@ -7,10 +7,10 @@ import '../../styles/office-new.css'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
-import { istTodayISO } from '../../utils/istDate'
+import { istTodayISO, istDayOf as dayOf } from '../../utils/istDate'
 import { isoDow } from '../../utils/workRepeat'
 import { fmtDur, dayStartISO, addDaysISO, fmtTimeIST } from '../../utils/workUtils'
-import { fmtDay, fmtTime12 } from '../../components/office/officeDates'
+import { fmtDay, fmtTime12, istMin as minOf } from '../../components/office/officeDates'
 import { pushToast } from '../../components/v2/Toast'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
@@ -20,8 +20,6 @@ import OfficeHoursRange from '../../components/office/OfficeHoursRange'
 
 const WEEK_TARGET = 48 * 3600   // 8 h x 6 working days (owner 13 Dec 2026: full points at 8 h a day)
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const dayOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-const minOf = (iso) => { const [h, m] = new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).split(':').map(Number); return h * 60 + m }
 
 export default function OfficeHoursV2() {
   const { profile } = useAuth()
@@ -117,7 +115,7 @@ export default function OfficeHoursV2() {
           </div>
         </div>
 
-        <OfficeHoursRange uid={uid} today={today} projName={projName} bump={rows.length} />
+        <OfficeHoursRange uid={uid} today={today} projName={projName} bump={rows.map((r) => `${r.id}${r.ended_at || ''}${r.status}`).join()} />
 
         <OfficeMonthCal uid={uid} today={today} projName={projName} />
 

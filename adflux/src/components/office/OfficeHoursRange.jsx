@@ -5,11 +5,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fmtDur, dayStartISO, addDaysISO, clientColor } from '../../utils/workUtils'
-import { fmtDay, fmtTime12 } from './officeDates'
+import { fmtDay, fmtTime12, istMin as minOf } from './officeDates'
+import { istDayOf as dayOf } from '../../utils/istDate'
 
 const RANGES = [['today', 'Today'], ['yesterday', 'Yesterday'], ['7', 'Past 7 days'], ['30', 'Past 30 days'], ['custom', 'Pick a date']]
-const dayOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-const minOf = (iso) => { const [h, m] = new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).split(':').map(Number); return h * 60 + m }
 const S = 8 * 60, E = 21 * 60   // hour strip 8 AM to 9 PM, as on the old page
 
 export default function OfficeHoursRange({ uid, today, projName, bump }) {

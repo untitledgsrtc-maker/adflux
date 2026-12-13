@@ -6,7 +6,7 @@ import { supabase } from '../../lib/supabase'
 import { toastError, toastSuccess } from '../v2/Toast'
 import { istTodayISO } from '../../utils/istDate'
 import { addDaysISO } from '../../utils/workUtils'
-import { fmtDay } from './officeDates'
+import { fmtDay, nextMonday } from './officeDates'
 import { isoDow, firstMatching } from '../../utils/workRepeat'
 import OfficeSheet from './OfficeSheet'
 import OfficePeoplePick, { niceName } from './OfficePeoplePick'
@@ -16,7 +16,7 @@ const REPEATS = [['once', 'Once'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['m
 export default function OfficeAskSheet({ users, projects, meId, daily, to: start = meId, onClose, onCreated }) {
   const today = istTodayISO()
   const tomorrow = addDaysISO(today, 1)
-  const monday = addDaysISO(today, (8 - isoDow(today)) % 7 || 7)
+  const monday = nextMonday(today)
   const [to, setTo] = useState(start)
   const [title, setTitle] = useState('')
   const [project, setProject] = useState('')

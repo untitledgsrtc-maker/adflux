@@ -7,7 +7,7 @@ import { toastError, toastSuccess } from '../v2/Toast'
 import { confirmDialog } from '../v2/ConfirmDialog'
 import { istTodayISO } from '../../utils/istDate'
 import { addDaysISO } from '../../utils/workUtils'
-import { fmtDay } from './officeDates'
+import { fmtDay, hhmm, istMin } from './officeDates'
 import OfficeSheet from './OfficeSheet'
 
 // "2:10" + PM -> 850 (minutes of the day); null when it is not a real time.
@@ -18,7 +18,6 @@ export const toMin = (txt, pm) => {
   if (h < 1 || h > 12 || mi > 59) return null
   return ((h % 12) + (pm ? 12 : 0)) * 60 + mi
 }
-const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 
 export default function OfficeForgotSheet({ projects, onClose, onSent }) {
   const today = istTodayISO()
@@ -40,7 +39,7 @@ export default function OfficeForgotSheet({ projects, onClose, onSent }) {
     if (a == null || b == null) return setErr('Write times like 2:10.')
     if (b <= a) return setErr('The end must be after the start. Nothing was sent; your text is kept.')
     if (b - a > 12 * 60) return setErr('Up to 12 hours at a time.')
-    const nowMin = (() => { const [h, m] = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).split(':').map(Number); return h * 60 + m })()
+    const nowMin = istMin(Date.now())
     if (day === today && b > nowMin) return setErr('That time has not come yet today.')
     if (!project) return setErr('Pick a client.')
     setErr('')

@@ -12,8 +12,8 @@ import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { istTodayISO } from '../../utils/istDate'
 import { istGreeting } from '../../utils/hrRules'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
-import { fmtDur, fmtClock, dayStartISO, addDaysISO, fmtTimeIST, istHourOf } from '../../utils/workUtils'
-import { fmtDay, fmtDue12, lowDay } from '../../components/office/officeDates'
+import { fmtDur, fmtClock, dayStartISO, addDaysISO, fmtTimeIST } from '../../utils/workUtils'
+import { fmtDay, fmtDue12, lowDay, istMin, hhmm } from '../../components/office/officeDates'
 import OfficeSheet from '../../components/office/OfficeSheet'
 import OfficeJobSheet from '../../components/office/OfficeJobSheet'
 import OfficeAskSheet from '../../components/office/OfficeAskSheet'
@@ -26,10 +26,8 @@ const QREF = /\s*\((UA[-/][A-Z0-9/-]+)\)\s*$/   // quote jobs end with the quote
 const ON_TIME = 10 * 60 + 15               // office_scores: in by 10:15 IST
 const DAY_TARGET = 8 * 3600                 // owner 13 Dec 2026: full hours points at 8 timer hours (same as live pay)
 const LUNCH_FROM = 13 * 60, LUNCH_TO = 14 * 60   // owner 13 Dec 2026: 1-2 PM is lunch, not work
-const istMin = (ms) => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)); return Number(p[0].value) * 60 + Number(p[2].value) }
 // Start minute taken from a stop time rounds UP, so an "ask for minutes" never overlaps the stopped entry (the server refuses overlaps).
 const istMinUp = (ms) => istMin(ms + 59999)
-const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 const store = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k) => { try { localStorage.setItem(k, '1') } catch { /* storage blocked */ } } }
 
 // Same "is this one of my open jobs?" test as the old Start box (MyWorkV2 matchCard): 2 shared words, or all words of a short title.
@@ -83,8 +81,10 @@ export default function OfficeTodayV2() {
   const [urgent, setUrgent] = useState(null)       // urgent job given to her: full-screen alert
   const [reopen, setReopen] = useState(null)
 
+  const lastLoad = useRef(0)
   const load = useCallback(async () => {
     if (!uid) return
+    lastLoad.current = Date.now()
     setErr('')
     const [pr, us, run, en, pa, ak] = await Promise.all([
       supabase.from('work_projects').select('id,name,kind').eq('is_active', true).order('name'),
@@ -94,9 +94,11 @@ export default function OfficeTodayV2() {
       supabase.from('work_task_parts')
         .select('id,task_id,assignee_id,due_date,due_time,created_at,status,finished_at,finish_note,seconds,postponed_until,task:work_tasks(id,title,project_id,created_by,due_date,is_auto,is_urgent,template_id)')
         .eq('assignee_id', uid).or(`status.neq.finished,finished_at.gte.${dayStartISO(addDaysISO(today, -2))}`).limit(300),
-      supabase.from('work_tasks')
-        .select('id,title,project_id,due_date,status,created_at,parts:work_task_parts(id,assignee_id,status,due_date,due_time,finished_at,reject_kind,reject_reason)')
-        .eq('created_by', uid).order('created_at', { ascending: false }).limit(60),
+      // Asked by me: parts she gave other people (open, or finished today), not her newest tasks (her repeat copies filled those)
+      supabase.from('work_task_parts')
+        .select('id,assignee_id,status,due_date,due_time,finished_at,reject_kind,reject_reason,task:work_tasks!inner(id,title,due_date,created_by)')
+        .eq('task.created_by', uid).neq('assignee_id', uid).or(`status.neq.finished,finished_at.gte.${dayStartISO(today)}`)
+        .order('created_at', { ascending: false }).limit(200),
     ])
     const e = [pr, us, run, en, pa, ak].find((r) => r.error)
     if (e) { setErr(e.error.message || 'Could not load.'); setLoading(false); return }
@@ -105,18 +107,12 @@ export default function OfficeTodayV2() {
     // Row extras (best effort, after the page shows): comment count per job, quote number, today's report share.
     const tids = [...new Set((pa.data || []).map((x) => x.task_id))].slice(0, 300)
     Promise.all([
-      tids.length ? supabase.from('work_task_comments').select('task_id').in('task_id', tids).limit(2000) : { data: [] },
+      tids.length ? supabase.from('work_tasks').select('id,work_task_comments(count)').in('id', tids) : { data: [] },
     ]).then(([c]) => {
-      const cm = {}; (c.data || []).forEach((r) => { cm[r.task_id] = (cm[r.task_id] || 0) + 1 })
+      const cm = {}; (c.data || []).forEach((r) => { const n = r.work_task_comments?.[0]?.count || 0; if (n) cm[r.id] = n })
       setExtra({ cm })
     })
-    supabase.rpc('work_agent_config').then(({ data }) => setIdleMin(Number(data?.idle_minutes) || 0))
     supabase.from('work_report_shares').select('shared_at').eq('user_id', uid).eq('work_date', today).maybeSingle().then(({ data }) => setShared(data?.shared_at || null))
-    try {
-      const t0 = Date.now()
-      const { data: srv } = await supabase.rpc('work_server_time')
-      if (srv) setSkew(Date.parse(srv) - (t0 + (Date.now() - t0) / 2))
-    } catch { /* keep the last value */ }
     supabase.from('work_task_nudges').select('part_id').eq('user_id', uid).gte('created_at', dayStartISO(addDaysISO(today, -2)))
       .then(({ data }) => setNudged((data || []).map((r) => r.part_id)))
     supabase.from('work_time_entries').select('task_label,project_id').eq('user_id', uid).order('started_at', { ascending: false }).limit(60)
@@ -124,6 +120,13 @@ export default function OfficeTodayV2() {
   }, [uid, today])
 
   useEffect(() => { load() }, [load])
+  // Fixed per visit: idle setting and the phone's clock gap to the server.
+  useEffect(() => {
+    if (!uid) return
+    supabase.rpc('work_agent_config').then(({ data }) => setIdleMin(Number(data?.idle_minutes) || 0))
+    const t0 = Date.now()
+    supabase.rpc('work_server_time').then(({ data: srv }) => { if (srv) setSkew(Date.parse(srv) - (t0 + (Date.now() - t0) / 2)) }, () => {})
+  }, [uid])
   useAutoRefresh(load, { userId: uid, pollSeconds: 60 })
   useEffect(() => {
     const r = monthRange()
@@ -137,7 +140,7 @@ export default function OfficeTodayV2() {
     if (!uid) return undefined
     const ch = supabase.channel(`office-today-${uid}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'work_task_parts', filter: `assignee_id=eq.${uid}` }, async (ev) => {
-        loadRef.current?.()
+        if (Date.now() - lastLoad.current > 2500) loadRef.current?.()
         if (ev.eventType !== 'INSERT') return
         const { data } = await supabase.from('work_tasks').select('title,created_by,is_urgent,project_id,due_date').eq('id', ev.new?.task_id).maybeSingle()
         if (data?.created_by === uid) return
@@ -148,12 +151,13 @@ export default function OfficeTodayV2() {
       .subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [uid])
+  const hasRun = !!running
   useEffect(() => {
     const tick = () => setNow(Date.now())
-    const i = setInterval(tick, 1000)
+    const i = setInterval(tick, hasRun ? 1000 : 30000)
     document.addEventListener('visibilitychange', tick); window.addEventListener('focus', tick)
     return () => { clearInterval(i); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick) }
-  }, [])
+  }, [hasRun])
   const [idleFreeze, setIdleFreeze] = useState(null)
   useEffect(() => {
     const h = (e) => setIdleFreeze(e.detail?.began || null)
@@ -183,7 +187,7 @@ export default function OfficeTodayV2() {
   }
   // A typed job becomes a real job card for herself (due today) and the timer moves onto it (same as the old page).
   const createCardAndStart = async (project, label) => {
-    if (latch.current) return
+    if (latch.current) return false
     latch.current = true; setBusy(true)   // a double tap must not make two jobs
     let partId = null
     try {
@@ -195,7 +199,7 @@ export default function OfficeTodayV2() {
       if (e2 || !pr) throw e2 || new Error('job card not found')
       partId = pr.id
     } catch (e) { toastError(e, 'Could not start the job.') } finally { latch.current = false; setBusy(false) }
-    if (partId) await rpc('work_clock_start', { p_project: null, p_label: null, p_part: partId }, `Started ${label}`)
+    return partId ? rpc('work_clock_start', { p_project: null, p_label: null, p_part: partId }, `Started ${label}`) : false
   }
 
   // Jobs
@@ -227,11 +231,14 @@ export default function OfficeTodayV2() {
   const lateN = todo.filter((i) => i.due && i.due < today).length
 
   // Hours (same sums as the old page: away minutes skipped, timer stands still while "Still working?" is open)
-  const runSecs = running ? Math.max(0, ((idleFreeze ? new Date(idleFreeze).getTime() : now + skew) - new Date(running.started_at).getTime()) / 1000 - (running.break_seconds || 0)) : 0
-  const approved = entries.filter((e) => e.status === 'approved')
+  const runEnd = idleFreeze ? new Date(idleFreeze).getTime() : now + skew
+  const runSecs = running ? Math.max(0, (runEnd - new Date(running.started_at).getTime()) / 1000 - (running.break_seconds || 0)) : 0
+  // A timer still running from yesterday: only the part since midnight is today's (My hours and pay put the rest on its start day).
+  const runToday = running ? Math.min(runSecs, Math.max(0, (runEnd - new Date(dayStartISO(today)).getTime()) / 1000)) : 0
+  const approved = useMemo(() => entries.filter((e) => e.status === 'approved'), [entries])
   const doneSecs = approved.filter((e) => e.ended_at).reduce((s, e) => s + Math.max(0, (new Date(e.ended_at) - new Date(e.started_at)) / 1000 - (e.break_seconds || 0)), 0)
-  const todaySecs = doneSecs + runSecs
-  const firstIn = approved.find((e) => !(e.source === 'added_later' && istHourOf(e.started_at) < 7))?.started_at
+  const todaySecs = doneSecs + runToday
+  const firstIn = approved.find((e) => e.source !== 'added_later')?.started_at   // pay counts only timer starts as clock-in
 
   // Banners
   const nowMin = istMin(now + skew)
@@ -276,8 +283,7 @@ export default function OfficeTodayV2() {
     return rpc('work_finish_part', { p_part: i.id, p_note: null }, isRoutine(i) ? 'Ticked. Nice.' : 'Done.')
   }
   // Jobs she gave others: one row per other person's part; open, or finished today.
-  const askedRows = asked.flatMap((t) => (t.parts || []).filter((p) => p.assignee_id !== uid && (p.status !== 'finished' || (p.finished_at && new Date(p.finished_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) === today)))
-    .map((p) => ({ ...p, title: t.title, due: p.due_date || t.due_date, dueTime: p.due_time, declined: p.reject_kind === 'declined' && p.status === 'assigned' })))
+  const askedRows = asked.map((p) => ({ ...p, title: p.task?.title || 'Job', due: p.due_date || p.task?.due_date, dueTime: p.due_time, declined: p.reject_kind === 'declined' && p.status === 'assigned' }))
   const play = (i) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: i.id }, running ? `Switched to ${i.title}` : `Started ${i.title}`)
   const pause = () => rpc('work_clock_stop', {}, 'Paused')
   const setViewSaved = (v) => { try { v === 'list' ? localStorage.setItem('ofn_view_list', '1') : localStorage.removeItem('ofn_view_list') } catch { /* storage blocked */ } setView(v) }
@@ -346,7 +352,7 @@ export default function OfficeTodayV2() {
           <div className="ban" role="status"><Clock size={18} strokeWidth={1.6} aria-hidden="true" />
             <span><b>Timer stopped at {fmtTimeIST(lastEntry.ended_at)}.</b> No mouse or keyboard for {idleMin ? `${idleMin} minutes` : 'a while'} on {lastEntry.task_label || 'your job'}.</span><span style={{ flex: 1 }} />
             <button type="button" className="btn o" disabled={busy} onClick={() => { hide(stoppedKey); resume(lastEntry) }}>Start again</button>
-            <button type="button" className="btn o" onClick={() => setAskTime({ from: istMinUp(new Date(lastEntry.ended_at).getTime()), to: nowMin, label: lastEntry.task_label, project: lastEntry.project_id, key: stoppedKey })}>I was still working</button>
+            {nowMin > istMinUp(new Date(lastEntry.ended_at).getTime()) && <button type="button" className="btn o" onClick={() => setAskTime({ from: istMinUp(new Date(lastEntry.ended_at).getTime()), to: nowMin, label: lastEntry.task_label, project: lastEntry.project_id, key: stoppedKey })}>I was still working</button>}
           </div>
         )}
         {ban === 'still' && (
@@ -365,7 +371,7 @@ export default function OfficeTodayV2() {
         )}
         {ban === 'pause' && (
           <div className="ban" role="status"><Clock size={18} strokeWidth={1.6} aria-hidden="true" />
-            <span><b>You were away {fmt12(longPause.a)} to {fmt12(longPause.b)}.</b> Lunch is 1 hour. What about the other {fmtDur(longPause.extra * 60)}?</span><span style={{ flex: 1 }} />
+            <span><b>You were away {fmtDue12(longPause.a)} to {fmtDue12(longPause.b)}.</b> Lunch is 1 hour. What about the other {fmtDur(longPause.extra * 60)}?</span><span style={{ flex: 1 }} />
             <button type="button" className="btn o" onClick={() => setAskTime({ from: longPause.part[0], to: longPause.part[1], label: longPause.label, project: longPause.project, key: longPause.key })}>I was working</button>
             <button type="button" className="btn o" onClick={() => hide(longPause.key)}>I was away</button>
           </div>
@@ -429,7 +435,6 @@ export default function OfficeTodayV2() {
         onSave={async (note) => { const ok = await rpc('work_finish_part', { p_part: doneAsk.id, p_note: note }, `Done. ${doneAsk.by.split(' ')[0]} can see it.`); if (ok) setDoneAsk(null) }} />}
       {openTask && <OfficeJobSheet taskId={openTask} uid={uid} users={users} nameOf={nameOf} projName={projName} runId={running?.part_id}
         onStart={(id) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: id })} onPause={() => rpc('work_clock_stop', {}, 'Paused')}
-        onFinishAsk={(id) => { const i = items.find((x) => x.id === id); if (i) setDoneAsk(i); else rpc('work_finish_part', { p_part: id, p_note: null }, 'Done.') }}
         onClose={() => setOpenTask(null)} onChanged={load} />}
     </div>
   )
@@ -439,7 +444,6 @@ export default function OfficeTodayV2() {
 const km = (secs) => { const m = Math.floor(secs / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m` }
 const reopenMsg = (i, today) => (i.due && i.due < today ? 'Reopened · still late' : 'Reopened')
 
-const fmt12 = (min) => { const h = Math.floor(min / 60); const m = String(min % 60).padStart(2, '0'); return `${((h + 11) % 12) + 1}:${m} ${h < 12 ? 'AM' : 'PM'}` }
 
 // Design: list rows say "Was due ...", board cards say "Due ..." (red); "Today 5 PM", "Mon 11 AM", "Tue 22 Dec".
 function dueText(i, today, card) {
@@ -504,10 +508,10 @@ function StartBox({ projects, history, todaySecs, lastEntry, busy, openCards, on
     if (!label.trim()) return toastError('', 'Type what you are working on.')
     try { localStorage.setItem('wk_last_project', pid) } catch { /* ignore */ }
     const same = openCards.find((c) => c.title.trim().toLowerCase() === label.trim().toLowerCase())
-    if (same) { await onStartCard(same.id); setLabel(''); return }
+    if (same) { if (await onStartCard(same.id)) setLabel(''); return }
     const card = !skipMatch && matchCard(label, openCards)
     if (card) { setMatch(card); return }
-    await onCreateAndStart(pid, label.trim()); setLabel(''); setNewClient(null)
+    if (await onCreateAndStart(pid, label.trim())) { setLabel(''); setNewClient(null) }
   }
   return (<>
     <section className="hero solo">
@@ -530,7 +534,7 @@ function StartBox({ projects, history, todaySecs, lastEntry, busy, openCards, on
     </section>
       {match && <OfficeSheet title="Is this your job?" onClose={() => setMatch(null)} foot={<>
         <button type="button" className="btn o" disabled={busy} onClick={() => { setMatch(null); go(true) }}>No, new job</button>
-        <button type="button" className="btn y" disabled={busy} onClick={async () => { const id = match.id; setMatch(null); await onStartCard(id); setLabel('') }}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Yes, start it</button>
+        <button type="button" className="btn y" disabled={busy} onClick={async () => { const id = match.id; setMatch(null); if (await onStartCard(id)) setLabel('') }}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Yes, start it</button>
       </>}>
         <p style={{ color: 'var(--muted)' }}>You already have this job open:</p>
         <div className="kv"><span><b style={{ display: 'block', color: 'var(--ink)' }}>{match.title}</b>{match.client}{match.by ? ` · from ${match.by}` : ''}</span></div>
@@ -560,7 +564,7 @@ function AskTimeSheet({ a, projects, busy, onClose, onSend, today }) {
       <button type="button" className="btn o" onClick={onClose}>Cancel</button>
       <button type="button" className="btn y" disabled={busy} onClick={send}><Send size={18} strokeWidth={1.6} aria-hidden="true" />Send</button>
     </>}>
-      <div className="kv"><span>{fmt12(a.from)} to {fmt12(Math.min(1439, Math.max(a.from + 1, a.to)))} · {a.label || 'Work'}</span><b className="num">{fmtDur(Math.max(60, (Math.min(1439, Math.max(a.from + 1, a.to)) - a.from) * 60))}</b></div>
+      <div className="kv"><span>{fmtDue12(a.from)} to {fmtDue12(Math.min(1439, Math.max(a.from + 1, a.to)))} · {a.label || 'Work'}</span><b className="num">{fmtDur(Math.max(60, (Math.min(1439, Math.max(a.from + 1, a.to)) - a.from) * 60))}</b></div>
       {!a.project && <select className="fld" value={project} onChange={(e) => setProject(e.target.value)} aria-label="Client" style={{ marginTop: 12 }}>
         <option value="">Pick a client</option>
         {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

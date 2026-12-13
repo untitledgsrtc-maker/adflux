@@ -8,10 +8,10 @@ import { AlertTriangle, Plus } from 'lucide-react'
 import '../../styles/office-new.css'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
-import { istTodayISO } from '../../utils/istDate'
+import { istTodayISO, istDayOf as dayOf } from '../../utils/istDate'
 import { isoDow } from '../../utils/workRepeat'
 import { addDaysISO, dayStartISO } from '../../utils/workUtils'
-import { fmtDay, lowDay } from '../../components/office/officeDates'
+import { fmtDay, lowDay, fmtDue12 as clock, istMin as minOf } from '../../components/office/officeDates'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
 import { compressTo512 } from '../../components/profile/ProfilePicUploader'
@@ -23,9 +23,6 @@ import { toastSuccess, toastError } from '../../components/v2/Toast'
 
 const ON_TIME = 10 * 60 + 15   // office_scores: in by 10:15 IST
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const dayOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-const minOf = (iso) => { const [h, m] = new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).split(':').map(Number); return h * 60 + m }
-const clock = (min) => `${((Math.floor(min / 60) + 11) % 12) + 1}:${String(min % 60).padStart(2, '0')} ${min >= 720 ? 'PM' : 'AM'}`
 
 export default function OfficeMeV2() {
   const { profile } = useAuth()

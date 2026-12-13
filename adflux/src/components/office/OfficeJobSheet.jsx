@@ -8,18 +8,16 @@ import { workRpc } from '../../utils/workFinish'
 import { toastError, toastSuccess } from '../v2/Toast'
 import { istTodayISO } from '../../utils/istDate'
 import { addDaysISO } from '../../utils/workUtils'
-import { fmtDay, lowDay, fmtTime12 } from './officeDates'
-import { isoDow } from '../../utils/workRepeat'
+import { fmtDay, lowDay, fmtTime12, nextMonday } from './officeDates'
+import { timeText as fmt12 } from '../../utils/workRepeat'
 import OfficeSheet from './OfficeSheet'
 import OfficePeoplePick, { niceName } from './OfficePeoplePick'
 import { confirmDialog } from '../v2/ConfirmDialog'
 
-const nextMonday = (today) => addDaysISO(today, (8 - isoDow(today)) % 7 || 7)
 const TIMES = [['11:00', '11 AM'], ['14:00', '2 PM'], ['17:00', '5 PM'], ['19:00', '7 PM']]
 const DECLINE = ['Too busy right now', 'Not my skill', 'Missing details', 'Wrong person']
-const fmt12 = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}` }
 
-export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, runId, onStart, onPause, onFinishAsk, onClose, onChanged }) {
+export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, runId, onStart, onPause, onClose, onChanged }) {
   const navigate = useNavigate()
   const today = istTodayISO()
   const dueOpts = [['Today', today], ['Tomorrow', addDaysISO(today, 1)], ['Monday', nextMonday(today)]]
@@ -57,7 +55,6 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
   }, [taskId])
   useEffect(() => { load() }, [load])
 
-  // calls = one [name, args] pair, or a list run in order under one latch (due day then due time).
   // Repeating duty she made herself: read its kind for the "Repeats" line, and let her stop it (same save as Repeating duties).
   const [tpl, setTpl] = useState(null)
   useEffect(() => {
@@ -72,6 +69,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
     if (!(await confirmDialog({ title: 'Stop repeating?', message: 'No more copies will be made. This copy stays on your list.', confirmLabel: 'Stop repeating', cancelLabel: 'Keep it', danger: true }))) return
     if (await run('work_template_action', { p_id: d.task.template_id, p_action: 'stop' }, 'Stopped. No new copies from tomorrow.')) setTpl((t) => ({ ...(t || {}), is_active: false }))
   }
+  // calls = one [name, args] pair, or a list run in order under one latch (due day then due time).
   const run = async (name, args, ok, after) => {
     if (latch.current) return false
     latch.current = true; setBusy(true)
@@ -82,7 +80,8 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
       }
       if (ok) toastSuccess(ok)
       after?.()
-      await load(); onChanged?.()
+      if (after !== onClose) await load()   // a closed card needs no reload; the page reloads
+      onChanged?.()
       return true
     } catch (e) { toastError(e, 'That did not work.'); return false } finally { latch.current = false; setBusy(false) }
   }
