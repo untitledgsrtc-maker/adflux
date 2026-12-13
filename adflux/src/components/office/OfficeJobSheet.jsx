@@ -176,11 +176,11 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
           <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={saveLater}>Move to later</button>
 
           {task.template_id ? (task.created_by === uid && tpl?.is_active !== false && <><div className="lbl">Stop this duty</div><button type="button" className="btn o" style={{ width: '100%' }} disabled={busy} onClick={stopRepeat}>Stop repeating</button></>) : <>
-          <div className="lbl">Change</div>
+          {task.created_by === uid && <><div className="lbl">Change</div>
           <div className="chips">
-            {task.created_by === uid && <button type="button" className={`chip${task.is_urgent ? ' on' : ''}`} disabled={busy}
-              onClick={() => run('work_set_urgent', { p_task: task.id, p_urgent: !task.is_urgent }, task.is_urgent ? 'Not urgent now' : 'Marked urgent')}>{task.is_urgent ? 'Urgent · tap to remove' : 'Mark urgent'}</button>}
-          </div>
+            <button type="button" className={`chip${task.is_urgent ? ' on' : ''}`} disabled={busy}
+              onClick={() => run('work_set_urgent', { p_task: task.id, p_urgent: !task.is_urgent }, task.is_urgent ? 'Not urgent now' : 'Marked urgent')}>{task.is_urgent ? 'Urgent · tap to remove' : 'Mark urgent'}</button>
+          </div></>}
           <div className="lbl">Give to someone else</div>
           <OfficePeoplePick users={users.filter((u) => u.id !== uid)} value={giveTo} onPick={setGiveTo} />
           {giveTo && <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} disabled={busy}
