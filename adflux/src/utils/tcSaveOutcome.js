@@ -22,7 +22,7 @@ import { fetchAndPatchCallDuration } from './callLogReader'
 import { getCallElapsed } from './callTimer'
 import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from './scheduleFollowUpAlarm'
 import { istTodayISO } from './istDate'
-import { callClosable } from './followups'
+import { callClosable, keepMeetingBooking } from './followups'
 
 export const OUTCOME_LABEL = {
   no_answer: 'Not answered',
@@ -57,10 +57,14 @@ export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, 
   if (error) { toastError(error, 'Could not save call outcome.'); return false }
   toastSuccess(doneMsg || 'Call outcome saved.')
 
+  // A call keeps a booked meeting (owner rule 11 Dec), unless the lead is parked (Maybe later) or closed (Not interested) or this
+  // call books a new meeting (the new booking replaces the old one).
+  const keepMeeting = outcome !== 'nurture' && outcome !== 'negative' && !String(follow?.note || '').startsWith('Meeting \u2014')
+  const closable = (q) => { const c = callClosable(q, istTodayISO()); return keepMeeting ? keepMeetingBooking(c) : c }
   ;(async () => {
     try {
-      const { data: ids, error: earlySelErr } = await callClosable(supabase.from('follow_ups')
-        .select('id').eq('lead_id', lead.id).eq('is_done', false), istTodayISO())
+      const { data: ids, error: earlySelErr } = await closable(supabase.from('follow_ups')
+        .select('id').eq('lead_id', lead.id).eq('is_done', false))
       if (earlySelErr) console.warn('[tc-outcome] early SELECT failed; alarm cancel may miss:', earlySelErr.message)
       const earlyClosingIds = Array.isArray(ids) ? ids : []
 
@@ -113,9 +117,9 @@ export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, 
           if (fuErr) toastError(fuErr, `Could not book the ${nurtureDays}-day check-in. Add a follow-up by hand.`)
         }
       } else {
-        const { error: closeErr } = await callClosable(supabase.from('follow_ups')
+        const { error: closeErr } = await closable(supabase.from('follow_ups')
           .update({ is_done: true, done_at: new Date().toISOString() })
-          .eq('lead_id', lead.id).eq('is_done', false), istTodayISO())
+          .eq('lead_id', lead.id).eq('is_done', false))
         if (closeErr) toastError(closeErr, 'Could not close the old follow-up — it may reappear; mark it done from Follow-ups.')
         if (earlyClosingIds.length) Promise.allSettled(earlyClosingIds.map(r => cancelFollowUpAlarm(r.id)))
       }

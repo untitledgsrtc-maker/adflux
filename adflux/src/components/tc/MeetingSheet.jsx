@@ -24,7 +24,7 @@ import { useAuthStore } from '../../store/authStore'
 import { toastError, toastSuccess, pushToast } from '../v2/Toast'
 import { findLeadByPhone } from '../../utils/leadDedup'
 import { hasRealWord } from '../../utils/leadName'
-import { getFollowUpPin, checkMeetingLocation } from '../../utils/meetingLocation'
+import { getFollowUpPin, checkMeetingLocation, learnLeadPin } from '../../utils/meetingLocation'
 import { closeMeetingBooking, snoozeDate } from '../../utils/tcFollowUpActions'
 import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
 import { callClosable } from '../../utils/followups'
@@ -80,6 +80,23 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
     setGpsBusy(false)
   }
   useEffect(() => { getGps(false) /* eslint-disable-next-line */ }, [])
+
+  // Phase 865: warn BEFORE the result is picked when this lead already had counted meetings on 3 days
+  // this month (same rule as the database's lead_activity_meeting_month_limit; a same-day revisit is not new).
+  const [capped, setCapped] = useState(false)
+  useEffect(() => {
+    if (!lead?.id) { setCapped(false); return }
+    let off = false
+    const today = istTodayISO()
+    supabase.from('lead_activities').select('created_at, notes').eq('lead_id', lead.id).in('activity_type', ['meeting', 'site_visit'])
+      .gte('created_at', `${today.slice(0, 8)}01T00:00:00+05:30`)
+      .then(({ data }) => {
+        const days = new Set((data || []).filter(a => !/^(I'm here · auto-check-in|Meeting scheduled|Over monthly limit)/.test(a.notes || ''))
+          .map(a => new Date(a.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })))
+        if (!off) setCapped(!days.has(today) && days.size >= 3)
+      })
+    return () => { off = true }
+  }, [lead?.id])
 
   // search my leads by mobile / name / company
   useEffect(() => {
@@ -140,8 +157,9 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
           if (error) { setErr('Could not add the client. ' + error.message); return null }
           l = data; setLead(data); setDraft(null)
         } else {
-          if (viaPhoneRef.current && !gps) { setErr('Your location is needed to log a meeting. Turn on Location and tap Refresh.'); return null }
-          const pin = await getFollowUpPin(l.id, l.company || l.name)
+          // Phase 865: every meeting needs the rep's location (design: GPS off = meetings can't be counted)
+          if (!gps) { setErr('Your location is needed to log a meeting. Turn on Location and tap Refresh.'); return null }
+          const pin = await getFollowUpPin(l.id, l.company || l.name, { picked: !viaPhoneRef.current })
           if (pin) {
             if (!gps) { setErr('This client has a map location, so the meeting needs your location. Turn on Location and tap Refresh.'); return null }
             const chk = await checkMeetingLocation({ userId: profile.id, pin, gps })
@@ -157,6 +175,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
         }]).select('notes')
         if (aErr) { setErr('Could not save the meeting. ' + aErr.message); return null }
         savedRef.current = l; newRef.current = isNew; setSaved(true)
+        learnLeadPin(l, gps).catch(() => {})   // no trusted pin yet: this spot becomes the pin (Phase 865)
         if (String(act?.[0]?.notes || '').startsWith('Over monthly limit')) {
           pushToast('Saved - but this lead already had 3 meetings this month, so this one does not count toward your target.', 'warning')
         }
@@ -322,6 +341,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
         {!startLead && back(draft ? 'new' : 'find')}
         {who}
         <h4>How did it go?</h4>
+        {capped && <p className="note10">This lead already had 3 meetings this month. This one is saved but does not count toward your target.</p>}
         {locBlock && lead && <MeetingLocationBlock block={locBlock.chk} company={lead.company || lead.name} leadId={lead.id} userId={profile.id} pin={locBlock.pin} gps={gps} />}
         {opt(CircleCheck, 'Interested', 'Choose the next step', () => { setErr(''); setView('int') }, 'o-in')}
         {opt(CalendarDays, 'Meet again', 'Owner not there, or needs time', () => openBook('again'), '', true, { background: 'var(--v2-amber-soft, rgba(245,158,11,.14))', color: 'var(--v2-amber, #F59E0B)' })}

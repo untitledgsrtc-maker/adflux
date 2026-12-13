@@ -188,7 +188,7 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
               <CalendarClock size={16} strokeWidth={1.6} />Maybe later
             </button>}
           </div>
-          {lead.stage !== 'QuoteSent' && <p className="lknote">Maybe later = not now, we call again in 15 days.</p>}
+          {lead.stage !== 'QuoteSent' && <p className="lknote">Maybe later = not now, we call again in {profile?.team_role === 'telecaller' ? 15 : 30} days.</p>}
         </>}
 
         {view === 'int' && <>

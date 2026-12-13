@@ -52,3 +52,6 @@ export function keepInFollowupQueue(row) {
 // check-in away). today = IST yyyy-mm-dd.
 export const callClosable = (q, today) =>
   q.or(`cadence_type.is.null,cadence_type.neq.nurture,follow_up_date.lte.${today}`)
+
+// Phase 865 (owner rule 11 Dec): a call keeps the lead's booked meeting ("Meeting — ..." follow-up).
+export const keepMeetingBooking = (q) => q.or('note.is.null,note.not.like."Meeting \u2014*"')

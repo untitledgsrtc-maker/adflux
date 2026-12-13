@@ -34,6 +34,7 @@ import { formatDaySummaryText, openWhatsAppShare } from '../../utils/whatsappSum
 import { fetchTeamTarget } from '../manager/TeamTargetCard'   // Phase 799
 import { formatCurrency } from '../../utils/formatters'
 import CoachActions from '../coach/CoachActions'
+import { confirmDialog } from '../v2/ConfirmDialog'
 
 function fmt(seconds) {
   if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return '0m'
@@ -498,7 +499,11 @@ export default function DaySummaryCard({
             <>
               <button
                 type="button"
-                onClick={() => onCheckOut('manual')}
+                onClick={async () => {
+                  // Phase 865: sales trial (design) asks first; other callers check out on one tap as before
+                  if (!autoCheckOutOnShare && !(await confirmDialog({ title: 'Check out now?', message: 'Location tracking stops for today. You can still share your report.', confirmLabel: 'Check out', cancelLabel: 'Not yet' }))) return
+                  onCheckOut('manual')
+                }}
                 disabled={checkOutBusy}
                 style={{
                   marginTop:    10,
