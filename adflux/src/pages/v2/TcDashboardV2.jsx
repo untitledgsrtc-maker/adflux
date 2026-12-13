@@ -202,8 +202,8 @@ export default function TcDashboardV2() {
   const monthLabel = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
   const monthShort = new Date().toLocaleDateString('en-IN', { month: 'short', timeZone: 'Asia/Kolkata' })
 
-  if (err) return <div className="tcn pg"><TcBar title="Dashboard" sub={monthLabel} /><div className="err">Could not load: {err}<button type="button" onClick={load}>Try again</button></div></div>
-  if (!d) return <div className="tcn pg"><TcBar title="Dashboard" sub={monthLabel} /><div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /></div></div>
+  if (err) return <div className={`tcn pg${sales ? ' tcn-sales' : ''}`}><TcBar title="Dashboard" sub={monthLabel} /><div className="err">Could not load: {err}<button type="button" onClick={load}>Try again</button></div></div>
+  if (!d) return <div className={`tcn pg${sales ? ' tcn-sales' : ''}`}><TcBar title="Dashboard" sub={monthLabel} /><div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /></div></div>
 
   const pct = Math.min(100, Math.round((d.calls / d.target) * 100))
   const con = d.calls ? Math.round((d.conn / d.calls) * 100) : 0
@@ -228,7 +228,7 @@ export default function TcDashboardV2() {
   const maxPipe = Math.max(1, ...d.pipe.map(p => p[1]))
 
   return (
-    <div className="tcn pg">
+    <div className={`tcn pg${sales ? ' tcn-sales' : ''}`}>
       <TcBar title="Dashboard" sub={monthLabel} back={[home, 'Back to Today']} />
       {/* Forecast / Pending / Earned card (design dash()). The app frame hides its own card on /tc for the sales trial (Phase 852), so it shows here for both. */}
       <ProposedIncentiveCard variant="tcdash" />
