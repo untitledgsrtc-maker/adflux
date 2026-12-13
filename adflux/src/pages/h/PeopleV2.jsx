@@ -18,7 +18,7 @@ const istHM = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digi
 const hm12 = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
 const COL = { rose: 'var(--rose-t)', amber: 'var(--amber-t)', violet: 'var(--violet-t)', muted: 'var(--muted)' }
 
-async function loadPeople(meId) {
+export async function loadPeople(meId, { includeMe = false } = {}) {
   const today = istTodayISO()
   const [ur, hp, of, nt, cr, sp, ws, wt, lv, po, dg] = await Promise.all([
     supabase.from('users').select('id, name, role, team_role, designation, manager_id, profile_image_url, whatsapp_number, allow_ta, allow_da, allow_hotel, allow_other, is_active, is_sales_head, created_at').neq('role', 'agency').order('name'),
@@ -46,7 +46,7 @@ async function loadPeople(meId) {
   const divisor = p?.unpaid_divisor_new && p.unpaid_divisor_from && today.slice(0, 7) >= p.unpaid_divisor_from ? p.unpaid_divisor_new : (p?.unpaid_divisor || 26)
   const since = new Date(Date.parse(today + 'T00:00:00Z') - 14 * 86400000).toISOString()
 
-  const people = ur.data.filter(u => !['admin', 'co_owner'].includes(u.role) && u.id !== meId).map(u => {
+  const people = ur.data.filter(u => !['admin', 'co_owner'].includes(u.role) && (includeMe || u.id !== meId)).map(u => {
     const h = hpm[u.id] || {}, o = ofm[u.id], c = crm[u.id]
     const missing = o ? [['Aadhaar', o.aadhaar_card_path], ['PAN', o.pan_card_path], ['Bank details', o.bank_account_number], ['Signed offer letter', o.accepted_terms_at]].filter(x => !x[1]).map(x => x[0]) : []
     const ownerNote = (notes[u.id] || []).find(n => n.for_owner && n.created_at >= since)?.body

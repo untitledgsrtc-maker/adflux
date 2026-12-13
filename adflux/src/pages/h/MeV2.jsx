@@ -1,10 +1,151 @@
-// New HR page (design hr_simple.html). Stub until its plan task builds it.
+// HR Me (design hr_simple.html me(), checklist E1-E7 + PS9). Score = same office_scores call the pay uses (OfficeMeV2).
+// Hiring today is counted from the hiring tables. Her own talk with the owner is saved in one_on_ones (same table as the
+// Monday page). Leave uses the shared RequestLeaveModal. "My profile" = the People person file, which hides every edit
+// for her own file (canEditPerson).
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Send, MessageSquare, Clock, Plus, User, LogOut, RotateCw, Check } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
+import HrSheet from '../../components/hr/HrSheet'
+import { toastSuccess, toastError } from '../../components/v2/Toast'
+import { useAuthStore } from '../../store/authStore'
+import { istTodayISO } from '../../utils/istDate'
+import { openExternalUrl } from '../../utils/openExternal'
+import { loadOfficeScores } from '../../components/work/OnTimeScoreCard'
+import { RequestLeaveModal } from '../../components/leads/RepDayTools'
+import { Chips, useSave, must } from './CandidateSheets'
+import { PersonSheet, dmy } from './PersonSheet'
+import { loadPeople } from './PeopleV2'
+
+const dayStart = (d) => d + 'T00:00:00+05:30'
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10)
+
+async function loadMe(uid) {
+  const today = istTodayISO(), month = today.slice(0, 8) + '01'
+  const monday = addDays(today, -((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7))
+  const [sc, calls, added, ints, offers, joined, weekOffers, notes, open, mine] = await Promise.all([
+    loadOfficeScores(month, today),
+    supabase.from('hr_candidate_calls').select('duration_seconds, outcome').eq('called_by', uid).gte('call_at', dayStart(today)).limit(2000),
+    supabase.from('hr_candidates').select('id', { count: 'exact', head: true }).gte('created_at', dayStart(today)),
+    supabase.from('hr_candidates').select('id', { count: 'exact', head: true }).eq('stage', 'interview').gte('next_at', dayStart(today)).lt('next_at', dayStart(addDays(today, 1))),
+    supabase.from('hr_offers').select('id', { count: 'exact', head: true }).neq('status', 'cancelled').gte('created_at', dayStart(today)),
+    supabase.from('hr_people').select('user_id', { count: 'exact', head: true }).eq('joined_on', today),
+    supabase.from('hr_offers').select('status, joining_date').neq('status', 'cancelled').gte('created_at', dayStart(monday)),
+    supabase.from('person_notes').select('user_id, body').eq('for_owner', true).gte('created_at', dayStart(addDays(today, -14))),
+    supabase.from('one_on_ones').select('id', { count: 'exact', head: true }).eq('has_issue', true).eq('status', 'open'),
+    supabase.from('one_on_ones').select('id, meeting_date, has_issue, issue, solution, status, resolved_at').eq('user_id', uid).order('meeting_date', { ascending: false }).limit(1),
+  ])
+  const e = [calls, added, ints, offers, joined, weekOffers, notes, open, mine].find(x => x.error)?.error
+  if (e) throw e
+  const ids = [...new Set(notes.data.map(n => n.user_id))]
+  const { data: who, error: e2 } = ids.length ? await supabase.from('users').select('id, name').in('id', ids) : { data: [] }
+  if (e2) throw e2
+  const k = calls.data
+  return {
+    today, month, scoreFailed: sc === null, score: (sc || []).find(r => r.user_id === uid) || null,
+    calls: { n: k.length, up: k.filter(x => x.outcome !== 'no_answer').length, min: Math.round(k.reduce((s, x) => s + (x.duration_seconds || 0), 0) / 60) },
+    added: added.count || 0, ints: ints.count || 0, offers: offers.count || 0, joined: joined.count || 0,
+    week: { offers: weekOffers.data.length, joining: weekOffers.data.filter(o => o.joining_date && o.joining_date >= today).length },
+    ownerAbout: [...new Set(who.map(u => u.name))], open: open.count || 0, last: mine.data[0] || null,
+  }
+}
 
 export default function MeV2() {
+  const me = useAuthStore(s => s.profile)
+  const signOut = useAuthStore(s => s.signOut)
+  const navigate = useNavigate()
+  const [d, setD] = useState(null)
+  const [error, setError] = useState(null)
+  const [sheet, setSheet] = useState(null) // 'leave' | 'talk' | 'out' | { kind: 'file', data }
+  const load = useCallback(() => me?.id && loadMe(me.id).then(x => { setD(x); setError(null) }, setError), [me?.id])
+  useEffect(() => { load() }, [load])
+
+  const sub = [me?.name, me?.designation || 'HR'].filter(Boolean).join(' · ')
+  if (error) return <HrFrame title="Me" sub={sub}><p className="err" role="alert">Could not load. {error.message}</p><button type="button" className="btn o" onClick={load}><RotateCw size={16} strokeWidth={1.6} />Retry</button></HrFrame>
+  if (!d) return <HrFrame title="Me" sub={sub}><div className="skel" style={{ height: 120, marginBottom: 16 }} /><div className="skel" style={{ height: 300 }} /></HrFrame>
+
+  const monthName = new Date(d.month + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
+  const score = d.score?.score != null ? Math.round(d.score.score) : null
+  const lines = [['Calls to candidates', `${d.calls.n} · ${d.calls.up} picked up`], ['Talk time', d.calls.min + ' min'], ['Candidates added', d.added], ['Interviews · offers · joined', `${d.ints} · ${d.offers} · ${d.joined}`]]
+  const share = () => openExternalUrl('https://wa.me/?text=' + encodeURIComponent(
+    `${me.name} · HR · ${dmy(d.today)}\n` + lines.map(([l, v]) => `${l}: ${v}`).join('\n')))
+  const openFile = async () => {
+    try {
+      const data = await loadPeople(me.id, { includeMe: true })
+      const p = data.people.find(x => x.id === me.id)
+      if (!p) throw new Error('Your file was not found.')
+      setSheet({ kind: 'file', data, p })
+    } catch (e) { toastError(e, 'Could not open your profile.') }
+  }
+  const pt = ([l, v]) => <div key={l} className="pt"><div>{l}<b>{v}</b></div></div>
+  const last = d.last
+
   return (
-    <HrFrame title="Me">
-      <p className="gd" style={{ marginTop: 16 }}>Your score, your hiring today and your one-on-one show here.</p>
+    <HrFrame title="Me" sub={sub}>
+      <section className="hero solo"><span className="eb">Work score · {monthName}</span>
+        <b className="hn num">{score ?? '-'} <small>of 100</small></b>
+        <span className="hc">{score == null ? (d.scoreFailed ? 'Could not load the score. Open this page again to retry.' : 'Shows after your first working day this month') : '85 or more = full variable pay · same number your pay uses'}</span></section>
+      <div className="md" style={{ position: 'static', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
+        <div className="box"><h3>My hiring today<span>counted for you</span></h3>{lines.map(pt)}
+          <button type="button" className="btn y" style={{ width: '100%', marginTop: 12 }} onClick={share}><Send size={16} strokeWidth={1.6} />Share evening report</button>
+          <p className="note">The numbers come from the Hiring page. Nothing to type.</p></div>
+        <div className="box"><h3>My one-on-one with the owner<span>{last ? 'last ' + dmy(last.meeting_date) : 'not started'}</span></h3>
+          {[['Talk to the owner about', d.ownerAbout.join(', ') || 'nothing yet'], ['Hiring this week', `${d.week.offers} offer${d.week.offers === 1 ? '' : 's'} out · ${d.week.joining} joining`], ['Open issues', d.open]].map(pt)}
+          <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => setSheet('talk')}><MessageSquare size={16} strokeWidth={1.6} />Save today&apos;s talk</button>
+          <p className="note">The list fills itself from notes you marked for the owner.</p></div>
+        <div className="box"><h3>My work and timer</h3><p className="note" style={{ marginTop: 0 }}>Your own tasks and hours. The same My work page all office staff use.</p>
+          <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => navigate('/my-work')}><Clock size={16} strokeWidth={1.6} />Open My work</button></div>
+        <div className="box"><h3>My leave</h3>
+          <button type="button" className="btn o" style={{ width: '100%' }} onClick={() => setSheet('leave')}><Plus size={16} strokeWidth={1.6} />Ask for leave</button>
+          <p className="note">The owner approves your leave.</p></div>
+        <div className="box"><h3>My profile</h3>
+          <button type="button" className="btn o" style={{ width: '100%' }} onClick={openFile}><User size={16} strokeWidth={1.6} />Open profile</button>
+          <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} onClick={() => setSheet('out')}><LogOut size={16} strokeWidth={1.6} />Sign out</button></div>
+      </div>
+
+      {sheet === 'leave' && <RequestLeaveModal userId={me.id} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); toastSuccess('Leave request sent to the owner.') }} />}
+      {sheet === 'talk' && <TalkSheet me={me} today={d.today} last={last} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); load() }} />}
+      {sheet === 'out' && <HrSheet open onClose={() => setSheet(null)} title="Sign out?"
+        footer={<><button type="button" className="btn o" onClick={() => setSheet(null)}>Stay signed in</button>
+          <button type="button" className="btn y" style={{ flex: 1 }} onClick={async () => { await signOut(); navigate('/login') }}><LogOut size={16} strokeWidth={1.6} />Sign out</button></>}>
+        <p style={{ marginTop: 0 }}>Your work stays saved.</p></HrSheet>}
+      {sheet?.kind === 'file' && <PersonSheet p={sheet.p} data={sheet.data} me={me} onClose={() => setSheet(null)} onOpen={() => {}} onChanged={() => {}} />}
     </HrFrame>
+  )
+}
+
+// One row a day in one_on_ones for Riya herself (same columns the Monday page writes); today's row is updated in place.
+function TalkSheet({ me, today, last, onClose, onSaved }) {
+  const same = last?.meeting_date === today ? last : null
+  const [has, setHas] = useState(same ? (same.has_issue ? 'Has an issue' : 'No issue') : '')
+  const [issue, setIssue] = useState(same?.issue || '')
+  const [sol, setSol] = useState(same?.solution || '')
+  const s = useSave()
+  const save = () => s.run(async () => {
+    if (!has) throw 'Pick No issue or Has an issue.'
+    const yes = has === 'Has an issue'
+    if (yes && !issue.trim()) throw 'Write the issue.'
+    const status = !yes ? null : same?.status === 'resolved' ? 'resolved' : 'open' // same rule as the Monday page
+    must(await supabase.from('one_on_ones').upsert({
+      user_id: me.id, meeting_date: today, has_issue: yes, issue: yes ? issue.trim() : null, solution: yes ? sol.trim() || null : null,
+      status, resolved_at: status === 'resolved' ? same.resolved_at : null, created_by: me.id, updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id,meeting_date' }))
+    toastSuccess("Today's talk saved"); onSaved()
+  })
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title="Today's talk with the owner"
+      footer={<><button type="button" className="btn o" disabled={s.busy} onClick={onClose}>Cancel</button>
+        <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={save}><Check size={16} strokeWidth={1.6} />{s.busy ? 'Saving…' : 'Save'}</button></>}>
+      <Chips label="Issue" options={['No issue', 'Has an issue']} value={has} onPick={(v) => { setHas(v); s.setErr('') }} />
+      {has === 'Has an issue' && <>
+        <label className="lbl" htmlFor="tk-issue" style={{ display: 'block' }}>The issue</label>
+        <textarea id="tk-issue" className="fld ta" value={issue} onChange={e => { setIssue(e.target.value); s.setErr('') }} />
+        <label className="lbl" htmlFor="tk-sol" style={{ display: 'block' }}>What we will do (optional)</label>
+        <textarea id="tk-sol" className="fld ta" value={sol} onChange={e => setSol(e.target.value)} />
+      </>}
+      <p className="err" role="alert">{s.err}</p>
+      <p className="note">Saving again today changes today&apos;s note.</p>
+    </HrSheet>
   )
 }

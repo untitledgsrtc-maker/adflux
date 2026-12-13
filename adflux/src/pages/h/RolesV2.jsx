@@ -1,10 +1,121 @@
-// New HR page (design hr_simple.html). Stub until its plan task builds it.
+// HR Roles and rules (design hr_simple.html rl(), checklist R1-R6). Read-only. Rule text is what the live app does today;
+// live numbers (leave cut divisor, daily targets, people per group, training steps) are read from the DB. The 6 rules the
+// owner decided on 13 Dec 2026 are listed, each marked "not switched on yet" until it gets its own yes.
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { RotateCw, BookOpen } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
+import { istTodayISO } from '../../utils/istDate'
+
+const NOT_ON = 'Decided 13 Dec 2026, not switched on yet'
+const DECIDED = [['Probation', '3 months for people hired from 15 Dec 2026. 6 months stays for people hired before.'], ['Paid leave', '12 paid days a year after 9 months of work.'],
+  ['Sales Head', '1% of all sales the team brings in.'], ['Training steps', 'Claude drafts steps for each role, Riya and the team heads edit them.'],
+  ['Office and operations', 'Late after 10:15, half day after 12:00, absent with no check-in all day.'], ['Telecaller pay', 'Answered calls only. Already how pay works, no change.']]
+const GROUPS = [ // [title, who, team_roles counted, rules(live) => rows]
+  ['Sales executive', 'Sales executive, Sr. Sales Executive', ['sales'], (v) => [
+    ['Daily target', `${v.meet} meetings a day (set per person)`],
+    ['What counts', 'Meetings and site visits done, one per client a day. A meeting booked for later and the auto check-in do not count.'],
+    ['Score', 'Meetings done ÷ target, up to 100. Sundays, holidays and full-day leave are skipped.'],
+    ['Pay', "70% fixed + 30% variable. Variable is full above score 75, zero below 50, part in between. Full anyway if the month's business is 3 times the salary."],
+    ['Incentive', 'Starts when sales cross 2 × salary: 5% on new clients, 2% on renewals. ₹10,000 bonus above 5 × salary.'],
+    ['Travel', '₹3 a km from GPS, up to 200 km a day. Food by claim, up to ₹200 (Vadodara ₹0). Hotel up to A ₹1,100 · B ₹900 · C ₹700.'],
+    ['Attendance', 'On time by 9:30. Late till 11:30. After 11:30 it is a half day. No check-in by 8:30 PM is absent.'],
+    ['Leave', v.leave, NOT_ON + ': 12 paid days a year after 9 months.'],
+    ['Notice', '15 days in probation, 30 days after.']]],
+  ['Sales Head', 'Leads the sales team', ['sales_manager'], () => [
+    ['Score', "Half the team's average score, half the head's own 10-point checklist."],
+    ['Pay', "Same as sales, plus a share of team sales only if the owner sets it on the pay profile.", NOT_ON + ': 1% of all sales the team brings in.'],
+    ['Approves', 'Leave and travel claims of the own team.'],
+    ['Notice', '60 days after probation.'],
+    ['Now', 'No one holds this role today. New sales and telecalling joiners report to the owner.']]],
+  ['Telecaller', 'Telecaller, Telecaller Head', ['telecaller'], (v) => [
+    ['Daily target', `${v.calls} answered calls a day (set per person)`],
+    ['What counts', 'Calls of 10 seconds or more, tied to a lead. Missed calls do not count.'],
+    ['Score', 'Calls ÷ target, up to 100. Sundays, holidays and full-day leave are skipped.'],
+    ['Pay', 'Same as sales: 70 / 30, full variable above 75.'],
+    ['Incentive', "Same plan, with the person's own target number."],
+    ['Travel', 'Off. Only "Other" claims.'],
+    ['Attendance', 'Same as sales.'],
+    ['Leave', v.leave, NOT_ON + ': 12 paid days a year after 9 months.'],
+    ['On screen only', 'Connect % and qualified leads a week show on her screen but do not change pay.']]],
+  ['Operations', 'Operation Execution, Operation Head', ['ops_execution', 'ops_head'], (v) => [
+    ['Daily target', 'No call or meeting target'],
+    ['Score', 'How much of the time the screens were running.'],
+    ['Pay', 'Variable is full at 95% running time, zero below about 85%. The head is scored on all screens.'],
+    ['Travel', 'Not in the salary. Paid by hand.'],
+    ['Leave', v.leave, NOT_ON + ': 12 paid days a year after 9 months.'],
+    ['Attendance', 'No late or half-day rule in the app yet.', NOT_ON + ': late after 10:15, half day after 12:00.']]],
+  ['Office team', 'Graphic Designer, Video Editor, Creative Lead, Office Boy, Accounts, HR, Office Admin', ['designer', 'video_editor', 'creative_lead', 'office_boy', 'accounts', 'hr', 'office_admin'], (v) => [
+    ['Daily target', 'None. Work comes as tasks in My work.'],
+    ['Score', 'Out of 100: tasks done on time 20, timer hours 50 (8 hours a working day), in by 10:15 30.'],
+    ['Pay', '70 / 30. Variable is full at score 85, zero below 60, part in between.'],
+    ['Travel', 'Off, except Office Boy (on).'],
+    ['Timer', 'Stops by itself at 9:30 PM.'],
+    ['Attendance', 'In by 10:15 counts in the score. No half-day rule in the app yet.', NOT_ON + ': half day after 12:00, absent with no check-in all day.'],
+    ['Leave', v.leave + ' HR approves. HR, Accounts and Office Admin cannot approve their own.', NOT_ON + ': 12 paid days a year after 9 months.']]],
+  ['Agency', 'Outside agent, not on salary', ['agency'], () => [['Pay', '5% commission on each won quote. No salary, score, travel or leave.']]],
+]
+const mode = (xs) => { const c = {}; let best = null; for (const x of xs) if (x) { c[x] = (c[x] || 0) + 1; if (!best || c[x] > c[best]) best = x } return best }
+
+async function loadRules() {
+  const [pr, ur, tr, or] = await Promise.all([
+    supabase.from('salary_policy').select('unpaid_divisor, unpaid_divisor_new, unpaid_divisor_from').order('effective_from', { ascending: false }).limit(1),
+    supabase.from('users').select('id, team_role').eq('is_active', true),
+    supabase.from('daily_targets').select('user_id, min_meetings, min_calls'),
+    supabase.from('onboarding_templates').select('role, kind'),
+  ])
+  const e = [pr, ur, tr, or].find(x => x.error)?.error
+  if (e) throw e
+  const today = istTodayISO(), p = pr.data[0]
+  const divisor = p?.unpaid_divisor_new && p.unpaid_divisor_from && today.slice(0, 7) >= p.unpaid_divisor_from ? p.unpaid_divisor_new : (p?.unpaid_divisor || 26)
+  const team = Object.fromEntries(ur.data.map(u => [u.id, u.team_role]))
+  const tgt = tr.data.filter(t => team[t.user_id])
+  return {
+    count: (roles) => ur.data.filter(u => roles.includes(u.team_role)).length,
+    v: {
+      leave: `Every approved leave day cuts salary ÷ ${divisor}, paid or unpaid.`,
+      meet: mode(tgt.filter(t => team[t.user_id] === 'sales').map(t => t.min_meetings)) || 5,
+      calls: mode(tgt.filter(t => team[t.user_id] === 'telecaller').map(t => t.min_calls)) || 50,
+    },
+    steps: [...new Set(or.data.filter(t => (t.kind || 'joining') === 'joining').map(t => t.role).filter(Boolean))],
+  }
+}
 
 export default function RolesV2() {
+  const navigate = useNavigate()
+  const [d, setD] = useState(null)
+  const [error, setError] = useState(null)
+  const load = useCallback(() => loadRules().then(x => { setD(x); setError(null) }, setError), [])
+  useEffect(() => { load() }, [load])
+
+  const sub = `${GROUPS.length} role groups · the rules the app uses for score and pay`
+  if (error) return <HrFrame title="Roles and rules" sub={sub}><p className="err" role="alert">Could not load. {error.message}</p><button type="button" className="btn o" onClick={load}><RotateCw size={16} strokeWidth={1.6} />Retry</button></HrFrame>
+  if (!d) return <HrFrame title="Roles and rules" sub={sub}><div className="skel" style={{ height: 120, marginBottom: 16 }} /><div className="skel" style={{ height: 360 }} /></HrFrame>
+  const row = ([a, b, later], i) => (
+    <div key={a + i} style={{ alignItems: 'flex-start' }}><span style={{ minWidth: 96 }}>{a}</span>
+      <b style={{ fontWeight: 500 }}>{b}{later && <small style={{ display: 'block', color: 'var(--amber-t)', marginTop: 4 }}>{later}</small>}</b></div>
+  )
   return (
-    <HrFrame title="Roles and rules" sub="The rules the app uses for score and pay">
-      <p className="gd" style={{ marginTop: 16 }}>The rules of every role show here.</p>
+    <HrFrame title="Roles and rules" sub={sub}
+      action={<button type="button" className="btn o" onClick={() => navigate('/hr/onboarding/templates')}><BookOpen size={16} strokeWidth={1.6} />Training steps by role</button>}>
+      <section className="hero solo"><span className="eb">All rules settled</span><b className="hn num">0 <small>open questions</small></b>
+        <span className="hc">The owner decided the last {DECIDED.length} on 13 Dec 2026. Each one is switched on only after its own yes.</span></section>
+      <div className="box" style={{ marginBottom: 16 }}><h3>Decided by the owner<span>13 Dec 2026</span></h3>
+        <div className="tl">{DECIDED.map(([a, b], i) => row([a, b, a === 'Telecaller pay' ? null : 'Not switched on yet'], i))}</div></div>
+      <div className="box" style={{ marginBottom: 16 }}><h3>For everyone</h3><div className="tl">
+        {[['Salary', 'Typed for each person. No role has a default salary.'], ['New joiner', 'First month paid by days from the joining date.'],
+          ['Probation', 'The offer letter says 6 months. The HR probation check comes at 90 days.', NOT_ON + ': 3 months for people hired from 15 Dec 2026.'],
+          ['Leave', d.v.leave, NOT_ON + ': 12 paid days a year after 9 months.'],
+          ['Training', d.steps.length ? `Steps written for: ${d.steps.join(', ')}. Other roles have none yet.` : 'No role has steps written yet.'],
+          ['Days off', 'Sundays and the holiday list.']].map(row)}</div></div>
+      <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,420px),1fr))' }}>
+        {GROUPS.map(([t, who, roles, rules]) => (
+          <div key={t} className="box"><h3>{t}</h3><p className="note" style={{ marginTop: 0 }}>{who} · {d.count(roles)} working now</p>
+            <div className="tl">{rules(d.v).map(row)}</div></div>
+        ))}
+      </div>
+      <p className="note">Only the owner changes these rules. A change applies from the next month.</p>
     </HrFrame>
   )
 }
