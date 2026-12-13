@@ -7,6 +7,7 @@
 --bg:var(--v2-bg-0);--bg-2:var(--v2-bg-0);--side:var(--v2-bg-0);--card:var(--v2-bg-1);--card-2:var(--v2-bg-2);--line:var(--v2-line);--line-2:var(--v2-line-2);
 --ink:var(--v2-ink-0);--ink-2:var(--v2-ink-1);--muted:var(--v2-ink-1);--subtle:var(--v2-ink-2);--shadow:0 12px 30px rgba(0,0,0,.28);
 --green-t:#34d399;--rose-t:#f87171;--amber-t:#fbbf24;--blue-t:#60a5fa;--violet-t:#a78bfa;--tint:.14;--hero:linear-gradient(160deg,#1b2846,#111a30);
+--dep:linear-gradient(135deg,#2e1065 0%,#5b21b6 45%,#7c3aed 100%);--ease:cubic-bezier(.2,.8,.2,1);--r-xl:20px;
 color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
 .ofn *{box-sizing:border-box}
 .ofn :focus-visible{outline:2px solid var(--v2-yellow,#FFE600);outline-offset:2px}
