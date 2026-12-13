@@ -35,7 +35,7 @@ function TcLeadForm({ open, onClose, onSaved }) {
     if (busyRef.current) return
     const phone10 = f.phone.replace(/\D/g, '').slice(-10)
     const e = !f.company.trim() ? 'Add the company name.'
-      : !hasRealWord(f.name) ? 'Type the person\'s real name (at least 2 letters).'
+      : f.name.trim() && !hasRealWord(f.name) ? 'Type the person\'s real name (at least 2 letters), or leave it empty.'
       : phone10.length !== 10 ? 'Mobile must be 10 digits.'
       : !f.city.trim() ? 'Add the city.' : ''
     if (e) { setErr(e); return }
@@ -53,7 +53,8 @@ function TcLeadForm({ open, onClose, onSaved }) {
         return
       }
       const { data, error } = await supabase.from('leads').insert([{
-        name: f.name.trim(), company: f.company.trim(), phone: f.phone.trim(), city: f.city.trim(),
+        // design: person optional, the lead name is then the company
+        name: f.name.trim() || f.company.trim(), company: f.company.trim(), phone: f.phone.trim(), city: f.city.trim(),
         segment, source: f.source, heat: 'cold', stage: 'New',
         assigned_to: profile.id, telecaller_id: profile.team_role === 'telecaller' ? profile.id : null, created_by: profile.id,   // sales trial reps own by assigned_to only
       }]).select('id').single()
@@ -66,7 +67,7 @@ function TcLeadForm({ open, onClose, onSaved }) {
   return (
     <Sheet open={open} onClose={close} title="New lead">
       <div className="tcn tcl-sheet">
-        {[['company', 'Company *', 'e.g. Sunrise Diagnostics', 'text'], ['name', 'Person *', 'e.g. Dr. Mehta', 'text'],
+        {[['company', 'Company *', 'e.g. Sunrise Diagnostics', 'text'], ['name', 'Person', 'e.g. Dr. Mehta', 'text'],
           ['phone', 'Mobile *', '98XXXXXXXX', 'tel'], ['city', 'City *', 'Type the city', 'text']].map(([k, l, ph, t]) => (
           <div key={k}><label className="fl" htmlFor={`tlf-${k}`}>{l}</label>
             <input id={`tlf-${k}`} className="tin" type={t} inputMode={t === 'tel' ? 'tel' : undefined} placeholder={ph} value={f[k]} onChange={set(k)} /></div>

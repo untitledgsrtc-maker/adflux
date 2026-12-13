@@ -20,7 +20,6 @@ import { useAuthStore } from '../../store/authStore'
 import TcBar from '../../components/tc/TcBar'
 import Modal from '../../components/tc/TcSheet'   // bottom sheet, same props as primitives/Modal
 import WhatsAppSendModal from '../../components/leads/WhatsAppSendModal'
-import LogActivityModal from '../../components/leads/LogActivityModal'
 import MeetingSheet from '../../components/tc/MeetingSheet'
 import useTcCallChain from '../../hooks/useTcCallChain'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
@@ -102,7 +101,6 @@ export default function TcLeadV2() {
   const [err, setErr] = useState('')
   const [more, setMore] = useState(false)
   const [waOpen, setWaOpen] = useState(false)
-  const [logType, setLogType] = useState(null)   // 'note' | 'followup'
   const [busy, setBusy] = useState(false)
   const [edit, setEdit] = useState(null)   // { company, email, city, industry } while the Edit details sheet is open
   const [meetFu, setMeetFu] = useState(null)   // today's open meeting booking on this lead (design: I'm here replaces Call)
@@ -234,9 +232,14 @@ export default function TcLeadV2() {
   async function saveNote() {
     if (sheetRef.current) return
     const n = noteDraft.trim()
-    if (!n) { setSheetErr('Type the note first.'); return }
+    if (!n) { setSheetErr('Write the note first.'); return }
     sheetRef.current = true; setBusy(true)
     try {
+      if (!isSalesNew(profile)) {   // telecaller design lxNote: a history note only, the lead's own note stays
+        const { error } = await supabase.from('lead_activities').insert([{ lead_id: lead.id, activity_type: 'note', notes: n, created_by: profile?.id }])
+        if (error) { setSheetErr('Could not save. ' + error.message); return }
+        setNoteDraft(null); toastSuccess('Note saved.'); load(); return
+      }
       const { data, error } = await supabase.from('leads').update({ notes: n, updated_at: new Date().toISOString() }).eq('id', lead.id).select('id')
       if (error || !data?.length) { setSheetErr('Could not save. ' + (error?.message || 'You may not be allowed to change this lead.')); return }
       const { error: aErr } = await supabase.from('lead_activities').insert([{ lead_id: lead.id, activity_type: 'note', notes: n, created_by: profile?.id }])
@@ -356,7 +359,7 @@ export default function TcLeadV2() {
     if (isTc && !reps) supabase.from('users').select('id, name, segment_access').eq('is_active', true).eq('role', 'sales').in('team_role', ['sales', 'sales_manager']).order('name')
       .then(({ data }) => setReps((data || []).filter(r => ['ALL', lead.segment].includes(r.segment_access || 'ALL'))))
   }
-  const openNote = () => { setMore(false); setSheetErr(''); setNoteDraft(lead.notes || '') }
+  const openNote = () => { setMore(false); setSheetErr(''); setNoteDraft(sales ? (lead.notes || '') : '') }
   const MORE = sales ? [   // design more(): sales order
     [MapPin, 'Log a meeting now', () => { setMore(false); setLogNow(true) }],
     [StickyNote, 'Add a note', openNote],
@@ -367,11 +370,11 @@ export default function TcLeadV2() {
     [Contact, ...fullPage('Scan visiting card')],
     [Share2, ...fullPage('Upload a file')],
   ] : [
-    [StickyNote, 'Add a note', () => { setMore(false); setLogType('note') }],
+    [StickyNote, 'Add a note', openNote],   // design sheets, same writes as the sales ones (13 Dec 2026)
     [CalendarDays, 'Book a meeting', openBook],   // next working day (Sunday skipped)
-    [Clock, 'Set a follow-up', () => { setMore(false); setLogType('followup') }],
+    [Clock, 'Set a follow-up', () => { setMore(false); setSheetErr(''); setCbPick(''); setCbOpen(true) }],
     [Presentation, 'Show presentation', () => { setMore(false); navigate(`/present/${lead.id}`, { state: { back: `/tc/lead/${lead.id}` } }) }],
-    [Mail, ...fullPage('Send email')],
+    [Mail, 'Send email', () => { setMore(false); setSheetErr(''); setMail({ to: lead.email || '', subject: 'Outdoor advertising rates' }) }],
     [Contact, ...fullPage('Scan visiting card')],
     [Share2, ...fullPage('Upload a file')],
   ]
@@ -548,9 +551,9 @@ export default function TcLeadV2() {
           <button type="button" className="cta" disabled={busy} onClick={saveMeeting}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : sales ? 'Save meeting' : isTc && meet.rep ? `Book for ${(reps || []).find(r => r.id === meet.rep)?.name || 'them'}` : 'Book meeting'}</button>
         </div>}
       </Modal>
-      <WhatsAppSendModal open={waOpen} lead={lead} sheet={sales} initialTemplateId={tpl?.id} onClose={() => setWaOpen(false)}
-        onSent={() => { setWaOpen(false); if (sales) toastSuccess(`WhatsApp opened with the message for ${lead.name || lead.company || 'this lead'}.`); load() }} />
-      {sales && <>
+      <WhatsAppSendModal open={waOpen} lead={lead} sheet={sales || isTc} initialTemplateId={tpl?.id} onClose={() => setWaOpen(false)}
+        onSent={() => { setWaOpen(false); if (sales || isTc) toastSuccess(`WhatsApp opened with the message for ${lead.name || lead.company || 'this lead'}.`); load() }} />
+      <>
         <Modal open={noteDraft != null} onClose={() => !busy && setNoteDraft(null)} title="Note" size="sm">
           {noteDraft != null && <div className="tcn tcl-sheet">
             <VoiceInput multiline rows={4} value={noteDraft} onChange={setNoteDraft} placeholder="What did they say? You can also speak." />
@@ -578,6 +581,8 @@ export default function TcLeadV2() {
             <button type="button" className="cta" disabled={busy} onClick={sendMail}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Send email'}</button>
           </div>}
         </Modal>
+      </>
+      {sales && <>
         <Modal open={delOpen} onClose={() => !busy && setDelOpen(false)} size="sm">
           {delOpen && <div className="tcn tcl-sheet">
             <h4>Delete this lead?</h4>
@@ -590,10 +595,6 @@ export default function TcLeadV2() {
       </>}
       {here && (
         <MeetingSheet lead={lead} booking={meetFu} onClose={() => setHere(false)} onSaved={() => load()} />
-      )}
-      {logType && (
-        <LogActivityModal lead={lead} type="note" focusFollowup={logType === 'followup'}
-          onClose={() => setLogType(null)} onSaved={() => { setLogType(null); load() }} />
       )}
       {callModals}
     </div>

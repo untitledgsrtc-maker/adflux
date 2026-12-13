@@ -17,6 +17,8 @@ import TcBar from '../../components/tc/TcBar'
 import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
 import { isSalesNew } from '../../utils/salesTrial'
 import Sheet from '../../components/tc/TcSheet'
+import { toastError } from '../../components/v2/Toast'
+import TcLeadFormSheet from '../../components/tc/TcLeadFormSheet'
 import '../../styles/tc-new.css'
 
 // Copy of QuotesV2.computeBalance.
@@ -53,6 +55,7 @@ export default function TcQuotesV2() {
   const design = sales || profile?.team_role === 'telecaller'   // Phase 863: telecaller design has the same chips + client picker
   const FL = design ? SALES_FILTERS : FILTERS
   const [pick, setPick] = useState(null)   // sales: 'Quote for which client?' sheet, null | 'loading' | leads[]
+  const [newClient, setNewClient] = useState(false)   // design newClientQ: mobile checked first, the quote gets a lead
 
   async function load() {
     if (!profile?.id) return
@@ -109,8 +112,15 @@ export default function TcQuotesV2() {
     if (error) { setPick(null); setErr(error.message); return }
     setPick(data || [])
   }
+  async function quoteForId(id) {
+    setNewClient(false)
+    const { data, error } = await supabase.from('leads').select('id, name, company, phone, email, notes, stage, segment').eq('id', id).maybeSingle()
+    if (error || !data) { toastError(error, 'Could not open the new lead. Find it on Leads.'); return }
+    quoteFor(data)
+  }
   function quoteFor(l) {
     setPick(null)
+    if (l === null && design) { setNewClient(true); return }
     if (!l) { navigate(profile?.segment_access === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new'); return }
     navigate(l.segment === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new', { state: { prefill: {
       client_name: l.name, client_company: l.company || '', client_phone: l.phone || '', client_email: l.email || '',
@@ -135,6 +145,7 @@ export default function TcQuotesV2() {
           </div>
         </Sheet>
       )}
+      {newClient && <TcLeadFormSheet open onClose={() => setNewClient(false)} onSaved={id => quoteForId(id)} />}
       {err ? <div className="err" role="alert">Could not load quotes: {err}<button type="button" onClick={load}>Try again</button></div>
         : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
         : <>

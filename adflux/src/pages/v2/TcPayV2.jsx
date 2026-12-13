@@ -16,7 +16,7 @@ import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { calculateIncentive } from '../../utils/incentiveCalc'
 import { istCurrentMonthYM, istTodayISO } from '../../utils/istDate'
 import { openExternalUrl } from '../../utils/openExternal'
-import { RequestLeaveModal } from '../../components/leads/RepDayTools'
+import TcLeaveSheet from '../../components/tc/TcLeaveSheet'
 import SalarySlipsCard from '../../components/incentives/SalarySlipsCard'
 import { toastSuccess } from '../../components/v2/Toast'
 import TcBar from '../../components/tc/TcBar'
@@ -280,7 +280,7 @@ export default function TcPayV2() {
       </div>
 
       {leaveOpen && profile?.id && (
-        <RequestLeaveModal userId={profile.id} onClose={() => setLeaveOpen(false)}
+        <TcLeaveSheet userId={profile.id} onClose={() => setLeaveOpen(false)}
           onSaved={() => { toastSuccess('Leave request sent. HR or admin will approve.'); setLeaveOpen(false); setTick(t => t + 1) }} />
       )}
     </div>

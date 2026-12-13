@@ -2,13 +2,13 @@
 //
 // Telecaller redesign step 2 - "My Leave" (design: telecaller_minimal.html leave()).
 // New address /tc/leave. Reads the same leaves rows as RepLeaveHistory (my-offer);
-// "Request leave" opens the existing RequestLeaveModal (its own save, unchanged).
+// "Request leave" opens TcLeaveSheet (same leaves rows as the old RequestLeaveModal).
 
 import { useEffect, useState } from 'react'
 import { Loader2, Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
-import { RequestLeaveModal } from '../../components/leads/RepDayTools'
+import TcLeaveSheet from '../../components/tc/TcLeaveSheet'
 import { toastSuccess } from '../../components/v2/Toast'
 import TcBar from '../../components/tc/TcBar'
 import '../../styles/tc-new.css'
@@ -61,7 +61,7 @@ export default function TcLeaveV2() {
             )
           })}</div>}
       {open && profile?.id && (
-        <RequestLeaveModal userId={profile.id} onClose={() => setOpen(false)}
+        <TcLeaveSheet userId={profile.id} onClose={() => setOpen(false)}
           onSaved={() => { toastSuccess('Leave request sent. HR or admin will approve.'); setOpen(false); setTick(t => t + 1) }} />
       )}
     </div>
