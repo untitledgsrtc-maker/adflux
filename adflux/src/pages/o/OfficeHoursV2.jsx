@@ -16,6 +16,7 @@ import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
 import OfficeForgotSheet from '../../components/office/OfficeForgotSheet'
 import OfficeMonthCal from '../../components/office/OfficeMonthCal'
+import OfficeHoursRange from '../../components/office/OfficeHoursRange'
 
 const WEEK_TARGET = 48 * 3600   // 8 h x 6 working days (owner 13 Dec 2026: full points at 8 h a day)
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -115,6 +116,8 @@ export default function OfficeHoursV2() {
             </div>)}
           </div>
         </div>
+
+        <OfficeHoursRange uid={uid} today={today} projName={projName} bump={rows.length} />
 
         <OfficeMonthCal uid={uid} today={today} projName={projName} />
 
