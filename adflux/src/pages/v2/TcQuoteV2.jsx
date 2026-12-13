@@ -148,7 +148,7 @@ export default function TcQuoteV2() {
         status: 'won', campaign_start_date: paymentData.campaign_start_date, campaign_end_date: paymentData.campaign_end_date,
       })
       if (error) { toastError(error, 'Could not mark won.'); return }
-      celebrate({ kind: 'won', title: 'Deal won', detail: `₹${inr(quote.total_amount)} · ${quote.client_name || quote.client_company || 'Client'}${hasPayment && !isAdmin ? ' · payment sent to admin for approval' : ''}` })
+      celebrate({ kind: 'won', title: 'Deal won', amount: `₹${inr(quote.total_amount)}`, detail: `${quote.client_name || quote.client_company || 'Client'}${hasPayment && !isAdmin ? ' · payment sent to admin for approval' : ''}` })
       fetchPayments(); fetchQuoteById(id)
     } finally { busyRef.current = false; setBusy(false) }
   }
@@ -186,7 +186,7 @@ export default function TcQuoteV2() {
     } finally { setBusy(false) }
   }
 
-  async function onWhatsApp() {
+  async function onWhatsApp(opts) {
     if (sendLocked) { toastError(new Error('locked'), 'Waiting for admin to approve the price.'); return }
     setBusy(true)
     try {
@@ -199,6 +199,8 @@ export default function TcQuoteV2() {
       })
       if (r.method === 'cancelled') return false
       logTouch('whatsapp', `WhatsApp · proposal ${r.ref || ''}${r.method === 'attach' ? ' · PDF attached' : (r.pdfUrl ? ' · PDF link sent' : '')}`)
+      // Shown on return from WhatsApp; a first send from draft gets the Quote sent sheet instead.
+      if (!opts?.quiet) toastSuccess(`Quote shared on WhatsApp with ${quote.client_name || quote.client_company || 'the client'}.`)
       return true
     } finally { setBusy(false) }
   }
@@ -209,7 +211,7 @@ export default function TcQuoteV2() {
     if (sendRef.current) return
     sendRef.current = true
     try {
-      const sent = await onWhatsApp()
+      const sent = await onWhatsApp({ quiet: quote.status === 'draft' })
       if (sent && quote.status === 'draft') await setStatus('sent', 'Sent on WhatsApp. Marked as sent.')
     } finally { sendRef.current = false }
   }
