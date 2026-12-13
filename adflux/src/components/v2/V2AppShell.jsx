@@ -87,7 +87,7 @@ import {
   TrendingUp, UserCircle2, UserPlus, Contact2, MapPin, Tv, FileBox,
   Inbox, Sparkles, Phone, Sun, Mic, Clock as ClockIcon, Wallet, Megaphone, MessageCircle,
   IndianRupee, GraduationCap, Activity, Gauge, Briefcase,
-  ClipboardList, Lightbulb, Calculator, HeartHandshake, UserRound,
+  ClipboardList, Lightbulb, Calculator, HeartHandshake, UserRound, List as ListIcon,
 } from 'lucide-react'
 import { isSalesNew } from '../../utils/salesTrial'
 import { isOfficeNew } from '../../utils/officeTrial'
@@ -343,9 +343,9 @@ const STAFF_NAV = [
 
 // New office Work pages (office_simple.html), trial people only: Today (with the Day report), My hours, Me (salary slips + offer inside).
 const OFFICE_NEW_NAV = [
-  { to: '/o/today',           label: 'Today',          icon: Briefcase },
+  { to: '/o/today',           label: 'Today',          icon: ListIcon },
   { to: '/o/hours',           label: 'My hours',       icon: ClockIcon },
-  { to: '/o/me',              label: 'Me',             icon: UserCircle2 },
+  { to: '/o/me',              label: 'Me',             icon: UserRound },
 ]
 
 const MOBILE_NAV_ADMIN = [

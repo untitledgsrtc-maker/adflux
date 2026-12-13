@@ -77,6 +77,7 @@ export default function OfficeTodayV2() {
   const [flt, setFlt] = useState('')             // board client filter
   const [newDaily, setNewDaily] = useState(false)
   const [extra, setExtra] = useState({ cm: {} })   // comment counts per task (quote number: work_tasks.source_quote_id is not readable by staff)
+  const [idleMin, setIdleMin] = useState(0)        // "No mouse or keyboard for N minutes"
   const [shared, setShared] = useState(null)       // today's Day report share time
   const [urgent, setUrgent] = useState(null)       // urgent job given to her: full-screen alert
   const [reopen, setReopen] = useState(null)
@@ -108,6 +109,7 @@ export default function OfficeTodayV2() {
       const cm = {}; (c.data || []).forEach((r) => { cm[r.task_id] = (cm[r.task_id] || 0) + 1 })
       setExtra({ cm })
     })
+    supabase.rpc('work_agent_config').then(({ data }) => setIdleMin(Number(data?.idle_minutes) || 0))
     supabase.from('work_report_shares').select('shared_at').eq('user_id', uid).eq('work_date', today).maybeSingle().then(({ data }) => setShared(data?.shared_at || null))
     try {
       const t0 = Date.now()
@@ -266,6 +268,7 @@ export default function OfficeTodayV2() {
   }
   const tick = async (i) => {
     if (i.status === 'finished') {
+      if (i.repeat) return rpc('work_move_part', { p_part: i.id, p_to: 'in_process' }, 'Reopened')   // today's routine copy: no sheet
       setReopen(i); return undefined
     }
     if (i.by && !i.repeat) { setDoneAsk(i); return undefined }   // design: one line for the person who gave it, goes in the Day report
@@ -287,7 +290,7 @@ export default function OfficeTodayV2() {
     <div className="box">
             <h3>My day<span>{firstIn ? `in at ${fmtTimeIST(firstIn)} · ${istMin(new Date(firstIn).getTime()) <= ON_TIME ? 'on time' : 'late'}` : 'not started'}</span></h3>
             <div className="pt"><div>Hours today<b className="num">{fmtDur(todaySecs)} of 8h</b></div><i><em style={{ width: `${Math.min(100, todaySecs / DAY_TARGET * 100)}%` }} /></i></div>
-            {paidOnTime(profile?.role) && <div className="pt" style={{ marginTop: 14 }}><div>Work score · month so far<b className="num">{score == null ? '-' : `${Math.round(score)} of 100`}</b></div><i><em style={{ width: `${score == null ? 0 : Math.min(100, score)}%` }} /></i></div>}
+            {paidOnTime(profile?.role) && <div className="pt" style={{ marginTop: 14 }}><div>Work score · {new Date(`${today.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', month: 'long' })}<b className="num">{score == null ? '-' : `${Math.round(score)} of 100`}</b></div><i><em style={{ width: `${score == null ? 0 : Math.min(100, score)}%` }} /></i></div>}
             {paidOnTime(profile?.role) && <p className="note">85 or more = full variable pay. <button type="button" className="link" style={{ minHeight: 44 }} onClick={() => navigate('/o/me')}>See what makes it</button></p>}
             <button type="button" className="btn o" style={{ width: '100%', marginTop: 14 }} onClick={() => setReport(true)}><Send size={18} strokeWidth={1.6} aria-hidden="true" />Day report</button>
             {shared && <p className="note">Shared at {fmtTimeIST(shared)}</p>}
@@ -318,13 +321,11 @@ export default function OfficeTodayV2() {
               <span className="eb"><span className="ld" /><span className="ec">Working on · {projName(running.project_id) || 'No client'}</span></span>
               <div className="hr1">
                 <div className="tx"><b className="ht">{running.task_label || runItem?.title || 'Work'}</b><span className="hc">On the timer{runItem && dueText(runItem, today) ? ` · due ${dueText(runItem, today).replace(/^Today/, 'today').replace(/^Tomorrow/, 'tomorrow')}` : ''}</span></div>
-                <span className="hn num" aria-live="off">{fmtClock(runSecs)}</span>
+                <span className="hn num" aria-live="off">{fmtClock(runSecs).replace(/^0(\d)/, '$1')}</span>
               </div>
               <div className="acts">
                 <button type="button" className="btn o" disabled={busy} onClick={() => rpc('work_clock_stop', {}, 'Paused')}><Pause size={18} strokeWidth={1.6} aria-hidden="true" />Pause</button>
-                {running.part_id
-                  ? <button type="button" className="btn y" disabled={busy} onClick={() => (runItem ? tick(runItem) : rpc('work_finish_part', { p_part: running.part_id, p_note: null }, 'Done.'))}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Done</button>
-                  : <button type="button" className="btn y" disabled={busy} onClick={() => createCardAndStart(running.project_id, running.task_label)}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />Make this a job</button>}
+                <button type="button" className="btn y" disabled={busy} onClick={() => (!running.part_id ? rpc('work_clock_stop', {}, 'Done.') : runItem ? tick(runItem) : rpc('work_finish_part', { p_part: running.part_id, p_note: null }, 'Done.'))}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Done</button>
               </div>
             </section>
           : <StartBox projects={projects} history={history} todaySecs={todaySecs} lastEntry={lastEntry} busy={busy}
@@ -341,15 +342,15 @@ export default function OfficeTodayV2() {
         )}
         {ban === 'stop' && (
           <div className="ban" role="status"><Clock size={18} strokeWidth={1.6} aria-hidden="true" />
-            <span><b>Timer stopped at {fmtTimeIST(lastEntry.ended_at)}.</b> No mouse or keyboard for a while on {lastEntry.task_label || 'your job'}.</span><span style={{ flex: 1 }} />
+            <span><b>Timer stopped at {fmtTimeIST(lastEntry.ended_at)}.</b> No mouse or keyboard for {idleMin ? `${idleMin} minutes` : 'a while'} on {lastEntry.task_label || 'your job'}.</span><span style={{ flex: 1 }} />
             <button type="button" className="btn o" disabled={busy} onClick={() => { hide(stoppedKey); resume(lastEntry) }}>Start again</button>
             <button type="button" className="btn o" onClick={() => setAskTime({ from: istMinUp(new Date(lastEntry.ended_at).getTime()), to: nowMin, label: lastEntry.task_label, project: lastEntry.project_id, key: stoppedKey })}>I was still working</button>
           </div>
         )}
         {ban === 'still' && (
           <div className="ban" role="status"><Clock size={18} strokeWidth={1.6} aria-hidden="true" />
-            <span><b>Still working on {running?.task_label || runItem?.title || 'this'}?</b> The timer has run {fmtDur(runSecs)} without a pause. It stops by itself if you do not answer.</span><span style={{ flex: 1 }} />
-            <button type="button" className="btn y" disabled={busy} onClick={() => rpc('work_confirm_working', {})}>Yes, still working</button>
+            <span><b>Still working on {running?.task_label || runItem?.title || 'this'}?</b> The timer has run {fmtDur(runSecs)} without a pause.</span><span style={{ flex: 1 }} />
+            <button type="button" className="btn o" disabled={busy} onClick={() => rpc('work_confirm_working', {})}>Yes, still working</button>
             <button type="button" className="btn o" disabled={busy} onClick={() => rpc('work_clock_stop', {}, 'Paused')}>Stop timer</button>
           </div>
         )}
@@ -392,7 +393,7 @@ export default function OfficeTodayV2() {
                   <div className="gh"><h2>Daily routine</h2><span className="c num">{routineDone} of {routine.length}</span><span className="bar"><i style={{ width: `${100 * routineDone / routine.length}%` }} /></span><span className="sp" />
                     <span style={{ fontSize: 12, color: 'var(--muted)' }}>tick when done, no timer needed</span>
                     <button type="button" className="link" style={{ marginLeft: 10, minHeight: 44 }} onClick={() => setNewDaily(true)}>Add</button></div>
-                  <JobList xs={routine.filter(isOpen)} all runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} bare />
+                  <JobList xs={routine.filter(isOpen)} all runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} bare />
                 </section>}
                 <LaterFold later={later} open={open.later} onToggle={() => setOpen((o) => ({ ...o, later: !o.later }))} runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
                 <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} />
@@ -605,15 +606,16 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
   const [more, setMore] = useState(false)
   const drag = useRef(null)
   const cname = (i) => i.client || 'No client'
-  const clients = [...new Set(items.map(cname))].sort()
+  const clients = [...new Set([...items, ...doneToday].map(cname))].sort()
   const keep = (i) => !flt || cname(i) === flt
   const colOf = (i) => (i.status === 'finished' ? 'done' : (runId === i.id || i.status === 'in_process') ? 'doing' : i.due && i.due < today ? 'late' : 'todo')
-  const all = [...items, ...doneToday.filter((i) => !i.repeat)].filter(keep)
+  const all = [...items, ...doneToday].filter(keep)
   const COLS = [['late', 'Late', 'var(--rose)'], ['todo', 'To do', 'var(--blue)'], ['doing', 'Doing', 'var(--green)'], ['done', 'Done today', 'var(--subtle)']]
   const drop = (col) => {
     const i = all.find((x) => x.id === drag.current); drag.current = null; setOver('')
     if (!i || busy) return
     if (col === 'doing' && i.status !== 'finished') { if (runId !== i.id) onPlay(i) }
+    else if (col === 'todo' && runId === i.id) onPause()   // back to To do = pause
     else if (colOf(i) === col) return
     else if (col === 'done' || i.status === 'finished') onTick(i)
   }
@@ -666,7 +668,6 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
                 <div className="rh"><b>Daily routine</b><span className="num">{rtDone} of {rt.length} ticked</span></div>
                 <div className="pg"><i style={{ width: `${100 * rtDone / rt.length}%` }} /></div>
                 {ro.map((i) => <button key={i.id} type="button" className="rr" disabled={busy} onClick={() => onTick(i)}><span className="bx" />{i.title}</button>)}
-                <button type="button" className="link" style={{ minHeight: 44 }} onClick={onAddDaily}><Plus size={16} strokeWidth={1.6} aria-hidden="true" />Add</button>
               </div>}
               {xs.length === 0 && !(k === 'todo' && rt.length) && <p className="emp">{k === 'late' ? 'Nothing late.' : 'Nothing here yet.'}</p>}
             </section>

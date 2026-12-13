@@ -131,7 +131,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
         {task.note && <><div className="lbl">Note</div><p style={{ whiteSpace: 'pre-wrap', fontSize: 14 }}>{task.note}</p></>}
         {task.template_id && <><div className="lbl">Repeats</div>
           <p style={{ fontSize: 14 }}>{tpl?.repeat_kind === 'daily' ? 'Every working day, made at 7 AM.' : tpl?.repeat_kind === 'weekly' ? 'Every week on its day, made at 7 AM.' : tpl?.repeat_kind === 'monthly' ? 'Every month on its date, made at 7 AM.' : 'A new copy is made on its days, at 7 AM.'}{task.created_by !== uid ? ' The person who made it, or your head, can stop it.' : ''}</p>
-          {task.created_by === uid && tpl?.is_active !== false && <button type="button" className="btn o" style={{ width: '100%' }} disabled={busy} onClick={stopRepeat}>Stop repeating</button>}</>}
+          {!open && task.created_by === uid && tpl?.is_active !== false && <button type="button" className="btn o" style={{ width: '100%' }} disabled={busy} onClick={stopRepeat}>Stop repeating</button>}</>}
         {d.steps.length > 0 && <><div className="lbl">Steps</div>{d.steps.map((s) => (
           <label key={s.id} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, cursor: 'pointer' }}>
             <input type="checkbox" checked={s.done} disabled={busy} style={{ width: 20, height: 20 }} onChange={(e) => run('work_toggle_step', { p_step: s.id, p_done: e.target.checked })} />{s.label}</label>))}</>}
@@ -153,15 +153,16 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
           <input className="fld" value={comment} maxLength={1000} placeholder="Write a comment" aria-label="Write a comment" onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sendComment() }} />
           <button type="button" className="btn y" aria-label="Send comment" disabled={busy || !comment.trim()} onClick={sendComment} style={{ flex: 'none' }}><Send size={18} strokeWidth={1.6} /></button>
         </div>
-        <p className="note" style={{ marginTop: 6 }}>{by ? `${by.split(' ')[0]} is told when you write.` : 'Everyone on the job is told.'}</p>
+        <p className="note" style={{ marginTop: 6 }}>{by ? `${by.split(' ')[0]} is told when you write.` : 'Your head can see comments.'}</p>
 
-        {open && <details className="mr"><summary>More: later, give to{task.created_by === uid ? ', urgent' : ''}{by ? ', send back' : ''}</summary>
+        {open && <details className="mr"><summary>{task.template_id ? `More: later${task.created_by === uid ? ', stop repeating' : ''}` : `More: later, give to${task.created_by === uid ? ', urgent' : ''}${by ? ', send back' : ''}`}</summary>
           <div className="lbl">Do it later</div>
           <div className="chips">{[['Tomorrow', addDaysISO(today, 1)], ['Monday', nextMonday(today)], ['Next week', addDaysISO(today, 7)]].map(([l, iso]) =>
             <button key={l} type="button" className={`chip${later === iso ? ' on' : ''}`} onClick={() => setLater(iso)}>{l}</button>)}</div>
-          <input className="fld" value={why} maxLength={300} placeholder={by ? `Why? ${by.split(' ')[0]} will see this` : 'Why? (optional)'} aria-label="Why" style={{ marginTop: 10 }} onChange={(e) => setWhy(e.target.value)} />
+          {by && <input className="fld" value={why} maxLength={300} placeholder={`Why? ${by.split(' ')[0]} will see this`} aria-label="Why" style={{ marginTop: 10 }} onChange={(e) => setWhy(e.target.value)} />}
           <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={saveLater}>Move to later</button>
 
+          {task.template_id ? (task.created_by === uid && tpl?.is_active !== false && <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={stopRepeat}>Stop repeating</button>) : <>
           <div className="lbl">Change</div>
           <div className="chips">
             {task.created_by === uid && <button type="button" className={`chip${task.is_urgent ? ' on' : ''}`} disabled={busy}
@@ -182,6 +183,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
                   <input className="fld" value={backWhy} maxLength={300} placeholder={`Reason. ${by.split(' ')[0]} will see this`} aria-label="Reason" style={{ marginTop: 10 }} onChange={(e) => setBackWhy(e.target.value)} />
                   <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={sendBack}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Send back</button>
                 </>}
+          </>}
           </>}
           <div className="err" role="alert">{formErr}</div>
         </details>}

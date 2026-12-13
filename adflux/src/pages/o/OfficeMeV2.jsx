@@ -116,7 +116,7 @@ export default function OfficeMeV2() {
   }, [data])
   const cell = (d) => {
     const isSun = new Date(`${d}T00:00:00Z`).getUTCDay() === 0
-    if (d > today) return ['', '', '']
+    if (d > today) return isSun ? ['', 'Off', ''] : ['', '', '']
     if (data?.joined && d < data.joined) return ['', '', '-']   // pay skips days before joining
     const x = days[d]
     const lv = data?.leaves.get(d)
@@ -125,7 +125,7 @@ export default function OfficeMeV2() {
     if (lv) return ['t-amber', 'Leave', '-']
     if (data?.hols.has(d)) return ['', 'Holiday', '-']
     if (isSun) return ['', 'Off', '-']
-    if (x?.added) return ['t-amber', 'Added', '-']
+    if (x?.added) return ['t-amber', 'Added only', '-']
     return d === today ? ['', 'Not yet', '-'] : ['t-red', 'Absent', '-']
   }
   const dim = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate()
@@ -173,7 +173,7 @@ export default function OfficeMeV2() {
                 </span>
               })}
             </div>
-            <p className="note">In = on time by 10:15 AM. Added = only time added later. Days after today stay empty.</p>
+            <p className="note">In = on time by 10:15 AM. Added only = only time added later. Later days stay empty.</p>
           </div>
 
           <div className="box">
@@ -194,8 +194,7 @@ export default function OfficeMeV2() {
               : <p className="note">{data.slipFailed ? 'Could not load your salary. Open this page again to retry.' : 'No salary paid in the app yet.'}</p>}
             {data.slip
               ? <button type="button" className={`btn ${slipReady ? 'y' : 'o'}`} style={{ width: '100%', marginTop: 12 }} disabled={slipBusy} onClick={openSlip}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />{slipBusy ? 'Making the slip...' : slipReady ? 'Tap to open the slip' : 'Open slip'}</button>
-              : <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => navigate('/my-performance')}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />Salary slips</button>}
-            <button type="button" className="link" style={{ minHeight: 44 }} onClick={() => navigate('/my-offer')}>My offer letter</button>
+              : <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => navigate('/my-performance')}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />Open slip</button>}
           </div>
 
           <div className="box">

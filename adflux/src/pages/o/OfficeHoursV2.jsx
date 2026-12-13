@@ -85,7 +85,7 @@ export default function OfficeHoursV2() {
         <section className="hero solo">
           <span className="eb">Hours this week</span>
           <b className="hn num">{fmtDur(weekSecs)} <small>of 48h</small></b>
-          <span className="hc">Today {fmtDur(todaySecs)} so far · {lunchRan ? 'your timer ran in lunch time, it counts today' : 'pause your timer for lunch 1-2 PM'} · {waiting} waiting for your head&apos;s OK</span>
+          <span className="hc">Today {fmtDur(todaySecs)} so far · {lunchRan ? 'lunch hour counted today (you were working)' : 'lunch 1-2 PM not counted'} · {waiting} waiting for your head&apos;s OK</span>
         </section>
 
         <div className="ds">
