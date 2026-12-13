@@ -59,7 +59,50 @@ export function candidateStep(c, offer, calls, run, today) {
     case 'accepted': return S('login', 'Offer accepted', 'green', 'login', 'Make login', true)
   }
   if (c.stage === 'hired') return S('offer', 'Selected · fill the offer', 'green', 'offer', 'Fill offer', true)
-  if (c.stage === 'interview') return S('interview', 'Interview booked', 'violet', 'result', 'Interview result', true)
+  if (c.stage === 'interview') return S('interview', c.next_at ? `Interview · ${whenText(c.next_at, today)}` : 'Interview booked', 'violet', 'result', 'Interview result', true)
   if (c.stage === 'shortlisted') return S('interview', 'Shortlisted · fix the interview time', 'violet', 'fixint', 'Fix interview', true)
-  return calls?.length ? S('again', 'Call again', 'amber', 'call', 'Call', true) : S('call', 'Not called yet', 'blue', 'call', 'Call', true)
+  return calls?.length ? S('again', c.next_at ? `Call again · ${whenText(c.next_at, today)}` : 'Call again', 'amber', 'call', 'Call', true) : S('call', 'Not called yet', 'blue', 'call', 'Call', true)
+}
+
+// "Today 11:00 AM" / "Tomorrow 2:00 PM" / "Fri 18 Dec, 10:00 AM" (IST).
+export function whenText(ts, today) {
+  const n = dayDiff(today, istDay(ts))
+  const time = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }).format(new Date(ts))
+  return n === 0 ? `Today ${time}` : n === 1 ? `Tomorrow ${time}` : fmtCall(ts)
+}
+
+// Paste box (design HS5): one person per line, "name number role" or with commas.
+export function parseCandidates(text) {
+  const seen = new Set()
+  return String(text ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
+    // one Indian mobile: optional +91, then 10 digits starting 6-9; digits after it ("5 yrs") stay out
+    const m = line.match(/(?:\+?91[\s-]*)?([6-9](?:[\s-]?\d){9})(?!\d)/)
+    const phone = m ? m[1].replace(/\D/g, '') : ''
+    const [before, after] = m ? [line.slice(0, m.index), line.slice(m.index + m[0].length)] : [line, '']
+    const clean = (x) => x.replace(/[,;|\t]+/g, ' ').replace(/\s+/g, ' ').trim()
+    const name = clean(before), role = clean(after) || null
+    const error = phone.length !== 10 ? 'No mobile number' : !name ? 'No name' : seen.has(phone) ? 'Same number twice' : null
+    if (!error) seen.add(phone)
+    return { name, phone, role, error }
+  })
+}
+
+// 10-digit Indian mobile from what was typed, or '' (accepts +91 / 0 in front).
+export function cleanMobile(p) {
+  let d = String(p ?? '').replace(/\D/g, '')
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2)
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1)
+  return /^[6-9]\d{9}$/.test(d) ? d : ''
+}
+
+// Same mobile already in the team, the candidate list or an offer (design HS4 duplicate box).
+export function findDuplicate(phone, { candidates = [], offers = [], users = [] }) {
+  const k = dupKey(phone)
+  if (k.length !== 10) return null
+  const u = users.find(x => dupKey(x.phone) === k)
+  if (u) return { kind: 'user', id: u.id, name: u.name }
+  const c = candidates.find(x => dupKey(x.phone) === k)
+  if (c) return { kind: 'candidate', id: c.id, name: c.name }
+  const o = offers.find(x => dupKey(x.mobile) === k)
+  return o ? { kind: 'offer', id: o.id, name: o.candidate_name } : null
 }

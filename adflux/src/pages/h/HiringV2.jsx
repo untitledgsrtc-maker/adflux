@@ -1,5 +1,5 @@
 // HR Hiring (design hr_simple.html hire(), checklist H1-H12): one list, one status line, one button per person.
-// Buttons that need the later screens (call result, offer, login) open the existing HR pages until those land.
+// Call / interview / add / not selected run in popups here (CandidateSheets); offer + login still open the old HR pages until Task 3.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Phone, Clock, Calendar, Send, UserPlus, Plus, List, User, MessageSquare, Briefcase, RotateCw } from 'lucide-react'
@@ -10,6 +10,7 @@ import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { candidateStep, callLine, daysAgoText } from '../../utils/hrRules'
 import { istTodayISO } from '../../utils/istDate'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
+import { CandidateFile, CallSheet, InterviewSheet, RejectSheet, AddSheet, AddManySheet } from './CandidateSheets'
 
 const IC = { call: Phone, fixint: Calendar, result: Calendar, offer: Send, fix: MessageSquare, send: Send, owner: User, link: Send, login: UserPlus, joining: List }
 const TONE = { blue: 'var(--blue-t)', amber: 'var(--amber-t)', violet: 'var(--violet-t)', rose: 'var(--rose-t)', green: 'var(--green-t)', muted: 'var(--muted)' }
@@ -22,13 +23,15 @@ const ago = (d, today) => { const a = daysAgoText(d + 'T06:00:00Z', today); retu
 const sameRole = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase()
 
 async function loadAll() {
-  const [cr, or, kr, jr] = await Promise.all([
-    supabase.from('hr_candidates').select('id, name, phone, role_applied, stage, source, created_at, converted_user_id, reject_reason').order('created_at', { ascending: false }).limit(2000),
+  const [cr, or, kr, jr, dr, ur] = await Promise.all([
+    supabase.from('hr_candidates').select('id, name, phone, role_applied, stage, source, created_at, converted_user_id, reject_reason, rejected_at, next_at, notes, resume_path, referred_by').order('created_at', { ascending: false }).limit(2000),
     supabase.from('hr_offers').select('id, candidate_id, status, approval_note, joining_date, fixed_salary_monthly, converted_user_id, created_at').not('candidate_id', 'is', null).order('created_at', { ascending: false }).limit(2000),
     supabase.from('hr_candidate_calls').select('candidate_id, call_at, duration_seconds, outcome').order('call_at', { ascending: false }).limit(5000),
     supabase.from('hr_jobs').select('*').order('created_at', { ascending: false }).limit(500),
+    supabase.from('designations').select('name, auth_role').eq('is_active', true).order('display_order'),
+    supabase.from('users').select('name').eq('is_active', true).order('name').limit(500),
   ])
-  const err = cr.error || or.error || kr.error || jr.error
+  const err = cr.error || or.error || kr.error || jr.error || dr.error || ur.error
   if (err) throw err
   cr.data.reverse(); jr.data.reverse()
   const offerBy = {}
@@ -59,7 +62,8 @@ async function loadAll() {
       runBy[r.user_id] = { joined_on: joined[r.user_id] || null, training: count(steps.filter(s => s.owner !== 'hr')), jobs: count(steps.filter(s => s.owner === 'hr')) }
     }
   }
-  return { cands: cr.data, offerBy, callsBy, runBy, joinedBy, jobs: jr.data }
+  const roles = dr.data.filter(d => !['admin', 'co_owner'].includes(d.auth_role)).map(d => d.name)
+  return { cands: cr.data, offerBy, callsBy, runBy, joinedBy, jobs: jr.data, roles, team: ur.data.map(u => u.name).filter(Boolean) }
 }
 
 export default function HiringV2() {
@@ -69,6 +73,7 @@ export default function HiringV2() {
   const [tab, setTab] = useState('open')
   const [q, setQ] = useState('')
   const [job, setJob] = useState(null) // job being added / edited
+  const [sheet, setSheet] = useState(null) // { kind, id } of the open candidate popup
 
   const load = useCallback(async () => {
     try { setData(await loadAll()); setError(null) } catch (e) { setError(e) }
@@ -104,24 +109,27 @@ export default function HiringV2() {
     }
   }, [data, today])
 
+  const open1 = (r, kind = 'file') => setSheet({ kind, id: r.c.id })
   const act = (r) => {
     const k = r.step.button?.key
     if (k === 'joining') navigate('/hr/onboarding')
-    else if (k === 'fixint' || k === 'result') navigate('/hr/candidates')
+    else if (k === 'call') open1(r, 'call')
+    else if (k === 'fixint' || k === 'result') open1(r, 'int')
     else navigate('/hr/offers')
   }
+  const saved = () => { setSheet(null); load() }
   const btn = (r, cls = 'btn o sm bw') => {
     const b = r.step.button
     if (!b) return null
     const I = IC[b.key] || Send
     if (b.key === 'call') return r.c.phone
-      ? <a className={cls} href={`tel:${r.c.phone}`}><I size={16} strokeWidth={1.6} />Call</a>
-      : <button type="button" className={cls} onClick={() => navigate('/hr/candidates')}><I size={16} strokeWidth={1.6} />Add number</button>
+      ? <a className={cls} href={`tel:${r.c.phone.replace(/[^\d+]/g, '')}`} onClick={() => open1(r, 'call')}><I size={16} strokeWidth={1.6} />Call</a>
+      : <button type="button" className={cls} onClick={() => open1(r)}><I size={16} strokeWidth={1.6} />Add number</button>
     return <button type="button" className={cls} onClick={() => act(r)}><I size={16} strokeWidth={1.6} />{b.label}</button>
   }
 
   const dateLine = ist({ weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
-  const head = { home: true, action: <button type="button" className="btn o" onClick={() => navigate('/hr/candidates')}><Plus size={16} strokeWidth={1.6} />Add candidate</button> }
+  const head = { home: true, action: <button type="button" className="btn o" onClick={() => setSheet({ kind: 'add' })}><Plus size={16} strokeWidth={1.6} />Add candidate</button> }
 
   if (error) return (
     <HrFrame {...head}>
@@ -138,6 +146,11 @@ export default function HiringV2() {
   )
 
   const { rows, mine, tiles, calls, jobs } = view
+  const bringBack = async (r) => {
+    const { error } = await supabase.from('hr_candidates').update({ stage: 'applied', reject_reason: null, rejected_at: null, rejected_by: null, next_at: null }).eq('id', r.c.id)
+    if (error) return toastError(error, 'Could not bring back.')
+    toastSuccess(`${r.c.name} is back in Your turn`); setTab('open'); load()
+  }
   const first = mine[0]
   const match = r => !q || `${r.c.name} ${r.c.role_applied || ''} ${r.c.phone || ''}`.toLowerCase().includes(q.toLowerCase())
   const open = rows.filter(r => OPEN.has(r.step.stage))
@@ -159,7 +172,7 @@ export default function HiringV2() {
             </div>
             <span className="hn num">1<small> of {mine.length}</small></span>
           </div>
-          <div className="acts">{btn(first, 'btn y')}<button type="button" className="btn o" onClick={() => { setTab('open'); setQ(first.c.name) }}>See {first.c.name.split(' ')[0]}</button></div>
+          <div className="acts">{btn(first, 'btn y')}<button type="button" className="btn o" onClick={() => open1(first)}>See {first.c.name.split(' ')[0]}</button></div>
         </section>
       ) : (
         <section className="hero solo">
@@ -189,15 +202,18 @@ export default function HiringV2() {
       </div>
 
       {tab === 'open' && (() => {
-        const yours = mine.filter(match), waiting = open.filter(r => !r.step.mine && match(r))
-        return yours.length || waiting.length ? <>
-          <Group title="Your turn" note="oldest on top" rows={yours} btn={btn} />
-          <Group title="Waiting on someone else" note="nothing to do now" rows={waiting} btn={btn} />
+        const isSet = r => r.c.next_at && (r.c.stage === 'interview' || r.step.stage === 'again') && !r.offer && istDay(r.c.next_at) <= today
+        const setToday = mine.filter(r => isSet(r) && match(r)).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
+        const yours = mine.filter(r => !isSet(r) && match(r)), waiting = open.filter(r => !r.step.mine && match(r))
+        return setToday.length || yours.length || waiting.length ? <>
+          <Group title="At a set time today" note="earliest on top · late in red" rows={setToday} btn={btn} onOpen={open1} late={r => Date.parse(r.c.next_at) < Date.now()} />
+          <Group title="Your turn" note="oldest on top" rows={yours} btn={btn} onOpen={open1} />
+          <Group title="Waiting on someone else" note="nothing to do now" rows={waiting} btn={btn} onOpen={open1} />
         </> : <p className="emp">{q ? 'No one matches.' : 'No one in the list. Add a candidate to start.'}</p>
       })()}
 
       {tab === 'join' && <>
-        {joining.filter(match).length ? <Group title="New people" note="joining jobs and training" rows={joining.filter(match)} btn={btn} /> : <p className="emp">No one here.</p>}
+        {joining.filter(match).length ? <Group title="New people" note="joining jobs and training" rows={joining.filter(match)} btn={btn} onOpen={open1} /> : <p className="emp">No one here.</p>}
         <button type="button" className="btn o" onClick={() => navigate('/hr/onboarding/templates')}><List size={16} strokeWidth={1.6} />Training steps by role</button>
       </>}
 
@@ -205,8 +221,9 @@ export default function HiringV2() {
         {dropped.filter(match).map((r, i) => (
           <div key={r.c.id} className="row td" style={{ '--i': i }}>
             <span className="av2">{r.c.name[0]}</span>
-            <div className="tx"><b>{r.c.name}<small>{r.c.role_applied}</small></b>
+            <div className="tx" onClick={() => open1(r)} role="button" tabIndex={0} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && open1(r)} style={{ cursor: 'pointer' }}><b>{r.c.name}<small>{r.c.role_applied}</small></b>
               <span className="s2">Why: {r.c.reject_reason || (r.offer?.status === 'declined' ? 'Did not want the job' : r.offer?.status === 'no_show' ? 'Did not join' : 'No reason written')}</span></div>
+            {r.c.stage === 'rejected' && !r.offer && <button type="button" className="btn o sm bw" onClick={() => bringBack(r)}><RotateCw size={16} strokeWidth={1.6} />Bring back</button>}
           </div>
         ))}
         {!dropped.filter(match).length && <p className="emp">No one here.</p>}
@@ -229,11 +246,22 @@ export default function HiringV2() {
       </>}
 
       <JobSheet job={job} onClose={() => setJob(null)} onSaved={() => { setJob(null); load() }} />
+      {(() => {
+        const r = sheet?.id && rows.find(x => x.c.id === sheet.id)
+        const p = { r, onClose: () => setSheet(null), onSaved: saved }
+        if (sheet?.kind === 'add') return <AddSheet cands={data.cands} roles={data.roles} team={data.team} onClose={() => setSheet(null)} onSaved={saved} onMany={() => setSheet({ kind: 'many' })} onOpenId={id => setSheet({ kind: 'file', id })} />
+        if (sheet?.kind === 'many') return <AddManySheet cands={data.cands} roles={data.roles} onClose={() => setSheet(null)} onSaved={saved} />
+        if (!r) return null
+        if (sheet.kind === 'call') return <CallSheet key={r.c.id} {...p} />
+        if (sheet.kind === 'int') return <InterviewSheet key={r.c.id} {...p} />
+        if (sheet.kind === 'reject') return <RejectSheet key={r.c.id} {...p} />
+        return <CandidateFile key={r.c.id} {...p} roles={data.roles} onOpen={(x, kind) => kind ? open1(x, kind) : act(x)} />
+      })()}
     </HrFrame>
   )
 }
 
-function Group({ title, note, rows, btn }) {
+function Group({ title, note, rows, btn, onOpen, late }) {
   if (!rows.length) return null
   return (
     <section className="grp">
@@ -242,9 +270,9 @@ function Group({ title, note, rows, btn }) {
         {rows.map((r, i) => (
           <div key={r.c.id} className="row td" style={{ '--i': i }}>
             <span className="av2">{r.c.name[0]}</span>
-            <div className="tx">
+            <div className="tx" onClick={() => onOpen(r)} role="button" tabIndex={0} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && onOpen(r)} style={{ cursor: 'pointer' }}>
               <b>{r.c.name}{r.c.role_applied && <small>{r.c.role_applied}</small>}</b>
-              <span className="s2" style={{ color: TONE[r.step.tone], fontWeight: 600 }}>{r.step.status}</span>
+              <span className="s2" style={{ color: late?.(r) ? 'var(--rose-t)' : TONE[r.step.tone], fontWeight: 600 }}>{late?.(r) ? 'Late · ' : ''}{r.step.status}</span>
               <span className="s2">{r.sub}</span>
             </div>
             {btn(r)}

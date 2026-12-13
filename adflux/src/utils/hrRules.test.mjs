@@ -62,3 +62,60 @@ test('callLine_and_days', () => {
   assert.equal(daysAgoText('2026-12-14T03:00:00Z', T), 'today')
   assert.equal(daysAgoText('2026-12-13T03:00:00Z', T), '1 day')
 })
+
+import { parseCandidates, findDuplicate, whenText } from './hrRules.js'
+
+test('parseCandidates: name, number, role per line', () => {
+  const r = parseCandidates('Nisha Solanki 98250 11111 Telecaller\nKomal 9825022222')
+  assert.equal(r.length, 2)
+  assert.deepEqual(r[0], { name: 'Nisha Solanki', phone: '9825011111', role: 'Telecaller', error: null })
+  assert.deepEqual(r[1], { name: 'Komal', phone: '9825022222', role: null, error: null })
+})
+test('parseCandidates: commas and +91 work, blank lines skipped', () => {
+  const r = parseCandidates('\nAsha Patel, +91 98250 33333, Sales\n\n')
+  assert.deepEqual(r, [{ name: 'Asha Patel', phone: '9825033333', role: 'Sales', error: null }])
+})
+test('parseCandidates: no number', () => {
+  assert.equal(parseCandidates('Meera Sales')[0].error, 'No mobile number')
+})
+test('parseCandidates: same number twice', () => {
+  const r = parseCandidates('A 9825044444\nB 98250 44444')
+  assert.equal(r[0].error, null)
+  assert.equal(r[1].error, 'Same number twice')
+})
+test('parseCandidates: no name', () => {
+  assert.equal(parseCandidates('9825055555')[0].error, 'No name')
+})
+test('findDuplicate: team member first', () => {
+  assert.deepEqual(findDuplicate('+91 98250 41123', { users: [{ id: 'u', name: 'Riya', phone: '9825041123' }], candidates: [], offers: [] }), { kind: 'user', id: 'u', name: 'Riya' })
+})
+test('findDuplicate: candidate and offer, none', () => {
+  const data = { users: [], candidates: [{ id: 'c', name: 'Komal', phone: '098250 22222' }], offers: [{ id: 'o', candidate_name: 'Vipul', mobile: '9825066666' }] }
+  assert.deepEqual(findDuplicate('9825022222', data), { kind: 'candidate', id: 'c', name: 'Komal' })
+  assert.deepEqual(findDuplicate('9825066666', data), { kind: 'offer', id: 'o', name: 'Vipul' })
+  assert.equal(findDuplicate('9825077777', data), null)
+  assert.equal(findDuplicate('123', data), null)
+})
+test('whenText: today / tomorrow / date, IST', () => {
+  assert.equal(whenText('2026-12-14T05:30:00Z', '2026-12-14'), 'Today 11:00 AM')
+  assert.equal(whenText('2026-12-15T08:30:00Z', '2026-12-14'), 'Tomorrow 2:00 PM')
+  assert.equal(whenText('2026-12-18T04:30:00Z', '2026-12-14'), 'Fri 18 Dec, 10:00 AM')
+})
+test('candidateStep: interview and call-again show the time', () => {
+  const T = '2026-12-14'
+  const c = { id: 'c1', stage: 'interview', created_at: '2026-12-05T06:00:00Z', next_at: '2026-12-14T05:30:00Z' }
+  assert.equal(candidateStep(c, null, [], null, T).status, 'Interview · Today 11:00 AM')
+  const a = { ...c, stage: 'applied' }
+  assert.equal(candidateStep(a, null, [{ call_at: '2026-12-13T06:00:00Z', outcome: 'callback' }], null, T).status, 'Call again · Today 11:00 AM')
+})
+
+import { cleanMobile } from './hrRules.js'
+test('parseCandidates: digits after the number stay out', () => {
+  assert.deepEqual(parseCandidates('Ravi 9876543210 5 yrs exp')[0], { name: 'Ravi', phone: '9876543210', role: '5 yrs exp', error: null })
+})
+test('cleanMobile', () => {
+  assert.equal(cleanMobile('+91 98250 11111'), '9825011111')
+  assert.equal(cleanMobile('098250 11111'), '9825011111')
+  assert.equal(cleanMobile('91 987654321'), '')
+  assert.equal(cleanMobile('1234567890'), '')
+})
