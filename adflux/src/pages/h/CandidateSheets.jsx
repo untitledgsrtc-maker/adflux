@@ -31,7 +31,7 @@ function dayChoices(today) {
 const nextWorkday = (today) => dayChoices(today)[1].date
 const notPast = (iso) => { if (Date.parse(iso) < Date.now()) throw 'That time has already gone. Pick a later time.' }
 
-function Chips({ options, value, onPick, label }) {
+export function Chips({ options, value, onPick, label }) {
   return (
     <div className="chips" role="group" aria-label={label}>
       {options.map(o => <button key={o} type="button" className={'chip' + (value === o ? ' on' : '')} aria-pressed={value === o} onClick={() => onPick(o)}>{o}</button>)}
@@ -56,7 +56,7 @@ function WhenPick({ value, onChange }) {
 }
 
 // One save at a time, even on a double tap (section 47 latch).
-function useSave() {
+export function useSave() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const lock = useRef(false)
@@ -69,9 +69,9 @@ function useSave() {
   }
   return { busy, err, setErr, run }
 }
-const must = ({ error }) => { if (error) throw error }
+export const must = ({ error }) => { if (error) throw error }
 
-function Footer({ busy, onCancel, onSave, label = 'Save', danger }) {
+export function Footer({ busy, onCancel, onSave, label = 'Save', danger }) {
   return <>
     <button type="button" className="btn o" disabled={busy} onClick={onCancel}>Cancel</button>
     <button type="button" className={'btn ' + (danger ? 'r' : 'y')} style={{ flex: 1 }} disabled={busy} onClick={onSave}><Check size={16} strokeWidth={1.6} />{busy ? 'Saving…' : label}</button>
@@ -82,7 +82,7 @@ async function saveCandidate(id, patch) { must(await supabase.from('hr_candidate
 async function logCall(candidateId, outcome, notes) {
   must(await supabase.from('hr_candidate_calls').insert({ candidate_id: candidateId, called_by: useAuthStore.getState().profile?.id ?? null, call_at: new Date().toISOString(), outcome, notes: notes || null }))
 }
-const rejectPatch = (why, more) => ({ stage: 'rejected', reject_reason: more?.trim() ? `${why}: ${more.trim()}` : why, next_at: null })
+export const rejectPatch = (why, more) => ({ stage: 'rejected', reject_reason: more?.trim() ? `${why}: ${more.trim()}` : why, next_at: null })
 
 // HS2 Call result. Candidate row is saved first, then the call: a retry after a failed call insert never doubles the call.
 export function CallSheet({ r, onClose, onSaved }) {

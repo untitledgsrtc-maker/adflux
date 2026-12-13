@@ -1,0 +1,562 @@
+// HR Hiring offer popups (design hr_simple.html offer / ownerV / act send+cand / cancelO / login / join, checklist HS7-HS12).
+// Saves are the same as the old HR pages (SendOfferModal, OfferDetailModal): keep them identical until switch day.
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Send, Check, FileText, User, X, Copy, Mail, Clock, AlertTriangle, UserPlus, Bell, List } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import HrSheet from '../../components/hr/HrSheet'
+import SendEmailModal from '../../components/v2/SendEmailModal'
+import { toastSuccess, toastError } from '../../components/v2/Toast'
+import { useAuthStore } from '../../store/authStore'
+import { useOffers, buildOfferUrl } from '../../hooks/useOffers'
+import { offerWhatsAppText, designationTargetKind, offerLoginArgs, offerTargets } from '../../utils/hrOffer'
+import { shortenUrl, openWhatsApp } from '../../utils/whatsapp'
+import { openExternalUrl } from '../../utils/openExternal'
+import { istTodayISO } from '../../utils/istDate'
+import { useSave, must, Footer, rejectPatch } from './CandidateSheets'
+
+const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN')
+const dmy = (d) => d ? new Date(String(d).slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : 'not set'
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10)
+const first = (name) => (name || '').trim().split(/\s+/)[0] || 'the candidate'
+const last4 = (v) => String(v || '').replace(/\s/g, '').slice(-4)
+const TRAVEL = [['allow_ta', 'Travel (km)'], ['allow_da', 'Daily allowance'], ['allow_hotel', 'Hotel'], ['allow_other', 'Other']]
+const payText = (o) => Number(o.fixed_salary_monthly) > 0 ? `${rupees(o.fixed_salary_monthly)} a month` : 'Commission only'
+const travelText = (o) => TRAVEL.filter(([k]) => o[k]).map(([, l]) => l).join(', ') || 'None'
+const LIVE = ['draft', 'pending_approval', 'approved', 'sent', 'filled']
+
+// Next 2 Mondays and the 1st of the next 2 months (design jd chips), plus the saved date.
+function joinChoices(today, cur) {
+  let d = addDays(today, 1)
+  while (new Date(d + 'T00:00:00Z').getUTCDay() !== 1) d = addDays(d, 1)
+  const [y, m] = today.split('-').map(Number)
+  const firstOf = (n) => { const t = y * 12 + (m - 1) + n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}-01` }
+  return [...new Set([d, addDays(d, 7), firstOf(1), firstOf(2), ...(cur ? [cur] : [])])].sort()
+}
+
+// The person the offer is for: full offer row (PII included) + the manager's name.
+function useFullOffer(id) {
+  const { fetchOfferById } = useOffers()
+  const [st, setSt] = useState({ offer: null, err: null, mgr: '' })
+  const load = async () => {
+    const { data, error } = await fetchOfferById(id)
+    if (error) return setSt(s => ({ ...s, err: error }))
+    const { data: m } = data.manager_id ? await supabase.from('users').select('name').eq('id', data.manager_id).maybeSingle() : { data: null }
+    setSt({ offer: data, err: null, mgr: m?.name || 'No one picked' })
+  }
+  useEffect(() => { load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  return { ...st, reload: load }
+}
+
+function Loading({ err, onRetry }) {
+  return err
+    ? <><p className="err" role="alert">Could not load the offer. {err.message}</p><button type="button" className="btn o" onClick={onRetry}>Retry</button></>
+    : <><div className="skel" style={{ height: 60, marginBottom: 12 }} /><div className="skel" style={{ height: 160 }} /></>
+}
+
+async function copyText(text, what) {
+  try { await navigator.clipboard.writeText(text); toastSuccess(`${what} copied`) } catch { window.prompt('Copy this:', text) }
+}
+
+// HS7 Offer / Fix offer. Same hr_offers insert/update as SendOfferModal.handleCreate; goes to the owner first.
+export function OfferSheet({ r, onClose, onSaved, onCancelOffer }) {
+  const { fetchOfferById, createOffer, updateOffer } = useOffers()
+  const fixing = r.offer?.status === 'draft' ? r.offer : null
+  const [ref, setRef] = useState(null) // { desigs, heads, offer }
+  const [loadErr, setLoadErr] = useState(null)
+  const [f, setF] = useState(null)
+  const [zeroOk, setZeroOk] = useState(false)
+  const s = useSave()
+  const today = istTodayISO()
+  const isHR = useAuthStore(st => st.profile?.role) === 'hr'
+
+  const roleBits = (d) => { // Phase 618/676: the role's defaults, as SendOfferModal.pickDesignation
+    const k = designationTargetKind(d), scored = k === 'telecaller' || k === 'sales'
+    return {
+      allow_ta: !!d.default_allow_ta, allow_da: !!d.default_allow_da, allow_hotel: !!d.default_allow_hotel, allow_other: d.default_allow_other !== false,
+      target: k === 'telecaller' ? String(d.default_min_calls || 50) : k === 'sales' ? '5' : '',
+      min_quotes: scored ? (d.default_min_quotes || 0) : 0, min_followups: scored ? (d.default_min_followups || 0) : 0,
+    }
+  }
+  async function load() {
+    setLoadErr(null)
+    const [dr, hr, or] = await Promise.all([
+      supabase.from('designations').select('id, name, auth_role, team_role, has_incentive, default_allow_ta, default_allow_da, default_allow_hotel, default_allow_other, default_min_calls, default_min_quotes, default_min_followups').eq('is_active', true).order('display_order'),
+      supabase.from('users').select('id, name').in('team_role', ['sales_manager', 'admin', 'government_partner']).eq('is_active', true).order('name'),
+      fixing ? fetchOfferById(fixing.id) : Promise.resolve({ data: null }),
+    ])
+    const e = dr.error || hr.error || or.error
+    if (e) return setLoadErr(e)
+    const desigs = dr.data.filter(d => !['admin', 'co_owner'].includes(d.auth_role)) // Phase 677: no owner logins from HR
+    const o = or.data
+    const d = desigs.find(x => x.name === (o ? (o.designation_name || o.position) : r.c.role_applied)) || desigs.find(x => x.name.toLowerCase() === (r.c.role_applied || '').trim().toLowerCase()) || null
+    setRef({ desigs, heads: hr.data, offer: o })
+    setF(o ? {
+      desig: d?.id || '', salary: String(o.fixed_salary_monthly ?? ''), join: o.joining_date || '', email: o.candidate_email || '',
+      mgr: o.manager_id || '', seg: o.segment_access || 'PRIVATE',
+      allow_ta: !!o.allow_ta, allow_da: !!o.allow_da, allow_hotel: !!o.allow_hotel, allow_other: o.allow_other !== false,
+      target: String(Number(o.min_calls) || Number(o.min_meetings) || ''), min_quotes: Number(o.min_quotes) || 0, min_followups: Number(o.min_followups) || 0,
+    } : { desig: d?.id || '', salary: '', join: '', email: '', mgr: '', seg: 'PRIVATE', ...(d ? roleBits(d) : { allow_ta: false, allow_da: false, allow_hotel: false, allow_other: true, target: '', min_quotes: 0, min_followups: 0 }) })
+  }
+  useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const d = ref?.desigs.find(x => x.id === f?.desig) || null
+  const kind = designationTargetKind(d)
+  const hasInc = d ? !!d.has_incentive : true
+  const set = (k, v) => { setF(x => ({ ...x, [k]: v })); s.setErr('') }
+  const pick = (id) => { const nd = ref.desigs.find(x => x.id === id); setF(x => ({ ...x, desig: id, ...(nd ? roleBits(nd) : {}) })); s.setErr('') }
+
+  const save = () => s.run(async () => {
+    if (!d) throw 'Pick the role.'
+    const sal = String(f.salary).replace(/[^\d.]/g, '')
+    if (sal === '' || Number.isNaN(Number(sal))) throw 'Type the salary.'
+    if (Number(sal) === 0 && !hasInc) throw 'Salary cannot be 0 for this role.'
+    if (Number(sal) === 0 && !zeroOk) { setZeroOk(true); throw 'Salary 0 means commission only. Tap Send to owner again if that is right.' }
+    if (!f.join) throw 'Pick the joining date.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) throw 'Check the email address.'
+    if ((kind === 'telecaller' || kind === 'sales') && !(Number(f.target) > 0)) throw 'Type the daily target.'
+    const o = ref.offer
+    const keep = (k, dflt) => o ? Number(o[k] ?? dflt) : dflt // incentive terms: kept from the saved offer, else the standard plan
+    const payload = {
+      candidate_name: r.c.name.trim(), candidate_email: f.email.trim().toLowerCase(),
+      position: d.name, territory: o?.territory || null, joining_date: f.join, fixed_salary_monthly: Number(sal),
+      incentive_sales_multiplier: hasInc ? keep('incentive_sales_multiplier', 5) || 5 : 0,
+      incentive_new_client_rate: hasInc ? keep('incentive_new_client_rate', 0.05) : 0,
+      incentive_renewal_rate: hasInc ? keep('incentive_renewal_rate', 0.02) : 0,
+      incentive_flat_bonus: hasInc ? keep('incentive_flat_bonus', 10000) : 0,
+      incentive_text: null, place: o?.place || 'Vadodara',
+      designation_auth_role: d.auth_role ?? null, designation_team_role: d.team_role ?? null, designation_has_incentive: d.has_incentive ?? null, designation_name: d.name,
+      manager_id: f.mgr || null, segment_access: f.seg,
+      allow_ta: !!f.allow_ta, allow_da: !!f.allow_da, allow_hotel: !!f.allow_hotel, allow_other: !!f.allow_other,
+      min_calls: kind === 'telecaller' ? Number(f.target) : 0, min_meetings: kind === 'sales' ? Number(f.target) : 0,
+      min_quotes: Number(f.min_quotes) || 0, min_followups: Number(f.min_followups) || 0,
+      candidate_id: r.c.id,
+    }
+    const res = o ? await updateOffer(o.id, { ...payload, status: 'pending_approval' }) : await createOffer(payload)
+    must(res)
+    toastSuccess(res.data.status === 'approved' ? 'Saved and approved · send the link next' : 'Sent to the owner · you get a message when he answers')
+    onSaved()
+  })
+
+  const mgrName = ref?.heads.find(h => h.id === f?.mgr)?.name
+  const summary = [mgrName ? `Reports to ${mgrName}` : 'No manager picked', kind === 'telecaller' ? `${f?.target || 0} calls a day` : kind === 'sales' ? `${f?.target || 0} meetings a day` : null, `travel: ${f ? travelText(f).toLowerCase() : ''}`].filter(Boolean).join(' · ')
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={(fixing ? 'Fix offer · ' : 'Offer · ') + r.c.name}
+      footer={<>
+        {fixing && <button type="button" className="btn o" disabled={s.busy} onClick={() => onCancelOffer(r)}>Cancel offer</button>}
+        <Footer busy={s.busy} onCancel={onClose} onSave={save} label="Send to owner" />
+      </>}>
+      {!f ? <Loading err={loadErr} onRetry={load} /> : <>
+        {fixing?.approval_note && <div className="rule" style={{ marginTop: 0 }}><AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--rose-t)' }} /><div><b>Owner's note.</b> {fixing.approval_note}</div></div>}
+        <label className="lbl" htmlFor="of-role" style={{ display: 'block' }}>Role</label>
+        <select id="of-role" className="fld" value={f.desig} onChange={e => pick(e.target.value)}>
+          <option value="">Pick the role</option>
+          {ref.desigs.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
+        <label className="lbl" htmlFor="of-sal" style={{ display: 'block' }}>Fixed salary each month</label>
+        <input id="of-sal" className="fld" inputMode="numeric" placeholder="₹" value={f.salary} onChange={e => { set('salary', e.target.value); setZeroOk(false) }} />
+        <div className="lbl">Joining date</div>
+        <div className="chips" role="group" aria-label="Joining date">
+          {joinChoices(today, f.join).map(x => <button key={x} type="button" className={'chip' + (f.join === x ? ' on' : '')} aria-pressed={f.join === x} onClick={() => set('join', x)}>{dmy(x)}</button>)}
+        </div>
+        <input className="fld" type="date" aria-label="Other joining date" min={today} value={f.join} onChange={e => set('join', e.target.value)} />
+        <label className="lbl" htmlFor="of-mail" style={{ display: 'block' }}>Email for the offer letter</label>
+        <input id="of-mail" className="fld" inputMode="email" placeholder="name@gmail.com" value={f.email} onChange={e => set('email', e.target.value)} />
+        <details className="dt">
+          <summary><span><b>Login details</b> · not shown on the letter<small>{summary}</small></span><span className="link">Change</span></summary>
+          <div className="lbl" style={{ marginTop: 8 }}>Reports to</div>
+          <div className="chips" role="group" aria-label="Reports to">
+            {ref.heads.map(h => <button key={h.id} type="button" className={'chip' + (f.mgr === h.id ? ' on' : '')} aria-pressed={f.mgr === h.id} onClick={() => set('mgr', f.mgr === h.id ? '' : h.id)}>{h.name}</button>)}
+          </div>
+          {(kind === 'telecaller' || kind === 'sales') && <>
+            <div className="lbl">Works on</div>
+            <div className="chips" role="group" aria-label="Works on">
+              {[['PRIVATE', 'Private'], ['GOVERNMENT', 'Government']].map(([v, l]) => <button key={v} type="button" className={'chip' + (f.seg === v ? ' on' : '')} aria-pressed={f.seg === v} onClick={() => set('seg', v)}>{l}</button>)}
+            </div>
+            <label className="lbl" htmlFor="of-tv" style={{ display: 'block' }}>{kind === 'telecaller' ? 'Calls a day' : 'Meetings a day'} · daily target</label>
+            <input id="of-tv" className="fld" inputMode="numeric" value={f.target} onChange={e => set('target', e.target.value.replace(/\D/g, ''))} />
+          </>}
+          {hasInc && <><div className="lbl">Incentive</div><p style={{ fontSize: 14 }}>Standard plan · monthly sales target is {Number(ref.offer?.incentive_sales_multiplier) || 5} times the salary.</p></>}
+          <div className="lbl">Travel money allowed</div>
+          <div className="chips" role="group" aria-label="Travel money allowed">
+            {TRAVEL.map(([k, l]) => <button key={k} type="button" className={'chip' + (f[k] ? ' on' : '')} aria-pressed={!!f[k]} onClick={() => set(k, !f[k])}>{l}</button>)}
+          </div>
+          <p className="note">Off means ₹0 for that part, even if the phone records the km.</p>
+        </details>
+        <p className="note">Place of work: Vadodara. Probation: 3 months. {isHR || fixing ? 'The offer goes to the owner first. The candidate gets the link only after he says yes.' : 'You are the owner, so your offer is approved when you save it.'}</p>
+      </>}
+      <p className="err" role="alert">{s.err}</p>
+    </HrSheet>
+  )
+}
+
+// HS8 Owner's screen: what the owner sees for this offer. Read-only; the owner answers on his side.
+export function OwnerSheet({ r, onClose, onCancelOffer }) {
+  const navigate = useNavigate()
+  const { offer: o, err, mgr, reload } = useFullOffer(r.offer.id)
+  const isAdmin = useAuthStore(st => st.profile?.role) === 'admin'
+  const k = designationTargetKind({ auth_role: o?.designation_auth_role, team_role: o?.designation_team_role })
+  return (
+    <HrSheet open onClose={onClose} title={"Owner's screen · " + r.c.name}
+      footer={<>
+        <button type="button" className="btn o" onClick={() => onCancelOffer(r)}>Cancel offer</button>
+        {isAdmin
+          ? <button type="button" className="btn y" style={{ flex: 1 }} onClick={() => navigate('/hr/offers')}><Check size={16} strokeWidth={1.6} />Open to approve</button>
+          : <button type="button" className="btn o" style={{ flex: 1 }} onClick={onClose}>Close</button>}
+      </>}>
+      {!o ? <Loading err={err} onRetry={reload} /> : <>
+        <p className="note" style={{ marginTop: 0 }}>This is what the owner sees. He got a message when you sent the offer. You get one when he answers.</p>
+        <div className="tl">
+          <div><span>Role</span><b>{o.designation_name || o.position}</b></div>
+          <div><span>Joins</span><b>{dmy(o.joining_date)} · {o.place || 'Vadodara'}</b></div>
+          <div><span>Reports to</span><b>{mgr} · {o.segment_access === 'GOVERNMENT' ? 'Government' : 'Private'}</b></div>
+          {k === 'telecaller' && <div><span>Calls a day</span><b>{o.min_calls}</b></div>}
+          {k === 'sales' && <div><span>Meetings a day</span><b>{o.min_meetings}</b></div>}
+          <div><span>Travel money</span><b>{travelText(o)}</b></div>
+          {o.designation_has_incentive !== false && <div><span>Incentive</span><b>Standard plan</b></div>}
+          <div><span>Fixed salary</span><b className="num">{payText(o)}</b></div>
+        </div>
+        <div className="rule"><Clock size={18} strokeWidth={1.6} /><div><b>Waiting for the owner.</b> He can approve, change the salary, or send it back to you with a note.</div></div>
+      </>}
+    </HrSheet>
+  )
+}
+
+// HS9 Send link (owner said yes) / Offer link (sent, waiting). Same link + text as OfferDetailModal.
+export function LinkSheet({ r, onClose, onSaved, onCancelOffer }) {
+  const { markSent } = useOffers()
+  const { offer: o, err, reload } = useFullOffer(r.offer.id)
+  const [peek, setPeek] = useState(false)
+  const [mail, setMail] = useState(false)
+  const s = useSave()
+  const fn = first(r.c.name)
+  const waiting = ['sent', 'filled'].includes(r.offer.status)
+  const url = o ? buildOfferUrl(o.invite_token) : ''
+  const sentNow = async () => { if (o.status === 'approved') must(await markSent(o.id)) }
+  const whatsapp = () => s.run(async () => {
+    const link = await shortenUrl(url)
+    openWhatsApp(r.c.phone || o.mobile || '', offerWhatsAppText(o, link))
+    await sentNow()
+    toastSuccess(waiting ? `Reminder opened in WhatsApp for ${fn}` : `Sent · now waiting for ${fn}`)
+    onSaved()
+  })
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={(waiting ? 'Offer link · ' : 'Send offer link · ') + r.c.name}
+      footer={<>
+        <button type="button" className="btn o" disabled={s.busy} onClick={onClose}>{waiting ? 'Close' : 'Later'}</button>
+        <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy || !o} onClick={whatsapp}>{waiting ? <Bell size={16} strokeWidth={1.6} /> : <Send size={16} strokeWidth={1.6} />}{s.busy ? 'Opening…' : waiting ? 'Remind on WhatsApp' : 'Send on WhatsApp'}</button>
+      </>}>
+      {!o ? <Loading err={err} onRetry={reload} /> : <>
+        <p className="gd">{payText(o)} · joins {dmy(o.joining_date)} · {waiting ? (o.status === 'filled' ? 'details being filled' : 'link sent') : 'owner said yes'}</p>
+        {waiting
+          ? <div className="rule"><Clock size={18} strokeWidth={1.6} /><div><b>Waiting for {fn}.</b> {fn} has to fill details, add PAN and Aadhaar photos, and accept. The link works until you cancel the offer.</div></div>
+          : <>
+            <div className="rule"><FileText size={18} strokeWidth={1.6} /><div><b>What {fn} does with the link.</b> Reads the offer, fills bank and ID details, and accepts. You type nothing.</div></div>
+            <div className="rule"><Send size={18} strokeWidth={1.6} /><div>WhatsApp opens on {fn}'s number{r.c.phone ? `, ${r.c.phone},` : ''} with the message ready.</div></div>
+          </>}
+        <div className="chips" style={{ marginTop: 12 }}>
+          <button type="button" className="chip" onClick={() => copyText(url, 'Link')}><Copy size={18} strokeWidth={1.6} />Copy link</button>
+          <button type="button" className="chip" onClick={() => setMail(true)}><Mail size={18} strokeWidth={1.6} />Send by email</button>
+          <button type="button" className={'chip' + (peek ? ' on' : '')} aria-pressed={peek} onClick={() => setPeek(!peek)}><User size={18} strokeWidth={1.6} />See {fn}'s page</button>
+          <button type="button" className="chip" onClick={() => onCancelOffer(r)}><X size={18} strokeWidth={1.6} />Cancel offer</button>
+        </div>
+        {peek && <>
+          <p className="note">This is the page {fn} opens from the link. No login needed. Do not fill it here.</p>
+          <iframe title={`${fn}'s offer page`} src={url} style={{ width: '100%', height: 560, border: '1px solid var(--line)', borderRadius: 14, marginTop: 8, background: '#fff' }} />
+        </>}
+        <SendEmailModal open={mail} onClose={() => setMail(false)} kind="offer" title="Send the offer link"
+          defaultTo={o.candidate_email || ''} defaultSubject="Your offer from Untitled Advertising" defaultBody={offerWhatsAppText(o, url).replace(/\*/g, '')} relatedId={o.id}
+          onSent={async () => { setMail(false); try { await sentNow(); onSaved() } catch (e) { toastError(e, 'Email sent, but the offer was not marked as sent.') } }} />
+      </>}
+      <p className="err" role="alert">{s.err}</p>
+    </HrSheet>
+  )
+}
+
+// HS10 Cancel offer: the link stops at once, the person moves to Not selected (can be brought back).
+export function CancelOfferSheet({ r, onClose, onSaved }) {
+  const { cancelOffer } = useOffers()
+  const [more, setMore] = useState('')
+  const s = useSave()
+  const save = () => s.run(async () => {
+    if (!LIVE.includes(r.offer.status)) throw 'This offer can no longer be cancelled here.'
+    must(await cancelOffer(r.offer.id)) // offer first: a retry after a failed candidate save just repeats it
+    must(await supabase.from('hr_candidates').update(rejectPatch('Offer cancelled', more)).eq('id', r.c.id))
+    toastSuccess('Offer cancelled · moved to Not selected'); onSaved()
+  })
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={`Cancel offer · ${r.c.name}?`}
+      footer={<>
+        <button type="button" className="btn o" disabled={s.busy} onClick={onClose}>Keep the offer</button>
+        <button type="button" className="btn r" style={{ flex: 1 }} disabled={s.busy} onClick={save}>{s.busy ? 'Saving…' : 'Cancel offer'}</button>
+      </>}>
+      <p className="gd">{r.sub}</p>
+      <div className="rule"><AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--rose-t)' }} /><div>The offer link stops working at once. {r.c.name} moves to Not selected. You can bring the person back and make a new offer.</div></div>
+      <label className="lbl" htmlFor="co-why" style={{ display: 'block' }}>Why (optional)</label>
+      <textarea id="co-why" className="fld ta" value={more} onChange={e => setMore(e.target.value)} placeholder="Example: asked for more salary after the offer" />
+      <p className="err" role="alert">{s.err}</p>
+    </HrSheet>
+  )
+}
+
+// ---- Make login: copy of OfferDetailModal helpers + handleConvert. Keep identical until switch day. ----
+function genPassword() {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
+  const buf = new Uint32Array(8)
+  crypto.getRandomValues(buf)
+  return Array.from(buf, n => chars[n % chars.length]).join('')
+}
+function incentiveText(o, hasIncentive) {
+  if (hasIncentive === false) return ''
+  const mult = Number(o.incentive_sales_multiplier) || 5
+  const nc = +(((Number(o.incentive_new_client_rate) || 0.05) * 100).toFixed(2))
+  const rr = +(((Number(o.incentive_renewal_rate) || 0.02) * 100).toFixed(2))
+  const flat = Number(o.incentive_flat_bonus) || 0
+  return `${mult}x salary target - ${nc}% on new-client revenue - ${rr}% on renewals` + (flat > 0 ? ` - flat bonus Rs ${flat.toLocaleString('en-IN')} above target` : '')
+}
+function loginMessage(d) {
+  return [
+    `Hi ${first(d.name)},`, '', 'Welcome to Untitled Advertising! Your login is ready.', '',
+    `App: ${d.appUrl}`, `Email: ${d.email}`,
+    d.reused ? 'Password: use your existing password' : `Password: ${d.password}`,
+    d.designation ? `Role: ${d.designation}` : null,
+    d.salary > 0 ? `Fixed salary: Rs ${d.salary.toLocaleString('en-IN')} per month` : 'Pay: commission only',
+    d.incentive ? `Incentive: ${d.incentive}` : null,
+    '', 'Please sign in and keep this message safe.',
+  ].filter(l => l !== null).join('\n')
+}
+async function viewCard(path) {
+  const { data, error } = await supabase.storage.from('hr-offer-pii').createSignedUrl(path, 600)
+  if (error || !data?.signedUrl) return toastError(error, 'Could not open the card.')
+  openExternalUrl(data.signedUrl)
+}
+
+// Returns the done-message data. Throws a plain string for a question, an Error for a failed save (safe to retry).
+async function convertOffer(offer, password, reused, updateOffer) {
+  const email = (offer.candidate_email || '').trim().toLowerCase()
+  const name = offer.full_legal_name || offer.candidate_name
+  const hasIncentive = offer.designation_has_incentive
+  const desigName = offer.designation_name || null
+  const { data: created, error: rpcErr } = await supabase.rpc('admin_create_user', {
+    p_email: email, p_password: password, p_name: name,
+    p_role: offer.designation_auth_role || 'sales', p_team_role: offer.designation_team_role || 'sales',
+    p_designation: desigName || offer.position || null, p_signature_mobile: offer.mobile || null,
+    p_city: offer.city || 'Vadodara', ...offerLoginArgs(offer),
+  })
+  if (rpcErr) throw rpcErr
+  const userId = created?.id
+  if (!userId) throw new Error('User creation failed, no user id returned')
+
+  const salaryNum = Number(offer.fixed_salary_monthly) || 0
+  const { data: existingProf, error: exErr } = await supabase.from('staff_incentive_profiles').select('id, monthly_salary').eq('user_id', userId).maybeSingle()
+  if (exErr) throw new Error('Login made, but the salary profile did not save: ' + exErr.message)
+  if (!(existingProf && Number(existingProf.monthly_salary) > 0)) {
+    const inc = hasIncentive !== false
+    const payload = {
+      user_id: userId, monthly_salary: salaryNum, join_date: offer.joining_date || istTodayISO(), is_active: true,
+      sales_multiplier: inc ? Number(offer.incentive_sales_multiplier) || 5 : 0,
+      new_client_rate: inc ? Number(offer.incentive_new_client_rate) || 0.05 : 0,
+      renewal_rate: inc ? Number(offer.incentive_renewal_rate) || 0.02 : 0,
+      flat_bonus: inc ? Number(offer.incentive_flat_bonus) || 0 : 0,
+    }
+    const { error: profErr } = await supabase.from('staff_incentive_profiles').upsert([payload], { onConflict: 'user_id' })
+    if (profErr) throw new Error('Login made, but the salary profile did not save: ' + profErr.message)
+  }
+  const targets = offerTargets(offer)
+  if (targets) {
+    const { data: activeT } = await supabase.from('daily_targets').select('id').eq('user_id', userId).is('effective_to', null).limit(1)
+    if (!activeT?.length) {
+      const { error: tErr } = await supabase.from('daily_targets').insert([{ user_id: userId, ...targets, effective_from: offer.joining_date || istTodayISO() }])
+      if (tErr) toastError(tErr, 'Login made, but daily targets were not saved - set them on the profile.')
+    }
+  }
+  if (offer.candidate_id) {
+    const { error: cErr } = await supabase.from('hr_candidates').update({ converted_user_id: userId, stage: 'hired' }).eq('id', offer.candidate_id)
+    if (cErr) toastError(cErr, 'Login made, but the candidate card was not updated.')
+  }
+  const { error: obErr } = await supabase.rpc('create_onboarding_run', { p_user_id: userId })
+  if (obErr) toastError(obErr, 'Login made, but training did not start - start it from Onboarding.')
+  const { error: linkErr } = await updateOffer(offer.id, { converted_user_id: userId, converted_at: new Date().toISOString(), status: 'converted_to_user' })
+  if (linkErr) throw new Error('Login made, but linking it to the offer failed: ' + linkErr.message)
+  return { name, email, password, reused, appUrl: window.location.origin, designation: desigName || offer.position || '', salary: salaryNum, incentive: incentiveText(offer, hasIncentive), phone: offer.mobile }
+}
+
+// HS11 Make login: papers the candidate filled, temporary password, then the login is sent.
+export function LoginSheet({ r, onClose, onSaved }) {
+  const { updateOffer, fetchOfferById } = useOffers()
+  const { offer: o, err, reload } = useFullOffer(r.offer.id)
+  const isHR = useAuthStore(st => st.profile?.role) === 'hr'
+  const pwKey = 'offerConvertPw:' + r.offer.id // same key as OfferDetailModal: a half-done login keeps its password
+  const savedPw = (() => { try { return sessionStorage.getItem(pwKey) } catch { return null } })()
+  const [pw, setPw] = useState(() => savedPw || genPassword())
+  const [locked, setLocked] = useState(!!savedPw)
+  const [existing, setExisting] = useState(null) // null = checking, false = new email, true = email has a login
+  const [done, setDone] = useState(null)
+  const [mail, setMail] = useState(false)
+  const s = useSave()
+  const fn = first(r.c.name)
+  useEffect(() => {
+    if (!o) return
+    if (savedPw) return setExisting(false)
+    setExisting(null)
+    supabase.from('users').select('id').eq('email', (o.candidate_email || '').trim().toLowerCase()).limit(1)
+      .then(({ data, error }) => setExisting(!error && !!data?.length))
+  }, [o]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const make = () => s.run(async () => {
+    if (pw.trim().length < 6) throw 'Password needs 6 letters or more.'
+    if (existing === null) throw 'Still checking the email. Tap again in a second.'
+    if (existing && isHR) throw 'This email already belongs to a staff member. Use the new person\'s own email (Fix the offer), or ask the owner.'
+    const { data: fresh, error } = await fetchOfferById(o.id) // refuse a second login for the same offer
+    if (error) throw error
+    const keptPw = (() => { try { return sessionStorage.getItem(pwKey) } catch { return null } })()
+    const linked = fresh.converted_user_id || fresh.status === 'converted_to_user'
+    // linked but this phone still holds the password: the last try finished but its answer was lost; rerun (every step is safe twice) to show the message
+    if (linked && !keptPw) { toastSuccess('Login is already made'); return onSaved() }
+    if (!linked && fresh.status !== 'accepted') throw 'The candidate has not accepted the offer yet.'
+    // the first try's password is the only one that works if that try made the login (admin_create_user never resets it)
+    const usePw = keptPw || pw.trim()
+    try { sessionStorage.setItem(pwKey, usePw) } catch { /* ignore */ }
+    setPw(usePw); setLocked(true)
+    setDone(await convertOffer(fresh, usePw, !!existing, updateOffer)) // a failure keeps the password for the retry
+    try { sessionStorage.removeItem(pwKey) } catch { /* ignore */ }
+  })
+
+  if (done) {
+    const msg = loginMessage(done)
+    return (
+      <HrSheet open onClose={onSaved} title={'Login made · ' + r.c.name}
+        footer={<>
+          <button type="button" className="btn o" onClick={onSaved}>Later</button>
+          <button type="button" className="btn y" style={{ flex: 1 }} onClick={() => { openWhatsApp(r.c.phone || done.phone || '', msg); onSaved() }}><Send size={16} strokeWidth={1.6} />Send on WhatsApp</button>
+        </>}>
+        <div className="rule" style={{ marginTop: 0 }}><Check size={18} strokeWidth={1.6} /><div><b>Login is ready.</b> Now send it to {fn}. {done.reused ? 'This email had a login already, so the old password stays.' : 'The password is shown only this once.'}</div></div>
+        <div className="lbl">Message</div>
+        <div className="msgb" style={{ whiteSpace: 'pre-line' }}>{msg}</div>
+        <div className="chips" style={{ marginTop: 12 }}>
+          <button type="button" className="chip" onClick={() => setMail(true)}><Mail size={18} strokeWidth={1.6} />Send by email</button>
+          <button type="button" className="chip" onClick={() => copyText(msg, 'Message')}><Copy size={18} strokeWidth={1.6} />Copy</button>
+        </div>
+        <SendEmailModal open={mail} onClose={() => setMail(false)} kind="offer" title="Send login details"
+          defaultTo={done.email} defaultSubject="Your Untitled Advertising login" defaultBody={msg} onSent={() => setMail(false)} />
+      </HrSheet>
+    )
+  }
+  const row = (label, value, path) => <div><span>{label}</span><b>{value || 'Not filled'}</b>{path && <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => viewCard(path)}>See card</button>}</div>
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={'Make login · ' + r.c.name}
+      footer={<>
+        <button type="button" className="btn o" disabled={s.busy} onClick={onClose}>Cancel</button>
+        <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy || !o} onClick={make}><UserPlus size={16} strokeWidth={1.6} />{s.busy ? 'Making login…' : 'Make login'}</button>
+      </>}>
+      {!o ? <Loading err={err} onRetry={reload} /> : <>
+        <div className="lbl" style={{ marginTop: 0 }}>What {fn} filled in the offer link</div>
+        <div className="tl">
+          {row("Father's name, birth date", [o.fathers_name, o.dob && dmy(o.dob) + ' ' + String(o.dob).slice(0, 4)].filter(Boolean).join(' · '))}
+          {row('Address', [o.address_line1, o.address_line2, o.city, o.pincode].filter(Boolean).join(', '))}
+          {row('PAN', o.pan_number, o.pan_card_path)}
+          {row('Aadhaar', o.aadhaar_number && 'XXXX XXXX ' + last4(o.aadhaar_number), o.aadhaar_card_path)}
+          {row('Bank', o.bank_name && `${o.bank_name} · account ending ${last4(o.bank_account_number)}${o.bank_ifsc ? ' · ' + o.bank_ifsc : ''}`)}
+          {row('Emergency contact', o.emergency_contact_name && [o.emergency_contact_rel, o.emergency_contact_name, o.emergency_contact_phone].filter(Boolean).join(' · '))}
+        </div>
+        <div className="lbl">Login</div>
+        <div className="tl">
+          <div><span>Role and pay</span><b>{o.designation_name || o.position} · {payText(o)}</b></div>
+          <div><span>Joins</span><b>{dmy(o.joining_date)} · {o.place || 'Vadodara'}</b></div>
+          <div><span>Login email</span><b>{o.candidate_email}</b></div>
+          <div><span>Mobile</span><b>{o.mobile || r.c.phone || 'Not filled'}</b></div>
+        </div>
+        {existing
+          ? <div className="rule"><AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--amber-t)' }} /><div>{isHR ? 'This email already belongs to a staff member. Fix the offer with the new person\'s own email, or ask the owner.' : 'This email already has a login. Make login links it and keeps its existing password.'}</div></div>
+          : <>
+            <label className="lbl" htmlFor="ml-pw" style={{ display: 'block' }}>Temporary password</label>
+            <input id="ml-pw" className="fld" value={pw} disabled={locked} onChange={e => { setPw(e.target.value); s.setErr('') }} autoComplete="off" />
+            <p className="note">{locked ? 'The last try already made the login with this password. Tap Make login to finish.' : `Made for you. Change it if you want. ${fn} sets a new one after signing in.`}</p>
+          </>}
+        <div className="rule"><Check size={18} strokeWidth={1.6} /><div><b>Made by itself with the login:</b> manager, daily targets and travel pay from the offer, the pay profile, your joining jobs, and the {o.designation_name || o.position} training.</div></div>
+      </>}
+      <p className="err" role="alert">{s.err}</p>
+    </HrSheet>
+  )
+}
+
+// HS12 Joining list: the role's training steps + HR's joining jobs (onboarding_progress), tick HR's own.
+export function JoiningSheet({ r, onClose, onSaved }) {
+  const navigate = useNavigate()
+  const uid = r.c.converted_user_id || r.offer?.converted_user_id
+  const [st, setSt] = useState(null) // { run, items } | { none: true }
+  const [err, setErr] = useState(null)
+  const s = useSave()
+  const me = useAuthStore(x => x.profile?.id) ?? null
+  const today = istTodayISO()
+  const fn = first(r.c.name)
+  async function load() {
+    setErr(null)
+    const { data: run, error } = await supabase.from('onboarding_runs').select('id, template_id, status').eq('user_id', uid).maybeSingle()
+    if (error) return setErr(error)
+    if (!run) return setSt({ none: true })
+    const [sr, pr] = await Promise.all([
+      supabase.from('onboarding_steps').select('id, step_order, title, owner, has_test, material_url').eq('template_id', run.template_id).eq('is_active', true).order('step_order'),
+      supabase.from('onboarding_progress').select('id, step_id, status, test_score, test_passed').eq('run_id', run.id),
+    ])
+    if (sr.error || pr.error) return setErr(sr.error || pr.error)
+    const byStep = Object.fromEntries(pr.data.map(p => [p.step_id, p]))
+    setSt({ run, items: sr.data.filter(x => byStep[x.id]).map(x => ({ ...x, p: byStep[x.id] })) })
+  }
+  useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const start = () => s.run(async () => {
+    const { data, error } = await supabase.rpc('create_onboarding_run', { p_user_id: uid })
+    if (error) throw error
+    if (!data) throw 'This role has no training steps yet. Add them in Training steps by role.'
+    await load()
+  })
+  const tick = (it) => s.run(async () => { // same write as HROnboardingV2.markStep
+    const done = it.p.status !== 'done'
+    must(await supabase.from('onboarding_progress').update({ status: done ? 'done' : 'pending', done_by: done ? me : null, done_at: done ? new Date().toISOString() : null }).eq('id', it.p.id))
+    setSt(x => ({ ...x, items: x.items.map(y => y.id === it.id ? { ...y, p: { ...y.p, status: done ? 'done' : 'pending' } } : y) }))
+  })
+  const who = { hire: [fn, 'blue'], hr: ['You', 'violet'], manager: ['Manager', 'grey'] }
+  const on = { background: 'var(--green)', borderColor: 'var(--green)' }
+  const training = st?.items?.filter(x => x.owner !== 'hr') || [], jobs = st?.items?.filter(x => x.owner === 'hr') || []
+  const nDone = (xs) => xs.filter(x => x.p.status === 'done').length
+  const joined = r.joinedOn
+  return (
+    <HrSheet open onClose={() => !s.busy && (onSaved || onClose)()} title={'Joining · ' + r.c.name}
+      footer={<>
+        <button type="button" className="btn o" onClick={() => navigate('/hr/onboarding')}><List size={16} strokeWidth={1.6} />Open in Onboarding</button>
+        <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={onSaved}>Done</button>
+      </>}>
+      <p className="gd">{r.c.role_applied || 'No role'} · {joined ? (joined > today ? 'joins ' : 'joined ') + dmy(joined) : 'joining date not set'}</p>
+      {err ? <Loading err={err} onRetry={load} /> : !st ? <Loading /> : st.none ? <>
+        <p className="emp">Training has not started for {fn}.</p>
+        <button type="button" className="btn o" disabled={s.busy} onClick={start}>Start training</button>
+      </> : <>
+        <div className="lbl">Training · {nDone(training)} of {training.length} steps</div>
+        <div className="pg" style={{ marginBottom: 8 }}><i style={{ width: `${training.length ? nDone(training) / training.length * 100 : 0}%` }} /></div>
+        {training.map(it => {
+          const mine = it.owner !== 'hire', d = it.p.status === 'done'
+          const sub = it.has_test ? (it.p.test_score == null ? 'test not taken yet' : `test ${it.p.test_score}% · ${it.p.test_passed ? 'passed' : 'not passed, can try again'}`) : d ? 'done' : mine ? 'tap to tick' : `waiting for ${fn}`
+          const body = <><span className="bx" style={d ? on : undefined} /><span style={{ flex: 1, fontSize: 14 }}>{it.title}<br /><small style={{ color: 'var(--muted)' }}>{sub}</small></span><span className={'tag t-' + who[it.owner]?.[1]}>{who[it.owner]?.[0] || 'HR'}</span></>
+          return mine
+            ? <button key={it.id} type="button" className="rr tall" aria-pressed={d} disabled={s.busy} onClick={() => tick(it)}>{body}</button>
+            : <div key={it.id} className="rr tall" style={{ cursor: 'default' }}>{body}</div>
+        })}
+        <div className="lbl">Your joining jobs · {nDone(jobs)} of {jobs.length}</div>
+        {jobs.map(it => {
+          const d = it.p.status === 'done', late = !d && joined && joined < today
+          return (
+            <button key={it.id} type="button" className="rr" aria-pressed={d} disabled={s.busy} onClick={() => tick(it)}>
+              <span className="bx" style={d ? on : undefined} />
+              <span style={{ flex: 1, fontSize: 14, ...(d ? { color: 'var(--muted)', textDecoration: 'line-through' } : {}) }}>{it.title}</span>
+              <small className={late ? 'late' : ''} style={late ? undefined : { color: 'var(--muted)' }}>{d ? 'done' : (late ? 'late · ' : '') + (joined ? 'due ' + dmy(joined) : 'due on joining')}</small>
+            </button>
+          )
+        })}
+        {!jobs.length && <p className="note">No joining jobs for this role.</p>}
+        <p className="note">Steps with {fn}'s name are done on {fn}'s own phone. A test passes at 70% and can be taken again. Your joining jobs are due on the joining day.</p>
+      </>}
+      <p className="err" role="alert">{s.err}</p>
+    </HrSheet>
+  )
+}

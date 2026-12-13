@@ -1,5 +1,5 @@
 // HR Hiring (design hr_simple.html hire(), checklist H1-H12): one list, one status line, one button per person.
-// Call / interview / add / not selected run in popups here (CandidateSheets); offer + login still open the old HR pages until Task 3.
+// Every button opens a popup here: call / interview / add / not selected (CandidateSheets), offer / link / login / joining (OfferSheets).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Phone, Clock, Calendar, Send, UserPlus, Plus, List, User, MessageSquare, Briefcase, RotateCw } from 'lucide-react'
@@ -11,6 +11,7 @@ import { candidateStep, callLine, daysAgoText } from '../../utils/hrRules'
 import { istTodayISO } from '../../utils/istDate'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { CandidateFile, CallSheet, InterviewSheet, RejectSheet, AddSheet, AddManySheet } from './CandidateSheets'
+import { OfferSheet, OwnerSheet, LinkSheet, CancelOfferSheet, LoginSheet, JoiningSheet } from './OfferSheets'
 
 const IC = { call: Phone, fixint: Calendar, result: Calendar, offer: Send, fix: MessageSquare, send: Send, owner: User, link: Send, login: UserPlus, joining: List }
 const TONE = { blue: 'var(--blue-t)', amber: 'var(--amber-t)', violet: 'var(--violet-t)', rose: 'var(--rose-t)', green: 'var(--green-t)', muted: 'var(--muted)' }
@@ -110,13 +111,8 @@ export default function HiringV2() {
   }, [data, today])
 
   const open1 = (r, kind = 'file') => setSheet({ kind, id: r.c.id })
-  const act = (r) => {
-    const k = r.step.button?.key
-    if (k === 'joining') navigate('/hr/onboarding')
-    else if (k === 'call') open1(r, 'call')
-    else if (k === 'fixint' || k === 'result') open1(r, 'int')
-    else navigate('/hr/offers')
-  }
+  const KIND = { call: 'call', fixint: 'int', result: 'int', offer: 'offer', fix: 'offer', owner: 'owner', send: 'link', link: 'link', login: 'login', joining: 'joining' }
+  const act = (r) => { const k = KIND[r.step.button?.key]; if (k) open1(r, k) }
   const saved = () => { setSheet(null); load() }
   const btn = (r, cls = 'btn o sm bw') => {
     const b = r.step.button
@@ -248,13 +244,19 @@ export default function HiringV2() {
       <JobSheet job={job} onClose={() => setJob(null)} onSaved={() => { setJob(null); load() }} />
       {(() => {
         const r = sheet?.id && rows.find(x => x.c.id === sheet.id)
-        const p = { r, onClose: () => setSheet(null), onSaved: saved }
+        const p = { r, onClose: () => setSheet(null), onSaved: saved, onCancelOffer: x => open1(x, 'cancel') }
         if (sheet?.kind === 'add') return <AddSheet cands={data.cands} roles={data.roles} team={data.team} onClose={() => setSheet(null)} onSaved={saved} onMany={() => setSheet({ kind: 'many' })} onOpenId={id => setSheet({ kind: 'file', id })} />
         if (sheet?.kind === 'many') return <AddManySheet cands={data.cands} roles={data.roles} onClose={() => setSheet(null)} onSaved={saved} />
         if (!r) return null
         if (sheet.kind === 'call') return <CallSheet key={r.c.id} {...p} />
         if (sheet.kind === 'int') return <InterviewSheet key={r.c.id} {...p} />
         if (sheet.kind === 'reject') return <RejectSheet key={r.c.id} {...p} />
+        if (sheet.kind === 'offer') return <OfferSheet key={r.c.id} {...p} />
+        if (r.offer && sheet.kind === 'owner') return <OwnerSheet key={r.c.id} {...p} />
+        if (r.offer && sheet.kind === 'link') return <LinkSheet key={r.c.id} {...p} />
+        if (r.offer && sheet.kind === 'cancel') return <CancelOfferSheet key={r.c.id} {...p} />
+        if (r.offer && sheet.kind === 'login') return <LoginSheet key={r.c.id} {...p} />
+        if (sheet.kind === 'joining') return <JoiningSheet key={r.c.id} {...p} />
         return <CandidateFile key={r.c.id} {...p} roles={data.roles} onOpen={(x, kind) => kind ? open1(x, kind) : act(x)} />
       })()}
     </HrFrame>
