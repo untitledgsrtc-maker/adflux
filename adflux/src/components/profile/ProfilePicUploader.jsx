@@ -25,7 +25,7 @@ import { toastError, toastSuccess } from '../v2/Toast'
 
 const MAX_EDGE = 512
 
-async function compressTo512(file) {
+export async function compressTo512(file) {
   if (!file?.type?.startsWith('image/')) return { file, compressed: false }
   try {
     const bitmap = await createImageBitmap(file)

@@ -24,7 +24,7 @@ const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).
 async function loadMe(uid) {
   const today = istTodayISO(), month = today.slice(0, 8) + '01'
   const monday = addDays(today, -((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7))
-  const [sc, calls, added, ints, offers, joined, weekOffers, notes, open, mine] = await Promise.all([
+  const [sc, calls, added, ints, offers, joined, weekOffers, notes, open, mine, rep] = await Promise.all([
     loadOfficeScores(month, today),
     supabase.from('hr_candidate_calls').select('duration_seconds, outcome').eq('called_by', uid).gte('call_at', dayStart(today)).limit(2000),
     supabase.from('hr_candidates').select('id', { count: 'exact', head: true }).gte('created_at', dayStart(today)),
@@ -35,6 +35,7 @@ async function loadMe(uid) {
     supabase.from('person_notes').select('user_id, body').eq('for_owner', true).gte('created_at', dayStart(addDays(today, -14))),
     supabase.from('one_on_ones').select('id', { count: 'exact', head: true }).eq('has_issue', true).eq('status', 'open'),
     supabase.from('one_on_ones').select('id, meeting_date, has_issue, issue, solution, status, resolved_at').eq('user_id', uid).order('meeting_date', { ascending: false }).limit(1),
+    supabase.from('hr_day_reports').select('shared_at').eq('user_id', uid).eq('report_date', today).maybeSingle(),
   ])
   const e = [calls, added, ints, offers, joined, weekOffers, notes, open, mine].find(x => x.error)?.error
   if (e) throw e
@@ -48,6 +49,7 @@ async function loadMe(uid) {
     added: added.count || 0, ints: ints.count || 0, offers: offers.count || 0, joined: joined.count || 0,
     week: { offers: weekOffers.data.length, joining: weekOffers.data.filter(o => o.joining_date && o.joining_date >= today).length },
     ownerAbout: [...new Set(who.map(u => u.name))], open: open.count || 0, last: mine.data[0] || null,
+    sharedAt: rep.error ? null : rep.data?.shared_at || null, // a missing record never breaks the page
   }
 }
 
@@ -68,8 +70,15 @@ export default function MeV2() {
   const monthName = new Date(d.month + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
   const score = d.score?.score != null ? Math.round(d.score.score) : null
   const lines = [['Calls to candidates', `${d.calls.n} · ${d.calls.up} picked up`], ['Talk time', d.calls.min + ' min'], ['Candidates added', d.added], ['Interviews · offers · joined', `${d.ints} · ${d.offers} · ${d.joined}`]]
-  const share = () => openExternalUrl('https://wa.me/?text=' + encodeURIComponent(
-    `${me.name} · HR · ${dmy(d.today)}\n` + lines.map(([l, v]) => `${l}: ${v}`).join('\n')))
+  const share = async () => {
+    const body = `${me.name} · HR · ${dmy(d.today)}\n` + lines.map(([l, v]) => `${l}: ${v}`).join('\n')
+    openExternalUrl('https://wa.me/?text=' + encodeURIComponent(body)) // open first, on the tap
+    // Phase 891: record that it was shared today (owner sees it in her People file). Means WhatsApp was opened, not that the group got it.
+    const at = new Date().toISOString()
+    const { error: e } = await supabase.from('hr_day_reports').upsert({ user_id: me.id, report_date: d.today, shared_at: at, body }, { onConflict: 'user_id,report_date' })
+    if (e) toastError(e, 'Report opened in WhatsApp, but could not be marked as shared.')
+    else setD(v => ({ ...v, sharedAt: at }))
+  }
   const openFile = async () => {
     try {
       const data = await loadPeople(me.id, { includeMe: true })
@@ -89,7 +98,7 @@ export default function MeV2() {
       <div className="md" style={{ position: 'static', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
         <div className="box"><h3>My hiring today<span>counted for you</span></h3>{lines.map(pt)}
           <button type="button" className="btn y" style={{ width: '100%', marginTop: 12 }} onClick={share}><Send size={16} strokeWidth={1.6} />Share evening report</button>
-          <p className="note">The numbers come from the Hiring page. Nothing to type.</p></div>
+          <p className="note">{d.sharedAt ? `Shared today at ${new Date(d.sharedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}. The owner sees this. ` : ''}The numbers come from the Hiring page. Nothing to type.</p></div>
         <div className="box"><h3>My one-on-one with the owner<span>{last ? 'last ' + dmy(last.meeting_date) : 'not started'}</span></h3>
           {[['Talk to the owner about', d.ownerAbout.join(', ') || 'nothing yet'], ['Hiring this week', `${d.week.offers} offer${d.week.offers === 1 ? '' : 's'} out · ${d.week.joining} joining`], ['Open issues', d.open]].map(pt)}
           <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => setSheet('talk')}><MessageSquare size={16} strokeWidth={1.6} />Save today&apos;s talk</button>

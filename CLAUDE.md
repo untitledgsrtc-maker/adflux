@@ -266,3 +266,7 @@ Person file (`/h/people`): once a last day is set, a Leaving list shows why, ope
 ## 891 · SQL written, NOT applied: HR photo upload for others + evening-report record (13-12-2026)
 
 `supabase_phase891_hr_photo_and_day_report.sql`: storage policy lets hr upload into an existing non-owner user's `user-avatars/<id>/` folder, `hr_set_profile_photo(user, url)` (same ceiling as set_user_active, URL must be that person's Supabase avatar path), `hr_day_reports` (own write, admin/co_owner/hr read). Needs the owner's yes before running; front end for both not built yet.
+
+## 891.1 · Phase 891 APPLIED + photo upload for others + evening report record (13-12-2026)
+
+Owner said yes; `supabase_phase891_hr_photo_and_day_report.sql` APPLIED live (VERIFY 1/1/1/3). Bug found in testing and fixed before use: the storage policy's subqueries said `storage.foldername(name)`, which inside `FROM users u` meant users.name, so every HR upload was refused; now `objects.name`. Tested as HR in rolled-back blocks: upload + `hr_set_profile_photo` + report row work; owner folder, owner photo and a made-up folder are refused (42501). Front end: person file Photo row has "Add photo / Change" (HR or owner; same 512 px JPEG resize, `compressTo512` now exported from ProfilePicUploader); Me "Share evening report" opens WhatsApp then upserts today's `hr_day_reports` row (means WhatsApp was opened, not that the group got it) and shows "Shared today at ..."; an HR person's file shows "Evening report: Shared today 6:40 PM / Not shared today · N of last 7 days". Not checked on screen.

@@ -11,8 +11,9 @@ DROP POLICY IF EXISTS user_avatars_hr_insert ON storage.objects;
 CREATE POLICY user_avatars_hr_insert ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (bucket_id = 'user-avatars' AND public.get_my_role() = 'hr'
     AND (storage.foldername(name))[1] <> auth.uid()::text
-    AND EXISTS (SELECT 1 FROM public.users u WHERE u.id::text = (storage.foldername(name))[1])
-    AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id::text = (storage.foldername(name))[1] AND u.role IN ('admin','co_owner')));
+    -- objects.name, not name: inside the subquery a bare name means users.name
+    AND EXISTS (SELECT 1 FROM public.users u WHERE u.id::text = (storage.foldername(objects.name))[1])
+    AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id::text = (storage.foldername(objects.name))[1] AND u.role IN ('admin','co_owner')));
 
 CREATE OR REPLACE FUNCTION public.hr_set_profile_photo(p_user_id uuid, p_url text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$

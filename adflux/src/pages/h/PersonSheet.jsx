@@ -1,6 +1,6 @@
 // HR person file + its popups (design hr_simple.html openP / chg / headP / noteP / prob / leaveP; checklist PS1-PS6).
 // Saves: set_user_ta_da + set_sales_head (same RPCs as RepProfileV2), person_notes, hr_change_requests, hr_people (Phase 880).
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, Plus, Send, FileText, Clock, AlertTriangle, User, Power } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -11,6 +11,7 @@ import { istTodayISO } from '../../utils/istDate'
 import { canEditPerson } from '../../utils/hrRules'
 import { Chips, useSave, must, Footer } from './CandidateSheets'
 import { viewCard } from './OfferSheets'
+import { compressTo512 } from '../../components/profile/ProfilePicUploader'
 
 export const dmy = (d) => d ? new Date(String(d).slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''
 export const rupees = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN')
@@ -39,16 +40,33 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
         : supabase.from('work_time_entries').select('started_at').eq('user_id', p.id).gte('started_at', month + 'T00:00:00+05:30'),
       supabase.from('thank_you_recipients').select('thank_you_id, thank_yous!inner(meeting_date)').eq('user_id', p.id).gte('thank_yous.meeting_date', month),
       supabase.from('one_on_ones').select('meeting_date, has_issue, issue, status').eq('user_id', p.id).order('meeting_date', { ascending: false }).limit(1),
-    ]).then(([a, t, o]) => {
+      p.role === 'hr' ? supabase.from('hr_day_reports').select('report_date, shared_at').eq('user_id', p.id).gte('report_date', addDays(today, -6)) : Promise.resolve({ data: null }),
+    ]).then(([a, t, o, rep]) => {
       if (off) return
       const rows = a.data || []
       const att = field
         ? { present: rows.filter(r => r.check_in_at).length, late: rows.filter(r => ['late', 'half_day'].includes(r.check_in_status)).length, absent: rows.filter(r => r.check_in_status === 'absent').length }
         : { present: new Set(rows.map(r => new Date(r.started_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))).size }
-      setX({ att, err: a.error || t.error || o.error, thanks: (t.data || []).length, one: (o.data || [])[0] })
+      setX({ att, err: a.error || t.error || o.error, thanks: (t.data || []).length, one: (o.data || [])[0], rep: rep.error ? null : rep.data })
     })
     return () => { off = true }
-  }, [p.id, field, month])
+  }, [p.id, p.role, field, month, today])
+
+  // Phase 891: HR (or the owner) puts a photo on someone else's file. Same resize as ProfilePicUploader; the link is set by
+  // hr_set_profile_photo (HR has no write on users; it refuses owners and herself, as the storage rule does).
+  const pic = useRef(null)
+  const upload = (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; s.run(async () => {
+    if (f.size > 15 * 1024 * 1024) throw 'Photo too large (max 15 MB).'
+    const { file, compressed } = await compressTo512(f)
+    if (!compressed && file.size > 5 * 1024 * 1024) throw 'Could not shrink this photo. Use a JPEG.'
+    const path = `${p.id}/${Date.now()}.jpg`
+    must(await supabase.storage.from('user-avatars').upload(path, file, { contentType: 'image/jpeg', upsert: false, cacheControl: '300' }))
+    const url = supabase.storage.from('user-avatars').getPublicUrl(path).data?.publicUrl
+    if (!url) throw 'Photo saved but no link came back. Try again.'
+    must(await supabase.rpc('hr_set_profile_photo', { p_user_id: p.id, p_url: url }))
+    toastSuccess(`Photo added for ${p.name}`); await onChanged()
+  }) }
+  const rep = x?.rep, repToday = rep?.find(r => r.report_date === today)
 
   const travel = (k) => s.run(async () => {
     const v = { p_user_id: p.id, p_ta: p.allow_ta, p_da: p.allow_da, p_hotel: p.allow_hotel, p_other: p.allow_other }
@@ -73,7 +91,9 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
 
       <div className="lbl">Details</div>
       <div className="tl">
-        <div><span>Photo</span><b>{p.profile_image_url ? 'Added' : 'Not added'}</b></div>
+        <div><span>Photo</span><b>{p.profile_image_url ? 'Added' : 'Not added'}{can.payRole && <> · <button type="button" className="chip" disabled={s.busy} onClick={() => pic.current?.click()}>{p.profile_image_url ? 'Change' : 'Add photo'}</button>
+          <input ref={pic} type="file" accept="image/*" hidden onChange={upload} /></>}</b></div>
+        {rep && <div><span>Evening report</span><b>{repToday ? 'Shared today ' + new Date(repToday.shared_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : 'Not shared today'} · {rep.length} of last 7 days</b></div>}
         <div><span>Joined</span><b>{p.joined ? dmy(p.joined) : 'Not recorded'}{p.probation_until && !p.probation_decision ? ` · probation ends ${dmy(p.probation_until)}` : p.probation_decision === 'confirmed' ? ' · confirmed' : ''}</b>
           {can.payRole && !p.probation_decision && <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => onOpen('probation')}>{p.probation_until ? 'Decide' : 'Set probation'}</button>}</div>
         <div><span>Salary</span><b>{sal ? rupees(sal) + ' a month' : 'Not set'}</b></div>
