@@ -124,7 +124,7 @@ export default function TcCallsV2() {
               </div>
             )
           })}</div>}
-      {sales && <p className="lead-in" style={{ marginTop: 12 }}>Faded rows: the Call button was tapped but the phone did not dial. They do not count.</p>}
+      {sales && <p className="lead-in foot">Faded rows: the Call button was tapped but the phone did not dial. They do not count.</p>}
     </div>
   )
 }

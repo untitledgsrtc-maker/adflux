@@ -64,6 +64,7 @@
 .tcn .ttl h1 { font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-size: 24px; font-weight: 600; margin: 0; }
 .tcn .ttl span { font-size: 13px; color: var(--tcn-muted); }
 .tcn .lead-in { color: var(--tcn-muted); font-size: 14px; margin: 0 0 14px; line-height: 1.45; }
+.tcn .lead-in.foot { margin-top: 12px; padding: 0 14px; }   /* page-bottom note lines up with the text inside the cards */
 .tcn .panel { background: var(--v2-bg-1); border: 1px solid var(--v2-line); border-radius: var(--v2-r-lg); padding: 16px; margin-bottom: 14px; box-shadow: var(--v2-shadow-card); }
 .tcn .panel h3 { font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 12px; }
 .tcn .panel h3 span { font-family: inherit; font-size: 12px; font-weight: 600; color: var(--tcn-muted); }

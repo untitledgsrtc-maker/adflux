@@ -178,7 +178,7 @@ export default function TcFollowUpsV2() {
                   </button>}
             </div>
           ))}</div>}
-      <p className="lead-in" style={{ marginTop: 12 }}>Tap a row to snooze or close it. Each lead is shown once, even if it has more than one follow-up open.</p>
+      <p className="lead-in foot">Tap a row to snooze or close it. Each lead is shown once, even if it has more than one follow-up open.</p>
 
       <Modal open={!!sheet} onClose={() => !busy && setSheet(null)} title={sheet?.name || ''} size="sm">
         <div className="tcn">

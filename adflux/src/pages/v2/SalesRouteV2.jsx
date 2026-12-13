@@ -52,7 +52,7 @@ export default function SalesRouteV2() {
         : <div className="list">{rows.map(([t, a, b], i) => (
             <div key={i} className="row"><span className="time num">{time(t)}</span><div className="tx"><b>{b || a}</b>{b && <span>{a}</span>}</div></div>
           ))}</div>}
-      <p className="lead-in" style={{ marginTop: 12 }}>Km is counted from GPS while the day is on. It pays travel at ₹3 a km.</p>
+      <p className="lead-in foot">Km is counted from GPS while the day is on. It pays travel at ₹3 a km.</p>
     </div>
   )
 }
