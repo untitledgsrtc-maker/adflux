@@ -4,14 +4,14 @@
 // Leave uses the same RequestLeaveModal as My Offer.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Plus, FileText } from 'lucide-react'
+import { AlertTriangle, Plus } from 'lucide-react'
 import '../../styles/office-new.css'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { istTodayISO } from '../../utils/istDate'
 import { isoDow } from '../../utils/workRepeat'
 import { addDaysISO, dayStartISO } from '../../utils/workUtils'
-import { fmtDay } from '../../components/office/officeDates'
+import { fmtDay, lowDay } from '../../components/office/officeDates'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
 import { compressTo512 } from '../../components/profile/ProfilePicUploader'
@@ -124,10 +124,10 @@ export default function OfficeMeV2() {
     if (lv?.is_half_day) return ['t-amber', 'Half day', x?.in != null ? clock(x.in) : '-']   // pay does not count clock-in on half days
     if (x?.in != null) return x.in <= ON_TIME ? ['t-green', 'In', clock(x.in)] : ['t-red', 'Late', clock(x.in)]
     if (lv) return ['t-amber', 'Leave', '-']
-    if (data?.hols.has(d)) return ['', 'Holiday', '-']
+    if (data?.hols.has(d)) return ['t-grey', 'Holiday', '-']
     if (isSun) return ['t-grey', 'Off', '-']
     if (x?.added) return ['t-amber', 'Added', '-']
-    return d === today ? ['', 'Not yet', '-'] : ['t-red', 'Absent', '-']
+    return d === today ? ['t-grey', 'Not yet', '-'] : ['t-red', 'Absent', '-']
   }
   const dim = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate()
   const lead = (new Date(`${ym}-01T00:00:00Z`).getUTCDay() + 6) % 7
@@ -137,6 +137,7 @@ export default function OfficeMeV2() {
   if (!uid) return null
   return (
     <div className="ofn">
+      <div className="mn enter">
       <div className="bar">
         <span className="av2" aria-hidden="true"><UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={44} /></span>
         <div className="who"><span className="eye">{profile?.designation || 'Office team'}</span><b>Me</b></div>
@@ -146,7 +147,7 @@ export default function OfficeMeV2() {
         <div><h1>Me</h1><div className="d">{profile?.name}{profile?.designation ? ` · ${profile.designation}` : ''}</div></div>
       </header>
       {err && <div className="ban" role="alert"><AlertTriangle size={18} strokeWidth={1.6} aria-hidden="true" /><span>{err}</span><span style={{ flex: 1 }} /><button type="button" className="btn o" onClick={load}>Try again</button></div>}
-      {data === null && !err && <div className="lst" style={{ height: 220, opacity: 0.5 }} aria-busy="true" />}
+      {data === null && !err && <div className="skel" style={{ height: 220 }} aria-busy="true" />}
 
       {data && <>
         <section className="hero solo">
@@ -158,7 +159,7 @@ export default function OfficeMeV2() {
         <div className="md" style={{ position: 'static', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
           <div className="box" style={{ gridColumn: '1/-1' }}>
             <h3>Clock-in this week<span>on time by 10:15 AM</span></h3>
-            <div className="ci">{WD.slice(0, 6).map((l, k) => { const d = addDaysISO(monday, k); const [c, t, at] = cell(d); return <div key={d}>{l}<b className="num">{d > today ? '' : at}</b>{t && <span className={`tag ${c}`}>{t === 'In' ? 'On time' : t}</span>}</div> })}</div>
+            <div className="ci">{WD.slice(0, 6).map((l, k) => { const d = addDaysISO(monday, k); const [c, t, at] = cell(d); return <div key={d}>{l}<b className="num">{d > today ? '' : at}</b>{t && <span className={`tag ${c}`}>{t === 'In' ? 'On time' : t === 'Added' ? 'Added only' : t}</span>}</div> })}</div>
             <p className="note">The first timer you start in the day is your clock-in. Time you add later counts for hours, not for clock-in. Same rule as your pay.</p>
           </div>
 
@@ -181,7 +182,7 @@ export default function OfficeMeV2() {
             <h3>Profile photo</h3>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={56} />
-              <button type="button" className="btn o" style={{ flex: 1 }} disabled={photoBusy} onClick={() => fileRef.current?.click()}>{photoBusy ? 'Uploading...' : 'Change photo'}</button>
+              <button type="button" className="btn o" style={{ flex: 1 }} disabled={photoBusy} onClick={() => { toastSuccess('Pick a photo. Your face, clear, no group photos.'); fileRef.current?.click() }}>{photoBusy ? 'Uploading...' : 'Change photo'}</button>
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickPhoto} />
             </div>
             <p className="note">Shows on your team&apos;s screens and on reports.</p>
@@ -191,11 +192,11 @@ export default function OfficeMeV2() {
             <h3>Salary slip</h3>
             {data.slip
               ? <><b className="num" style={{ fontFamily: 'var(--display)', fontSize: 26 }}>₹{data.slip.amount.toLocaleString('en-IN')}</b>
-                <p className="note">{new Date(`${data.slip.month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} · paid {fmtDay(data.slip.on, today)}</p></>
+                <p className="note">{new Date(`${data.slip.month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} · paid {lowDay(fmtDay(data.slip.on, today))}</p></>
               : <p className="note">{data.slipFailed ? 'Could not load your salary. Open this page again to retry.' : 'No salary paid in the app yet.'}</p>}
             {data.slip
-              ? <button type="button" className={`btn ${slipReady ? 'y' : 'o'}`} style={{ width: '100%', marginTop: 12 }} disabled={slipBusy} onClick={openSlip}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />{slipBusy ? 'Making the slip...' : slipReady ? 'Tap to open the slip' : 'Open slip'}</button>
-              : <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => navigate('/my-performance')}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />Open slip</button>}
+              ? <button type="button" className={`btn ${slipReady ? 'y' : 'o'}`} style={{ width: '100%', marginTop: 12 }} disabled={slipBusy} onClick={openSlip}>{slipBusy ? 'Making the slip...' : slipReady ? 'Tap to open the slip' : 'Open slip'}</button>
+              : null}
           </div>
 
           <div className="box">
@@ -207,12 +208,14 @@ export default function OfficeMeV2() {
           {data.score && <div className="box">
             <h3>What makes your score</h3>
             {[['Work from others done on time', data.score.task_pts, 20], ['Hours (of 8 a day)', data.score.hours_pts, 50], ['In by 10:15 AM', data.score.punct_pts, 30]].map(([l, v, m], k) => (
-              <div key={l} className="pt" style={k ? { marginTop: 12 } : undefined}><div>{l}<b className="num">{Math.round(Number(v) || 0)} / {m}</b></div><i><em style={{ width: `${Math.min(100, (Number(v) || 0) / m * 100)}%` }} /></i></div>))}
+              <div key={l} className="pt" style={k ? { marginTop: 10 } : undefined}><div>{l}<b className="num">{Math.round(Number(v) || 0)} / {m}</b></div><i><em style={{ width: `${Math.min(100, (Number(v) || 0) / m * 100)}%` }} /></i></div>))}
             <p className="note">85 or more = full variable pay. This is the same number your pay uses.</p>
           </div>}
 
         </div>
       </>}
+
+      </div>
 
       {leave && <RequestLeaveModal userId={uid} onClose={() => setLeave(false)} onSaved={() => { setLeave(false); toastSuccess('Leave request sent to HR.'); load() }} />}
     </div>

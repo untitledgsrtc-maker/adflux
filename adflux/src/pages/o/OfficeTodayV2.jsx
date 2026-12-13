@@ -269,7 +269,7 @@ export default function OfficeTodayV2() {
   }
   const tick = async (i) => {
     if (i.status === 'finished') {
-      if (i.repeat) return rpc('work_move_part', { p_part: i.id, p_to: 'in_process' }, 'Reopened')   // today's routine copy: no sheet
+      if (i.repeat) return rpc('work_move_part', { p_part: i.id, p_to: 'in_process' }, reopenMsg(i, today))   // today's routine copy: no sheet
       setReopen(i); return undefined
     }
     if (i.by && !i.repeat) { setDoneAsk(i); return undefined }   // design: one line for the person who gave it, goes in the Day report
@@ -278,7 +278,7 @@ export default function OfficeTodayV2() {
   // Jobs she gave others: one row per other person's part; open, or finished today.
   const askedRows = asked.flatMap((t) => (t.parts || []).filter((p) => p.assignee_id !== uid && (p.status !== 'finished' || (p.finished_at && new Date(p.finished_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) === today)))
     .map((p) => ({ ...p, title: t.title, due: p.due_date || t.due_date, dueTime: p.due_time, declined: p.reject_kind === 'declined' && p.status === 'assigned' })))
-  const play = (i) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: i.id })
+  const play = (i) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: i.id }, running ? `Switched to ${i.title}` : `Started ${i.title}`)
   const pause = () => rpc('work_clock_stop', {}, 'Paused')
   const setViewSaved = (v) => { try { v === 'list' ? localStorage.setItem('ofn_view_list', '1') : localStorage.removeItem('ofn_view_list') } catch { /* storage blocked */ } setView(v) }
 
@@ -299,6 +299,7 @@ export default function OfficeTodayV2() {
   )
   return (
     <div className="ofn">
+      <div className="mn enter">
       <div className="bar">
         <button type="button" className="av2" onClick={() => navigate('/o/me')} aria-label="Open my profile">
           <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={44} />
@@ -314,7 +315,7 @@ export default function OfficeTodayV2() {
       </header>
 
       {err && <div className="ban" role="alert"><AlertTriangle size={18} strokeWidth={1.6} aria-hidden="true" /><span>{err}</span><span className="sp" style={{ flex: 1 }} /><button type="button" className="btn o" onClick={load}>Try again</button></div>}
-      {loading && !err && <div className="lst" style={{ height: 220, opacity: 0.5 }} aria-busy="true" />}
+      {loading && !err && <div className="skel" style={{ height: 220 }} aria-busy="true" />}
 
       {!loading && !err && <>
         {running
@@ -407,8 +408,10 @@ export default function OfficeTodayV2() {
             </div>}
       </>}
 
+      </div>
+
       {askTime && <AskTimeSheet a={askTime} projects={projects} busy={busy} onClose={() => setAskTime(null)}
-        onSend={async (args) => { const ok = await rpc('work_add_manual_time', args, 'Sent to your head. See it in My hours.'); if (ok) { hide(askTime.key); setAskTime(null) } }} today={today} />}
+        onSend={async (args) => { const ok = await rpc('work_add_manual_time', args, 'Sent to your head. See it in My requests.'); if (ok) { hide(askTime.key); setAskTime(null) } }} today={today} />}
       {report && <OfficeReportSheet uid={uid} name={profile?.name} today={today} entries={entries} items={items} secs={todaySecs} projName={projName} onClose={() => { setReport(false); load() }} />}
       {newTask && <OfficeAskSheet projects={projects} users={users} meId={uid} to="" onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} />}
       {newDaily && <OfficeAskSheet projects={projects} users={users} meId={uid} daily onClose={() => setNewDaily(false)} onCreated={() => { setNewDaily(false); load() }} />}
@@ -421,7 +424,7 @@ export default function OfficeTodayV2() {
         <button type="button" className="btn o" onClick={() => { setUrgent(null); toastSuccess('Kept at the top of To do') }}>After my current job</button>
       </div></div>}
       {reopen && <ReopenSheet item={reopen} busy={busy} today={today} onClose={() => setReopen(null)}
-        onReopen={async () => { const ok = await rpc('work_move_part', { p_part: reopen.id, p_to: 'in_process' }, 'Reopened'); if (ok) setReopen(null) }} />}
+        onReopen={async () => { const ok = await rpc('work_move_part', { p_part: reopen.id, p_to: 'in_process' }, reopenMsg(reopen, today)); if (ok) setReopen(null) }} />}
       {doneAsk && <DoneSheet item={doneAsk} busy={busy} onClose={() => setDoneAsk(null)}
         onSave={async (note) => { const ok = await rpc('work_finish_part', { p_part: doneAsk.id, p_note: note }, `Done. ${doneAsk.by.split(' ')[0]} can see it.`); if (ok) setDoneAsk(null) }} />}
       {openTask && <OfficeJobSheet taskId={openTask} uid={uid} users={users} nameOf={nameOf} projName={projName} runId={running?.part_id}
@@ -431,6 +434,10 @@ export default function OfficeTodayV2() {
     </div>
   )
 }
+
+// Design short time: "45m", "1h 5m".
+const km = (secs) => { const m = Math.floor(secs / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m` }
+const reopenMsg = (i, today) => (i.due && i.due < today ? 'Reopened · still late' : 'Reopened')
 
 const fmt12 = (min) => { const h = Math.floor(min / 60); const m = String(min % 60).padStart(2, '0'); return `${((h + 11) % 12) + 1}:${m} ${h < 12 ? 'AM' : 'PM'}` }
 
@@ -446,7 +453,7 @@ function dueText(i, today, card) {
 function JobList({ title, xs, all, onAll, runId, busy, today, onTick, onOpen, onPlay, onPause, empty, bare, hint }) {
   const cut = !all && xs.length > 8
   const ys = cut ? xs.filter((x, k) => k < 6 || x.id === runId) : xs
-  if (!xs.length) return empty ? <section className="grp"><div className="lst"><p className="row" style={{ justifyContent: 'center', color: 'var(--muted)' }}><Check size={18} strokeWidth={1.6} aria-hidden="true" style={{ color: 'var(--green-t)' }} />{empty}</p></div></section> : null
+  if (!xs.length) return empty ? <section className="grp"><div className="lst"><p className="emp"><span style={{ color: 'var(--green-t)' }}><Check size={16} strokeWidth={1.6} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-3px' }} /></span> {empty}</p></div></section> : null
   const list = (
     <div className="lst">
       {ys.map((x, k) => {
@@ -460,7 +467,7 @@ function JobList({ title, xs, all, onAll, runId, busy, today, onTick, onOpen, on
             <button type="button" className="tick" disabled={busy} aria-label={done ? 'Reopen' : 'Mark done'} onClick={() => onTick(x)}><span>{done && <Check size={16} strokeWidth={2.4} />}</span></button>
             <div className="tx" role="button" tabIndex={0} onClick={() => onOpen(x)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(x) }}>
               <b>{x.title}</b>
-              <span><i className="cl" style={{ fontStyle: 'normal' }}>{x.client || 'No client'}</i>{x.by ? ` · from ${x.by}` : ''}{x.quote ? ` · quote ${x.quote}` : ''}{x.cm ? ` · ${x.cm} comment${x.cm > 1 ? 's' : ''}` : ''}{x.seconds >= 60 && !run ? ` · ${fmtDur(x.seconds)}${done ? '' : ' today'}` : ''}{dl && !run && <em className="dq" style={{ color: `var(--${dc})` }}> · {dl}</em>}</span>
+              <span><i className="cl" style={{ fontStyle: 'normal' }}>{x.client || 'No client'}</i>{x.by ? ` · from ${x.by}` : ''}{x.quote ? ` · quote ${x.quote}` : ''}{x.cm ? ` · ${x.cm} comment${x.cm > 1 ? 's' : ''}` : ''}{x.seconds >= 60 && !run ? ` · ${km(x.seconds)}${done ? '' : ' so far'}` : ''}{dl && !run && <em className="dq" style={{ color: `var(--${dc})` }}> · {dl}</em>}</span>
             </div>
             {run ? <span className="tag t-green"><span className="ld" />Running</span>
               : dl ? <span className={`tag dtg ${red ? 't-red' : td ? 't-amber' : 't-grey'}`}>{dl}</span> : null}
@@ -502,7 +509,7 @@ function StartBox({ projects, history, todaySecs, lastEntry, busy, openCards, on
     if (card) { setMatch(card); return }
     await onCreateAndStart(pid, label.trim()); setLabel(''); setNewClient(null)
   }
-  return (
+  return (<>
     <section className="hero solo">
       <span className="eb">Not working on anything</span>
       <b className="hn num">{fmtDur(todaySecs)} <small>worked today</small></b>
@@ -520,6 +527,7 @@ function StartBox({ projects, history, todaySecs, lastEntry, busy, openCards, on
         <button type="button" className="btn y" disabled={busy} onClick={() => go()}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Start</button>
       </div>
       {recent.length > 0 && <div className="rec"><span>Recent</span>{recent.map((t) => <button key={t} type="button" className="chip" onClick={() => setLabel(t)}>{t}</button>)}</div>}
+    </section>
       {match && <OfficeSheet title="Is this your job?" onClose={() => setMatch(null)} foot={<>
         <button type="button" className="btn o" disabled={busy} onClick={() => { setMatch(null); go(true) }}>No, new job</button>
         <button type="button" className="btn y" disabled={busy} onClick={async () => { const id = match.id; setMatch(null); await onStartCard(id); setLabel('') }}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Yes, start it</button>
@@ -528,7 +536,7 @@ function StartBox({ projects, history, todaySecs, lastEntry, busy, openCards, on
         <div className="kv"><span><b style={{ display: 'block', color: 'var(--ink)' }}>{match.title}</b>{match.client}{match.by ? ` · from ${match.by}` : ''}</span></div>
         <p className="note">Starting the open job keeps all time on one card.</p>
       </OfficeSheet>}
-    </section>
+  </>
   )
 }
 
@@ -633,7 +641,7 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
           {dt && <span className={`tag ${i.due < today ? 't-red' : i.due === today ? 't-amber' : 't-grey'}`}><Clock size={12} strokeWidth={1.6} aria-hidden="true" />{dt}</span>}</div>
         <b>{i.title}</b>
         <div className="k2"><span className="who">{i.by ? <><span className="av3">{i.by[0]}</span>from {i.by}</> : 'My own'}</span>
-          {i.cm > 0 && <span className="cmn" aria-label={`${i.cm} comment${i.cm > 1 ? 's' : ''}`}><MessageSquare size={14} strokeWidth={1.6} aria-hidden="true" /><span className="num">{i.cm}</span></span>}<span className="sp" />
+          {i.cm > 0 && <span className="cmn" aria-label={`${i.cm} comment${i.cm > 1 ? 's' : ''}`}><MessageSquare size={14} strokeWidth={1.6} aria-hidden="true" /><span>{i.cm}</span></span>}<span className="sp" />
           <button type="button" className="ib" disabled={busy} aria-label={run ? 'Pause' : 'Start'} onClick={() => (run ? onPause() : onPlay(i))}>{run ? <Pause size={18} strokeWidth={1.6} /> : <Play size={18} strokeWidth={1.6} />}</button>
           <button type="button" className="ib" disabled={busy} aria-label="Done" onClick={() => onTick(i)}><Check size={18} strokeWidth={1.6} /></button></div>
       </div>
@@ -659,7 +667,7 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
                     <div key={i.id} className="dr" style={{ '--i': n }}>
                       <span className="ok"><Check size={14} strokeWidth={2.4} aria-hidden="true" /></span>
                       <div role="button" tabIndex={0} onClick={() => onOpen(i)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(i) }}><b>{i.title}</b><span>{cname(i)}{i.seconds >= 60 ? ` · ${fmtDur(i.seconds)}` : ''}</span></div>
-                      <button type="button" className="ib" disabled={busy} aria-label="Reopen" onClick={() => onTick(i)}><Undo2 size={18} strokeWidth={1.6} /></button>
+                      <button type="button" className="ib" disabled={busy} aria-label="Reopen" title="Reopen" onClick={() => onTick(i)}><Undo2 size={18} strokeWidth={1.6} /></button>
                     </div>))
                 : ys.map(card)}
               {cut && <button type="button" className="more" onClick={() => setMore(true)}>Show {xs.length - ys.length} more</button>}

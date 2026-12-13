@@ -8,7 +8,7 @@ import { workRpc } from '../../utils/workFinish'
 import { toastError, toastSuccess } from '../v2/Toast'
 import { istTodayISO } from '../../utils/istDate'
 import { addDaysISO } from '../../utils/workUtils'
-import { fmtDay, lowDay } from './officeDates'
+import { fmtDay, lowDay, fmtTime12 } from './officeDates'
 import { isoDow } from '../../utils/workRepeat'
 import OfficeSheet from './OfficeSheet'
 import { confirmDialog } from '../v2/ConfirmDialog'
@@ -63,7 +63,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
   }, [d?.task?.template_id])
   const stopRepeat = async () => {
     if (!(await confirmDialog({ title: 'Stop repeating?', message: 'No more copies will be made. This copy stays on your list.', confirmLabel: 'Stop repeating', cancelLabel: 'Keep it', danger: true }))) return
-    if (await run('work_template_action', { p_id: d.task.template_id, p_action: 'stop' }, 'Stopped. No more copies.')) setTpl((t) => ({ ...(t || {}), is_active: false }))
+    if (await run('work_template_action', { p_id: d.task.template_id, p_action: 'stop' }, 'Stopped. No new copies from tomorrow.')) setTpl((t) => ({ ...(t || {}), is_active: false }))
   }
   const run = async (name, args, ok, after) => {
     if (latch.current) return false
@@ -91,11 +91,11 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
   const dueLine = mine?.status === 'postponed' && mine.postponed_until ? `back ${lowDay(fmtDay(mine.postponed_until, today))}`
     : due ? `due ${due === today ? 'today' : due === addDaysISO(today, 1) ? 'tomorrow' : fmtDay(due, today)}${mine?.due_time ? ` ${fmt12(mine.due_time.slice(0, 5))}` : ''}` : ''
 
-  const setDue = (iso) => run('work_set_due', { p_task: task.id, p_part: mine.id, p_due: iso }, `Due ${lowDay(fmtDay(iso, today))}`)
+  const setDue = (iso) => run('work_set_due', { p_task: task.id, p_part: mine.id, p_due: iso }, `Due ${lowDay(fmtDay(iso, today))}`, onClose)
   const setTime = async (t) => {
     if (t <= new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })) return toastError('', 'That time has already passed today.')
     run([...(due !== today ? [['work_set_due', { p_task: task.id, p_part: mine.id, p_due: today }]] : []),
-      ['work_set_due_time', { p_task: task.id, p_part: mine.id, p_time: t }]], null, `Due today ${fmt12(t)}`)
+      ['work_set_due_time', { p_task: task.id, p_part: mine.id, p_time: t }]], null, `Due today ${fmt12(t)}`, onClose)
   }
   const sendComment = () => { const b = comment.trim(); if (b) run('work_add_comment', { p_task: task.id, p_body: b }, null, () => setComment('')) }
   const saveLater = () => {
@@ -112,7 +112,8 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
     run('work_reject_part', { p_part: mine.id, p_reason: backWhy.trim() }, `Sent back to ${by.split(' ')[0]}.`, onClose)
   }
 
-  const foot = !d ? null : <>
+  // design: Close is always there, also while the job loads
+  const foot = <>
     <button type="button" className={`btn ${done ? 'y' : 'o'}`} onClick={onClose}>Close</button>
     {mine?.status === 'postponed' && <button type="button" className="btn y" disabled={busy} onClick={() => run('work_move_part', { p_part: mine.id, p_to: 'assigned' }, 'Back on your list.')}><Undo2 size={18} strokeWidth={1.6} aria-hidden="true" />Bring back now</button>}
     {open && (running
@@ -138,7 +139,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
             <input type="checkbox" checked={s.done} disabled={busy} style={{ width: 20, height: 20 }} onChange={(e) => run('work_toggle_step', { p_step: s.id, p_done: e.target.checked })} />{s.label}</label>))}</>}
         {done && <div className="rule"><span><Clock size={16} strokeWidth={1.6} /></span><div>You can reopen a job for 2 days after you finish it. After that, ask your head.</div></div>}
 
-        {open && <>
+        {open && !task.template_id && <>
           <div className="lbl">Due day</div>
           <div className="chips">{[['Today', today], ['Tomorrow', addDaysISO(today, 1)], ['Monday', nextMonday(today)]].map(([l, iso]) =>
             <button key={l} type="button" className={`chip${due === iso ? ' on' : ''}`} disabled={busy} onClick={() => setDue(iso)}>{l}</button>)}</div>
@@ -149,18 +150,19 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
 
         <div className="lbl">Comments</div>
         {d.comments.length === 0 && <p style={{ color: 'var(--muted)', fontSize: 13 }}>No comments yet.</p>}
-        {d.comments.map((c) => <div key={c.id} className="cm"><span className="av s" aria-hidden="true">{(nameOf(c.user_id) || '?')[0]}</span><div className="bb"><small>{nameOf(c.user_id)} · {new Date(c.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}</small>{c.body}</div></div>)}
+        {d.comments.map((c) => <div key={c.id} className="cm"><span className="av s" aria-hidden="true">{(nameOf(c.user_id) || '?')[0]}</span><div className="bb"><small>{nameOf(c.user_id)} · {fmtTime12(c.created_at)}</small>{c.body}</div></div>)}
         <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
           <input className="fld" value={comment} maxLength={1000} placeholder="Write a comment" aria-label="Write a comment" onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sendComment() }} />
           <button type="button" className="btn y" aria-label="Send comment" disabled={busy || !comment.trim()} onClick={sendComment} style={{ flex: 'none' }}><Send size={18} strokeWidth={1.6} /></button>
         </div>
         <p className="note" style={{ marginTop: 6 }}>{by ? `${by.split(' ')[0]} is told when you write.` : 'Your head can see comments.'}</p>
 
-        {open && <details className="mr"><summary>{task.template_id ? `More: later${task.created_by === uid ? ', stop repeating' : ''}` : `More: later, give to${task.created_by === uid ? ', urgent' : ''}${by ? ', send back' : ''}`}</summary>
+        {open && <details className="mr"><summary>{task.template_id ? `More: later${task.created_by === uid ? ', stop' : ''}` : `More: later, give to${task.created_by === uid ? ', urgent' : ''}${by ? ', send back' : ''}`}</summary>
           <div className="lbl">Do it later</div>
           <div className="chips">{[['Tomorrow', addDaysISO(today, 1)], ['Monday', nextMonday(today)], ['Next week', addDaysISO(today, 7)]].map(([l, iso]) =>
             <button key={l} type="button" className={`chip${later === iso ? ' on' : ''}`} onClick={() => setLater(iso)}>{l}</button>)}</div>
           {by && <input className="fld" value={why} maxLength={300} placeholder={`Why? ${by.split(' ')[0]} will see this`} aria-label="Why" style={{ marginTop: 10 }} onChange={(e) => setWhy(e.target.value)} />}
+          {!back && <div className="err" role="alert">{formErr}</div>}
           <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={saveLater}>Move to later</button>
 
           {task.template_id ? (task.created_by === uid && tpl?.is_active !== false && <><div className="lbl">Stop this duty</div><button type="button" className="btn o" style={{ width: '100%' }} disabled={busy} onClick={stopRepeat}>Stop repeating</button></>) : <>
@@ -186,7 +188,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
                 </>}
           </>}
           </>}
-          <div className="err" role="alert">{formErr}</div>
+          {back && <div className="err" role="alert">{formErr}</div>}
         </details>}
       </>}
     </OfficeSheet>

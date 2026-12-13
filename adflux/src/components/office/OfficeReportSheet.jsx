@@ -128,7 +128,7 @@ export default function OfficeReportSheet({ uid, name, today, entries, items, se
       {finished.length === 0 && <p style={{ color: 'var(--muted)', fontSize: 13 }}>Nothing finished yet today.</p>}
       {finished.map((i) => <p key={i.id} style={{ fontSize: 14, marginBottom: 6 }}><b>{i.title}</b>{i.finishNote ? ` · ${i.finishNote}` : ''}</p>)}
       <input className="fld" value={note} maxLength={300} placeholder="Add a note for your team (optional)" aria-label="Note for your team" style={{ marginTop: 10 }} onChange={(e) => setNote(e.target.value)} />
-      <p className="note">{shared ? `Shared at ${fmtTimeIST(shared.shared_at)}. ` : ''}Opens WhatsApp with this report filled in. {evening ? '' : 'Sharing opens at 7 PM. '}It does not change your pay.</p>
+      <p className="note">{shared ? `Shared at ${fmtTimeIST(shared.shared_at)}. ` : ''}Opens WhatsApp with this report filled in. Sharing is open from 7 PM. It does not change your pay.</p>
     </OfficeSheet>
   )
 }

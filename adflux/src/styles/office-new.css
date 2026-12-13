@@ -646,3 +646,21 @@ color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
 .ofn .ci{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .ofn .ci>*{min-width:0}
 .ofn .ci .tag{white-space:normal;text-align:center}}
+
+/* Phase 895.9: design-vs-live fixes. Pages wrap their content in .mn.enter (design spacing + entry motion); the shell already pads, so no .mn padding here */
+.ofn>.mn{padding:0}
+/* the shared modal class .mo (legacy-compat.css) also matches the sheet close button; undo its fixed full-screen box */
+.ofn .ib.mo{position:static;inset:auto;background:none;padding:0;z-index:auto}
+.ofn .ib.mo:hover{background:var(--card-2)}
+/* urgent screen sits above open sheets (9000/9001), below toasts */
+.ofn .urgx{z-index:9002}
+.ofn .rule>span{background:var(--line)}
+/* office fields keep the design box and focus ring; the shell's .v2d input rules are stronger otherwise */
+.ofn input.fld,.ofn select.fld,.ofn textarea.fld{border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--card);color:var(--ink);font:inherit}
+.ofn input.fld,.ofn select.fld{padding:0 12px}
+.ofn input.fld:hover:not(:focus),.ofn select.fld:hover:not(:focus),.ofn textarea.fld:hover:not(:focus){border-color:var(--line-2)}
+.ofn .fld:focus{border-color:var(--line-2)}
+.ofn input:focus-visible,.ofn select:focus-visible,.ofn textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.ofn *{animation:none!important;transition:none!important}}
+/* tick boxes (Urgent, job steps): a clear green tick instead of the plain white square */
+.ofn input[type=checkbox]{accent-color:var(--green);cursor:pointer}

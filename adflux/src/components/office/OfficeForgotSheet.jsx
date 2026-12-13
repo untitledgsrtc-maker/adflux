@@ -34,15 +34,15 @@ export default function OfficeForgotSheet({ projects, onClose, onSent }) {
 
   const send = async () => {
     if (latch.current) return
+    if (!label.trim()) return setErr('Say what you did.')
     if (fromPm == null || toPm == null) return setErr('Pick AM or PM for both times.')
     const a = toMin(from, fromPm); const b = toMin(to, toPm)
-    if (a == null || b == null) return setErr('Type the times like 2:10, then pick AM or PM.')
-    if (b <= a) return setErr('The end time must be after the start time.')
+    if (a == null || b == null) return setErr('Write times like 2:10.')
+    if (b <= a) return setErr('The end must be after the start. Nothing was sent; your text is kept.')
     if (b - a > 12 * 60) return setErr('Up to 12 hours at a time.')
     const nowMin = (() => { const [h, m] = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).split(':').map(Number); return h * 60 + m })()
     if (day === today && b > nowMin) return setErr('That time has not come yet today.')
     if (!project) return setErr('Pick a client.')
-    if (!label.trim()) return setErr('Say what you did.')
     setErr('')
     latch.current = true; setBusy(true)
     try {

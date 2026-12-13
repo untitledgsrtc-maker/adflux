@@ -66,6 +66,7 @@ export default function OfficeHoursV2() {
   if (!uid) return null
   return (
     <div className="ofn">
+      <div className="mn enter">
       <div className="bar">
         <button type="button" className="av2" onClick={() => navigate('/o/me')} aria-label="Open my profile">
           <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={44} />
@@ -80,7 +81,7 @@ export default function OfficeHoursV2() {
       </header>
 
       {err && <div className="ban" role="alert"><AlertTriangle size={18} strokeWidth={1.6} aria-hidden="true" /><span>{err}</span><span style={{ flex: 1 }} /><button type="button" className="btn o" onClick={load}>Try again</button></div>}
-      {rows === null && !err && <div className="lst" style={{ height: 220, opacity: 0.5 }} aria-busy="true" />}
+      {rows === null && !err && <div className="skel" style={{ height: 220 }} aria-busy="true" />}
 
       {rows !== null && <>
         <section className="hero solo">
@@ -105,10 +106,11 @@ export default function OfficeHoursV2() {
 
         <div className="box" style={{ marginBottom: 16 }}>
           <h3>Day by day<span className="num">{fmtDur(weekSecs)}</span></h3>
-          <div className="bars" style={{ height: 170 }}>
-            {week.map((w) => <div key={w.d}>
-              <i className={w.d === today ? 'today' : ''} style={{ height: `${Math.min(100, (w.s || 0) / (10 * 3600) * 100)}%`, maxWidth: 'none', borderRadius: '10px 10px 6px 6px' }} />
-              <span>{w.l}</span><b className="num" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{w.s == null ? '-' : fmtDur(w.s)}</b>
+          <div style={{ display: 'flex', gap: 'clamp(6px,2vw,14px)', alignItems: 'flex-end', height: 170 }}>
+            {week.map((w, i) => <div key={w.d} style={{ flex: 1, textAlign: 'center', minWidth: 0 }}>
+              {/* design: 1px per 5.5 minutes; capped so a very long day stays inside the box */}
+              <div style={{ height: Math.min(130, (w.s || 0) / 60 / 5.5), background: w.d === today ? 'var(--blue)' : 'var(--line-2)', borderRadius: '10px 10px 6px 6px', animation: 'ofn-rise .5s var(--ease) both', animationDelay: `${i * 60}ms` }} />
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>{w.l}</div><b className="num" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{w.s == null ? '-' : fmtDur(w.s)}</b>
             </div>)}
           </div>
         </div>
@@ -118,12 +120,14 @@ export default function OfficeHoursV2() {
           {asks.length === 0 && <p className="note">No forgotten time sent in the last 7 days.</p>}
           {asks.map((e) => <div key={e.id} className="row" style={{ paddingLeft: 0 }}>
             <div className="tx"><b>{e.task_label || 'Work'} · {projName(e.project_id) || 'No client'}</b>
-              <span>{dayOf(e.started_at) === today ? 'Today' : fmtDay(dayOf(e.started_at))} · {fmtTime12(e.started_at)} to {e.ended_at ? fmtTime12(e.ended_at) : '-'}{e.note ? ` · ${e.note}` : ''}</span></div>
+              <span>{fmtDay(dayOf(e.started_at), today)} · {fmtTime12(e.started_at)} to {e.ended_at ? fmtTime12(e.ended_at) : '-'}{e.note ? ` · ${e.note}` : ''}</span></div>
             <span className={`tag ${e.status === 'approved' ? 't-green' : e.status === 'declined' ? 't-red' : 't-amber'}`}>{e.status === 'approved' ? 'Approved' : e.status === 'declined' ? 'Declined' : 'Waiting'}</span>
           </div>)}
           <p className="note">Time for any of the last 7 days shows here until your head decides, and after.</p>
         </div>
       </>}
+
+      </div>
 
       {forgot && <OfficeForgotSheet projects={projects} onClose={() => setForgot(false)} onSent={() => { setForgot(false); load() }} />}
     </div>

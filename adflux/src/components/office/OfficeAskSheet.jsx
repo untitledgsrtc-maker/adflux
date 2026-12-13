@@ -30,6 +30,8 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
   const [times, setTimes] = useState(10)
   const [endDate, setEndDate] = useState(`${Number(today.slice(0, 4)) + (today.slice(5, 7) > '03' ? 1 : 0)}-03-31`)   // design default: end of the year, 31 Mar
   const [urgent, setUrgent] = useState(false)
+  const [steps, setSteps] = useState('')   // checklist, one step per line (same as the old Ask form)
+  const stepList = steps.split('\n').map((x) => x.trim()).filter(Boolean)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const latch = useRef(false)
@@ -60,7 +62,7 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
       if (repeat === 'once') {
         const { error } = await supabase.rpc('work_create_task', {
           p_title: title.trim(), p_project: project || null, p_note: null, p_due: day,
-          p_parts: [{ assignee: to, label: '', due: null }], p_due_time: time || null, p_steps: [], p_urgent: urgent,
+          p_parts: [{ assignee: to, label: '', due: null }], p_due_time: time || null, p_steps: stepList, p_urgent: urgent,
         })
         if (error) throw error
         toastSuccess(me ? 'Added to your list.' : `Sent to ${firstName(to)} · due ${day === today ? 'today' : fmtDay(day, today)}.`)
@@ -69,11 +71,11 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
           p_title: title.trim(), p_project: project || null, p_assignee: to, p_repeat: repeat,
           p_weekday: repeat === 'weekly' ? isoDow(day) : null, p_weekdays: repeat === 'weekly' ? [isoDow(day)] : null,
           p_month_day: repeat === 'monthly' ? md : null,
-          p_start: repStart, p_end: stop === 'date' ? endDate : null, p_due_time: time || null, p_note: null, p_steps: [],
+          p_start: repStart, p_end: stop === 'date' ? endDate : null, p_due_time: time || null, p_note: null, p_steps: stepList,
           p_max_runs: stop === 'times' ? Number(times) : null,
         })
         if (error) throw error
-        toastSuccess(`Repeats ${repeat === 'daily' ? 'every working day' : repeat === 'weekly' ? 'every week' : 'every month'}. First one ${fmtDay(repStart, today)}.`)
+        { const how = repeat === 'daily' ? 'every working day' : repeat === 'weekly' ? 'every week' : 'every month'; toastSuccess(`${me ? 'Repeats' : `Sent to ${firstName(to)} · repeats`} ${how}. First one ${fmtDay(repStart, today)}.`) }
       }
       onCreated()
     } catch (e) { toastError(e, 'Could not send.') } finally { latch.current = false; setBusy(false) }
@@ -96,11 +98,14 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
         <option value="">No client</option>
         {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
+      <div className="lbl">Steps (optional)</div>
+      <textarea className="fld" rows={3} value={steps} maxLength={1000} placeholder={'One step per line\nGet logo\nRough cut'} aria-label="Steps, one per line" style={{ height: 'auto', minHeight: 88, padding: '10px 12px', resize: 'vertical' }} onChange={(e) => setSteps(e.target.value)} />
+      {stepList.length > 0 && <p className="note">{stepList.length} step{stepList.length > 1 ? 's' : ''}. Each one gets a tick box on the job.</p>}
       <div className="lbl">{repeat === 'weekly' ? 'Which day' : repeat === 'monthly' ? 'Which date' : repeat === 'daily' ? 'Time' : 'By when'}</div>
       {repeat !== 'daily' && <div className="chips">{[['Today', today], ['Tomorrow', tomorrow], ['Monday', monday]].map(([l, iso]) =>
         <button key={l} type="button" className={`chip${day === iso ? ' on' : ''}`} onClick={() => setDay(iso)}>{l}</button>)}</div>}
-      <div className="chips" style={{ marginTop: 8 }}>
-        <input className="fld num" inputMode="decimal" value={tTyped} maxLength={5} placeholder="5:00" aria-label="Due time (optional)" style={{ width: 110 }} onChange={(e) => setTTyped(e.target.value)} />
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <input className="fld num" inputMode="decimal" value={tTyped} maxLength={5} placeholder="5:00" aria-label="Due time (optional)" style={{ flex: 1, minWidth: 0 }} onChange={(e) => setTTyped(e.target.value)} />
         {['AM', 'PM'].map((v) => <button key={v} type="button" className={`chip${ampm === v ? ' on' : ''}`} aria-pressed={ampm === v} onClick={() => setAmpm(v)}>{v}</button>)}
       </div>
       <div className="lbl">Repeat</div>
