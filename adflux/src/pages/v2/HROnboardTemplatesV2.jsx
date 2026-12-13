@@ -89,8 +89,9 @@ export default function HROnboardTemplatesV2() {
 
   async function removeStep(st) {
     if (!(await confirmDialog({ title: 'Delete step?', message: `Delete "${st.title}" and its test questions?`, confirmLabel: 'Delete', danger: true }))) return
-    if (st.material_url && st.material_type && st.material_type !== 'link') {
-      await supabase.storage.from('onboarding-material').remove([st.material_url])
+    if (st.material_type && st.material_type !== 'link') {
+      const files = [st.material_url, st.material_url_gu].filter(Boolean)
+      if (files.length) await supabase.storage.from('onboarding-material').remove(files)
     }
     const { error } = await supabase.from('onboarding_steps').delete().eq('id', st.id)
     if (error) { toastError(error, 'Could not delete.'); return }
@@ -184,8 +185,10 @@ function StepEditor({ st, idx, total, onPatch, onDelete, onMove }) {
   const [busy, setBusy] = useState(false)
   const [showTest, setShowTest] = useState(false)
   const fileRef = useRef(null)
+  const guRef = useRef(null)
 
-  async function uploadMaterial(file, kind) {
+  // Phase 900: col = 'material_url' (Hindi / only file) or 'material_url_gu' (Gujarati video).
+  async function uploadMaterial(file, kind, col = 'material_url') {
     if (!file) return
     if (file.size > 50 * 1024 * 1024) { toastError(null, 'File too large — 50 MB max.'); return }
     setBusy(true)
@@ -193,8 +196,8 @@ function StepEditor({ st, idx, total, onPatch, onDelete, onMove }) {
     const path = `${st.id}/${Date.now()}.${ext}`
     const { error } = await supabase.storage.from('onboarding-material').upload(path, file, { upsert: false })
     if (error) { setBusy(false); toastError(error, 'Upload failed.'); return }
-    if (st.material_url && st.material_type !== 'link') await supabase.storage.from('onboarding-material').remove([st.material_url])
-    await onPatch(st.id, { material_url: path, material_type: kind })
+    if (st[col] && st.material_type !== 'link') await supabase.storage.from('onboarding-material').remove([st[col]])
+    await onPatch(st.id, { [col]: path, material_type: kind })
     setBusy(false); toastSuccess('Material uploaded.')
   }
 
@@ -219,8 +222,8 @@ function StepEditor({ st, idx, total, onPatch, onDelete, onMove }) {
 
             <select value={st.material_type || ''} onChange={e => {
               const v = e.target.value
-              if (v === '' || v === 'link') onPatch(st.id, { material_type: v || null, material_url: v === 'link' ? (st.material_type === 'link' ? st.material_url : '') : null })
-              else onPatch(st.id, { material_type: v })  // upload sets material_url
+              if (v === '' || v === 'link') onPatch(st.id, { material_type: v || null, material_url: v === 'link' ? (st.material_type === 'link' ? st.material_url : '') : null, material_url_gu: null })
+              else onPatch(st.id, v === 'pdf' ? { material_type: v, material_url_gu: null } : { material_type: v })  // upload sets material_url
             }} style={sel_}>
               {MAT_TYPES.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
             </select>
@@ -233,11 +236,19 @@ function StepEditor({ st, idx, total, onPatch, onDelete, onMove }) {
               <>
                 <button onClick={() => fileRef.current?.click()} disabled={busy} style={actBtn}>
                   {busy ? <Loader2 size={14} className="spin" /> : (st.material_type === 'video' ? <Video size={14} /> : <FileText size={14} />)}
-                  {st.material_url ? ' Replace' : ' Upload'}
+                  {st.material_type === 'video' ? (st.material_url ? ' Replace Hindi' : ' Upload Hindi') : (st.material_url ? ' Replace' : ' Upload')}
                 </button>
                 {st.material_url && <span style={{ fontSize: 12, color: 'var(--success)' }}>uploaded</span>}
                 <input ref={fileRef} type="file" accept={st.material_type === 'video' ? 'video/*' : '.pdf'} style={{ display: 'none' }}
                   onChange={e => { uploadMaterial(e.target.files?.[0], st.material_type); e.target.value = '' }} />
+                {st.material_type === 'video' && <>
+                  <button onClick={() => guRef.current?.click()} disabled={busy} style={actBtn}>
+                    <Video size={14} />{st.material_url_gu ? ' Replace Gujarati' : ' Upload Gujarati'}
+                  </button>
+                  {st.material_url_gu && <span style={{ fontSize: 12, color: 'var(--success)' }}>uploaded</span>}
+                  <input ref={guRef} type="file" accept="video/*" style={{ display: 'none' }}
+                    onChange={e => { uploadMaterial(e.target.files?.[0], 'video', 'material_url_gu'); e.target.value = '' }} />
+                </>}
               </>
             )}
 

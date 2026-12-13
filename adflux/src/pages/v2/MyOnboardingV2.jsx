@@ -21,6 +21,7 @@ export default function MyOnboardingV2() {
   const [prog, setProg] = useState({})          // step_id -> progress row
   const [loading, setLoading] = useState(true)
   const [testStep, setTestStep] = useState(null)
+  const [askLang, setAskLang] = useState(null)    // Phase 900: step waiting for the one-time language pick
 
   async function load() {
     setLoading(true)
@@ -57,10 +58,25 @@ export default function MyOnboardingV2() {
     setProg(p => ({ ...p, [step.id]: { ...p[step.id], ...patch } }))
   }
 
-  async function openMaterial(step) {
-    if (!step.material_url) return
-    if (step.material_type === 'link') { openExternalUrl(step.material_url); return }
-    const { data, error } = await supabase.storage.from('onboarding-material').createSignedUrl(step.material_url, 600)
+  // Phase 900: a video step can carry Hindi (material_url) + Gujarati (material_url_gu); the person picks once.
+  const bothLangs = (s) => s.material_type === 'video' && s.material_url && s.material_url_gu
+  const hasBoth = steps.some(bothLangs)
+  const fileFor = (s, lang = run?.language) => (lang === 'gu' ? s.material_url_gu || s.material_url : s.material_url || s.material_url_gu)
+
+  async function pickLang(lang) {
+    const { error } = await supabase.rpc('set_my_onboarding_language', { p_lang: lang })
+    if (error) { toastError(error, 'Could not save your language.'); return }
+    setRun(r => ({ ...r, language: lang }))
+    const s = askLang; setAskLang(null)
+    if (s?.id) openMaterial(s, lang)
+  }
+
+  async function openMaterial(step, lang = run?.language) {
+    if (bothLangs(step) && !lang) { setAskLang(step); return }
+    const file = fileFor(step, lang)
+    if (!file) return
+    if (step.material_type === 'link') { openExternalUrl(file); return }
+    const { data, error } = await supabase.storage.from('onboarding-material').createSignedUrl(file, 600)
     if (error || !data?.signedUrl) { toastError(error, 'Could not open material.'); return }
     window.open(data.signedUrl, '_blank', 'noopener')
   }
@@ -94,6 +110,18 @@ export default function MyOnboardingV2() {
             </div>
           </div>
 
+          {hasBoth && (
+            <div style={{ ...card, marginBottom: 16, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <Video size={16} />
+              <span style={{ flex: 1, minWidth: 160, color: 'var(--text)' }}>
+                {run.language ? `Videos in ${run.language === 'gu' ? 'Gujarati' : 'Hindi'}` : 'Which language for the videos?'}
+              </span>
+              {run.language
+                ? <button onClick={() => setAskLang({})} style={actBtn}>Change</button>
+                : <><button onClick={() => pickLang('hi')} style={actBtn}>Hindi</button><button onClick={() => pickLang('gu')} style={actBtn}>Gujarati</button></>}
+            </div>
+          )}
+
           <div style={{ display: 'grid', gap: 10 }}>
             {steps.map((s, i) => {
               const p = prog[s.id]
@@ -110,7 +138,7 @@ export default function MyOnboardingV2() {
                       {s.description && <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4, whiteSpace: 'pre-wrap' }}>{s.description}</div>}
 
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
-                        {s.material_url && (
+                        {fileFor(s) && (
                           <button onClick={() => openMaterial(s)} style={actBtn}>
                             {s.material_type === 'video' ? <Video size={14} /> : s.material_type === 'link' ? <ExternalLink size={14} /> : <FileText size={14} />}
                             Open material
@@ -149,6 +177,19 @@ export default function MyOnboardingV2() {
         <TestModal step={testStep} runId={run.id}
           onClose={() => setTestStep(null)}
           onDone={() => { setTestStep(null); load() }} />
+      )}
+      {askLang && (
+        <div style={overlay} onClick={() => setAskLang(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Pick a language" style={{ ...card, width: '100%', maxWidth: 360 }} onClick={e => e.stopPropagation()}>
+            <strong style={{ color: 'var(--text)', fontSize: 16 }}>Which language for the videos?</strong>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', margin: '6px 0 14px' }}>Every training video opens in this language. You can change it later.</div>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button onClick={() => pickLang('hi')} style={{ ...primaryBtn, flex: 1, justifyContent: 'center', minHeight: 44 }}>Hindi</button>
+              <button onClick={() => pickLang('gu')} style={{ ...primaryBtn, flex: 1, justifyContent: 'center', minHeight: 44 }}>Gujarati</button>
+            </div>
+            <button onClick={() => setAskLang(null)} style={{ ...ghostBtn, width: '100%', justifyContent: 'center', marginTop: 10, minHeight: 44 }}>Cancel</button>
+          </div>
+        </div>
       )}
       <style>{`.spin{animation:hrspin 1s linear infinite}@keyframes hrspin{to{transform:rotate(360deg)}}`}</style>
     </div>
