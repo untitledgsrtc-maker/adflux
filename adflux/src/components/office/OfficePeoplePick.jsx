@@ -1,0 +1,36 @@
+// People picker for the office popups (Ask someone, Give to someone else): search box + photo chips, short list until
+// the person searches or taps "Show all" (owner 14 Dec 2026). Pure display; the parent saves.
+import { useState } from 'react'
+import { Search } from 'lucide-react'
+
+const SHORT = 8
+// "DIXITA UMEDBHAI GOHEL" -> "Dixita Umedbhai Gohel"; mixed-case names stay as typed.
+export const niceName = (n) => { const s = String(n || '').trim(); return s && s === s.toUpperCase() ? s.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase()) : s }
+
+function Face({ u }) {
+  const [bad, setBad] = useState(false)
+  return u.profile_image_url && !bad
+    ? <img className="pk-av" src={u.profile_image_url} alt="" onError={() => setBad(true)} />
+    : <span className="pk-av" aria-hidden="true">{(niceName(u.name)[0] || '?').toUpperCase()}</span>
+}
+
+export default function OfficePeoplePick({ users, value, onPick, me }) {
+  const [q, setQ] = useState('')
+  const [all, setAll] = useState(false)
+  const t = q.trim().toLowerCase()
+  const hits = t ? users.filter((u) => String(u.name || '').toLowerCase().includes(t)) : users
+  // keep the picked person visible even when the list is cut
+  const shown = t || all ? hits : hits.filter((u, n) => n < SHORT || u.id === value)
+  return (
+    <>
+      <label className="pk-s"><Search size={16} strokeWidth={1.6} aria-hidden="true" />
+        <input value={q} placeholder="Search a name" aria-label="Search a name" onChange={(e) => setQ(e.target.value)} /></label>
+      <div className="chips" style={{ marginTop: 8 }}>
+        {me && !t && <button type="button" className={`chip pk${value === me.id ? ' on' : ''}`} aria-pressed={value === me.id} onClick={() => onPick(me.id)}><Face u={me} />Me</button>}
+        {shown.map((u) => <button key={u.id} type="button" className={`chip pk${value === u.id ? ' on' : ''}`} aria-pressed={value === u.id} title={niceName(u.name)} onClick={() => onPick(u.id)}><Face u={u} />{niceName(u.name)}</button>)}
+        {!t && !all && hits.length > shown.length && <button type="button" className="chip" onClick={() => setAll(true)}>Show all {hits.length}</button>}
+      </div>
+      {t && hits.length === 0 && <p className="note">No one by that name.</p>}
+    </>
+  )
+}

@@ -11,6 +11,7 @@ import { addDaysISO } from '../../utils/workUtils'
 import { fmtDay, lowDay, fmtTime12 } from './officeDates'
 import { isoDow } from '../../utils/workRepeat'
 import OfficeSheet from './OfficeSheet'
+import OfficePeoplePick, { niceName } from './OfficePeoplePick'
 import { confirmDialog } from '../v2/ConfirmDialog'
 
 const nextMonday = (today) => addDaysISO(today, (8 - isoDow(today)) % 7 || 7)
@@ -21,12 +22,15 @@ const fmt12 = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number
 export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, runId, onStart, onPause, onFinishAsk, onClose, onChanged }) {
   const navigate = useNavigate()
   const today = istTodayISO()
+  const laterOpts = [['Tomorrow', addDaysISO(today, 1)], ['Monday', nextMonday(today)], ['Next week', addDaysISO(today, 7)]]
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const latch = useRef(false)
   const [comment, setComment] = useState('')
   const [later, setLater] = useState(null)
+  const [pickLater, setPickLater] = useState(false)
+  const [giveTo, setGiveTo] = useState('')
   const [why, setWhy] = useState('')
   const [back, setBack] = useState(false)
   const [backWhy, setBackWhy] = useState('')
@@ -159,8 +163,10 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
 
         {open && <details className="mr"><summary>{task.template_id ? `More: later${task.created_by === uid ? ', stop' : ''}` : `More: later, give to${task.created_by === uid ? ', urgent' : ''}${by ? ', send back' : ''}`}</summary>
           <div className="lbl">Do it later</div>
-          <div className="chips">{[['Tomorrow', addDaysISO(today, 1)], ['Monday', nextMonday(today)], ['Next week', addDaysISO(today, 7)]].map(([l, iso]) =>
-            <button key={l} type="button" className={`chip${later === iso ? ' on' : ''}`} onClick={() => setLater(iso)}>{l}</button>)}</div>
+          <div className="chips">{laterOpts.map(([l, iso]) =>
+            <button key={l} type="button" className={`chip${later === iso && !pickLater ? ' on' : ''}`} onClick={() => { setPickLater(false); setLater(iso) }}>{l}</button>)}
+            <button type="button" className={`chip${pickLater ? ' on' : ''}`} onClick={() => { setPickLater(true); if (!later || laterOpts.some(([, d]) => d === later)) setLater(null) }}>Pick a date</button></div>
+          {pickLater && <input className="fld" type="date" value={later || ''} min={addDaysISO(today, 1)} aria-label="Pick a date" style={{ marginTop: 8 }} onChange={(e) => setLater(e.target.value || null)} />}
           {by && <input className="fld" value={why} maxLength={300} placeholder={`Why? ${by.split(' ')[0]} will see this`} aria-label="Why" style={{ marginTop: 10 }} onChange={(e) => setWhy(e.target.value)} />}
           {!back && <div className="err" role="alert">{formErr}</div>}
           <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={saveLater}>Move to later</button>
@@ -170,12 +176,11 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
           <div className="chips">
             {task.created_by === uid && <button type="button" className={`chip${task.is_urgent ? ' on' : ''}`} disabled={busy}
               onClick={() => run('work_set_urgent', { p_task: task.id, p_urgent: !task.is_urgent }, task.is_urgent ? 'Not urgent now' : 'Marked urgent')}>{task.is_urgent ? 'Urgent · tap to remove' : 'Mark urgent'}</button>}
-            <select className="fld" style={{ flex: 1, minWidth: 180 }} aria-label="Give to someone else" value="" disabled={busy}
-              onChange={(e) => { const to = e.target.value; if (to) run('work_reassign_part', { p_part: mine.id, p_to: to }, `Given to ${nameOf(to).split(' ')[0]}. They get a message.`, onClose) }}>
-              <option value="">Give to someone else</option>
-              {users.filter((u) => u.id !== uid).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-            </select>
           </div>
+          <div className="lbl">Give to someone else</div>
+          <OfficePeoplePick users={users.filter((u) => u.id !== uid)} value={giveTo} onPick={setGiveTo} />
+          {giveTo && <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} disabled={busy}
+            onClick={() => run('work_reassign_part', { p_part: mine.id, p_to: giveTo }, `Given to ${niceName(nameOf(giveTo)).split(' ')[0]}. They get a message.`, onClose)}>Give to {niceName(nameOf(giveTo)).split(' ')[0]}</button>}
 
           {by && <>
             <div className="lbl">Not mine?</div>

@@ -9,6 +9,7 @@ import { addDaysISO } from '../../utils/workUtils'
 import { fmtDay } from './officeDates'
 import { isoDow, firstMatching } from '../../utils/workRepeat'
 import OfficeSheet from './OfficeSheet'
+import OfficePeoplePick, { niceName } from './OfficePeoplePick'
 
 const REPEATS = [['once', 'Once'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]
 
@@ -37,7 +38,8 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
   const latch = useRef(false)
   const me = to === meId
   const head = me ? (repeat === 'once' ? 'New job for me' : 'New daily duty') : 'Ask someone'
-  const firstName = (id) => (users.find((u) => u.id === id)?.name || 'Someone').split(' ')[0]
+  const firstName = (id) => niceName(users.find((u) => u.id === id)?.name || 'Someone').split(' ')[0]
+  const [pickDay, setPickDay] = useState(false)
   // A repeating job takes its weekday / day of month from the "By when" day; first copy from tomorrow (today's 7 AM run has passed).
   const notSunday = (iso) => (isoDow(iso) === 7 ? addDaysISO(iso, 1) : iso)
   const md = Number(day.slice(8, 10))
@@ -87,10 +89,7 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
       <button type="button" className="btn y" disabled={busy} onClick={send}><Send size={18} strokeWidth={1.6} aria-hidden="true" />Send</button>
     </>}>
       <div className="lbl">Who</div>
-      <div className="chips">
-        <button type="button" className={`chip${me ? ' on' : ''}`} aria-pressed={me} onClick={() => setTo(meId)}>Me</button>
-        {users.filter((u) => u.id !== meId).map((u) => <button key={u.id} type="button" className={`chip${to === u.id ? ' on' : ''}`} aria-pressed={to === u.id} onClick={() => setTo(u.id)}>{u.name}</button>)}
-      </div>
+      <OfficePeoplePick users={users.filter((u) => u.id !== meId)} me={users.find((u) => u.id === meId) || { id: meId, name: 'Me' }} value={to} onPick={setTo} />
       <div className="lbl">What</div>
       <input className="fld" value={title} maxLength={120} placeholder="Reel edit for a client, 30 sec" aria-label="What" onChange={(e) => setTitle(e.target.value)} />
       <div className="lbl">Client</div>
@@ -103,7 +102,9 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
       {stepList.length > 0 && <p className="note">{stepList.length} step{stepList.length > 1 ? 's' : ''}. Each one gets a tick box on the job.</p>}
       <div className="lbl">{repeat === 'weekly' ? 'Which day' : repeat === 'monthly' ? 'Which date' : repeat === 'daily' ? 'Time' : 'By when'}</div>
       {repeat !== 'daily' && <div className="chips">{[['Today', today], ['Tomorrow', tomorrow], ['Monday', monday]].map(([l, iso]) =>
-        <button key={l} type="button" className={`chip${day === iso ? ' on' : ''}`} onClick={() => setDay(iso)}>{l}</button>)}</div>}
+        <button key={l} type="button" className={`chip${day === iso && !pickDay ? ' on' : ''}`} onClick={() => { setPickDay(false); setDay(iso) }}>{l}</button>)}
+        <button type="button" className={`chip${pickDay || ![today, tomorrow, monday].includes(day) ? ' on' : ''}`} onClick={() => setPickDay(true)}>{pickDay || [today, tomorrow, monday].includes(day) ? 'Pick a date' : fmtDay(day, today)}</button></div>}
+      {repeat !== 'daily' && pickDay && <input className="fld" type="date" value={day} min={today} aria-label="Pick a date" style={{ marginTop: 8 }} onChange={(e) => setDay(e.target.value || today)} />}
       <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
         <input className="fld num" inputMode="decimal" value={tTyped} maxLength={5} placeholder="5:00" aria-label="Due time (optional)" style={{ flex: 1, minWidth: 0 }} onChange={(e) => setTTyped(e.target.value)} />
         {['AM', 'PM'].map((v) => <button key={v} type="button" className={`chip${ampm === v ? ' on' : ''}`} aria-pressed={ampm === v} onClick={() => setAmpm(v)}>{v}</button>)}
