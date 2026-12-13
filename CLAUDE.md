@@ -286,3 +286,7 @@ Owner yes to build all three. Canonical `adflux/db/functions/_compute_monthly_sa
 ## 893.1 · Phase 893 pay rules APPLIED live (13-12-2026)
 
 Owner said yes. Both canonical salary files run live (base first); tripwires true (office, free leave, team_line, auth gates). Post-check: live Sep-Dec 2026 net_payable vs the pre-893 code = 0 of 88 changed. Rule (a) starts biting Jan 2027 pay, (b) Apr 2027, (c) any Sales Head from Dec 2026 (none today). Revert = re-run `git show adb67000~1:` versions of both files.
+
+## 893.2 · Roles page shows the live rules (13-12-2026)
+
+RolesV2: "not switched on yet" lines replaced with the Phase 893 rules and when each starts (probation 6 months already so; paid leave from 1 Apr 2027; Sales Head 3x line on now; office/ops half day + absent from Jan 2027 pay; telecaller answered calls already so; training drafts waiting). Note added: pay for a month is worked out on/after the 1st. Text only. Not changed: the HR joining-checklist probation reminder still fires at 90 days.

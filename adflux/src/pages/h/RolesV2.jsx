@@ -1,6 +1,6 @@
 // HR Roles and rules (design hr_simple.html rl(), checklist R1-R6). Read-only. Rule text is what the live app does today;
 // live numbers (leave cut divisor, daily targets, people per group, training steps) are read from the DB. The 6 rules the
-// owner decided on 13 Dec 2026 are listed, each marked "not switched on yet" until it gets its own yes.
+// owner decided on 13 Dec 2026 are listed with when each starts (pay rules switched on 13 Dec 2026, Phase 893).
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RotateCw, BookOpen } from 'lucide-react'
@@ -8,10 +8,14 @@ import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import { istTodayISO } from '../../utils/istDate'
 
-const NOT_ON = 'Decided 13 Dec 2026, not switched on yet'
-const DECIDED = [['Probation', '3 months for people hired from 15 Dec 2026. 6 months stays for people hired before.'], ['Paid leave', '12 paid days a year after 9 months of work.'],
-  ['Sales Head', '1% of all sales the team brings in.'], ['Training steps', 'Claude drafts steps for each role, Riya and the team heads edit them.'],
-  ['Office and operations', 'Late after 10:15, half day after 12:00, absent with no check-in all day.'], ['Telecaller pay', 'Answered calls only. Already how pay works, no change.']]
+const LEAVE_APR = 'From April 2027: after 12 months of work, the first 6 leave days each April-March year are free. Days after that still cut pay.'
+const OFFICE_JAN = 'From January 2027 pay: first check-in after 12:00 cuts half a day. No check-in on a working day (no approved leave) cuts a full day, salary ÷ 30. Late after 10:15 cuts nothing.'
+const DECIDED = [['Probation', '6 months for everyone, as the offer letter says.', 'Already so'],
+  ['Paid leave', '6 free leave days a year after 12 months of work, counted April to March. Extra days cut salary ÷ 26 (sales, telecallers) or ÷ 30 (others).', 'Starts 1 April 2027'],
+  ['Sales Head', "1% of all the team's sales in the month, only when they are at least 3 × the team's salaries (the head's included).", 'On now'],
+  ['Training steps', 'Claude drafts steps for each role, Riya and the team heads edit them.', 'Drafts waiting for Riya and the team heads'],
+  ['Office and operations', 'Late after 10:15 is shown only. Half day after 12:00, absent with no check-in all day.', 'Starts with January 2027 pay'],
+  ['Telecaller pay', 'Answered calls only.', 'Already so']]
 const GROUPS = [ // [title, who, team_roles counted, rules(live) => rows]
   ['Sales executive', 'Sales executive, Sr. Sales Executive', ['sales'], (v) => [
     ['Daily target', `${v.meet} meetings a day (set per person)`],
@@ -21,11 +25,11 @@ const GROUPS = [ // [title, who, team_roles counted, rules(live) => rows]
     ['Incentive', 'Starts when sales cross 2 × salary: 5% on new clients, 2% on renewals. ₹10,000 bonus above 5 × salary.'],
     ['Travel', '₹3 a km from GPS, up to 200 km a day. Food by claim, up to ₹200 (Vadodara ₹0). Hotel up to A ₹1,100 · B ₹900 · C ₹700.'],
     ['Attendance', 'On time by 9:30. Late till 11:30. After 11:30 it is a half day. No check-in by 8:30 PM is absent.'],
-    ['Leave', v.leave, NOT_ON + ': 12 paid days a year after 9 months.'],
+    ['Leave', v.leave, LEAVE_APR],
     ['Notice', '15 days in probation, 30 days after.']]],
   ['Sales Head', 'Leads the sales team', ['sales_manager'], () => [
     ['Score', "Half the team's average score, half the head's own 10-point checklist."],
-    ['Pay', "Same as sales, plus a share of team sales only if the owner sets it on the pay profile.", NOT_ON + ': 1% of all sales the team brings in.'],
+    ['Pay', "Same as sales, plus 1% of all the team's sales in a month when they are at least 3 × the team's salaries (head included). Below that, nothing extra."],
     ['Approves', 'Leave and travel claims of the own team.'],
     ['Notice', '60 days after probation.'],
     ['Now', 'No one holds this role today. New sales and telecalling joiners report to the owner.']]],
@@ -37,23 +41,23 @@ const GROUPS = [ // [title, who, team_roles counted, rules(live) => rows]
     ['Incentive', "Same plan, with the person's own target number."],
     ['Travel', 'Off. Only "Other" claims.'],
     ['Attendance', 'Same as sales.'],
-    ['Leave', v.leave, NOT_ON + ': 12 paid days a year after 9 months.'],
+    ['Leave', v.leave, LEAVE_APR],
     ['On screen only', 'Connect % and qualified leads a week show on her screen but do not change pay.']]],
   ['Operations', 'Operation Execution, Operation Head', ['ops_execution', 'ops_head'], (v) => [
     ['Daily target', 'No call or meeting target'],
     ['Score', 'How much of the time the screens were running.'],
     ['Pay', 'Variable is full at 95% running time, zero below about 85%. The head is scored on all screens.'],
     ['Travel', 'Not in the salary. Paid by hand.'],
-    ['Leave', v.leave, NOT_ON + ': 12 paid days a year after 9 months.'],
-    ['Attendance', 'No late or half-day rule in the app yet.', NOT_ON + ': late after 10:15, half day after 12:00.']]],
+    ['Leave', v.leave, LEAVE_APR],
+    ['Attendance', 'No pay cut for coming late or not coming in this month.', OFFICE_JAN]]],
   ['Office team', 'Graphic Designer, Video Editor, Creative Lead, Office Boy, Accounts, HR, Office Admin', ['designer', 'video_editor', 'creative_lead', 'office_boy', 'accounts', 'hr', 'office_admin'], (v) => [
     ['Daily target', 'None. Work comes as tasks in My work.'],
     ['Score', 'Out of 100: tasks done on time 20, timer hours 50 (8 hours a working day), in by 10:15 30.'],
     ['Pay', '70 / 30. Variable is full at score 85, zero below 60, part in between.'],
     ['Travel', 'Off, except Office Boy (on).'],
     ['Timer', 'Stops by itself at 9:30 PM.'],
-    ['Attendance', 'In by 10:15 counts in the score. No half-day rule in the app yet.', NOT_ON + ': half day after 12:00, absent with no check-in all day.'],
-    ['Leave', v.leave + ' HR approves. HR, Accounts and Office Admin cannot approve their own.', NOT_ON + ': 12 paid days a year after 9 months.']]],
+    ['Attendance', 'In by 10:15 counts in the score. No pay cut for coming late or not coming in this month.', OFFICE_JAN],
+    ['Leave', v.leave + ' HR approves. HR, Accounts and Office Admin cannot approve their own.', LEAVE_APR]]],
   ['Agency', 'Outside agent, not on salary', ['agency'], () => [['Pay', '5% commission on each won quote. No salary, score, travel or leave.']]],
 ]
 const mode = (xs) => { const c = {}; let best = null; for (const x of xs) if (x) { c[x] = (c[x] || 0) + 1; if (!best || c[x] > c[best]) best = x } return best }
@@ -100,13 +104,13 @@ export default function RolesV2() {
     <HrFrame title="Roles and rules" sub={sub}
       action={<button type="button" className="btn o" onClick={() => navigate('/hr/onboarding/templates')}><BookOpen size={16} strokeWidth={1.6} />Training steps by role</button>}>
       <section className="hero solo"><span className="eb">All rules settled</span><b className="hn num">0 <small>open questions</small></b>
-        <span className="hc">The owner decided the last {DECIDED.length} on 13 Dec 2026. Each one is switched on only after its own yes.</span></section>
+        <span className="hc">The owner decided the last {DECIDED.length} on 13 Dec 2026. The pay rules are switched on; each starts on the date shown.</span></section>
       <div className="box" style={{ marginBottom: 16 }}><h3>Decided by the owner<span>13 Dec 2026</span></h3>
-        <div className="tl">{DECIDED.map(([a, b], i) => row([a, b, a === 'Telecaller pay' ? null : 'Not switched on yet'], i))}</div></div>
+        <div className="tl">{DECIDED.map(row)}</div></div>
       <div className="box" style={{ marginBottom: 16 }}><h3>For everyone</h3><div className="tl">
         {[['Salary', 'Typed for each person. No role has a default salary.'], ['New joiner', 'First month paid by days from the joining date.'],
-          ['Probation', 'The offer letter says 6 months. The HR probation check comes at 90 days.', NOT_ON + ': 3 months for people hired from 15 Dec 2026.'],
-          ['Leave', d.v.leave, NOT_ON + ': 12 paid days a year after 9 months.'],
+          ['Probation', '6 months, as the offer letter says. HR sets the end date in the person file.'],
+          ['Leave', d.v.leave, LEAVE_APR],
           ['Training', d.steps.length ? `Steps written for: ${d.steps.join(', ')}. Other roles have none yet.` : 'No role has steps written yet.'],
           ['Days off', 'Sundays and the holiday list.']].map(row)}</div></div>
       <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,420px),1fr))' }}>
@@ -115,7 +119,7 @@ export default function RolesV2() {
             <div className="tl">{rules(d.v).map(row)}</div></div>
         ))}
       </div>
-      <p className="note">Only the owner changes these rules. A change applies from the next month.</p>
+      <p className="note">Only the owner changes these rules. A change applies from the next month. Pay for a month is worked out on or after the 1st of the next month.</p>
     </HrFrame>
   )
 }
