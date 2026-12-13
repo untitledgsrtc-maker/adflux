@@ -28,7 +28,7 @@ export const OUTCOME_LABEL = {
   no_answer: 'Not answered',
   negative: 'Not interested',
   positive: 'Interested',
-  callback: 'Busy, call later',
+  callback: 'Busy, call me later',
   nurture: 'Maybe later',
 }
 

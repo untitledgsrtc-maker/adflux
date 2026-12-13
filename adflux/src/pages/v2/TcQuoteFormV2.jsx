@@ -158,7 +158,7 @@ export default function TcQuoteFormV2() {
       const { data, error } = await createQuote(payload, rows)
       if (error?.code === '23514' && kind === 'other') { toastError(null, 'Other media quotes cannot be saved yet. Ask admin to switch them on.'); return }   // shortcut: until supabase_phase830_other_media_allowed.sql runs
       if (error) { toastError(error, 'Could not save the quote.'); return }
-      toastSuccess(held ? `Saved. A price is below ₹${PRICE_FLOOR} a screen, so admin must approve before you can send it.` : 'Quote saved as draft.')
+      toastSuccess(held ? `Saved. A price is below ₹${PRICE_FLOOR} a screen, so admin must approve before you can send it.` : `Quote ${data?.quote_number || ''} saved as draft.`.replace('  ', ' '))
       navigate(`/tc/quote/${data.id}`, { replace: true })
     } finally { busyRef.current = false; setBusy(false) }
   }

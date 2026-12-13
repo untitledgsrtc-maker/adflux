@@ -221,7 +221,7 @@ export default function TcQuoteV2() {
   }
 
   async function deleteDraft() {
-    const ok = await confirmDialog({ title: 'Delete draft quote?', message: 'This removes the draft for good. It cannot be undone.', confirmLabel: 'Delete', cancelLabel: 'Cancel', danger: true })
+    const ok = await confirmDialog({ title: `Delete draft ${quote.quote_number || ''}?`.replace(' ?', '?'), message: 'Only drafts can be deleted. This cannot be undone.', confirmLabel: 'Delete draft', cancelLabel: 'Cancel', danger: true })
     if (!ok) return
     const { error } = await supabase.from('quotes').delete().eq('id', quote.id)
     if (error) { toastError(error, 'Could not delete the draft.'); return }

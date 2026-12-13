@@ -184,7 +184,7 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
           <div className="lkrow">
             {/* Maybe later is hidden on a quote lead: it would drop the quote chase. */}
             <button type="button" className="lk" disabled={saving} onClick={() => { setTimesFor('busy'); setView('times') }}>
-              <Clock size={16} strokeWidth={1.6} />Busy, call later
+              <Clock size={16} strokeWidth={1.6} />Busy, call me later
             </button>
             {lead.stage !== 'QuoteSent' && <button type="button" className="lk lk-nu" disabled={saving} onClick={saveNurture}>
               <CalendarClock size={16} strokeWidth={1.6} />Maybe later

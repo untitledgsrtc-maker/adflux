@@ -525,13 +525,13 @@ export default function DaySummaryCard({
                 }}
               >
                 <LogOut size={16} strokeWidth={1.6} />
-                {checkOutBusy ? 'Capturing GPS…' : 'Check out — end day'}
+                {checkOutBusy ? 'Capturing GPS…' : 'Check out, end day'}
               </button>
               <div style={{
                 marginTop: 4, fontSize: 12,
                 color: 'var(--v2-ink-2, var(--text-subtle))', textAlign: 'center',
               }}>
-                Stamps your end-of-day GPS + closes the work session.
+                Stamps your end-of-day location and closes the day.
               </div>
             </>
           )}

@@ -16,7 +16,8 @@
 import React from 'react'
 import { MapPin, AlertTriangle } from 'lucide-react'
 
-export default function GpsOffBanner({ onEnable, isNative, compact = false }) {
+// design: sales trial wording (sales_minimal.html GPS-off row); other pages keep the old text.
+export default function GpsOffBanner({ onEnable, isNative, compact = false, design = false }) {
   return (
     <div
       role="alert"
@@ -54,7 +55,7 @@ export default function GpsOffBanner({ onEnable, isNative, compact = false }) {
             lineHeight: 1.3,
           }}
         >
-          GPS is off — turn on to continue work
+          {design ? 'GPS is off' : 'GPS is off — turn on to continue work'}
         </div>
         <div
           style={{
@@ -64,7 +65,7 @@ export default function GpsOffBanner({ onEnable, isNative, compact = false }) {
             lineHeight: 1.4,
           }}
         >
-          {isNative
+          {design ? 'Your km and meetings can\'t be counted.' : isNative
             ? 'Tap below to enable Location in one tap.'
             : 'Open phone Settings → Location and turn it ON.'}
         </div>
@@ -88,7 +89,7 @@ export default function GpsOffBanner({ onEnable, isNative, compact = false }) {
         }}
       >
         <MapPin size={14} strokeWidth={1.6} />
-        Turn on GPS
+        {design ? 'Turn on' : 'Turn on GPS'}
       </button>
     </div>
   )

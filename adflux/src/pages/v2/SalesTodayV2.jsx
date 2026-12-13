@@ -177,6 +177,7 @@ export default function SalesTodayV2() {
     }
     setCheckingOut(false)
     if (error) { pushToast(error.message || 'Could not check out - try again.', 'danger'); return }
+    if (source === 'manual') { const t = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date()).toUpperCase(); pushToast(`Checked out at ${t}. You can still share your report.`, 'success') }
     load(true)
   }
 
@@ -221,6 +222,7 @@ export default function SalesTodayV2() {
     if (error && fenceErrorKind(error.message)) { setFenceMsg(error.message); return }
     if (error) { setStartErr(error.message); return }
     if (gps?.lat) supabase.from('gps_pings').insert([{ user_id: profile.id, lat: gps.lat, lng: gps.lng, accuracy_m: gps.accuracy || null, source: 'checkin' }]).then(() => {}, () => {})
+    { const t = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date()).toUpperCase(); pushToast(gps?.lat ? `Day started at ${t}. Location is on.` : `Day started at ${t}.`, 'success') }
     load(true)
   }
 
@@ -258,7 +260,7 @@ export default function SalesTodayV2() {
 
   return (
     <div className="tcn tcn-sales">
-      <EveningWrapBanner />
+      <EveningWrapBanner sub="Share your day summary, then check out." />
       <MorningGreetGate />
       {bar}
       {offbar}
@@ -284,7 +286,7 @@ export default function SalesTodayV2() {
         <div className="track" role="progressbar" aria-valuenow={mPct} aria-valuemin={0} aria-valuemax={100} aria-label="Meetings done today"><i style={{ width: `${mPct}%` }} /></div>
       </div>
 
-      {gpsOn === false && <GpsOffBanner onEnable={requestEnable} isNative={gpsIsNative} />}
+      {gpsOn === false && <GpsOffBanner onEnable={requestEnable} isNative={gpsIsNative} design />}
 
       {rejected && (
         <div className="alertrow rose">

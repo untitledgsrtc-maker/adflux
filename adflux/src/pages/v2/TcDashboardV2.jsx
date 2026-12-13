@@ -218,7 +218,7 @@ export default function TcDashboardV2() {
   ] : [
     ['cb', 'Callbacks due', d.tiles.cb, true, '/tc/followups'],
     ['con', 'Connected', d.tiles.con, false, '/tc/calls'],
-    ['wk', 'Worked', d.tiles.wk, false, '/tc/leads'],
+    ['wk', 'Worked', d.tiles.wk, false, '/tc/calls'],
     ['q', 'In queue', d.tiles.q, false, '/tc/leads'],
     ['qc', 'Quote chase', d.tiles.qc, true, '/tc/quotes'],
     ['pc', 'Pay chase', d.tiles.pc, true, '/tc/quotes'],

@@ -278,6 +278,7 @@ export default function TcTodayV2() {
     }
     setCheckingOut(false)
     if (error) { pushToast('Could not check out — try again.', 'danger'); return }
+    if (source === 'manual') { const t = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date()).toUpperCase(); pushToast(`Checked out at ${t}. You can still share your report.`, 'success') }
     load(true)
   }
 

@@ -43,7 +43,7 @@ import { openEmail } from '../../utils/openExternal'
 import '../../styles/tc-new.css'
 
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
-const PICKED = { positive: 'Interested', negative: 'Not interested', no_answer: 'Not answered', callback: 'Busy, call later', neutral: 'Maybe' }
+const PICKED = { positive: 'Interested', negative: 'Not interested', no_answer: 'Not answered', callback: 'Busy, call me later', neutral: 'Maybe' }
 const TYPE = { call: 'Call', whatsapp: 'WhatsApp', meeting: 'Meeting', site_visit: 'Site visit', note: 'Note', email: 'Email', status_change: 'Stage changed', quote: 'Quote', lead_added: 'Lead added' }
 const ICON = { presentation: Presentation, call: Phone, whatsapp: MessageCircle, meeting: MapPin, site_visit: MapPin, note: StickyNote, email: Mail, status_change: Repeat, quote: FileText, lead_added: Plus }
 const HEAT = { hot: 'Hot', warm: 'Warm', cold: 'Cold' }
@@ -255,7 +255,7 @@ export default function TcLeadV2() {
     try {
       const { error } = await supabase.from('lead_activities').insert([{ lead_id: lead.id, activity_type: 'note', notes: 'Follow-up set', next_action: 'Call back', next_action_date: date, next_action_time: time, created_by: profile?.id }])
       if (error) { setSheetErr('Could not save. ' + error.message); return }
-      setCbOpen(false); toastSuccess(`Follow-up booked: ${label}, ${time12(time)}.`); load()
+      setCbOpen(false); toastSuccess(`Call-back booked: ${label}, ${time12(time)}.`); load()
     } catch (e) { setSheetErr('Could not save. Check the internet and try again.') }
     finally { setBusy(false); sheetRef.current = false }
   }
@@ -481,7 +481,7 @@ export default function TcLeadV2() {
                 : <div className="row" key={r.id}>{body}</div>
             })}
           </div>
-          {!allHist && hist.length > 4 && <button type="button" className="viewall tcl-more" onClick={() => setAllHist(true)}>Show all {Math.min(hist.length, 30)}</button>}
+          {hist.length > 4 && <button type="button" className="viewall tcl-more" onClick={() => setAllHist(v => !v)}>{allHist ? 'Show less' : `Show all ${Math.min(hist.length, 30)}`}</button>}
         </div>
       </div>
 

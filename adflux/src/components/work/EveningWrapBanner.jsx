@@ -55,7 +55,8 @@ function markDismissed() {
   } catch {}
 }
 
-export default function EveningWrapBanner() {
+// sub: sales trial passes its own line (sharing does not check them out, Phase 854).
+export default function EveningWrapBanner({ sub = 'Share your day summary. It closes the day.' } = {}) {
   const profile = useAuthStore(s => s.profile)
   const [session, setSession] = useState(null)
   const [loaded, setLoaded] = useState(false)
@@ -170,7 +171,7 @@ export default function EveningWrapBanner() {
             color: 'var(--v2-ink-2, #94a3b8)',
           }}
         >
-          Share your day summary — closes the day automatically.
+          {sub}
         </div>
       </div>
       <span
