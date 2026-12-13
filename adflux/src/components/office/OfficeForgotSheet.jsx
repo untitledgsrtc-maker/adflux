@@ -6,7 +6,8 @@ import { workRpc } from '../../utils/workFinish'
 import { toastError, toastSuccess } from '../v2/Toast'
 import { confirmDialog } from '../v2/ConfirmDialog'
 import { istTodayISO } from '../../utils/istDate'
-import { addDaysISO, fmtDateShort } from '../../utils/workUtils'
+import { addDaysISO } from '../../utils/workUtils'
+import { fmtDay } from './officeDates'
 import OfficeSheet from './OfficeSheet'
 
 // "2:10" + PM -> 850 (minutes of the day); null when it is not a real time.
@@ -71,7 +72,7 @@ export default function OfficeForgotSheet({ projects, onClose, onSent }) {
       <button type="button" className="btn y" disabled={busy} onClick={send}><Send size={18} strokeWidth={1.6} aria-hidden="true" />Send</button>
     </>}>
       <div className="lbl">Day</div>
-      <div className="chips">{days.map((d, k) => <button key={d} type="button" className={`chip${day === d ? ' on' : ''}`} onClick={() => setDay(d)}>{k === 0 ? 'Today' : k === 1 ? 'Yesterday' : fmtDateShort(d)}</button>)}</div>
+      <div className="chips">{days.map((d, k) => <button key={d} type="button" className={`chip${day === d ? ' on' : ''}`} onClick={() => setDay(d)}>{k === 0 ? 'Today' : k === 1 ? 'Yesterday' : fmtDay(d)}</button>)}</div>
       <div className="lbl">From and to</div>
       <div style={{ display: 'flex', gap: 8 }}><input className="fld" value={from} inputMode="decimal" placeholder="2:10" aria-label="From" onChange={(e) => setFrom(e.target.value)} />{ampm(fromPm, setFromPm)}</div>
       <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><input className="fld" value={to} inputMode="decimal" placeholder="2:40" aria-label="To" onChange={(e) => setTo(e.target.value)} />{ampm(toPm, setToPm)}</div>

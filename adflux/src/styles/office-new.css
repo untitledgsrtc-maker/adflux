@@ -298,6 +298,8 @@ color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
 .ofn .more{display:block;width:100%;height:44px;color:var(--muted);font-weight:600;border-top:1px solid var(--line)}
 .ofn .more:hover{color:var(--ink);background:var(--card-2)}
 .ofn .md{position:sticky;top:96px;display:flex;flex-direction:column;gap:14px}
+/* the shared popup class .md (legacy-compat.css) also matches; undo its box, 600px cap and inner scroll here */
+.ofn .md{max-width:none;max-height:none;overflow:visible;background:none;border:0;border-radius:0;box-shadow:none}
 .ofn .box{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px}
 .ofn .box h3{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin-bottom:10px;display:flex}
 .ofn .box h3 span{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600}

@@ -10,7 +10,8 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { istTodayISO } from '../../utils/istDate'
 import { isoDow } from '../../utils/workRepeat'
-import { addDaysISO, dayStartISO, fmtDateShort } from '../../utils/workUtils'
+import { addDaysISO, dayStartISO } from '../../utils/workUtils'
+import { fmtDay } from '../../components/office/officeDates'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
 import { compressTo512 } from '../../components/profile/ProfilePicUploader'
@@ -116,7 +117,7 @@ export default function OfficeMeV2() {
   }, [data])
   const cell = (d) => {
     const isSun = new Date(`${d}T00:00:00Z`).getUTCDay() === 0
-    if (d > today) return isSun ? ['', 'Off', ''] : ['', '', '']
+    if (d > today) return isSun ? ['t-grey', 'Off', ''] : ['', '', '']
     if (data?.joined && d < data.joined) return ['', '', '-']   // pay skips days before joining
     const x = days[d]
     const lv = data?.leaves.get(d)
@@ -124,8 +125,8 @@ export default function OfficeMeV2() {
     if (x?.in != null) return x.in <= ON_TIME ? ['t-green', 'In', clock(x.in)] : ['t-red', 'Late', clock(x.in)]
     if (lv) return ['t-amber', 'Leave', '-']
     if (data?.hols.has(d)) return ['', 'Holiday', '-']
-    if (isSun) return ['', 'Off', '-']
-    if (x?.added) return ['t-amber', 'Added only', '-']
+    if (isSun) return ['t-grey', 'Off', '-']
+    if (x?.added) return ['t-amber', 'Added', '-']
     return d === today ? ['', 'Not yet', '-'] : ['t-red', 'Absent', '-']
   }
   const dim = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate()
@@ -157,7 +158,7 @@ export default function OfficeMeV2() {
         <div className="md" style={{ position: 'static', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
           <div className="box" style={{ gridColumn: '1/-1' }}>
             <h3>Clock-in this week<span>on time by 10:15 AM</span></h3>
-            <div className="ci">{WD.slice(0, 6).map((l, k) => { const d = addDaysISO(monday, k); const [c, t, at] = cell(d); return <div key={d}>{l}<b className="num">{d > today ? '' : at}</b>{t && <span className={`tag ${c}`}>{t}</span>}</div> })}</div>
+            <div className="ci">{WD.slice(0, 6).map((l, k) => { const d = addDaysISO(monday, k); const [c, t, at] = cell(d); return <div key={d}>{l}<b className="num">{d > today ? '' : at}</b>{t && <span className={`tag ${c}`}>{t === 'In' ? 'On time' : t}</span>}</div> })}</div>
             <p className="note">The first timer you start in the day is your clock-in. Time you add later counts for hours, not for clock-in. Same rule as your pay.</p>
           </div>
 
@@ -173,7 +174,7 @@ export default function OfficeMeV2() {
                 </span>
               })}
             </div>
-            <p className="note">In = on time by 10:15 AM. Added only = only time added later. Later days stay empty.</p>
+            <p className="note">In = on time by 10:15 AM. Added = only time added later. Days after today stay empty.</p>
           </div>
 
           <div className="box">
@@ -190,7 +191,7 @@ export default function OfficeMeV2() {
             <h3>Salary slip</h3>
             {data.slip
               ? <><b className="num" style={{ fontFamily: 'var(--display)', fontSize: 26 }}>₹{data.slip.amount.toLocaleString('en-IN')}</b>
-                <p className="note">{new Date(`${data.slip.month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} · paid {fmtDateShort(data.slip.on)}</p></>
+                <p className="note">{new Date(`${data.slip.month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} · paid {fmtDay(data.slip.on, today)}</p></>
               : <p className="note">{data.slipFailed ? 'Could not load your salary. Open this page again to retry.' : 'No salary paid in the app yet.'}</p>}
             {data.slip
               ? <button type="button" className={`btn ${slipReady ? 'y' : 'o'}`} style={{ width: '100%', marginTop: 12 }} disabled={slipBusy} onClick={openSlip}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />{slipBusy ? 'Making the slip...' : slipReady ? 'Tap to open the slip' : 'Open slip'}</button>

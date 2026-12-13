@@ -12,7 +12,8 @@ import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { istTodayISO } from '../../utils/istDate'
 import { istGreeting } from '../../utils/hrRules'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
-import { fmtDur, fmtClock, dayStartISO, addDaysISO, fmtTimeIST, fmtDateShort, istHourOf } from '../../utils/workUtils'
+import { fmtDur, fmtClock, dayStartISO, addDaysISO, fmtTimeIST, istHourOf } from '../../utils/workUtils'
+import { fmtDay, fmtDue12, lowDay } from '../../components/office/officeDates'
 import OfficeSheet from '../../components/office/OfficeSheet'
 import OfficeJobSheet from '../../components/office/OfficeJobSheet'
 import OfficeAskSheet from '../../components/office/OfficeAskSheet'
@@ -272,7 +273,7 @@ export default function OfficeTodayV2() {
       setReopen(i); return undefined
     }
     if (i.by && !i.repeat) { setDoneAsk(i); return undefined }   // design: one line for the person who gave it, goes in the Day report
-    return rpc('work_finish_part', { p_part: i.id, p_note: null }, 'Done.')
+    return rpc('work_finish_part', { p_part: i.id, p_note: null }, isRoutine(i) ? 'Ticked. Nice.' : 'Done.')
   }
   // Jobs she gave others: one row per other person's part; open, or finished today.
   const askedRows = asked.flatMap((t) => (t.parts || []).filter((p) => p.assignee_id !== uid && (p.status !== 'finished' || (p.finished_at && new Date(p.finished_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) === today)))
@@ -283,7 +284,7 @@ export default function OfficeTodayV2() {
 
   if (!uid) return null
   const first = (profile?.name || '').split(' ')[0]
-  const dateLine = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' })
+  const dateLine = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' }).replace(' ', ', ')
   const runItem = running?.part_id ? items.find((i) => i.id === running.part_id) : null
 
   const myDay = (
@@ -433,14 +434,13 @@ export default function OfficeTodayV2() {
 
 const fmt12 = (min) => { const h = Math.floor(min / 60); const m = String(min % 60).padStart(2, '0'); return `${((h + 11) % 12) + 1}:${m} ${h < 12 ? 'AM' : 'PM'}` }
 
-function dueText(i, today) {
+// Design: list rows say "Was due ...", board cards say "Due ..." (red); "Today 5 PM", "Mon 11 AM", "Tue 22 Dec".
+function dueText(i, today, card) {
   if (!i.due || i.status === 'finished') return ''
-  if (i.status === 'postponed' && i.postponedUntil) return `Back ${fmtDateShort(i.postponedUntil)}`
-  const t = i.dueTime ? ` ${fmt12(Number(i.dueTime.slice(0, 2)) * 60 + Number(i.dueTime.slice(3, 5)))}` : ''
-  if (i.due < today) return `Late · was ${fmtDateShort(i.due)}`
-  if (i.due === today) return `Today${t}`
-  if (i.due === addDaysISO(today, 1)) return `Tomorrow${t}`
-  return fmtDateShort(i.due) + t
+  if (i.status === 'postponed' && i.postponedUntil) return `Back ${fmtDay(i.postponedUntil, today)}`
+  const t = i.dueTime ? ` ${fmtDue12(Number(i.dueTime.slice(0, 2)) * 60 + Number(i.dueTime.slice(3, 5)))}` : ''
+  if (i.due < today) return `${card ? 'Due' : 'Was due'} ${lowDay(fmtDay(i.due, today))}${t}`
+  return fmtDay(i.due, today) + t
 }
 
 function JobList({ title, xs, all, onAll, runId, busy, today, onTick, onOpen, onPlay, onPause, empty, bare, hint }) {
@@ -453,7 +453,7 @@ function JobList({ title, xs, all, onAll, runId, busy, today, onTick, onOpen, on
         const run = runId === x.id; const done = x.status === 'finished'
         const red = (x.due && x.due < today && !done) || x.urgent; const td = x.due === today
         const dt = dueText(x, today)
-        const dl = x.urgent && !done ? (dt ? `Urgent · ${dt}` : 'Urgent') : dt
+        const dl = x.urgent && !done && dt ? `Urgent · ${dt}` : dt
         const dc = red ? 'rose-t' : td ? 'amber-t' : 'muted'
         return (
           <div key={x.id} className={`row${done ? ' dn' : ''}${run ? ' run' : ''}`} style={{ '--i': k }}>
@@ -623,7 +623,7 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
   const rtDone = flt ? rt.filter((i) => i.status === 'finished').length : routineDone
   const ro = rt.filter((i) => i.status !== 'finished')
   const card = (i, n) => {
-    const run = runId === i.id; const dt = dueText(i, today)
+    const run = runId === i.id; const dt = dueText(i, today, true)
     return (
       <div key={i.id} className={`kc2${run ? ' run' : ''}`} style={{ '--i': n }} draggable={!busy} onDragStart={(e) => { drag.current = i.id; e.dataTransfer.setData('text/plain', i.id) }}
         role="button" tabIndex={0} onClick={(e) => { if (!e.target.closest('button')) onOpen(i) }} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(i) }}>
@@ -632,7 +632,6 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
           {i.urgent && <span className="tag t-red">Urgent</span>}
           {dt && <span className={`tag ${i.due < today ? 't-red' : i.due === today ? 't-amber' : 't-grey'}`}><Clock size={12} strokeWidth={1.6} aria-hidden="true" />{dt}</span>}</div>
         <b>{i.title}</b>
-        {(i.quote || (i.seconds >= 60 && !run)) && <div className="k3">{i.quote ? `Quote ${i.quote}` : ''}{i.quote && i.seconds >= 60 && !run ? ' · ' : ''}{i.seconds >= 60 && !run && <><span className="num">{fmtDur(i.seconds)}</span> today</>}</div>}
         <div className="k2"><span className="who">{i.by ? <><span className="av3">{i.by[0]}</span>from {i.by}</> : 'My own'}</span>
           {i.cm > 0 && <span className="cmn" aria-label={`${i.cm} comment${i.cm > 1 ? 's' : ''}`}><MessageSquare size={14} strokeWidth={1.6} aria-hidden="true" /><span className="num">{i.cm}</span></span>}<span className="sp" />
           <button type="button" className="ib" disabled={busy} aria-label={run ? 'Pause' : 'Start'} onClick={() => (run ? onPause() : onPlay(i))}>{run ? <Pause size={18} strokeWidth={1.6} /> : <Play size={18} strokeWidth={1.6} />}</button>
@@ -654,7 +653,7 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
           return (
             <section key={k} className={`bc2${over === k ? ' over' : ''}`} style={{ '--col': col }}
               onDragOver={(e) => { e.preventDefault(); setOver(k) }} onDragLeave={() => setOver('')} onDrop={(e) => { e.preventDefault(); drop(k) }}>
-              <h3><i />{label}<span>{xs.length}</span></h3>
+              <h3><i />{label}<span>{xs.length + (k === 'todo' ? ro.length : 0)}</span></h3>
               {k === 'done'
                 ? xs.map((i, n) => (
                     <div key={i.id} className="dr" style={{ '--i': n }}>
@@ -681,13 +680,17 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
 // Design reopenAsk: due date rule (the server keeps the old due date), the 2-day limit, and that the giver sees it.
 function ReopenSheet({ item, busy, today, onClose, onReopen }) {
   const tooOld = item.finishedAt && Date.now() - new Date(item.finishedAt).getTime() > 48 * 3600 * 1000
-  const when = item.finishedDay === today ? 'finished today' : `finished ${fmtDateShort(item.finishedDay)}`
+  const when = item.finishedDay === today ? 'finished today' : `finished ${lowDay(fmtDay(item.finishedDay, today))}`
+  const finT = item.finishedAt ? new Date(item.finishedAt).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''
+  const late = item.due && (item.finishedDay > item.due || (item.finishedDay === item.due && item.dueTime && finT > item.dueTime.slice(0, 5)))
   return (
     <OfficeSheet title="Reopen this job?" onClose={onClose} foot={<>
       <button type="button" className="btn o" onClick={onClose}>Cancel</button>
       {!tooOld && <button type="button" className="btn y" disabled={busy} onClick={onReopen}><Undo2 size={18} strokeWidth={1.6} aria-hidden="true" />Reopen</button>}</>}>
       <p><b>{item.title}</b><br /><span style={{ color: 'var(--muted)' }}>{item.client || 'No client'} · {when}</span></p>
-      {!item.repeat && item.due && <div className="rule"><span><AlertTriangle size={16} strokeWidth={1.6} /></span><div><b>It keeps its due date.</b> If that date has passed, it shows as late until you finish it again.</div></div>}
+      {!item.repeat && item.due && (late
+        ? <div className="rule"><span><AlertTriangle size={16} strokeWidth={1.6} /></span><div><b>It stays late.</b> It was finished after its due time, so it keeps its old due date.</div></div>
+        : <div className="rule"><span><Check size={16} strokeWidth={1.6} /></span><div><b>It stays on time for now.</b> It keeps its due date. If that date has passed, it shows as late until you finish it again.</div></div>)}
       <div className="rule"><span><Clock size={16} strokeWidth={1.6} /></span><div>{tooOld ? 'It is more than 2 days since you finished it. Ask your head to reopen it.' : 'You can reopen a job for 2 days after you finish it. After that, ask your head.'}</div></div>
       {item.by && <p className="note">{item.by.split(' ')[0]} sees that it is open again.</p>}
     </OfficeSheet>

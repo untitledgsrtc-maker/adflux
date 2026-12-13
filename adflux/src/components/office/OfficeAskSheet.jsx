@@ -5,7 +5,8 @@ import { Send } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { toastError, toastSuccess } from '../v2/Toast'
 import { istTodayISO } from '../../utils/istDate'
-import { addDaysISO, fmtDateShort } from '../../utils/workUtils'
+import { addDaysISO } from '../../utils/workUtils'
+import { fmtDay } from './officeDates'
 import { isoDow, firstMatching } from '../../utils/workRepeat'
 import OfficeSheet from './OfficeSheet'
 
@@ -27,7 +28,7 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
   const [repeat, setRepeat] = useState(daily ? 'daily' : 'once')
   const [stop, setStop] = useState('never')
   const [times, setTimes] = useState(10)
-  const [endDate, setEndDate] = useState(addDaysISO(today, 90))
+  const [endDate, setEndDate] = useState(`${Number(today.slice(0, 4)) + (today.slice(5, 7) > '03' ? 1 : 0)}-03-31`)   // design default: end of the year, 31 Mar
   const [urgent, setUrgent] = useState(false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -62,7 +63,7 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
           p_parts: [{ assignee: to, label: '', due: null }], p_due_time: time || null, p_steps: [], p_urgent: urgent,
         })
         if (error) throw error
-        toastSuccess(me ? 'Added to your list.' : `Sent to ${firstName(to)} · due ${day === today ? 'today' : fmtDateShort(day)}.`)
+        toastSuccess(me ? 'Added to your list.' : `Sent to ${firstName(to)} · due ${day === today ? 'today' : fmtDay(day, today)}.`)
       } else {
         const { error } = await supabase.rpc('work_save_template', {
           p_title: title.trim(), p_project: project || null, p_assignee: to, p_repeat: repeat,
@@ -72,7 +73,7 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
           p_max_runs: stop === 'times' ? Number(times) : null,
         })
         if (error) throw error
-        toastSuccess(`Repeats ${repeat === 'daily' ? 'every working day' : repeat === 'weekly' ? 'every week' : 'every month'}. First one ${fmtDateShort(repStart)}.`)
+        toastSuccess(`Repeats ${repeat === 'daily' ? 'every working day' : repeat === 'weekly' ? 'every week' : 'every month'}. First one ${fmtDay(repStart, today)}.`)
       }
       onCreated()
     } catch (e) { toastError(e, 'Could not send.') } finally { latch.current = false; setBusy(false) }
@@ -108,12 +109,12 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
         <div className="lbl">Stops</div>
         <div className="chips">
           <button type="button" className={`chip${stop === 'never' ? ' on' : ''}`} onClick={() => setStop('never')}>Never</button>
-          <button type="button" className={`chip${stop === 'times' ? ' on' : ''}`} onClick={() => setStop('times')}>After some times</button>
-          <button type="button" className={`chip${stop === 'date' ? ' on' : ''}`} onClick={() => setStop('date')}>On a date</button>
+          <button type="button" className={`chip${stop === 'times' ? ' on' : ''}`} onClick={() => setStop('times')}>After {Number(times) || 10} times</button>
+          <button type="button" className={`chip${stop === 'date' ? ' on' : ''}`} onClick={() => setStop('date')}>On {endDate ? new Date(`${endDate}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }) : 'a date'}</button>
         </div>
         {stop === 'times' && <input className="fld" type="number" min={1} max={500} value={times} aria-label="How many times" style={{ marginTop: 8 }} onChange={(e) => setTimes(e.target.value)} />}
         {stop === 'date' && <input className="fld" type="date" value={endDate} min={repStart} aria-label="Stop date" style={{ marginTop: 8 }} onChange={(e) => setEndDate(e.target.value)} />}
-        <p className="note">A repeating job is made at 7 AM on working days. Sundays and holidays are skipped. First one {fmtDateShort(repStart)}.</p>
+        <p className="note">A repeating job is made at 7 AM on working days. Sundays and holidays are skipped. First one {fmtDay(repStart, today)}.</p>
       </>}
       {repeat === 'once' && <label style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 12, minHeight: 44, cursor: 'pointer' }}>
         <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} style={{ width: 20, height: 20 }} />Urgent</label>}

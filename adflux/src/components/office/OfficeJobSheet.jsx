@@ -7,7 +7,8 @@ import { supabase } from '../../lib/supabase'
 import { workRpc } from '../../utils/workFinish'
 import { toastError, toastSuccess } from '../v2/Toast'
 import { istTodayISO } from '../../utils/istDate'
-import { addDaysISO, fmtDateShort } from '../../utils/workUtils'
+import { addDaysISO } from '../../utils/workUtils'
+import { fmtDay, lowDay } from './officeDates'
 import { isoDow } from '../../utils/workRepeat'
 import OfficeSheet from './OfficeSheet'
 import { confirmDialog } from '../v2/ConfirmDialog'
@@ -87,10 +88,10 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
   const running = mine && runId === mine.id
   // Design: done / reopen are the tick on the row; the sheet only starts or pauses.
   const due = mine?.due_date || task?.due_date
-  const dueLine = mine?.status === 'postponed' && mine.postponed_until ? `back ${fmtDateShort(mine.postponed_until)}`
-    : due ? `due ${due === today ? 'today' : due === addDaysISO(today, 1) ? 'tomorrow' : fmtDateShort(due)}${mine?.due_time ? ` ${fmt12(mine.due_time.slice(0, 5))}` : ''}` : ''
+  const dueLine = mine?.status === 'postponed' && mine.postponed_until ? `back ${lowDay(fmtDay(mine.postponed_until, today))}`
+    : due ? `due ${due === today ? 'today' : due === addDaysISO(today, 1) ? 'tomorrow' : fmtDay(due, today)}${mine?.due_time ? ` ${fmt12(mine.due_time.slice(0, 5))}` : ''}` : ''
 
-  const setDue = (iso) => run('work_set_due', { p_task: task.id, p_part: mine.id, p_due: iso }, `Due ${iso === today ? 'today' : fmtDateShort(iso)}`)
+  const setDue = (iso) => run('work_set_due', { p_task: task.id, p_part: mine.id, p_due: iso }, `Due ${lowDay(fmtDay(iso, today))}`)
   const setTime = async (t) => {
     if (t <= new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })) return toastError('', 'That time has already passed today.')
     run([...(due !== today ? [['work_set_due', { p_task: task.id, p_part: mine.id, p_due: today }]] : []),
@@ -103,7 +104,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
     setFormErr('')
     // She is the one asking for the delay; the reason is shown on the job.
     run('work_postpone_part', { p_part: mine.id, p_until: later, p_by_users: [uid], p_by_client: null, p_reason: why.trim() || null },
-      `Moved to ${fmtDateShort(later)}${by ? `. ${by.split(' ')[0]} can see why.` : ''}`, onClose)
+      `Moved to ${fmtDay(later, today)}${by ? `. ${by.split(' ')[0]} can see why.` : ''}`, onClose)
   }
   const sendBack = () => {
     if (backWhy.trim().length < 3) return setFormErr('Write the reason, at least a few words.')
@@ -112,7 +113,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
   }
 
   const foot = !d ? null : <>
-    <button type="button" className="btn o" onClick={onClose}>Close</button>
+    <button type="button" className={`btn ${done ? 'y' : 'o'}`} onClick={onClose}>Close</button>
     {mine?.status === 'postponed' && <button type="button" className="btn y" disabled={busy} onClick={() => run('work_move_part', { p_part: mine.id, p_to: 'assigned' }, 'Back on your list.')}><Undo2 size={18} strokeWidth={1.6} aria-hidden="true" />Bring back now</button>}
     {open && (running
       ? <button type="button" className="btn y" disabled={busy} onClick={() => { onPause(); onClose() }}><Pause size={18} strokeWidth={1.6} aria-hidden="true" />Pause</button>
@@ -162,7 +163,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
           {by && <input className="fld" value={why} maxLength={300} placeholder={`Why? ${by.split(' ')[0]} will see this`} aria-label="Why" style={{ marginTop: 10 }} onChange={(e) => setWhy(e.target.value)} />}
           <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={saveLater}>Move to later</button>
 
-          {task.template_id ? (task.created_by === uid && tpl?.is_active !== false && <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={stopRepeat}>Stop repeating</button>) : <>
+          {task.template_id ? (task.created_by === uid && tpl?.is_active !== false && <><div className="lbl">Stop this duty</div><button type="button" className="btn o" style={{ width: '100%' }} disabled={busy} onClick={stopRepeat}>Stop repeating</button></>) : <>
           <div className="lbl">Change</div>
           <div className="chips">
             {task.created_by === uid && <button type="button" className={`chip${task.is_urgent ? ' on' : ''}`} disabled={busy}

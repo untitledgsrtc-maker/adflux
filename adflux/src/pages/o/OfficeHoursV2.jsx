@@ -9,7 +9,8 @@ import { useAuth } from '../../hooks/useAuth'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { istTodayISO } from '../../utils/istDate'
 import { isoDow } from '../../utils/workRepeat'
-import { fmtDur, dayStartISO, addDaysISO, fmtTimeIST, fmtDateShort } from '../../utils/workUtils'
+import { fmtDur, dayStartISO, addDaysISO, fmtTimeIST } from '../../utils/workUtils'
+import { fmtDay } from '../../components/office/officeDates'
 import { pushToast } from '../../components/v2/Toast'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
@@ -117,7 +118,7 @@ export default function OfficeHoursV2() {
           {asks.length === 0 && <p className="note">No forgotten time sent in the last 7 days.</p>}
           {asks.map((e) => <div key={e.id} className="row" style={{ paddingLeft: 0 }}>
             <div className="tx"><b>{e.task_label || 'Work'} · {projName(e.project_id) || 'No client'}</b>
-              <span>{dayOf(e.started_at) === today ? 'Today' : fmtDateShort(dayOf(e.started_at))} · {fmtTimeIST(e.started_at)} to {e.ended_at ? fmtTimeIST(e.ended_at) : '-'}{e.note ? ` · ${e.note}` : ''}</span></div>
+              <span>{fmtDay(dayOf(e.started_at), today)} · {fmtTimeIST(e.started_at)} to {e.ended_at ? fmtTimeIST(e.ended_at) : '-'}{e.note ? ` · ${e.note}` : ''}</span></div>
             <span className={`tag ${e.status === 'approved' ? 't-green' : e.status === 'declined' ? 't-red' : 't-amber'}`}>{e.status === 'approved' ? 'Approved' : e.status === 'declined' ? 'Declined' : 'Waiting'}</span>
           </div>)}
           <p className="note">Time for any of the last 7 days shows here until your head decides, and after.</p>
