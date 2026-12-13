@@ -4,13 +4,13 @@
 // Leave uses the same RequestLeaveModal as My Offer.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Plus, FileText, TrendingUp } from 'lucide-react'
+import { AlertTriangle, Plus, FileText } from 'lucide-react'
 import '../../styles/office-new.css'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { istTodayISO } from '../../utils/istDate'
 import { isoDow } from '../../utils/workRepeat'
-import { addDaysISO, dayStartISO } from '../../utils/workUtils'
+import { addDaysISO, dayStartISO, fmtDateShort } from '../../utils/workUtils'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
 import ProfilePicUploader from '../../components/profile/ProfilePicUploader'
@@ -39,19 +39,22 @@ export default function OfficeMeV2() {
   const load = useCallback(async () => {
     if (!uid) return
     setErr('')
-    const [en, lv, ho, me, jp, sc] = await Promise.all([
+    const [en, lv, ho, sp, jp, sc] = await Promise.all([
       supabase.from('work_time_entries').select('started_at,source').eq('user_id', uid).eq('status', 'approved')
         .gte('started_at', dayStartISO(from)).order('started_at').limit(1500),
       supabase.from('leaves').select('leave_date,status,is_half_day').eq('user_id', uid).eq('status', 'approved').gte('leave_date', from).limit(100),
       supabase.from('holidays').select('holiday_date').eq('is_active', true).gte('holiday_date', from).lte('holiday_date', today),
-      supabase.from('users').select('manager_id').eq('id', uid).maybeSingle(),   // own row: profile may lack manager_id
+      supabase.from('salary_payouts').select('month_year,amount_paid,paid_date').eq('user_id', uid).order('month_year', { ascending: false }).order('paid_date', { ascending: false }).limit(20),   // own rows (Phase 37 RLS)
       supabase.from('staff_incentive_profiles').select('join_date').eq('user_id', uid).maybeSingle(),
       loadOfficeScores(`${ym}-01`, today),
     ])
-    const e = [en, lv, ho, me].find((r) => r.error)
+    const e = [en, lv, ho].find((r) => r.error)
     if (e) { setErr(e.error.message || 'Could not load.'); return }
-    const mg = me.data?.manager_id ? await supabase.from('users').select('name').eq('id', me.data.manager_id).maybeSingle() : { data: null }
-    setData({ entries: en.data || [], leaves: new Map((lv.data || []).map((l) => [l.leave_date, l])), hols: new Set((ho.data || []).map((h) => h.holiday_date)), head: mg.data?.name || '', joined: jp.data?.join_date || null, scoreFailed: sc === null, score: (sc || []).find((r) => r.user_id === uid) || null })
+    // Last paid month: all part-payments of the newest month added up, paid date = the latest one.
+    const pm = sp.data?.[0]?.month_year
+    const paid = pm ? sp.data.filter((r) => r.month_year === pm) : []
+    const slip = pm ? { month: pm, amount: paid.reduce((a, r) => a + Number(r.amount_paid || 0), 0), on: paid[0].paid_date } : null
+    setData({ entries: en.data || [], leaves: new Map((lv.data || []).map((l) => [l.leave_date, l])), hols: new Set((ho.data || []).map((h) => h.holiday_date)), slip, slipFailed: !!sp.error, joined: jp.data?.join_date || null, scoreFailed: sc === null, score: (sc || []).find((r) => r.user_id === uid) || null })
   }, [uid, from, ym, today])
   useEffect(() => { load() }, [load])
 
@@ -134,15 +137,19 @@ export default function OfficeMeV2() {
           </div>
 
           <div className="box">
-            <h3>Reports to</h3>
-            <b style={{ fontSize: 16 }}>{data.head || 'HR'}</b>
-            <p className="note">{data.head ? 'Your head approves your added time.' : 'You have no head set, so HR approves your added time.'}</p>
+            <h3>Salary slip</h3>
+            {data.slip
+              ? <><b className="num" style={{ fontFamily: 'var(--display)', fontSize: 26 }}>₹{data.slip.amount.toLocaleString('en-IN')}</b>
+                <p className="note">{new Date(`${data.slip.month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} · paid {fmtDateShort(data.slip.on)}</p></>
+              : <p className="note">{data.slipFailed ? 'Could not load your salary. Open this page again to retry.' : 'No salary paid in the app yet.'}</p>}
+            <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => navigate('/my-performance')}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />Open slip</button>
+            <button type="button" className="link" style={{ minHeight: 44 }} onClick={() => navigate('/my-offer')}>My offer letter</button>
           </div>
 
           <div className="box">
-            <h3>Salary and offer</h3>
-            <button type="button" className="btn o" style={{ width: '100%' }} onClick={() => navigate('/my-performance')}><TrendingUp size={18} strokeWidth={1.6} aria-hidden="true" />Salary slips</button>
-            <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} onClick={() => navigate('/my-offer')}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />My Offer</button>
+            <h3>Leave</h3>
+            <button type="button" className="btn y" style={{ width: '100%' }} onClick={() => setLeave(true)}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />Ask for leave</button>
+            <p className="note">HR approves your leave. You get a message when it is done.</p>
           </div>
 
           {data.score && <div className="box">
@@ -152,11 +159,6 @@ export default function OfficeMeV2() {
             <p className="note">85 or more = full variable pay. This is the same number your pay uses.</p>
           </div>}
 
-          <div className="box">
-            <h3>Leave</h3>
-            <button type="button" className="btn y" style={{ width: '100%' }} onClick={() => setLeave(true)}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />Ask for leave</button>
-            <p className="note">HR approves your leave. Your past leave is on My Offer.</p>
-          </div>
         </div>
       </>}
 

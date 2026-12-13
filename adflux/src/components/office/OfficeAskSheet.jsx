@@ -11,11 +11,11 @@ import OfficeSheet from './OfficeSheet'
 
 const REPEATS = [['once', 'Once'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]
 
-export default function OfficeAskSheet({ users, projects, meId, daily, onClose, onCreated }) {
+export default function OfficeAskSheet({ users, projects, meId, daily, to: start = meId, onClose, onCreated }) {
   const today = istTodayISO()
   const tomorrow = addDaysISO(today, 1)
   const monday = addDaysISO(today, (8 - isoDow(today)) % 7 || 7)
-  const [to, setTo] = useState(meId)
+  const [to, setTo] = useState(start)
   const [title, setTitle] = useState('')
   const [project, setProject] = useState('')
   const [day, setDay] = useState(today)
@@ -80,11 +80,8 @@ export default function OfficeAskSheet({ users, projects, meId, daily, onClose, 
     </>}>
       <div className="lbl">Who</div>
       <div className="chips">
-        <button type="button" className={`chip${me ? ' on' : ''}`} onClick={() => setTo(meId)}>Me</button>
-        <select className="fld" style={{ flex: 1, minWidth: 180 }} aria-label="Someone else" value={me ? '' : to} onChange={(e) => setTo(e.target.value || meId)}>
-          <option value="">Someone else</option>
-          {users.filter((u) => u.id !== meId).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-        </select>
+        <button type="button" className={`chip${me ? ' on' : ''}`} aria-pressed={me} onClick={() => setTo(meId)}>Me</button>
+        {users.filter((u) => u.id !== meId).map((u) => <button key={u.id} type="button" className={`chip${to === u.id ? ' on' : ''}`} aria-pressed={to === u.id} onClick={() => setTo(u.id)}>{u.name}</button>)}
       </div>
       <div className="lbl">What</div>
       <input className="fld" value={title} maxLength={120} placeholder="Reel edit for a client, 30 sec" aria-label="What" onChange={(e) => setTitle(e.target.value)} />
