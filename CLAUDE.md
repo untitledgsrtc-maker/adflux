@@ -322,3 +322,7 @@ Owner: "Both, pick once". `adflux/supabase_phase900_training_two_languages.sql` 
 ## 901 · HR phone menu 6 -> 4, more pages on Me (14-12-2026)
 
 Owner: too many items in Riya's bottom bar; copy the telecaller Me page. `MOBILE_NAV_HR_NEW` = Hiring, Approvals, People, Me (desktop side menu unchanged). Me (/h/me) gets a list at the top: Monday meeting, Roles and rules, My Work, Team Work, Team Evening, Sales attendance, TA Claims (old "My work and timer" box removed). No counts on the rows yet; no HR pay page exists (leave stays "Ask for leave"). Guardian PASS.
+
+## 902 · Riya's computer side menu same on every page; Me list phone only (14-12-2026)
+
+Owner: the Me page list repeated the side menu on a computer. V2AppShell `HR_NEW_DESK` (new 6 + TA Claims, Sales attendance, Team Work, Team Evening, My Work) is now her side menu on /h/ pages too (was only on old pages); admin visiting /h/ still gets HR_NEW_NAV. Me list has class `phone-only`, hidden at 861 px and wider (hr-new.css). Guardian PASS.

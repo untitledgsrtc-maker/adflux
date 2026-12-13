@@ -651,3 +651,6 @@ from{transform:scale(.3);opacity:.9}to{transform:scale(11);opacity:0}}
 .hrn .sti .it{width:32px;height:32px}
 .hrn .sti small{white-space:nowrap}
 }
+
+/* Phase 902: Me page page-list is for the phone; a computer has the side menu */
+@media (min-width: 861px){.hrn .lst.phone-only{display:none}}

@@ -107,7 +107,7 @@ export default function MeV2() {
         <b className="hn num">{score ?? '-'} <small>of 100</small></b>
         <span className="hc">{score == null ? (d.scoreFailed ? 'Could not load the score. Open this page again to retry.' : 'Shows after your first working day this month') : '85 or more = full variable pay · same number your pay uses'}</span></section>
       {/* Phase 901: pages that are not on the phone bar, one tap each (same idea as the telecaller Me list) */}
-      <div className="lst" style={{ marginBottom: 16 }}>
+      <div className="lst phone-only" style={{ marginBottom: 16 }}>
         {MORE.map(([Icon, label, sub, to], i) => (
           <button key={to} type="button" className="row" style={{ ...rowBtn, '--i': i }} onClick={() => navigate(to)}>
             <Icon size={18} strokeWidth={1.6} />
