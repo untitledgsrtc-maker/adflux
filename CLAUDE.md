@@ -274,3 +274,7 @@ Owner said yes; `supabase_phase891_hr_photo_and_day_report.sql` APPLIED live (VE
 ## 892 · HR rules final + joining date fix + Nov test (13-12-2026)
 
 Owner rule answers (13 Dec): probation stays 6 months; paid leave = 6 days/yr after 12 months, Apr-Mar, from 1 Apr 2027, extra days cut /26 sales+TC, /30 others; Sales Head = 1% of ALL team sales once team sales (incentive figure, monthly_sales_data) pass 3x team salaries incl. head, monthly; office+ops from 1 Jan 2027: late after 10:15 shown only, half day after 12:00 cuts half a day /30, absent (no check-in, no approved leave) cuts a day /30. NONE built yet; each needs its own yes after the Nov dry run (read-only, done). Person file Joined row gets "Fix date" (JoinedSheet, upserts hr_people.joined_on; many dates were the login day). HELD: owner said yes to adding 13-14 Nov as holidays, but November is already paid (19 salary_payouts) and monthly_score -> work_office_score reads holidays live, so adding past holidays would move office staff's paid November figure; asked first.
+
+## 892.1 · 13-14 Nov 2026 added as holidays (13-12-2026)
+
+Owner chose "add them anyway": holidays rows 2026-11-13 + 2026-11-14 'Extra Diwali Holiday' (gujarat_festival) inserted live. Office staff November score (work_office_score reads holidays live) may now show slightly different from what was paid; no money moved, salary_payouts untouched. Stored daily_performance for those days not recomputed.
