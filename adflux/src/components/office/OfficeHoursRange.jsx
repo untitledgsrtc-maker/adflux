@@ -17,6 +17,7 @@ export default function OfficeHoursRange({ uid, today, projName, bump }) {
   const [custom, setCustom] = useState(today)
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState('')
+  const [by, setBy] = useState('client')   // owner 14 Dec 2026: hours by client or by task
   const [rf, rt] = useMemo(() => {
     if (range === 'today') return [today, today]
     if (range === 'yesterday') return [addDaysISO(today, -1), addDaysISO(today, -1)]
@@ -39,6 +40,9 @@ export default function OfficeHoursRange({ uid, today, projName, bump }) {
   const approved = (rows || []).filter((e) => e.status === 'approved')
   const total = approved.reduce((n, e) => n + dur(e), 0)
   const byClient = Object.entries(approved.reduce((m, e) => { m[e.project_id || ''] = (m[e.project_id || ''] || 0) + dur(e); return m }, {})).sort((a, b) => b[1] - a[1])
+  // By task: same job name for the same client adds up; the client shows under it.
+  const byTask = Object.values(approved.reduce((m, e) => { const lbl = (e.task_label || 'Work').trim(); const k = `${lbl.toLowerCase()}|${e.project_id || ''}`; (m[k] ||= { k, lbl, pid: e.project_id || '', sec: 0 }).sec += dur(e); return m }, {})).sort((a, b) => b.sec - a.sec)
+  const bars = by === 'task' ? byTask.map((t) => [t.k, t.sec, t.lbl, projName(t.pid) || 'No client', t.pid]) : byClient.map(([pid, sec]) => [pid || 'none', sec, projName(pid) || 'No client', '', pid])
   const byDay = Object.entries(approved.reduce((m, e) => { (m[dayOf(e.started_at)] ||= []).push(e); return m }, {})).sort((a, b) => b[0].localeCompare(a[0]))
   const span = rf === rt ? fmtDay(rf, today) : `${fmtDay(rf, today)} to ${fmtDay(rt, today)}`
   const nowMin = minOf(new Date().toISOString())
@@ -69,12 +73,17 @@ export default function OfficeHoursRange({ uid, today, projName, bump }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--muted)', marginTop: 6 }}><span>8 AM</span><span>12 PM</span><span>4 PM</span><span>9 PM</span></div>
         </>}
 
-        <div className="lbl">Hours per client</div>
-        {byClient.length === 0 && <p className="note">No time in these dates.</p>}
-        {byClient.map(([pid, sec]) => (
-          <div key={pid || 'none'} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.2fr) 2fr auto', gap: 10, alignItems: 'center', padding: '6px 0' }}>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={projName(pid) || 'No client'}>{projName(pid) || 'No client'}</span>
-            <span style={{ height: 8, borderRadius: 999, background: 'var(--card-2)', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${sec / byClient[0][1] * 100}%`, background: clientColor(projName(pid)), borderRadius: 999 }} /></span>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          <div className="lbl">Hours per {by}</div>
+          <div className="chips">{[['client', 'By client'], ['task', 'By task']].map(([k, l]) =>
+            <button key={k} type="button" className={`chip${by === k ? ' on' : ''}`} aria-pressed={by === k} onClick={() => setBy(k)}>{l}</button>)}</div>
+        </div>
+        {bars.length === 0 && <p className="note">No time in these dates.</p>}
+        {bars.map(([key, sec, name, sub, pid]) => (
+          <div key={key} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.2fr) 2fr auto', gap: 10, alignItems: 'center', padding: '6px 0' }}>
+            <span style={{ minWidth: 0 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={name}>{name}</span>
+              {sub && <span className="note" style={{ display: 'block', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={sub}>{sub}</span>}</span>
+            <span style={{ height: 8, borderRadius: 999, background: 'var(--card-2)', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${sec / bars[0][1] * 100}%`, background: clientColor(projName(pid)), borderRadius: 999 }} /></span>
             <b className="num">{fmtDur(sec)}</b>
           </div>
         ))}
