@@ -316,6 +316,7 @@ from{transform:translateY(-35%);opacity:.3}to{transform:none;opacity:1}}
 .hrn .rule{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:10px;font-size:13px;line-height:1.5}
 .hrn .rule>span{width:28px;height:28px;border-radius:6px;background:var(--surface-2,var(--line));display:grid;place-items:center;flex:none;color:var(--green-t)}
 .hrn .rule>span svg{width:16px;height:16px}
+.hrn .rule>svg{flex:none;width:18px;height:18px;margin-top:1px} /* Phase 898.1: bare icons were squeezed to a dot by the text */
 .hrn .apc{padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:10px;font-size:13px;line-height:1.5}
 .hrn .ci{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:6px}
 .hrn .ci div{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;font-size:12px}
