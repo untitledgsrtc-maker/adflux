@@ -17,7 +17,7 @@ const CheckInV2 = lazyWithRetry(() => import('./pages/v2/CheckInV2'))   // Phase
 const PresentView = lazyWithRetry(() => import('./pages/v2/PresentView'))  // Phase 181 — in-app deck + timer
 const QuotePrintDoc = lazyWithRetry(() => import('./pages/QuotePrintDoc'))  // AI real-PDF — login-less print page for the headless-Chromium render service
 import { isSalesNew } from './utils/salesTrial'
-import { canOpenHrNew } from './utils/hrTrial'
+import { canOpenHrNew, isHrNew } from './utils/hrTrial'
 import { isOfficeNew } from './utils/officeTrial'
 import CheckInGate        from './components/v2/CheckInGate'   // Phase 60
 const ManagerDashboardV2 = lazyWithRetry(() => import('./pages/v2/ManagerDashboardV2')) // Phase 61
@@ -501,6 +501,7 @@ function RootRedirect() {
   // Phase 109 — HR lands on the HR home (offer roster + add member).
   // Without this, hr falls through to /dashboard → an empty sales view
   // it can't use.
+  if (isHrNew(profile))                           return <Navigate to="/h/hiring" replace />  // Phase 888.1: Riya's check
   if (role === 'hr')                              return <Navigate to="/hr" replace />
   // Phase 182 — Accounts login lands on the payroll shell.
   if (role === 'accounts')                        return <Navigate to="/people" replace />

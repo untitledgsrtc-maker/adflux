@@ -4,7 +4,7 @@
 // for her own file (canEditPerson).
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Send, MessageSquare, Clock, Plus, User, LogOut, RotateCw, Check } from 'lucide-react'
+import { Send, MessageSquare, Clock, Plus, User, LogOut, RotateCw, Check, Undo2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import HrSheet from '../../components/hr/HrSheet'
@@ -101,6 +101,7 @@ export default function MeV2() {
           <p className="note">The owner approves your leave.</p></div>
         <div className="box"><h3>My profile</h3>
           <button type="button" className="btn o" style={{ width: '100%' }} onClick={openFile}><User size={16} strokeWidth={1.6} />Open profile</button>
+          <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} onClick={() => navigate('/hr')}><Undo2 size={16} strokeWidth={1.6} />Old HR pages</button>
           <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} onClick={() => setSheet('out')}><LogOut size={16} strokeWidth={1.6} />Sign out</button></div>
       </div>
 
