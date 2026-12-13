@@ -44,6 +44,10 @@
 --    incentive_override_pct × team_revenue add to incentive + net_payable; calling
 --    the base for the core breakdown.
 --
+-- PHASE 893 CHANGE (13 Dec 2026, owner rule): from 2026-12 a Sales Head earns 1% (or their own incentive_override_pct if set)
+--    of ALL the team's sales for the month (head + people reporting to them, monthly_sales_data), but only when that total is at
+--    least 3 x the team's monthly salaries (staff_incentive_profiles.monthly_salary, head included). Below the line = 0.
+--    Months before 2026-12 keep the old flat override (no line). Nobody is Sales Head on 13 Dec 2026.
 -- REVERT: re-run this file (after the base). TRIPWIRE: VERIFY block at the bottom.
 -- ============================================================================
 
@@ -62,6 +66,7 @@ DECLARE
   v_override_amount  numeric := 0;
   v_month_year       text := lpad(p_year::text, 4, '0') || '-' || lpad(p_month::text, 2, '0');
   v_fy               text;
+  v_team_salary      numeric := 0;
 BEGIN
   -- (a) Auth gate FIRST. Blocks cross-user reads. Self / admin /
   --     co_owner reach the next line; everyone else 42501.
@@ -111,7 +116,35 @@ BEGIN
 
   SELECT public._compute_monthly_salary_base(p_user_id, p_year, p_month) INTO v_result;
 
-  IF v_is_manager THEN
+  IF v_is_manager AND v_month_year >= '2026-12' THEN
+    SELECT COALESCE(NULLIF(incentive_override_pct, 0), 1) INTO v_override_pct
+      FROM public.staff_incentive_profiles WHERE user_id = p_user_id;
+    v_override_pct := COALESCE(v_override_pct, 1);
+    -- one team for both sides: the head + reports who are active or sold something this month
+    WITH team AS (
+      SELECT p_user_id AS id
+      UNION
+      SELECT u.id FROM public.users u
+       WHERE u.manager_id = p_user_id
+         AND (u.is_active OR EXISTS (SELECT 1 FROM public.monthly_sales_data m WHERE m.staff_id = u.id AND m.month_year = v_month_year))
+    )
+    SELECT COALESCE((SELECT SUM(COALESCE(m.new_client_revenue, 0) + COALESCE(m.renewal_revenue, 0))
+                       FROM public.monthly_sales_data m WHERE m.month_year = v_month_year AND m.staff_id IN (SELECT id FROM team)), 0),
+           COALESCE((SELECT SUM(COALESCE(sp.monthly_salary, 0))
+                       FROM public.staff_incentive_profiles sp WHERE sp.user_id IN (SELECT id FROM team)), 0)
+      INTO v_team_revenue, v_team_salary;
+    v_override_amount := CASE WHEN v_team_revenue >= 3 * v_team_salary THEN round(v_team_revenue * (v_override_pct / 100.0)) ELSE 0 END;
+    v_result := v_result
+      || jsonb_build_object(
+           'team_revenue',     v_team_revenue,
+           'team_salary',      v_team_salary,
+           'team_line',        3 * v_team_salary,
+           'override_pct',     v_override_pct,
+           'override_amount',  v_override_amount,
+           'incentive',        (COALESCE((v_result->>'incentive')::numeric, 0) + v_override_amount),
+           'net_payable',      (COALESCE((v_result->>'net_payable')::numeric, 0) + v_override_amount)
+         );
+  ELSIF v_is_manager THEN
     SELECT incentive_override_pct INTO v_override_pct
       FROM public.staff_incentive_profiles
      WHERE user_id = p_user_id;

@@ -44,6 +44,14 @@
 -- PHASE 534 CHANGE (3 Nov 2026): rejected TA days excluded from ta_da from 2026-10. To revert, remove the
 --    `AND (v_month_year < '2026-10' OR status IS DISTINCT FROM 'rejected')` line from the ta_da query and re-run.
 --
+-- PHASE 893 CHANGE (13 Dec 2026, owner rules of 13 Dec): two new rules, both with a start month so paid months never move.
+--    (a) From 2027-01, office + operations staff (every role except sales, telecaller, admin, co_owner, agency): a working day
+--        (not Sunday / holiday, after joining, before leaving, up to YESTERDAY, no approved leave) with no check-in = 1 day cut,
+--        first check-in after 12:00 IST = half a day cut, at the leave daily rate (monthly salary / 30). Late after 10:15 cuts nothing.
+--        First check-in = earliest of work_sessions.check_in_at and work_time_entries.started_at (hand-added entries before 07:00 skipped, Phase 522).
+--    (b) From 2027-04, approved leave days taken on or after the 12-month work anniversary are free, 6 per April-March year
+--        (counted over all approved leave, paid or unpaid request). Days beyond 6 cut as before. Sales late-half and (a) never use the 6.
+--    Joining day = hr_people.joined_on, else the login's created_at (IST). To revert: re-run the pre-893 version from git.
 -- REVERT: re-run this file. TRIPWIRE: VERIFY block at the bottom.
 -- ============================================================================
 
@@ -81,6 +89,15 @@ DECLARE
   v_fy_start       date;
   v_net            numeric;
   v_score_row      record;
+  v_role           text;
+  v_joined         date;
+  v_left           date;
+  v_last_day       date;
+  v_office_half    numeric := 0;
+  v_office_absent  numeric := 0;
+  v_leave_free     numeric := 0;
+  v_used_elig      numeric := 0;
+  v_elig_month     numeric := 0;
 BEGIN
   PERFORM public._assert_self_or_admin(p_user_id);
 
@@ -111,6 +128,13 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_user_id AND u.role IN ('sales','telecaller')) THEN
     v_unpaid_divisor := 26;
   END IF;
+
+  -- joining day: HR's date, else the pay profile's join_date (what base pro-rating uses), else the login day
+  SELECT u.role, COALESCE(h.joined_on, sp.join_date, (u.created_at AT TIME ZONE 'Asia/Kolkata')::date), h.left_on
+    INTO v_role, v_joined, v_left
+    FROM public.users u LEFT JOIN public.hr_people h ON h.user_id = u.id
+    LEFT JOIN public.staff_incentive_profiles sp ON sp.user_id = u.id
+   WHERE u.id = p_user_id;
 
   SELECT * INTO v_score_row
     FROM public.monthly_score(p_user_id, v_month_start)
@@ -201,6 +225,49 @@ BEGIN
 
   v_leave_total := v_leave_paid_req + v_leave_unpaid_req;
 
+  -- Phase 893 (a): office + operations half day / absent, from January 2027.
+  IF v_month_year >= '2027-01' AND v_role NOT IN ('sales', 'telecaller', 'admin', 'co_owner', 'agency') THEN
+    v_last_day := LEAST(v_month_end, (now() AT TIME ZONE 'Asia/Kolkata')::date - 1, COALESCE(v_left, v_month_end));
+    -- a half-day leave day: no check-in at all = the other half absent; late check-in is not cut that day
+    SELECT COALESCE(SUM(CASE WHEN f.t IS NULL THEN (CASE WHEN hl.half THEN 0.5 ELSE 1 END) ELSE 0 END), 0),
+           COALESCE(SUM(CASE WHEN f.t > time '12:00' AND NOT hl.half THEN 1 ELSE 0 END), 0)
+      INTO v_office_absent, v_office_half
+      FROM generate_series(GREATEST(v_month_start, COALESCE(v_joined, v_month_start)), v_last_day, interval '1 day') g(d)
+      LEFT JOIN LATERAL (
+        SELECT MIN(z.t) t FROM (
+          SELECT (w.check_in_at AT TIME ZONE 'Asia/Kolkata')::time t FROM public.work_sessions w
+           WHERE w.user_id = p_user_id AND w.check_in_at IS NOT NULL
+             AND (w.check_in_at AT TIME ZONE 'Asia/Kolkata')::date = g.d::date
+          UNION ALL
+          SELECT (e.started_at AT TIME ZONE 'Asia/Kolkata')::time FROM public.work_time_entries e
+           WHERE e.user_id = p_user_id
+             AND e.started_at >= (g.d::date::timestamp AT TIME ZONE 'Asia/Kolkata')
+             AND e.started_at <  ((g.d::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
+             AND NOT (e.source = 'added_later' AND (e.started_at AT TIME ZONE 'Asia/Kolkata')::time < time '07:00')
+        ) z
+      ) f ON true
+      CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM public.leaves l WHERE l.user_id = p_user_id AND l.status = 'approved'
+                                          AND l.leave_date = g.d::date AND l.is_half_day) half) hl
+     WHERE NOT public.is_off_day(g.d::date)
+       AND NOT EXISTS (SELECT 1 FROM public.leaves l
+                        WHERE l.user_id = p_user_id AND l.status = 'approved' AND l.leave_date = g.d::date
+                          AND NOT COALESCE(l.is_half_day, false));
+  END IF;
+
+  -- Phase 893 (b): 6 free leave days a year after 12 months of work, from April 2027.
+  IF v_month_year >= '2027-04' AND v_joined IS NOT NULL THEN
+    SELECT COALESCE(SUM(CASE WHEN is_half_day THEN 0.5 ELSE 1 END)
+                      FILTER (WHERE leave_date < v_month_start), 0),
+           COALESCE(SUM(CASE WHEN is_half_day THEN 0.5 ELSE 1 END)
+                      FILTER (WHERE leave_date >= v_month_start), 0)
+      INTO v_used_elig, v_elig_month
+      FROM public.leaves
+     WHERE user_id = p_user_id AND status = 'approved'
+       AND leave_date >= v_fy_start AND leave_date <= v_month_end
+       AND leave_date >= (v_joined + interval '12 months')::date;
+    v_leave_free := LEAST(GREATEST(6 - v_used_elig, 0), v_elig_month);
+  END IF;
+
   SELECT COALESCE(SUM(CASE WHEN is_half_day THEN 0.5 ELSE 1 END), 0)
     INTO v_paid_used_ytd
     FROM public.leaves
@@ -215,8 +282,8 @@ BEGIN
   -- divisor). v_leave_total already = all approved leave days (paid + unpaid
   -- requests, half-day aware). paid_quota / paid_used_ytd stay in the return for
   -- display only; they no longer reduce the deduction.
-  v_leave_paid   := 0;                 -- no free leaves under Rule 2
-  v_leave_unpaid := v_leave_total;     -- every approved leave day is deducted
+  v_leave_paid   := v_leave_free;      -- 0 before April 2027 (Phase 893 b)
+  v_leave_unpaid := v_leave_total - v_leave_free + v_office_absent + 0.5 * v_office_half;
 
   IF v_monthly_salary > 0 AND v_unpaid_divisor > 0 THEN
     v_unpaid_deduction := round((v_monthly_salary / v_unpaid_divisor) * v_leave_unpaid);
@@ -246,6 +313,8 @@ BEGIN
     'paid_quota',         v_paid_quota,
     'paid_used_ytd',      v_paid_used_ytd,
     'late_half_days',     v_late_half,
+    'office_half_days',   v_office_half,
+    'office_absent_days', v_office_absent,
     'unpaid_divisor',     v_unpaid_divisor,
     'unpaid_deduction',   v_unpaid_deduction,
     'net_payable',        v_net
@@ -267,6 +336,8 @@ NOTIFY pgrst, 'reload schema';
 --   pg_get_functiondef(p.oid) LIKE '%unpaid_divisor_from%'      AS divisor_30_from_oct_2026,
 --   pg_get_functiondef(p.oid) LIKE '%unpaid_deduction%'        AS unpaid_deduction,
 --   pg_get_functiondef(p.oid) LIKE '%is_half_day%'             AS half_day_aware,
---   pg_get_functiondef(p.oid) LIKE '%net_payable%'             AS returns_net
+--   pg_get_functiondef(p.oid) LIKE '%net_payable%'             AS returns_net,
+--   pg_get_functiondef(p.oid) LIKE '%v_office_absent%'         AS phase893_office,
+--   pg_get_functiondef(p.oid) LIKE '%v_leave_free%'            AS phase893_free_leave
 -- FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
 -- WHERE n.nspname = 'public' AND p.proname = '_compute_monthly_salary_base';
