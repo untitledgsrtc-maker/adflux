@@ -2,7 +2,7 @@
 // Read-only: work score (same office_scores call the pay uses), clock-in this week + month calendar (first approved timer
 // of the day, hand-added time not counted for clock-in, in by 10:15 = same rule as office_scores), photo, links.
 // Leave uses the same RequestLeaveModal as My Offer.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, Plus, FileText } from 'lucide-react'
 import '../../styles/office-new.css'
@@ -13,10 +13,12 @@ import { isoDow } from '../../utils/workRepeat'
 import { addDaysISO, dayStartISO, fmtDateShort } from '../../utils/workUtils'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
-import ProfilePicUploader from '../../components/profile/ProfilePicUploader'
+import { compressTo512 } from '../../components/profile/ProfilePicUploader'
+import { useAuthStore } from '../../store/authStore'
+import { savePdfBlob } from '../../utils/savePdf'
 import { RequestLeaveModal } from '../../components/leads/RepDayTools'
 import { loadOfficeScores } from '../../components/work/OnTimeScoreCard'
-import { toastSuccess } from '../../components/v2/Toast'
+import { toastSuccess, toastError } from '../../components/v2/Toast'
 
 const ON_TIME = 10 * 60 + 15   // office_scores: in by 10:15 IST
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -35,6 +37,50 @@ export default function OfficeMeV2() {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
   const [leave, setLeave] = useState(false)
+  const setProfile = useAuthStore((s) => s.setProfile)
+  const fileRef = useRef(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [slipBusy, setSlipBusy] = useState(false)
+  const [slipReady, setSlipReady] = useState(null)   // built slip waiting for a fresh tap (iPhone share needs one)
+
+  // Same upload steps as ProfilePicUploader (keep identical): 512 px JPEG -> user-avatars/<id>/<ts>.jpg -> users row.
+  const pickPhoto = async (e) => {
+    const original = e.target.files?.[0]
+    if (!original || !uid) return
+    if (original.size > 15 * 1024 * 1024) { toastError('', 'Image too large (max 15 MB).'); return }
+    setPhotoBusy(true)
+    try {
+      const { file, compressed } = await compressTo512(original)
+      if (!compressed && file.size > 5 * 1024 * 1024) throw new Error('Could not compress (HEIC or unsupported). Convert to JPEG and retry.')
+      const path = `${uid}/${Date.now()}.jpg`
+      const { error: upErr } = await supabase.storage.from('user-avatars').upload(path, file, { contentType: 'image/jpeg', upsert: false, cacheControl: '300' })
+      if (upErr) throw upErr
+      const newUrl = supabase.storage.from('user-avatars').getPublicUrl(path)?.data?.publicUrl
+      if (!newUrl) throw new Error('Upload OK but no public URL')
+      const { error: updErr } = await supabase.from('users').update({ profile_image_url: newUrl }).eq('id', uid)
+      if (updErr) throw updErr
+      setProfile({ ...profile, profile_image_url: newUrl })
+      toastSuccess('Photo changed.')
+    } catch (e2) { toastError(e2, e2?.message || 'Could not change the photo.') } finally { setPhotoBusy(false); if (fileRef.current) fileRef.current.value = '' }
+  }
+
+  // Same slip as SalarySlipsCard (compute_monthly_salary -> SalarySlipPDF -> savePdfBlob), for the last paid month.
+  const openSlip = async () => {
+    if (slipBusy || !data?.slip) return
+    if (slipReady) { const r = slipReady; setSlipReady(null); await savePdfBlob(r.blob, r.fileName, { title: r.title, allowNeedsTap: false }); return }
+    setSlipBusy(true)
+    try {
+      const [y, m] = data.slip.month.split('-').map(Number)
+      const { data: sal, error } = await supabase.rpc('compute_monthly_salary', { p_user_id: uid, p_year: y, p_month: m })
+      if (error) throw error
+      const label = new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+      const { buildSalarySlipBlob } = await import('../../components/incentives/SalarySlipPDF')
+      const { blob, fileName } = await buildSalarySlipBlob({ rep: { name: profile.name, designation: profile.designation || profile.role }, monthLabel: label, salary: sal, payout: { amount_paid: data.slip.amount, paid_date: data.slip.on } })
+      const title = `Salary slip ${label}`
+      const r = await savePdfBlob(blob, fileName, { title })
+      if (r?.method === 'needs-tap') setSlipReady({ blob, fileName, title })
+    } catch (e) { toastError(e, 'Could not open the slip.') } finally { setSlipBusy(false) }
+  }
 
   const load = useCallback(async () => {
     if (!uid) return
@@ -132,7 +178,11 @@ export default function OfficeMeV2() {
 
           <div className="box">
             <h3>Profile photo</h3>
-            <ProfilePicUploader />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={56} />
+              <button type="button" className="btn o" style={{ flex: 1 }} disabled={photoBusy} onClick={() => fileRef.current?.click()}>{photoBusy ? 'Uploading...' : 'Change photo'}</button>
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickPhoto} />
+            </div>
             <p className="note">Shows on your team&apos;s screens and on reports.</p>
           </div>
 
@@ -142,7 +192,9 @@ export default function OfficeMeV2() {
               ? <><b className="num" style={{ fontFamily: 'var(--display)', fontSize: 26 }}>₹{data.slip.amount.toLocaleString('en-IN')}</b>
                 <p className="note">{new Date(`${data.slip.month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} · paid {fmtDateShort(data.slip.on)}</p></>
               : <p className="note">{data.slipFailed ? 'Could not load your salary. Open this page again to retry.' : 'No salary paid in the app yet.'}</p>}
-            <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => navigate('/my-performance')}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />Open slip</button>
+            {data.slip
+              ? <button type="button" className={`btn ${slipReady ? 'y' : 'o'}`} style={{ width: '100%', marginTop: 12 }} disabled={slipBusy} onClick={openSlip}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />{slipBusy ? 'Making the slip...' : slipReady ? 'Tap to open the slip' : 'Open slip'}</button>
+              : <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => navigate('/my-performance')}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />Salary slips</button>}
             <button type="button" className="link" style={{ minHeight: 44 }} onClick={() => navigate('/my-offer')}>My offer letter</button>
           </div>
 

@@ -19,7 +19,10 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
   const [title, setTitle] = useState('')
   const [project, setProject] = useState('')
   const [day, setDay] = useState(today)
-  const [time, setTime] = useState('')
+  const [tTyped, setTTyped] = useState('')
+  const [ampm, setAmpm] = useState('PM')
+  // Typed "5" / "5:30" + AM/PM -> "17:30"; '' when empty, null when it can't be read.
+  const time = (() => { const m = tTyped.trim().match(/^(\d{1,2})(?:[:.](\d{2}))?$/); if (!tTyped.trim()) return ''; if (!m || +m[1] < 1 || +m[1] > 12 || +(m[2] || 0) > 59) return null; return `${String((+m[1] % 12) + (ampm === 'PM' ? 12 : 0)).padStart(2, '0')}:${m[2] || '00'}` })()
   const [repeat, setRepeat] = useState(daily ? 'daily' : 'once')
   const [stop, setStop] = useState('never')
   const [times, setTimes] = useState(10)
@@ -43,6 +46,7 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
     if (latch.current) return
     if (!to) return setErr('Pick who.')
     if (!title.trim()) return setErr('Say what you need.')
+    if (time === null) return setErr('Type the time like 5 or 5:30.')
     if (repeat === 'once' && time && day === today && time <= new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })) return setErr('That time has already passed today.')
     if (repeat === 'weekly' && isoDow(day) === 7) return setErr('Sunday is off. Pick another day.')
     if (repeat === 'monthly' && md > 28) return setErr('Pick a date from 1 to 28, so it runs every month.')
@@ -93,7 +97,10 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
       <div className="lbl">{repeat === 'weekly' ? 'Which day' : repeat === 'monthly' ? 'Which date' : repeat === 'daily' ? 'Time' : 'By when'}</div>
       {repeat !== 'daily' && <div className="chips">{[['Today', today], ['Tomorrow', tomorrow], ['Monday', monday]].map(([l, iso]) =>
         <button key={l} type="button" className={`chip${day === iso ? ' on' : ''}`} onClick={() => setDay(iso)}>{l}</button>)}</div>}
-      <input className="fld" type="time" value={time} aria-label="Due time (optional)" style={{ marginTop: 8 }} onChange={(e) => setTime(e.target.value)} />
+      <div className="chips" style={{ marginTop: 8 }}>
+        <input className="fld num" inputMode="decimal" value={tTyped} maxLength={5} placeholder="5:00" aria-label="Due time (optional)" style={{ width: 110 }} onChange={(e) => setTTyped(e.target.value)} />
+        {['AM', 'PM'].map((v) => <button key={v} type="button" className={`chip${ampm === v ? ' on' : ''}`} aria-pressed={ampm === v} onClick={() => setAmpm(v)}>{v}</button>)}
+      </div>
       <div className="lbl">Repeat</div>
       <div className="chips">{REPEATS.map(([k, l]) => <button key={k} type="button" className={`chip${repeat === k ? ' on' : ''}`} onClick={() => setRepeat(k)}>{l}</button>)}</div>
       {repeat !== 'once' && <>

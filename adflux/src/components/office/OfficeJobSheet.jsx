@@ -85,7 +85,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
   const open = mine && mine.status !== 'finished' && mine.status !== 'postponed'
   const done = mine?.status === 'finished'
   const running = mine && runId === mine.id
-  const canReopen = done && mine.finished_at && Date.now() - new Date(mine.finished_at).getTime() < 48 * 3600 * 1000
+  // Design: done / reopen are the tick on the row; the sheet only starts or pauses.
   const due = mine?.due_date || task?.due_date
   const dueLine = mine?.status === 'postponed' && mine.postponed_until ? `back ${fmtDateShort(mine.postponed_until)}`
     : due ? `due ${due === today ? 'today' : due === addDaysISO(today, 1) ? 'tomorrow' : fmtDateShort(due)}${mine?.due_time ? ` ${fmt12(mine.due_time.slice(0, 5))}` : ''}` : ''
@@ -116,9 +116,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
     {mine?.status === 'postponed' && <button type="button" className="btn y" disabled={busy} onClick={() => run('work_move_part', { p_part: mine.id, p_to: 'assigned' }, 'Back on your list.')}><Undo2 size={18} strokeWidth={1.6} aria-hidden="true" />Bring back now</button>}
     {open && (running
       ? <button type="button" className="btn y" disabled={busy} onClick={() => { onPause(); onClose() }}><Pause size={18} strokeWidth={1.6} aria-hidden="true" />Pause</button>
-      : <button type="button" className="btn o" disabled={busy} onClick={() => { onStart(mine.id); onClose() }}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Start</button>)}
-    {open && <button type="button" className={`btn ${running ? 'o' : 'y'}`} disabled={busy} onClick={() => (by && !task?.template_id && onFinishAsk ? (onClose(), onFinishAsk(mine.id)) : run('work_finish_part', { p_part: mine.id, p_note: null }, 'Done.', onClose))}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Done</button>}
-    {canReopen && <button type="button" className="btn y" disabled={busy} onClick={() => run('work_move_part', { p_part: mine.id, p_to: 'in_process' }, 'Reopened')}><Undo2 size={18} strokeWidth={1.6} aria-hidden="true" />Reopen</button>}
+      : <button type="button" className="btn y" disabled={busy} onClick={() => { onStart(mine.id); onClose() }}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Start</button>)}
   </>
 
   return (
