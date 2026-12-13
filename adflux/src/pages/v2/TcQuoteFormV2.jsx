@@ -89,6 +89,7 @@ export default function TcQuoteFormV2() {
       const { data, error } = await q.maybeSingle()
       if (error) throw error
       const rows = data?.quote_cities || []
+      if (mode && !data) { toastError(null, 'Could not open the quote. It may not be yours.'); return }
       if (mode && data) {
         setBase(data)
         setWho({ client_name: data.client_name || '', client_company: data.client_company || '', client_phone: data.client_phone || '',
@@ -106,7 +107,8 @@ export default function TcQuoteFormV2() {
         setDur(r0.duration_days ? { n: r0.duration_days, u: 'd' } : { n: r0.duration_months || 1, u: 'mo' })
         setCities(rows.map(r => ({ city: { id: r.city_id, name: r.city_name, grade: r.grade, impressions_month: r.impressions_month, impressions_day: r.impressions_day },
           screens: r.screens || 1, listed_rate: Number(r.listed_rate) || 0, offered_rate: Number(r.offered_rate || r.listed_rate) || 0,
-          slot_seconds: Number(r.slot_seconds) || 10, slots_per_day: Number(r.slots_per_day) || 100 })))
+          slot_seconds: Number(r.slot_seconds) || 10, slots_per_day: Number(r.slots_per_day) || 100,
+          ...(mode === 'edit' ? { override_reason: r.override_reason || null, slots_override_reason: r.slots_override_reason || null } : {}) })))
       }
       if (data.gst_rate !== null && data.gst_rate !== undefined) setGst(Number(data.gst_rate) > 0)
       if (!mode) toastSuccess(fromId ? 'Copied. Check the prices, then save.' : 'Copied from your last quote. Check the prices.')
@@ -151,22 +153,22 @@ export default function TcQuoteFormV2() {
     }
     busyRef.current = true; setBusy(true)
     try {
-      const base = { ...Object.fromEntries(Object.entries(who).map(([k, v]) => [k, (v || '').trim() || null])), client_notes: note.trim() || null,
+      const head = { ...Object.fromEntries(Object.entries(who).map(([k, v]) => [k, (v || '').trim() || null])), client_notes: note.trim() || null,
         revenue_type: rev, status: 'draft', subtotal: sub, gst_rate: gst ? 0.18 : 0, gst_amount: gstAmt, total_amount: sub + gstAmt,
         segment: 'PRIVATE', lead_id: pre.lead_id || null }   // renewal: no lead, as WizardShell (createQuote would move a Won lead back to QuoteSent)
       const rows = kind === 'led'
         ? cities.map(c => ({ city_id: c.city.id, city_name: c.city.name, screens: c.screens, grade: c.city.grade, listed_rate: c.listed_rate,
-            offered_rate: c.offered_rate, override_reason: null, campaign_total: cityAmt(c, dur), duration_months: months(dur), duration_days: days(dur),
+            offered_rate: c.offered_rate, override_reason: c.override_reason || null, campaign_total: cityAmt(c, dur), duration_months: months(dur), duration_days: days(dur),
             impressions_month: Number(c.city.impressions_month) || 0, impressions_day: Number(c.city.impressions_day) || 0,
-            slot_seconds: Number(c.slot_seconds) || 10, slots_per_day: Number(c.slots_per_day) || 100, slots_override_reason: null }))
+            slot_seconds: Number(c.slot_seconds) || 10, slots_per_day: Number(c.slots_per_day) || 100, slots_override_reason: c.slots_override_reason || null }))
         : lines.map(l => { const amt = (Number(l.qty) || 0) * (Number(l.rate) || 0)
             return { ref_kind: 'FREE_TEXT', city_id: null, city_name: l.m.trim(), description: l.d.trim(), qty: Number(l.qty) || 1, unit_rate: Number(l.rate) || 0,
               amount: amt, screens: 0, grade: null, listed_rate: Number(l.rate) || 0, offered_rate: Number(l.rate) || 0, campaign_total: amt,
               duration_months: 1, slot_seconds: 0, slots_per_day: 0 } })
-      const payload = kind === 'led' ? { ...base, duration_months: months(dur), media_type: 'LED_OTHER' }
-        : { ...base, duration_months: 1, media_type: 'OTHER_MEDIA', proposal_date: istTodayISO() }
+      const payload = kind === 'led' ? { ...head, duration_months: months(dur), media_type: 'LED_OTHER' }
+        : { ...head, duration_months: 1, media_type: 'OTHER_MEDIA', ...(editOf ? {} : { proposal_date: istTodayISO() }) }   // edit keeps the original date
       if (editOf) {
-        if (!base) { toastError(null, 'The quote is still loading. Try again.'); return }
+        if (!base || copying) { toastError(null, 'The quote is still loading. Try again.'); return }
         // WizardShell edit order: content first with the status and owner unchanged, then replace the lines.
         const { status: _s, lead_id: _l, ...content } = payload
         const { error: uErr } = await updateQuote(editOf, content)
