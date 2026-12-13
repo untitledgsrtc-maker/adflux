@@ -182,6 +182,10 @@
 .tcn.outsheet .who { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
 .tcn.outsheet .who b { font-family: var(--v2-display, 'Space Grotesk', sans-serif); font-size: 18px; font-weight: 600; display: block; }
 .tcn.outsheet .who span { font-size: 13px; color: var(--tcn-muted); }
+/* The name/phone rules above must not reach the Buying chance ring in the header (design: number centred). */
+.tcn.outsheet .who .bc-ring { font-size: inherit; color: inherit; }
+.tcn.outsheet .who .bc-ring b { display: grid; font-size: 15px; color: var(--v2-ink-0); }
+.tcn.outsheet .who .bc-ring.xs b { font-size: 13px; }
 .tcn.outsheet h4 { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tcn-muted); margin: 0 0 10px; }
 .tcn .opt { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: var(--v2-r); margin-bottom: 10px; text-align: left; background: var(--v2-bg-1); border: 1.5px solid var(--v2-line); color: var(--v2-ink-0); cursor: pointer; transition: border-color .15s, transform .12s; }
 .tcn .opt:hover { border-color: var(--tcn-line-2); }
