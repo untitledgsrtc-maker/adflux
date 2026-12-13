@@ -94,8 +94,8 @@ export default function TcPayV2() {
     return () => { off = true }
   }, [profile?.id, nowYm, tick, fetchMyOffer])
 
-  if (err) return <div className="tcn pg"><TcBar title="My Pay" back={['/tc/me', 'Back to Me']} /><div className="err" role="alert">Could not load your pay: {err}<button type="button" onClick={() => { setErr(''); setTick(t => t + 1) }}>Try again</button></div></div>
-  if (!d) return <div className="tcn pg"><TcBar title="My Pay" back={['/tc/me', 'Back to Me']} /><div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Working out your pay…</span></div></div>
+  if (err) return <div className="tcn pg"><TcBar title="My Pay" sub={monthName(nowYm)} back={['/tc/me', 'Back to Me']} /><div className="err" role="alert">Could not load your pay: {err}<button type="button" onClick={() => { setErr(''); setTick(t => t + 1) }}>Try again</button></div></div>
+  if (!d) return <div className="tcn pg"><TcBar title="My Pay" sub={monthName(nowYm)} back={['/tc/me', 'Back to Me']} /><div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Working out your pay…</span></div></div>
 
   const c = d.cur
   const salary = Number(d.sip?.monthly_salary) || Number(c.monthly_salary) || 0
@@ -154,7 +154,7 @@ export default function TcPayV2() {
   return (
     <div className="tcn pg-wide">
       <TcBar title="My Pay" sub={monthName(nowYm)} back={['/tc/me', 'Back to Me']} />
-      <div style={{ marginBottom: 12 }}><ProfilePicUploader /></div>   {/* own photo lives with pay, leave and offer (owner, 13 Dec 2026) */}
+      <div className="tap44" style={{ marginBottom: 12 }}><ProfilePicUploader /></div>   {/* own photo lives with pay, leave and offer (owner, 13 Dec 2026) */}
       <div className="pay-cols">
         <div>
           <div className="panel">
@@ -258,7 +258,7 @@ export default function TcPayV2() {
             })}</div>}
           </div>
 
-          <SalarySlipsCard key={`slip-${tick}`} />
+          <div className="tap44"><SalarySlipsCard key={`slip-${tick}`} /></div>
           <div style={{ height: 14 }} />
           {d.offer?.offer_pdf_url && (
             <button type="button" className="viewall" onClick={() => openExternalUrl(d.offer.offer_pdf_url)}><FileText size={16} strokeWidth={1.6} />View offer letter</button>
