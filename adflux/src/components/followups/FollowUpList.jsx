@@ -10,8 +10,10 @@ import { formatDate, todayISO } from '../../utils/formatters'
  * Props:
  *   quoteId       — uuid of the quote
  *   assignedTo    — uuid of the sales person (for new manual follow-ups)
+ *   clean         — sales trial: hide rows the system cancelled, drop the "Auto:" wording
  */
-export function FollowUpList({ quoteId, assignedTo }) {
+const cleanNote = n => (n || '').replace(/^Auto follow-up after quote sent$/i, 'Check the client got the quote').replace(/^Auto:\s*/i, '')
+export function FollowUpList({ quoteId, assignedTo, clean = false }) {
   const profile = useAuthStore(s => s.profile)
   const isAdmin = profile?.role === 'admin'
 
@@ -47,6 +49,8 @@ export function FollowUpList({ quoteId, assignedTo }) {
   }
 
   const today = todayISO()
+  // display only: the saved note stays as is (a reschedule keeps the real note)
+  const rows = clean ? followUps.filter(f => !/\[cancelled/i.test(f.note || '')).map(f => ({ ...f, shown: cleanNote(f.note) })) : followUps
 
   const getRowClass = (f) => {
     if (f.is_done) return 'fu-row fu-row--done'
@@ -107,14 +111,14 @@ export function FollowUpList({ quoteId, assignedTo }) {
         <div className="fu-loading">
           <div className="spinner" /> Loading…
         </div>
-      ) : followUps.length === 0 ? (
+      ) : rows.length === 0 ? (
         <div className="fu-empty">
           <Clock size={28} style={{ color: 'var(--text-muted)' }} />
           <p>No follow-ups yet. Auto-created when quote is sent.</p>
         </div>
       ) : (
         <div className="fu-rows">
-          {followUps.map(f => (
+          {rows.map(f => (
             <div key={f.id} className={getRowClass(f)}>
               <div className="fu-row-icon">
                 {f.is_done
@@ -126,7 +130,7 @@ export function FollowUpList({ quoteId, assignedTo }) {
               </div>
               <div className="fu-row-info">
                 <span className="fu-row-date">{formatDate(f.follow_up_date)}</span>
-                {f.note && <span className="fu-row-note">{f.note}</span>}
+                {(f.shown ?? f.note) && <span className="fu-row-note">{f.shown ?? f.note}</span>}
                 {f.is_done && f.done_at && (
                   <span className="fu-row-done-at">
                     Done {new Date(f.done_at).toLocaleDateString()}

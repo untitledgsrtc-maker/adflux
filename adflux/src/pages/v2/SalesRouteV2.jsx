@@ -13,7 +13,7 @@ import { istTodayISO } from '../../utils/istDate'
 import TcBar from '../../components/tc/TcBar'
 import '../../styles/tc-new.css'
 
-const time = t => new Date(t).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })
+const time = t => new Date(t).toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })   // 12:44 PM, as the design
 
 export default function SalesRouteV2() {
   const profile = useAuthStore(s => s.profile)

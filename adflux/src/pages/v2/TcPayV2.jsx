@@ -203,10 +203,9 @@ export default function TcPayV2() {
             <div className="prog"><div className="pl"><span>To target · <span className="num">{inr(target)}</span></span><b className="num">{pct(total, target)}%</b></div><div className="pt"><i style={{ width: `${pct(total, target)}%` }} /></div></div>
             <div className="kv"><span>New clients</span><b className="num">{inr(newRev)}</b></div>
             <div className="kv"><span>Renewals</span><b className="num">{inr(renRev)}</b></div>
-            {sales && month === nowYm && <div className="kv"><span>If open quotes close</span><b className="num">{inr(proposed.incentive)}</b></div>}
             <div className="kv total"><span>Total</span><b className="num">{inr(total)}</b></div>
             <div className="kv"><span>Incentive earned</span><b>{earned.incentive > 0 ? <span className="num">{inr(earned.incentive)}</span> : 'None yet'}</b></div>
-            {!sales && month === nowYm && <div className="kv"><span>If open quotes close</span><b className="num">{inr(proposed.incentive)}</b></div>}
+            {month === nowYm && <div className="kv"><span>If open quotes close</span><b className="num">{inr(proposed.incentive)}</b></div>}
           </div>
 
           <div className="panel">

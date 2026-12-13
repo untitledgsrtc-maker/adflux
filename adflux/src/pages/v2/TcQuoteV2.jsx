@@ -5,7 +5,7 @@
 // same saves as QuoteDetail: useQuotes / usePayments, the Phase 360 price gate, the shared
 // PaymentModal / WonPaymentModal / FollowUpList, shareQuoteViaWhatsApp. The status, won and
 // PDF handlers are copies of QuoteDetail's: keep them identical until the switch.
-// Not here yet: Copy quote, email, the "What happened" timeline (the lead page has history).
+// Sales trial also gets Copy, email and the "What happened" timeline.
 
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
@@ -74,6 +74,15 @@ export default function TcQuoteV2() {
       .like('notes', `Quote ${quote.quote_number || ''} lost · %`).order('created_at', { ascending: false }).limit(1)
       .then(({ data }) => setLostWhyTxt((data?.[0]?.notes || '').split(' lost · ')[1] || ''))
   }, [sales, quote?.status, quote?.lead_id, quote?.quote_number])
+
+  // Sales: "What happened" sent date = first WhatsApp / email logged for this quote (quotes has no sent_at).
+  const [sentAt, setSentAt] = useState(null)
+  useEffect(() => {
+    if (!sales || !quote?.lead_id || !quote?.quote_number || quote.status === 'draft') return
+    supabase.from('lead_activities').select('created_at').eq('lead_id', quote.lead_id).in('activity_type', ['whatsapp', 'email'])
+      .like('notes', `%proposal ${quote.quote_number}%`).order('created_at').limit(1)
+      .then(({ data }) => setSentAt(data?.[0]?.created_at || null))
+  }, [sales, quote?.lead_id, quote?.quote_number, quote?.status])
 
   const viewOnly = quote?.view_only === true
   const payments = viewOnly ? (quote.payments || []) : hookPayments
@@ -330,7 +339,7 @@ export default function TcQuoteV2() {
           onDelete={viewOnly ? undefined : async pid => { const { error } = await deletePayment(pid); if (error) toastError(error, 'Could not delete the payment.'); else fetchPayments() }} />
       )}
 
-      {!viewOnly && <IncentiveForecastCard quote={quote} />}
+      {!viewOnly && <IncentiveForecastCard quote={quote} compact={sales} />}
       <OpsLivePhotos quote={quote} profile={profile} refreshKey={opsKey} />
       {!viewOnly && <OpsPhotoRequestButton quote={quote} profile={profile} onRequested={() => setOpsKey(k => k + 1)} />}
       {quote.status === 'won' && !viewOnly && (
@@ -382,7 +391,19 @@ export default function TcQuoteV2() {
       </>}
 
       {/* FollowUpList draws its own "Follow-ups" header */}
-      {!viewOnly && quote.status !== 'draft' && <div className="panel"><FollowUpList quoteId={quote.id} assignedTo={quote.created_by} /></div>}
+      {!viewOnly && quote.status !== 'draft' && <div className="panel"><FollowUpList quoteId={quote.id} assignedTo={quote.created_by} clean={sales} /></div>}
+
+      {sales && (
+        <div className="panel">
+          <h3>What happened</h3>
+          <div className="kv"><span>Quote made</span><b>{dayMonth(quote.created_at)}</b></div>
+          <div className="kv"><span>Sent to the client</span><b>{quote.status === 'draft' ? 'Not yet' : sentAt ? dayMonth(sentAt) : 'Done'}</b></div>
+          {quote.status === 'lost'
+            ? <div className="kv"><span>Lost</span><b>{quote.lost_at ? dayMonth(quote.lost_at) : 'Done'}</b></div>
+            : <div className="kv"><span>Won</span><b>{quote.status === 'won' ? (quote.won_at ? dayMonth(quote.won_at) : 'Done') : 'Waiting for the client'}</b></div>}
+          {quote.status === 'won' && <div className="kv"><span>Fully paid</span><b>{hasFinal ? 'Done' : `₹${inr(left)} to collect`}</b></div>}
+        </div>
+      )}
 
       {quote.lead_id && (
         <div className="list menu">

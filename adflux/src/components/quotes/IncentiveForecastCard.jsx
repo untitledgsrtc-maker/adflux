@@ -34,7 +34,7 @@ function monthYearISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
-export default function IncentiveForecastCard({ quote }) {
+export default function IncentiveForecastCard({ quote, compact = false }) {
   const profile = useAuthStore((s) => s.profile)
   const [incentiveProfile, setIncentiveProfile] = useState(null)
   const [monthly, setMonthly] = useState(null)
@@ -114,6 +114,16 @@ export default function IncentiveForecastCard({ quote }) {
   const crossesSlab = !before.slabReached && after.slabReached
   const crossesTarget = !before.targetExceeded && after.targetExceeded
 
+  // Sales trial quote page (design "If this quote wins · estimate"): one plain line.
+  if (compact) return (
+    <div className="panel" style={{ marginTop: 14 }}>
+      <h3>If this quote wins<span>estimate</span></h3>
+      <p className="lead-in" style={{ margin: 0 }}>{delta > 0
+        ? `You earn about ${formatCurrency(delta)} incentive.`
+        : `No incentive yet: ${formatCurrency(Math.max(0, after.threshold - after.total))} more sales this month to reach your incentive start.`}</p>
+    </div>
+  )
+
   return (
     <div style={{
       background: 'var(--surface, #1e293b)',
@@ -181,7 +191,7 @@ export default function IncentiveForecastCard({ quote }) {
             fontSize: 12,
             fontWeight: 600,
           }}>
-            UNLOCKS slab — first incentive ₹ this month
+            Starts your incentive this month
           </span>
         )}
         {crossesTarget && (

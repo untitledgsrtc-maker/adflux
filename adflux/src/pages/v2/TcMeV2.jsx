@@ -24,8 +24,8 @@ const ITEMS = [
 ]
 // Sales keep Clients + My Offer (they were on the old sales menu; telecallers dropped them, Phase 809).
 const SALES_EXTRA = [[Contact2, 'Clients', '/clients'], [FileText, 'My Offer', '/my-offer']]
-// Sales trial (design profile()): Today's route after My Calls, then the two old pages.
-const SALES_NEW = ITEMS.concat([[MapPin, "Today's route", '/s/route']], SALES_EXTRA)
+// Sales trial (design profile()): Today's route after My Calls. No Clients / My Offer (offer opens from My Pay).
+const SALES_NEW = ITEMS.concat([[MapPin, "Today's route", '/s/route']])
 
 export default function TcMeV2() {
   const navigate = useNavigate()
