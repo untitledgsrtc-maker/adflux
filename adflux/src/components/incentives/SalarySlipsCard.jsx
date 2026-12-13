@@ -42,7 +42,7 @@ function parseMonth(ym) {
 }
 
 function inr(n) {
-  return 'Rs. ' + Number(n || 0).toLocaleString('en-IN')
+  return '₹' + Number(n || 0).toLocaleString('en-IN')
 }
 
 // Phase 359 — slip build/share state lives at MODULE level, not in the
