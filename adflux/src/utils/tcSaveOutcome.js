@@ -51,9 +51,16 @@ export async function saveTcOutcome({ lead, pendingActivityId, userId, outcome, 
   // Maybe later is a connected call (she spoke to them); lead_activities has no 'nurture' value, so it
   // saves as 'neutral' (as PostCallOutcomeModal does). The signal is stage -> Nurture.
   const dbOutcome = outcome === 'nurture' ? 'neutral' : outcome
-  const { error } = pendingActivityId
+  let { error } = pendingActivityId
     ? await supabase.from('lead_activities').update({ outcome: dbOutcome, notes: note }).eq('id', pendingActivityId)
     : await supabase.from('lead_activities').insert([{ lead_id: lead.id, activity_type: 'call', outcome: dbOutcome, notes: note, created_by: userId }])
+  // The call row did reach the server (only its reply was lost, e.g. weak internet): fill in that row instead.
+  if (error && !pendingActivityId && (error.code === '23505' || /duplicate key|uniq_lead_activities/i.test(error.message || ''))) {
+    const { data: row } = await supabase.from('lead_activities').select('id')
+      .eq('lead_id', lead.id).eq('created_by', userId).eq('activity_type', 'call').is('outcome', null)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (row?.id) ({ error } = await supabase.from('lead_activities').update({ outcome: dbOutcome, notes: note }).eq('id', row.id))
+  }
   if (error) { toastError(error, 'Could not save call outcome.'); return false }
   toastSuccess(doneMsg || 'Call outcome saved.')
 

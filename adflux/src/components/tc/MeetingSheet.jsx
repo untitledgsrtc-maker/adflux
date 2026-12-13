@@ -30,6 +30,7 @@ import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from '../../utils/schedule
 import { callClosable } from '../../utils/followups'
 import { nurtureCheckInDate } from '../../utils/tcSaveOutcome'
 import { istTodayISO } from '../../utils/istDate'
+import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
 
 const LABEL = { int: 'Interested', again: 'Meet again', ni: 'Not interested', later: 'Maybe later' }
 const OUT = { int: 'positive', again: 'neutral', ni: 'negative', later: 'neutral' }
@@ -50,6 +51,15 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
   const [lead, setLead] = useState(startLead)
   const [booking, setBooking] = useState(startBooking)
   const [draft, setDraft] = useState(null)   // new client, saved with the meeting
+  // Buying chance ring in the header (design); display only, initials until it loads
+  const [chance, setChance] = useState(null)
+  useEffect(() => {
+    setChance(null)
+    if (!lead?.id) return
+    let off = false
+    fetchLeadChances([{ id: lead.id, stage: lead.stage }]).then(m => { if (!off) setChance(m[lead.id] || null) }).catch(() => {})
+    return () => { off = true }
+  }, [lead?.id, lead?.stage])
   const [nc, setNc] = useState({ ph: '', co: '', name: '', city: profile?.city || '' })
   const [q, setQ] = useState('')
   const [found, setFound] = useState(null)
@@ -273,7 +283,9 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
   const name = lead ? (lead.name || lead.company) : draft?.name || draft?.co
   const who = (
     <div className="who">
-      <div className="ini t-cb" style={{ width: 48, height: 48, fontSize: 18 }}>{initials(name)}</div>
+      {chance
+        ? <span className="bc-ring sm" style={{ '--p': chance.score, '--c': BAND_COLOR[chance.band] }} aria-label={`Buying chance ${chance.score}`}><b className="num">{chance.score}</b></span>
+        : <div className="ini t-cb" style={{ width: 48, height: 48, fontSize: 18 }}>{initials(name)}</div>}
       <div><b>{name || 'Client'}</b><span>{draft ? `New client · ${draft.city}` : booking ? 'Meeting now' : [lead?.company !== name && lead?.company, lead?.city].filter(Boolean).join(' · ') || 'Meeting now'}</span></div>
     </div>
   )

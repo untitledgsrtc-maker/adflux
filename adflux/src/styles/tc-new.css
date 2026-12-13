@@ -434,6 +434,9 @@
 .tcn .bc-ring.sm b { width: 36px; height: 36px; font-size: 15px; }
 .tcn .bc-ring.xs { width: 36px; height: 36px; }
 .tcn .bc-ring.xs b { width: 29px; height: 29px; font-size: 13px; }
+/* In a sheet (sheet bg = bg-1) the inner disc and track need one step more contrast, as the design (inner disc lighter than the sheet). */
+.tcn.tc-sheet .bc-ring { background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--v2-line-2, #2a3857) 0); }
+.tcn.tc-sheet .bc-ring b { background: var(--v2-bg-2); }
 .tcn .bc-t { flex: 1; min-width: 0; }
 .tcn .bc-t b { display: block; font-size: 15px; font-weight: 600; }
 .tcn .bc-t span { font-size: 13px; color: var(--v2-green); }

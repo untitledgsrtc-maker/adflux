@@ -32,6 +32,22 @@ export function cleanPhone(raw) {
   return d.length === 10 ? '91' + d : d
 }
 
+// Run fn now if the app is in front, else the next time it comes to the front.
+// One waiting message at a time (a second failed call before she returns does not stack toasts).
+let waitingFn = null
+function whenVisible(fn) {
+  if (document.visibilityState === 'visible') return fn()
+  if (waitingFn) { waitingFn = fn; return }
+  waitingFn = fn
+  const h = () => {
+    if (document.visibilityState !== 'visible') return
+    document.removeEventListener('visibilitychange', h)
+    const f = waitingFn; waitingFn = null
+    f?.()
+  }
+  document.addEventListener('visibilitychange', h)
+}
+
 export default function useTcCallChain({ onSaved } = {}) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -91,7 +107,15 @@ export default function useTcCallChain({ onSaved } = {}) {
           setTimeout(() => setPostCallOpen(true), 1500)
           return
         }
-        pushToast(`Could not log call: ${insErr.message}`, 'danger')
+        // No internet (or another failure): still open the outcome box, so it is there when she comes
+        // back from the dialer; saving with no row id inserts the call row. The message waits until the
+        // app is in front again (a toast shown behind the dialer is gone before she returns).
+        setPendingActivityId(null)
+        setTimeout(() => setPostCallOpen(true), 1500)
+        whenVisible(() => pushToast(
+          navigator.onLine === false
+            ? 'No internet. Pick the call result. If it does not save, tap it again when the internet is back.'
+            : `Could not log the call (${insErr.message}). Pick the result to save it.`, 'warning'))
         return
       }
       setPendingActivityId(actRow?.id || null)
