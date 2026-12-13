@@ -1,0 +1,160 @@
+// src/pages/o/OfficeMeV2.jsx - new office "Me" page (design office_simple.html me()), Safika trial (utils/officeTrial.js).
+// Read-only: work score (same office_scores call the pay uses), clock-in this week + month calendar (first approved timer
+// of the day, hand-added time not counted for clock-in, in by 10:15 = same rule as office_scores), photo, links.
+// Leave uses the same RequestLeaveModal as My Offer.
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { AlertTriangle, Plus, FileText, TrendingUp } from 'lucide-react'
+import '../../styles/office-new.css'
+import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../hooks/useAuth'
+import { istTodayISO } from '../../utils/istDate'
+import { isoDow } from '../../utils/workRepeat'
+import { addDaysISO, dayStartISO } from '../../utils/workUtils'
+import UserAvatar from '../../components/common/UserAvatar'
+import NotificationPanel from '../../components/v2/NotificationPanel'
+import { istGreeting } from '../../utils/hrRules'
+import ProfilePicUploader from '../../components/profile/ProfilePicUploader'
+import { RequestLeaveModal } from '../../components/leads/RepDayTools'
+import { loadOfficeScores } from '../../components/work/OnTimeScoreCard'
+import { toastSuccess } from '../../components/v2/Toast'
+
+const ON_TIME = 10 * 60 + 15   // office_scores: in by 10:15 IST
+const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const dayOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+const minOf = (iso) => { const [h, m] = new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).split(':').map(Number); return h * 60 + m }
+const clock = (min) => `${((Math.floor(min / 60) + 11) % 12) + 1}:${String(min % 60).padStart(2, '0')} ${min >= 720 ? 'PM' : 'AM'}`
+
+export default function OfficeMeV2() {
+  const { profile } = useAuth()
+  const navigate = useNavigate()
+  const uid = profile?.id
+  const today = istTodayISO()
+  const ym = today.slice(0, 7)
+  const monday = addDaysISO(today, 1 - isoDow(today))
+  const from = `${ym}-01` < monday ? `${ym}-01` : monday
+  const [data, setData] = useState(null)
+  const [err, setErr] = useState('')
+  const [leave, setLeave] = useState(false)
+
+  const load = useCallback(async () => {
+    if (!uid) return
+    setErr('')
+    const [en, lv, ho, me, jp, sc] = await Promise.all([
+      supabase.from('work_time_entries').select('started_at,source').eq('user_id', uid).eq('status', 'approved')
+        .gte('started_at', dayStartISO(from)).order('started_at').limit(1500),
+      supabase.from('leaves').select('leave_date,status,is_half_day').eq('user_id', uid).eq('status', 'approved').gte('leave_date', from).limit(100),
+      supabase.from('holidays').select('holiday_date').eq('is_active', true).gte('holiday_date', from).lte('holiday_date', today),
+      supabase.from('users').select('manager_id').eq('id', uid).maybeSingle(),   // own row: profile may lack manager_id
+      supabase.from('staff_incentive_profiles').select('join_date').eq('user_id', uid).maybeSingle(),
+      loadOfficeScores(`${ym}-01`, today),
+    ])
+    const e = [en, lv, ho, me].find((r) => r.error)
+    if (e) { setErr(e.error.message || 'Could not load.'); return }
+    const mg = me.data?.manager_id ? await supabase.from('users').select('name').eq('id', me.data.manager_id).maybeSingle() : { data: null }
+    setData({ entries: en.data || [], leaves: new Map((lv.data || []).map((l) => [l.leave_date, l])), hols: new Set((ho.data || []).map((h) => h.holiday_date)), head: mg.data?.name || '', joined: jp.data?.join_date || null, scoreFailed: sc === null, score: (sc || []).find((r) => r.user_id === uid) || null })
+  }, [uid, from, ym, today])
+  useEffect(() => { load() }, [load])
+
+  // per day: first timer start that is not hand-added (hand-added time counts for hours, not clock-in), or 'added'
+  const days = useMemo(() => {
+    const m = {}
+    ;(data?.entries || []).forEach((e) => {
+      const d = dayOf(e.started_at)
+      if (e.source === 'added_later') { if (!m[d]) m[d] = { added: true }; return }
+      if (m[d]?.in == null) m[d] = { in: minOf(e.started_at) }
+    })
+    return m
+  }, [data])
+  const cell = (d) => {
+    const isSun = new Date(`${d}T00:00:00Z`).getUTCDay() === 0
+    if (d > today) return ['', '', '']
+    if (data?.joined && d < data.joined) return ['', '', '-']   // pay skips days before joining
+    const x = days[d]
+    const lv = data?.leaves.get(d)
+    if (lv?.is_half_day) return ['t-amber', 'Half day', x?.in != null ? clock(x.in) : '-']   // pay does not count clock-in on half days
+    if (x?.in != null) return x.in <= ON_TIME ? ['t-green', 'In', clock(x.in)] : ['t-red', 'Late', clock(x.in)]
+    if (lv) return ['t-amber', 'Leave', '-']
+    if (data?.hols.has(d)) return ['', 'Holiday', '-']
+    if (isSun) return ['', 'Off', '-']
+    if (x?.added) return ['t-amber', 'Added', '-']
+    return d === today ? ['', 'Not yet', '-'] : ['t-red', 'Absent', '-']
+  }
+  const dim = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate()
+  const lead = (new Date(`${ym}-01T00:00:00Z`).getUTCDay() + 6) % 7
+  const monthName = new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', month: 'long' })
+  const score = data?.score?.score != null ? Math.round(data.score.score) : null
+
+  if (!uid) return null
+  return (
+    <div className="ofn">
+      <div className="bar">
+        <span className="av2" aria-hidden="true"><UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={44} /></span>
+        <div className="who"><span className="eye">{profile?.designation || 'Office team'}</span><b>{istGreeting()}, {(profile?.name || '').split(' ')[0]}</b></div>
+        <NotificationPanel />
+      </div>
+      <header className="hd">
+        <div><h1>Me</h1><div className="d">{profile?.name}{profile?.designation ? ` · ${profile.designation}` : ''}</div></div>
+      </header>
+      {err && <div className="ban" role="alert"><AlertTriangle size={18} strokeWidth={1.6} aria-hidden="true" /><span>{err}</span><span style={{ flex: 1 }} /><button type="button" className="btn o" onClick={load}>Try again</button></div>}
+      {data === null && !err && <div className="lst" style={{ height: 220, opacity: 0.5 }} aria-busy="true" />}
+
+      {data && <>
+        <section className="hero solo">
+          <span className="eb">Work score · {monthName}</span>
+          <b className="hn num">{score ?? '-'} <small>of 100</small></b>
+          <span className="hc">{score == null ? (data.scoreFailed ? 'Could not load the score. Open this page again to retry.' : 'Shows after your first working day this month') : '85 or more = full variable pay · same number your pay uses'}</span>
+        </section>
+
+        <div className="md" style={{ position: 'static', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
+          <div className="box" style={{ gridColumn: '1/-1' }}>
+            <h3>Clock-in this week<span>on time by 10:15 AM</span></h3>
+            <div className="ci">{WD.slice(0, 6).map((l, k) => { const d = addDaysISO(monday, k); const [c, t, at] = cell(d); return <div key={d}>{l}<b className="num">{d > today ? '' : at}</b>{t && <span className={`tag ${c}`}>{t}</span>}</div> })}</div>
+            <p className="note">The first timer you start in the day is your clock-in. Time you add later counts for hours, not for clock-in. Same rule as your pay.</p>
+          </div>
+
+          <div className="box" style={{ gridColumn: '1/-1' }}>
+            <h3>{monthName}<span>clock-in each day</span></h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,minmax(0,1fr))', gap: 6, fontSize: 12, color: 'var(--muted)', textAlign: 'center' }}>
+              {WD.map((d) => <span key={d}>{d}</span>)}
+              {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />)}
+              {Array.from({ length: dim }, (_, i) => {
+                const d = `${ym}-${String(i + 1).padStart(2, '0')}`; const [c, t] = cell(d)
+                return <span key={d} className={c ? `tag ${c}` : ''} title={t} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: 10, gap: 2, padding: 0, minWidth: 0, ...(c ? {} : { border: '1px solid var(--line)' }) }}>
+                  <b className="num" style={{ fontSize: 14 }}>{i + 1}</b>{t && <small style={{ fontSize: 12 }}>{t}</small>}
+                </span>
+              })}
+            </div>
+            <p className="note">In = on time by 10:15 AM. Added = only time added later. Days after today stay empty.</p>
+          </div>
+
+          <div className="box">
+            <h3>Profile photo</h3>
+            <ProfilePicUploader />
+            <p className="note">Shows on your team&apos;s screens and on reports.</p>
+          </div>
+
+          <div className="box">
+            <h3>Reports to</h3>
+            <b style={{ fontSize: 16 }}>{data.head || 'HR'}</b>
+            <p className="note">{data.head ? 'Your head approves your added time.' : 'You have no head set, so HR approves your added time.'}</p>
+          </div>
+
+          <div className="box">
+            <h3>Salary and offer</h3>
+            <button type="button" className="btn o" style={{ width: '100%' }} onClick={() => navigate('/my-performance')}><TrendingUp size={18} strokeWidth={1.6} aria-hidden="true" />Salary slips</button>
+            <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} onClick={() => navigate('/my-offer')}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />My Offer</button>
+          </div>
+
+          <div className="box">
+            <h3>Leave</h3>
+            <button type="button" className="btn y" style={{ width: '100%' }} onClick={() => setLeave(true)}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />Ask for leave</button>
+            <p className="note">HR approves your leave. Your past leave is on My Offer.</p>
+          </div>
+        </div>
+      </>}
+
+      {leave && <RequestLeaveModal userId={uid} onClose={() => setLeave(false)} onSaved={() => { setLeave(false); toastSuccess('Leave request sent to HR.'); load() }} />}
+    </div>
+  )
+}

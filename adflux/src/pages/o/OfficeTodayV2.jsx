@@ -247,7 +247,7 @@ export default function OfficeTodayV2() {
   return (
     <div className="ofn">
       <div className="bar">
-        <button type="button" className="av2" onClick={() => navigate('/work-profile')} aria-label="Open my profile">
+        <button type="button" className="av2" onClick={() => navigate('/o/me')} aria-label="Open my profile">
           <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={44} />
         </button>
         <div className="who"><span className="eye">{profile?.designation || 'Office team'}</span><b>{istGreeting()}, {first}</b></div>
