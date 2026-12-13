@@ -2,7 +2,7 @@
 // Saves are the same as the old HR pages (SendOfferModal, OfferDetailModal): keep them identical until switch day.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Send, Check, FileText, User, X, Copy, Mail, Clock, AlertTriangle, UserPlus, Bell, List } from 'lucide-react'
+import { Send, Check, FileText, User, X, Copy, Mail, Clock, AlertTriangle, UserPlus, Bell, List, History, ChevronLeft } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import HrSheet from '../../components/hr/HrSheet'
 import SendEmailModal from '../../components/v2/SendEmailModal'
@@ -376,6 +376,18 @@ async function convertOffer(offer, password, reused, updateOffer) {
     const { error: profErr } = await supabase.from('staff_incentive_profiles').upsert([payload], { onConflict: 'user_id' })
     if (profErr) throw new Error('Login made, but the salary profile did not save: ' + profErr.message)
   }
+  await startWork(offer, userId)
+  if (offer.candidate_id) {
+    const { error: cErr } = await supabase.from('hr_candidates').update({ converted_user_id: userId, stage: 'hired' }).eq('id', offer.candidate_id)
+    if (cErr) toastError(cErr, 'Login made, but the candidate card was not updated.')
+  }
+  const { error: linkErr } = await updateOffer(offer.id, { converted_user_id: userId, converted_at: new Date().toISOString(), status: 'converted_to_user' })
+  if (linkErr) throw new Error('Login made, but linking it to the offer failed: ' + linkErr.message)
+  return { name, email, password, reused, appUrl: window.location.origin, designation: desigName || offer.position || '', salary: salaryNum, incentive: incentiveText(offer, hasIncentive), phone: offer.mobile }
+}
+
+// daily targets + training: the same after a new login or an old login switched back on
+async function startWork(offer, userId) {
   const targets = offerTargets(offer)
   if (targets) {
     const { data: activeT } = await supabase.from('daily_targets').select('id').eq('user_id', userId).is('effective_to', null).limit(1)
@@ -384,16 +396,21 @@ async function convertOffer(offer, password, reused, updateOffer) {
       if (tErr) toastError(tErr, 'Login made, but daily targets were not saved - set them on the profile.')
     }
   }
-  if (offer.candidate_id) {
-    const { error: cErr } = await supabase.from('hr_candidates').update({ converted_user_id: userId, stage: 'hired' }).eq('id', offer.candidate_id)
-    if (cErr) toastError(cErr, 'Login made, but the candidate card was not updated.')
-  }
   const { error: obErr } = await supabase.rpc('create_onboarding_run', { p_user_id: userId })
   if (obErr) toastError(obErr, 'Login made, but training did not start - start it from Onboarding.')
-  const { error: linkErr } = await updateOffer(offer.id, { converted_user_id: userId, converted_at: new Date().toISOString(), status: 'converted_to_user' })
-  if (linkErr) throw new Error('Login made, but linking it to the offer failed: ' + linkErr.message)
-  return { name, email, password, reused, appUrl: window.location.origin, designation: desigName || offer.position || '', salary: salaryNum, incentive: incentiveText(offer, hasIncentive), phone: offer.mobile }
 }
+
+// Phase 898: a returning person gets their old switched-off login back (hr_link_old_login switches it on and
+// copies role, pay, manager, travel and joining date from the offer, links offer + candidate). Password unchanged.
+async function linkOldLogin(offer, user) {
+  const { data, error } = await supabase.rpc('hr_link_old_login', { p_offer_id: offer.id, p_user_id: user.id })
+  if (error) throw error
+  await startWork(offer, user.id)
+  const salary = Number(offer.fixed_salary_monthly) || 0
+  return { name: offer.full_legal_name || offer.candidate_name, email: data?.email || user.email, reused: true, old: true, appUrl: window.location.origin,
+    designation: offer.designation_name || offer.position || '', salary, incentive: incentiveText(offer, offer.designation_has_incentive), phone: offer.mobile }
+}
+const last10 = (v) => String(v || '').replace(/\D/g, '').slice(-10)
 
 // HS11 Make login: papers the candidate filled, temporary password, then the login is sent.
 export function LoginSheet({ r, onClose, onSaved }) {
@@ -407,8 +424,24 @@ export function LoginSheet({ r, onClose, onSaved }) {
   const [existing, setExisting] = useState(null) // null = checking, false = new email, true = email has a login
   const [done, setDone] = useState(null)
   const [mail, setMail] = useState(false)
+  const [olds, setOlds] = useState(null) // null = list closed, [] = switched-off logins
+  const [pick, setPick] = useState(null) // the old login chosen, shown side by side before saving
   const s = useSave()
   const fn = first(r.c.name)
+  const openOlds = async () => {
+    const { data, error } = await supabase.from('users').select('id, name, email, whatsapp_number, designation, role')
+      .eq('is_active', false).not('role', 'in', '(admin,co_owner,agency)').order('name')
+    if (error) return toastError(error, 'Could not load old logins.')
+    const mob = last10(o?.mobile || r.c.phone)
+    setOlds([...data].sort((a, b) => (last10(b.whatsapp_number) === mob) - (last10(a.whatsapp_number) === mob)))
+  }
+  const saveOld = () => s.run(async () => {
+    const { data: fresh, error } = await fetchOfferById(o.id)
+    if (error) throw error
+    if (fresh.converted_user_id && fresh.converted_user_id !== pick.id) throw 'This offer already has a login.'
+    if (!fresh.converted_user_id && fresh.status !== 'accepted') throw 'The candidate has not accepted the offer yet.'
+    setDone(await linkOldLogin(fresh, pick))
+  })
   useEffect(() => {
     if (!o) return
     if (savedPw) return setExisting(false)
@@ -444,7 +477,7 @@ export function LoginSheet({ r, onClose, onSaved }) {
           <button type="button" className="btn o" onClick={onSaved}>Later</button>
           <button type="button" className="btn y" style={{ flex: 1 }} onClick={() => { openWhatsApp(r.c.phone || done.phone || '', msg); onSaved() }}><Send size={16} strokeWidth={1.6} />Send on WhatsApp</button>
         </>}>
-        <div className="rule" style={{ marginTop: 0 }}><Check size={18} strokeWidth={1.6} /><div><b>Login is ready.</b> Now send it to {fn}. {done.reused ? 'This email had a login already, so the old password stays.' : 'The password is shown only this once.'}</div></div>
+        <div className="rule" style={{ marginTop: 0 }}><Check size={18} strokeWidth={1.6} /><div><b>Login is ready.</b> Now send it to {fn}. {done.old ? 'This is the old login switched back on, so the old email and password stay.' : done.reused ? 'This email had a login already, so the old password stays.' : 'The password is shown only this once.'}</div></div>
         <div className="lbl">Message</div>
         <div className="msgb" style={{ whiteSpace: 'pre-line' }}>{msg}</div>
         <div className="chips" style={{ marginTop: 12 }}>
@@ -457,6 +490,46 @@ export function LoginSheet({ r, onClose, onSaved }) {
     )
   }
   const row = (label, value, path) => <div><span>{label}</span><b>{value || 'Not filled'}</b>{path && <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => viewCard(path)}>See card</button>}</div>
+  if (pick) {
+    const same = last10(pick.whatsapp_number) && last10(pick.whatsapp_number) === last10(o?.mobile || r.c.phone)
+    return (
+      <HrSheet open onClose={() => !s.busy && onClose()} title={'Use old login · ' + r.c.name}
+        footer={<>
+          <button type="button" className="btn o" disabled={s.busy} onClick={() => { setPick(null); s.setErr('') }}><ChevronLeft size={16} strokeWidth={1.6} />Back</button>
+          <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={saveOld}><History size={16} strokeWidth={1.6} />{s.busy ? 'Switching on…' : 'Use this login'}</button>
+        </>}>
+        <div className="lbl" style={{ marginTop: 0 }}>Old login</div>
+        <div className="tl">
+          <div><span>Name</span><b>{pick.name}</b></div>
+          <div><span>Was</span><b>{pick.designation || pick.role}</b></div>
+          <div><span>Login email</span><b>{pick.email}</b></div>
+          <div><span>Phone</span><b>{pick.whatsapp_number || 'Not saved'}</b></div>
+        </div>
+        <div className="lbl">This offer</div>
+        <div className="tl">
+          <div><span>Name</span><b>{o.full_legal_name || o.candidate_name}</b></div>
+          <div><span>Role and pay</span><b>{o.designation_name || o.position} · {payText(o)}</b></div>
+          <div><span>Joins</span><b>{dmy(o.joining_date)}</b></div>
+          <div><span>Mobile</span><b>{o.mobile || r.c.phone || 'Not filled'}</b></div>
+        </div>
+        <div className="rule">{same ? <Check size={18} strokeWidth={1.6} /> : <AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--amber-t)' }} />}<div>{same ? 'Same mobile number. ' : <><b>The mobile numbers are different.</b> Check this is the same person. </>}
+          The login is switched on with the role, pay, manager, travel and joining date of this offer. {fn} signs in with the old email and old password; old leads, pay and attendance stay with them.</div></div>
+        <p className="err" role="alert">{s.err}</p>
+      </HrSheet>
+    )
+  }
+  if (olds) return (
+    <HrSheet open onClose={onClose} title="Pick the old login"
+      footer={<button type="button" className="btn o" style={{ flex: 1 }} onClick={() => setOlds(null)}><ChevronLeft size={16} strokeWidth={1.6} />Back</button>}>
+      <p className="note" style={{ marginTop: 0 }}>Logins that are switched off. Same mobile number shows first.</p>
+      {olds.length ? <div className="box" style={{ padding: 0 }}>{olds.map((u, i) => {
+        const same = last10(u.whatsapp_number) && last10(u.whatsapp_number) === last10(o?.mobile || r.c.phone)
+        return <button key={u.id} type="button" className="row" style={{ '--i': i, width: '100%', textAlign: 'left', background: 'none', border: 0, borderTop: i ? '1px solid var(--line)' : 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }} onClick={() => setPick(u)}>
+          <span className="tx"><b>{u.name}</b><span>{[u.designation || u.role, u.whatsapp_number, same && 'same mobile'].filter(Boolean).join(' · ')}</span></span>
+        </button>
+      })}</div> : <p className="note">No switched-off logins.</p>}
+    </HrSheet>
+  )
   return (
     <HrSheet open onClose={() => !s.busy && onClose()} title={'Make login · ' + r.c.name}
       footer={<>
@@ -480,6 +553,7 @@ export function LoginSheet({ r, onClose, onSaved }) {
           <div><span>Login email</span><b>{o.candidate_email}</b></div>
           <div><span>Mobile</span><b>{o.mobile || r.c.phone || 'Not filled'}</b></div>
         </div>
+        <button type="button" className="link" style={{ minHeight: 44 }} disabled={s.busy || locked} onClick={openOlds}>Worked here before? Use an old login</button>
         {existing
           ? <div className="rule"><AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--amber-t)' }} /><div>{isHR ? 'This email already belongs to a staff member. Fix the offer with the new person\'s own email, or ask the owner.' : 'This email already has a login. Make login links it and keeps its existing password.'}</div></div>
           : <>

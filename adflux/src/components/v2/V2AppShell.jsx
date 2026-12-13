@@ -708,7 +708,7 @@ export function V2AppShell() {
     onHrNew        ? MOBILE_NAV_HR_NEW :
     isPrivileged   ? MOBILE_NAV_ADMIN :
     isManager      ? MOBILE_NAV_MANAGER :
-    isHR           ? MOBILE_NAV_HR :
+    isHR           ? (isHrNew(profile) ? MOBILE_NAV_HR_NEW : MOBILE_NAV_HR) :  // Phase 898: new-HR trial keeps the new phone menu on old pages (My Work)
     isOfficeAdmin  ? MOBILE_NAV_OFFICE_ADMIN :
     isAccounts     ? ACCOUNTS_NAV :
     isOps          ? (profile?.role === 'operation_head' ? MOBILE_NAV_OPS_HEAD : MOBILE_NAV_OPS_EXEC) :
