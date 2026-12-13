@@ -17,6 +17,7 @@ import { calculateIncentive } from '../../utils/incentiveCalc'
 import { istCurrentMonthYM, istTodayISO } from '../../utils/istDate'
 import { openExternalUrl } from '../../utils/openExternal'
 import TcLeaveSheet from '../../components/tc/TcLeaveSheet'
+import ProfilePicUploader from '../../components/profile/ProfilePicUploader'
 import SalarySlipsCard from '../../components/incentives/SalarySlipsCard'
 import { toastSuccess } from '../../components/v2/Toast'
 import TcBar from '../../components/tc/TcBar'
@@ -155,6 +156,7 @@ export default function TcPayV2() {
   return (
     <div className="tcn pg-wide">
       <TcBar title="My Pay" sub={monthName(nowYm)} back={['/tc/me', 'Back to Me']} />
+      <div style={{ marginBottom: 12 }}><ProfilePicUploader /></div>   {/* own photo lives with pay, leave and offer (owner, 13 Dec 2026) */}
       <div className="pay-cols">
         <div>
           <div className="panel">

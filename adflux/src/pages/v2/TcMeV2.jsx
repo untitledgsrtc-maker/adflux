@@ -6,13 +6,12 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, ChevronRight, LogOut, Contact2, FileText, MapPin, Camera } from 'lucide-react'
+import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, ChevronRight, LogOut, Contact2, FileText, MapPin } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { supabase } from '../../lib/supabase'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import TcBar from '../../components/tc/TcBar'
 import Sheet from '../../components/tc/TcSheet'
-import ProfilePicUploader from '../../components/profile/ProfilePicUploader'
 import { isSalesNew } from '../../utils/salesTrial'
 import '../../styles/tc-new.css'
 
@@ -35,7 +34,6 @@ export default function TcMeV2() {
   // same rules as those two pages. Counts only; a failed read just shows no number.
   const [counts, setCounts] = useState({})
   const [askOut, setAskOut] = useState(false)
-  const [photo, setPhoto] = useState(false)   // same uploader as My Offer (Phase 87.5)
   const sales = isSalesNew(profile)
   const doSignOut = async () => { await signOut(); navigate('/login') }
   useEffect(() => {
@@ -55,11 +53,6 @@ export default function TcMeV2() {
     <div className="tcn pg">
       <TcBar title="Me" sub={`${profile?.name ? profile.name + ' · ' : ''}${profile?.team_role === 'telecaller' ? 'Telecaller' : 'Sales'}`} back={profile?.team_role === 'telecaller' ? ['/tc/today', 'Back to Today'] : ['/s/today', 'Back to Today']} />
       <div className="list menu">
-        <button type="button" className="row" onClick={() => setPhoto(true)}>
-          <span className="mic"><Camera size={16} strokeWidth={1.6} /></span>
-          <b>Change photo</b>
-          <ChevronRight size={16} strokeWidth={1.6} className="chev" />
-        </button>
         {(profile?.team_role === 'telecaller' ? ITEMS : sales ? SALES_NEW : ITEMS.concat(SALES_EXTRA)).map(([Icon, label, to]) => (
           <button key={to} type="button" className="row" onClick={() => navigate(to)}>
             <span className="mic"><Icon size={16} strokeWidth={1.6} /></span>
@@ -73,14 +66,6 @@ export default function TcMeV2() {
       <button type="button" className="signout" onClick={() => sales ? setAskOut(true) : doSignOut()}>
         <LogOut size={16} strokeWidth={1.6} />Sign out
       </button>
-      {photo && (
-        <Sheet open onClose={() => setPhoto(false)} title="Your photo">
-          <div className="tcn tcl-sheet">
-            <ProfilePicUploader />
-            <button type="button" className="linkbtn" onClick={() => setPhoto(false)}>Done</button>
-          </div>
-        </Sheet>
-      )}
       {askOut && (
         <Sheet open onClose={() => setAskOut(false)} title="Sign out?">
           <div className="tcn tcl-sheet">
