@@ -328,7 +328,7 @@ export default function FollowUpsV2() {
     // quote.client_phone for these lead_id-NULL rows), so it would ALWAYS block
     // them. Exempt payment rows; every other row keeps the §128/§154 gate
     // byte-identical.
-    const isPaymentRow = !!row.note && row.note.startsWith('Payment collection')
+    const isPaymentRow = !!row.note && (row.note.startsWith('Payment collection') || row.note.startsWith('Renewal:'))  // Phase 880.4: renewal rows are quote-only too
     const clean = String(rowPhone(row) || '').replace(/\D/g, '').slice(-10)
     if (!isPaymentRow && clean.length === 10) {
       const { data: calls } = await supabase

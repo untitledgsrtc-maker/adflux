@@ -229,7 +229,8 @@ UPDATE public.follow_ups f
    AND l.stage IN ('Lost', 'Won')
    AND COALESCE(f.note, '') NOT LIKE 'HOT —%'
    AND COALESCE(f.note, '') NOT LIKE 'New lead handed to you%'
-   AND COALESCE(f.note, '') NOT LIKE 'Payment collection%';
+   AND COALESCE(f.note, '') NOT LIKE 'Payment collection%'
+   AND COALESCE(f.note, '') NOT LIKE 'Renewal:%';  -- Phase 880.4
 
 NOTIFY pgrst, 'reload schema';
 

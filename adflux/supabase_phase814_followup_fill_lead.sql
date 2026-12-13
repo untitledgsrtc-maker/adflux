@@ -29,7 +29,8 @@ CREATE OR REPLACE FUNCTION public.followup_fill_lead_from_quote()
 AS $function$
 BEGIN
   IF NEW.lead_id IS NOT NULL OR NEW.quote_id IS NULL
-     OR COALESCE(NEW.note, '') LIKE 'Payment collection%' THEN
+     OR COALESCE(NEW.note, '') LIKE 'Payment collection%'
+     OR COALESCE(NEW.note, '') LIKE 'Renewal:%' THEN  -- Phase 880.4
     RETURN NEW;
   END IF;
   BEGIN
@@ -53,7 +54,8 @@ UPDATE public.follow_ups f
    AND f.lead_id IS NULL
    AND q.lead_id IS NOT NULL
    AND f.is_done = false
-   AND COALESCE(f.note, '') NOT LIKE 'Payment collection%';
+   AND COALESCE(f.note, '') NOT LIKE 'Payment collection%'
+   AND COALESCE(f.note, '') NOT LIKE 'Renewal:%';  -- Phase 880.4
 
 NOTIFY pgrst, 'reload schema';
 
@@ -61,5 +63,6 @@ NOTIFY pgrst, 'reload schema';
 -- SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_followup_z_fill_lead';                       -- 1
 -- SELECT count(*) FROM follow_ups f JOIN quotes q ON q.id = f.quote_id
 --  WHERE f.lead_id IS NULL AND NOT f.is_done AND q.lead_id IS NOT NULL
---    AND COALESCE(f.note,'') NOT LIKE 'Payment collection%';                                         -- 0
+--    AND COALESCE(f.note,'') NOT LIKE 'Payment collection%'
+   AND COALESCE(f.note, '') NOT LIKE 'Renewal:%';  -- Phase 880.4                                         -- 0
 -- SELECT count(*) FROM follow_ups WHERE lead_id IS NULL AND NOT is_done AND note LIKE 'Payment collection%'; -- ~49
