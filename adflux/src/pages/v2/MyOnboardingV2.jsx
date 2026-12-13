@@ -9,6 +9,7 @@ import {
   GraduationCap, CheckCircle2, Circle, FileText, Video, ExternalLink,
   ListChecks, Loader2, X, PartyPopper,
 } from 'lucide-react'
+import { youtubeId } from '../../utils/youtube'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
@@ -21,6 +22,7 @@ export default function MyOnboardingV2() {
   const [prog, setProg] = useState({})          // step_id -> progress row
   const [loading, setLoading] = useState(true)
   const [testStep, setTestStep] = useState(null)
+  const [play, setPlay] = useState(null)        // Phase 903: YouTube id playing in the popup
   const [askLang, setAskLang] = useState(null)    // Phase 900: step waiting for the one-time language pick
 
   async function load() {
@@ -59,7 +61,7 @@ export default function MyOnboardingV2() {
   }
 
   // Phase 900: a video step can carry Hindi (material_url) + Gujarati (material_url_gu); the person picks once.
-  const bothLangs = (s) => s.material_type === 'video' && s.material_url && s.material_url_gu
+  const bothLangs = (s) => (s.material_type === 'video' || s.material_type === 'link') && s.material_url && s.material_url_gu
   const hasBoth = steps.some(bothLangs)
   const fileFor = (s, lang = run?.language) => (lang === 'gu' ? s.material_url_gu || s.material_url : s.material_url || s.material_url_gu)
 
@@ -75,10 +77,10 @@ export default function MyOnboardingV2() {
     if (bothLangs(step) && !lang) { setAskLang(step); return }
     const file = fileFor(step, lang)
     if (!file) return
-    if (step.material_type === 'link') { openExternalUrl(file); return }
+    if (step.material_type === 'link') { const yt = youtubeId(file); if (yt) setPlay(yt); else openExternalUrl(file); return }
     const { data, error } = await supabase.storage.from('onboarding-material').createSignedUrl(file, 600)
     if (error || !data?.signedUrl) { toastError(error, 'Could not open material.'); return }
-    window.open(data.signedUrl, '_blank', 'noopener')
+    openExternalUrl(data.signedUrl)   // plain window.open shows a blank page inside the phone app
   }
 
   const name = (profile?.name || 'there').split(' ')[0]
@@ -177,6 +179,18 @@ export default function MyOnboardingV2() {
         <TestModal step={testStep} runId={run.id}
           onClose={() => setTestStep(null)}
           onDone={() => { setTestStep(null); load() }} />
+      )}
+      {play && (
+        <div style={overlay} onClick={() => setPlay(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Training video" style={{ ...card, width: '100%', maxWidth: 720, padding: 12 }} onClick={e => e.stopPropagation()}>
+            <div style={{ position: 'relative', paddingTop: '56.25%', borderRadius: 'var(--radius-sm)', overflow: 'hidden', background: 'var(--bg)' }}>
+              <iframe title="Training video" src={`https://www.youtube-nocookie.com/embed/${play}?autoplay=1&rel=0&playsinline=1`}
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+            </div>
+            <button onClick={() => setPlay(null)} style={{ ...ghostBtn, width: '100%', justifyContent: 'center', marginTop: 10, minHeight: 44 }}>Close</button>
+          </div>
+        </div>
       )}
       {askLang && (
         <div style={overlay} onClick={() => setAskLang(null)}>

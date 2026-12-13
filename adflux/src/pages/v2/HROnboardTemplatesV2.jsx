@@ -9,6 +9,7 @@ import {
   GraduationCap, Plus, Trash2, ChevronUp, ChevronDown, X, Loader2,
   ListChecks, FileText, Video, Check,
 } from 'lucide-react'
+import { youtubeId } from '../../utils/youtube'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
@@ -22,7 +23,7 @@ const OWNERS = [
 ]
 const MAT_TYPES = [
   { key: '', label: 'No material' },
-  { key: 'link', label: 'Link (URL)' },
+  { key: 'link', label: 'Link or YouTube' },
   { key: 'pdf', label: 'PDF (upload)' },
   { key: 'video', label: 'Video (upload)' },
 ]
@@ -89,12 +90,12 @@ export default function HROnboardTemplatesV2() {
 
   async function removeStep(st) {
     if (!(await confirmDialog({ title: 'Delete step?', message: `Delete "${st.title}" and its test questions?`, confirmLabel: 'Delete', danger: true }))) return
-    if (st.material_type && st.material_type !== 'link') {
+    const { error } = await supabase.from('onboarding_steps').delete().eq('id', st.id)
+    if (error) { toastError(error, 'Could not delete.'); return }
+    if (st.material_type && st.material_type !== 'link') {   // files only after the row is gone, so a failed delete keeps them
       const files = [st.material_url, st.material_url_gu].filter(Boolean)
       if (files.length) await supabase.storage.from('onboarding-material').remove(files)
     }
-    const { error } = await supabase.from('onboarding_steps').delete().eq('id', st.id)
-    if (error) { toastError(error, 'Could not delete.'); return }
     setSteps(s => s.filter(x => x.id !== st.id))
   }
 
@@ -182,6 +183,7 @@ function StepEditor({ st, idx, total, onPatch, onDelete, onMove }) {
   const [title, setTitle] = useState(st.title)
   const [desc, setDesc] = useState(st.description || '')
   const [linkUrl, setLinkUrl] = useState(st.material_type === 'link' ? (st.material_url || '') : '')
+  const [linkGu, setLinkGu] = useState(st.material_type === 'link' ? (st.material_url_gu || '') : '')
   const [busy, setBusy] = useState(false)
   const [showTest, setShowTest] = useState(false)
   const fileRef = useRef(null)
@@ -196,8 +198,12 @@ function StepEditor({ st, idx, total, onPatch, onDelete, onMove }) {
     const path = `${st.id}/${Date.now()}.${ext}`
     const { error } = await supabase.storage.from('onboarding-material').upload(path, file, { upsert: false })
     if (error) { setBusy(false); toastError(error, 'Upload failed.'); return }
-    if (st[col] && st.material_type !== 'link') await supabase.storage.from('onboarding-material').remove([st[col]])
-    await onPatch(st.id, { [col]: path, material_type: kind })
+    const old = st.material_type !== 'link' ? st[col] : null
+    if (!(await onPatch(st.id, { [col]: path, material_type: kind }))) {   // save failed: keep the old file, drop the new one
+      await supabase.storage.from('onboarding-material').remove([path])
+      setBusy(false); return
+    }
+    if (old) await supabase.storage.from('onboarding-material').remove([old])
     setBusy(false); toastSuccess('Material uploaded.')
   }
 
@@ -223,14 +229,20 @@ function StepEditor({ st, idx, total, onPatch, onDelete, onMove }) {
             <select value={st.material_type || ''} onChange={e => {
               const v = e.target.value
               if (v === '' || v === 'link') onPatch(st.id, { material_type: v || null, material_url: v === 'link' ? (st.material_type === 'link' ? st.material_url : '') : null, material_url_gu: null })
+              else if (st.material_type === 'link') onPatch(st.id, { material_type: v, material_url: null, material_url_gu: null })  // links are not files
               else onPatch(st.id, v === 'pdf' ? { material_type: v, material_url_gu: null } : { material_type: v })  // upload sets material_url
             }} style={sel_}>
               {MAT_TYPES.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
             </select>
 
             {st.material_type === 'link' && (
-              <input value={linkUrl} onChange={e => setLinkUrl(e.target.value)} onBlur={() => onPatch(st.id, { material_url: linkUrl.trim() || null })}
-                placeholder="https://…" style={{ ...inp, maxWidth: 240 }} />
+              <>
+                <input value={linkUrl} onChange={e => setLinkUrl(e.target.value)} onBlur={() => onPatch(st.id, { material_url: linkUrl.trim() || null })}
+                  placeholder="Hindi / only link: https://…" style={{ ...inp, maxWidth: 240 }} />
+                <input value={linkGu} onChange={e => setLinkGu(e.target.value)} onBlur={() => onPatch(st.id, { material_url_gu: linkGu.trim() || null })}
+                  placeholder="Gujarati link (optional)" style={{ ...inp, maxWidth: 240 }} />
+                {[linkUrl, linkGu].some(u => u.trim() && youtubeId(u)) && <span style={{ fontSize: 12, color: 'var(--success)' }}>YouTube, plays inside the app</span>}
+              </>
             )}
             {(st.material_type === 'pdf' || st.material_type === 'video') && (
               <>

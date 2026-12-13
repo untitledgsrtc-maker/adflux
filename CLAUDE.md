@@ -326,3 +326,7 @@ Owner: too many items in Riya's bottom bar; copy the telecaller Me page. `MOBILE
 ## 902 · Riya's computer side menu same on every page; Me list phone only (14-12-2026)
 
 Owner: the Me page list repeated the side menu on a computer. V2AppShell `HR_NEW_DESK` (new 6 + TA Claims, Sales attendance, Team Work, Team Evening, My Work) is now her side menu on /h/ pages too (was only on old pages); admin visiting /h/ still gets HR_NEW_NAV. Me list has class `phone-only`, hidden at 861 px and wider (hr-new.css). Guardian PASS.
+
+## 903 · Training videos from YouTube play inside the app (14-12-2026)
+
+Owner: upload the videos to the Untitled YouTube channel and play them in the app. No SQL: a YouTube video is a "Link or YouTube" step; the Hindi link goes in `material_url`, the Gujarati one in `material_url_gu` (Phase 900 column). `src/utils/youtube.js` `youtubeId()` (watch / youtu.be / shorts / embed / live; tests in youtube.test.mjs). My onboarding plays a YouTube link in a popup (youtube-nocookie embed, already allowed by vercel.json frame-src), other links open as before; the one-time language pick now covers link steps too. Review fixes: uploaded PDF/video opens with openExternalUrl (window.open was blank in the APK); replacing a file saves the new path first and deletes the old file only after; deleting a step removes the row first, files after. Videos must be Unlisted with embedding on. Links not added yet: owner uploads the 20 videos first.
