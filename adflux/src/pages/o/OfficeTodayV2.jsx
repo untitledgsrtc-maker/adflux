@@ -378,7 +378,7 @@ export default function OfficeTodayV2() {
 
         {view === 'board'
           ? <>
-              <Board items={todo} doneToday={doneToday} routine={routine} routineDone={routineDone} runId={running?.part_id} busy={busy} today={today}
+              <Board items={todo} postponed={later.filter((i) => i.status === 'postponed')} doneToday={doneToday} routine={routine} routineDone={routineDone} runId={running?.part_id} busy={busy} today={today}
                 flt={flt} setFlt={setFlt}
                 onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} onAddDaily={() => setNewDaily(true)} />
               <LaterFold later={later} open={open.later} onToggle={() => setOpen((o) => ({ ...o, later: !o.later }))} runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
@@ -609,19 +609,21 @@ function AskedBy({ rows, nameOf, today, busy, onAskAgain, onRemind, canRemind })
 }
 
 // Board: Late / Assigned / In process / Finished (old board names, owner 14 Dec 2026). Drag a card to Doing = start, to Done = mark done; buttons do the same without dragging.
-function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt, setFlt, onTick, onOpen, onPlay, onPause, onAddDaily }) {
+function Board({ items, postponed = [], doneToday, routine, routineDone, runId, busy, today, flt, setFlt, onTick, onOpen, onPlay, onPause, onAddDaily }) {
   const [over, setOver] = useState('')
   const [more, setMore] = useState(false)
   const drag = useRef(null)
   const cname = (i) => i.client || 'No client'
-  const clients = [...new Set([...items, ...doneToday].map(cname))].sort()
+  const clients = [...new Set([...items, ...postponed, ...doneToday].map(cname))].sort()
   const keep = (i) => !flt || cname(i) === flt
-  const colOf = (i) => (i.status === 'finished' ? 'done' : (runId === i.id || i.status === 'in_process') ? 'doing' : i.due && i.due < today ? 'late' : 'todo')
-  const all = [...items, ...doneToday].filter(keep)
-  const COLS = [['late', 'Late', 'var(--rose)'], ['todo', 'Assigned', 'var(--blue)'], ['doing', 'In process', 'var(--green)'], ['done', 'Finished', 'var(--subtle)']]   // owner 14 Dec 2026: same names as the old board
+  const colOf = (i) => (i.status === 'postponed' ? 'later' : i.status === 'finished' ? 'done' : (runId === i.id || i.status === 'in_process') ? 'doing' : i.due && i.due < today ? 'late' : 'todo')
+  const all = [...items, ...postponed, ...doneToday].filter(keep)
+  const COLS = [['late', 'Late', 'var(--rose)'], ['todo', 'Assigned', 'var(--blue)'], ['doing', 'In process', 'var(--green)'], ['done', 'Finished', 'var(--subtle)'], ['later', 'Postponed', 'var(--amber)']]   // owner 14 Dec 2026: same names + Postponed column as the old board
   const drop = (col) => {
     const i = all.find((x) => x.id === drag.current); drag.current = null; setOver('')
     if (!i || busy) return
+    // moving to / from Postponed needs a day (and a reason for a given job): the job popup asks for it
+    if (col === 'later' || i.status === 'postponed') { if (colOf(i) !== col) onOpen(i); return }
     if (col === 'doing' && i.status !== 'finished') { if (runId !== i.id) onPlay(i) }
     else if (col === 'todo' && runId === i.id) onPause()   // back to To do = pause
     else if (colOf(i) === col) return
@@ -638,12 +640,13 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
         <div className="k1"><span className="cl2" style={{ color: 'var(--muted)' }}>{cname(i)}</span>
           {run && <span className="tag t-green"><span className="ld" />Running</span>}
           {i.urgent && <span className="tag t-red">Urgent</span>}
-          {dt && <span className={`tag ${i.due < today ? 't-red' : i.due === today ? 't-amber' : 't-grey'}`}><Clock size={12} strokeWidth={1.6} aria-hidden="true" />{dt}</span>}</div>
+          {dt && <span className={`tag ${i.status === 'postponed' ? 't-amber' : i.due < today ? 't-red' : i.due === today ? 't-amber' : 't-grey'}`}><Clock size={12} strokeWidth={1.6} aria-hidden="true" />{dt}</span>}</div>
         <b>{i.title}</b>
         <div className="k2"><span className="who">{i.by ? <><span className="av3">{i.by[0]}</span>from {i.by}</> : 'My own'}</span>
           {i.cm > 0 && <span className="cmn" aria-label={`${i.cm} comment${i.cm > 1 ? 's' : ''}`}><MessageSquare size={14} strokeWidth={1.6} aria-hidden="true" /><span>{i.cm}</span></span>}<span className="sp" />
+          {i.status !== 'postponed' && <>
           <button type="button" className="ib" disabled={busy} aria-label={run ? 'Pause' : 'Start'} onClick={() => (run ? onPause() : onPlay(i))}>{run ? <Pause size={18} strokeWidth={1.6} /> : <Play size={18} strokeWidth={1.6} />}</button>
-          <button type="button" className="ib" disabled={busy} aria-label="Done" onClick={() => onTick(i)}><Check size={18} strokeWidth={1.6} /></button></div>
+          <button type="button" className="ib" disabled={busy} aria-label="Done" onClick={() => onTick(i)}><Check size={18} strokeWidth={1.6} /></button></>}</div>
       </div>
     )
   }
@@ -676,7 +679,7 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
                 <div className="pg"><i style={{ width: `${100 * rtDone / rt.length}%` }} /></div>
                 {ro.map((i) => <button key={i.id} type="button" className="rr" disabled={busy} onClick={() => onTick(i)}><span className="bx" />{i.title}</button>)}
               </div>}
-              {xs.length === 0 && !(k === 'todo' && rt.length) && <p className="emp">{k === 'late' ? 'Nothing late.' : 'Nothing here yet.'}</p>}
+              {xs.length === 0 && !(k === 'todo' && rt.length) && <p className="emp">{k === 'late' ? 'Nothing late.' : k === 'later' ? 'Nothing postponed.' : 'Nothing here yet.'}</p>}
             </section>
           )
         })}
