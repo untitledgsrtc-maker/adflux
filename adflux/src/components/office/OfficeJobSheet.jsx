@@ -22,6 +22,7 @@ const fmt12 = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number
 export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, runId, onStart, onPause, onFinishAsk, onClose, onChanged }) {
   const navigate = useNavigate()
   const today = istTodayISO()
+  const dueOpts = [['Today', today], ['Tomorrow', addDaysISO(today, 1)], ['Monday', nextMonday(today)]]
   const laterOpts = [['Tomorrow', addDaysISO(today, 1)], ['Monday', nextMonday(today)], ['Next week', addDaysISO(today, 7)]]
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
@@ -30,6 +31,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
   const [comment, setComment] = useState('')
   const [later, setLater] = useState(null)
   const [pickLater, setPickLater] = useState(false)
+  const [pickDue, setPickDue] = useState(false)
   const [giveTo, setGiveTo] = useState('')
   const [why, setWhy] = useState('')
   const [back, setBack] = useState(false)
@@ -145,8 +147,10 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
 
         {open && !task.template_id && <>
           <div className="lbl">Due day</div>
-          <div className="chips">{[['Today', today], ['Tomorrow', addDaysISO(today, 1)], ['Monday', nextMonday(today)]].map(([l, iso]) =>
-            <button key={l} type="button" className={`chip${due === iso ? ' on' : ''}`} disabled={busy} onClick={() => setDue(iso)}>{l}</button>)}</div>
+          <div className="chips">{dueOpts.map(([l, iso]) =>
+            <button key={l} type="button" className={`chip${due === iso ? ' on' : ''}`} disabled={busy} onClick={() => setDue(iso)}>{l}</button>)}
+            <button type="button" className={`chip${pickDue || (due && !dueOpts.some(([, d]) => d === due)) ? ' on' : ''}`} disabled={busy} onClick={() => setPickDue(true)}>{due && !dueOpts.some(([, d]) => d === due) ? fmtDay(due, today) : 'Pick a date'}</button></div>
+          {pickDue && <input className="fld" type="date" min={today} defaultValue={due || ''} aria-label="Pick a due date" style={{ marginTop: 8 }} disabled={busy} onChange={(e) => { if (e.target.value && e.target.value !== due) setDue(e.target.value) }} />}
           <div className="lbl">Due time today</div>
           <div className="chips">{TIMES.map(([t, l]) =>
             <button key={t} type="button" className={`chip${due === today && mine.due_time?.slice(0, 5) === t ? ' on' : ''}`} disabled={busy} onClick={() => setTime(t)}>{l}</button>)}</div>
