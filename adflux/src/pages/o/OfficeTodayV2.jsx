@@ -3,7 +3,7 @@
 // and approvals come out the same. Old /my-work stays for everyone else (and for her hours tab + evening report until batch 3).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Play, Pause, Check, Plus, Clock, Send, Coffee, AlertTriangle, X } from 'lucide-react'
+import { Play, Pause, Check, Plus, Clock, Send, Coffee, AlertTriangle } from 'lucide-react'
 import '../../styles/office-new.css'
 import { supabase } from '../../lib/supabase'
 import { workRpc } from '../../utils/workFinish'
@@ -14,8 +14,9 @@ import { istGreeting } from '../../utils/hrRules'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { fmtDur, fmtClock, dayStartISO, addDaysISO, fmtTimeIST, fmtDateShort, istHourOf } from '../../utils/workUtils'
-import NewTaskModal from '../../components/work/NewTaskModal'
-import TaskDetailModal from '../../components/work/TaskDetailModal'
+import OfficeSheet from '../../components/office/OfficeSheet'
+import OfficeJobSheet from '../../components/office/OfficeJobSheet'
+import OfficeAskSheet from '../../components/office/OfficeAskSheet'
 import { paidOnTime, loadOfficeScores, monthRange, scoreBand } from '../../components/work/OnTimeScoreCard'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
@@ -344,8 +345,10 @@ export default function OfficeTodayV2() {
 
       {askTime && <AskTimeSheet a={askTime} projects={projects} busy={busy} onClose={() => setAskTime(null)}
         onSend={async (args) => { const ok = await rpc('work_add_manual_time', args, 'Sent for approval.'); if (ok) { hide(askTime.key); setAskTime(null) } }} today={today} />}
-      {newTask && <NewTaskModal projects={projects} users={users} meId={uid} onAddProject={addProject} onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} />}
-      {openTask && <TaskDetailModal taskId={openTask} uid={uid} isHead={false} nameOf={nameOf} projectName={projName} onClose={() => setOpenTask(null)} onChanged={load} />}
+      {newTask && <OfficeAskSheet projects={projects} users={users} meId={uid} onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} />}
+      {openTask && <OfficeJobSheet taskId={openTask} uid={uid} users={users} nameOf={nameOf} projName={projName} runId={running?.part_id}
+        onStart={(id) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: id })} onPause={() => rpc('work_clock_stop', {}, 'Paused')}
+        onClose={() => setOpenTask(null)} onChanged={load} />}
     </div>
   )
 }
@@ -440,33 +443,18 @@ function StartBox({ projects, history, todaySecs, lastEntry, busy, openCards, on
         <button type="button" className="btn y" disabled={busy} onClick={() => go()}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Start</button>
       </div>
       {recent.length > 0 && <div className="rec"><span>Recent</span>{recent.map((t) => <button key={t} type="button" className="chip" onClick={() => setLabel(t)}>{t}</button>)}</div>}
-      {match && <Sheet title="Is this your job?" onClose={() => setMatch(null)} foot={<>
+      {match && <OfficeSheet title="Is this your job?" onClose={() => setMatch(null)} foot={<>
         <button type="button" className="btn o" disabled={busy} onClick={() => { setMatch(null); go(true) }}>No, new job</button>
         <button type="button" className="btn y" disabled={busy} onClick={async () => { const id = match.id; setMatch(null); await onStartCard(id); setLabel('') }}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Yes, start it</button>
       </>}>
         <p style={{ color: 'var(--muted)' }}>You already have this job open:</p>
         <div className="kv"><span><b style={{ display: 'block', color: 'var(--ink)' }}>{match.title}</b>{match.client}{match.by ? ` · from ${match.by}` : ''}</span></div>
         <p className="note">Starting the open job keeps all time on one card.</p>
-      </Sheet>}
+      </OfficeSheet>}
     </section>
   )
 }
 
-function Sheet({ title, onClose, foot, children }) {
-  useEffect(() => {
-    const k = (e) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [onClose])
-  return <>
-    <div className="veil on" onClick={onClose} aria-hidden="true" />
-    <div className="sh on" role="dialog" aria-modal="true" aria-label={title} style={{ color: 'var(--ink)' }}>
-      <div className="h"><h3>{title}</h3><button type="button" className="ib mo" aria-label="Close" onClick={onClose}><X size={18} strokeWidth={1.6} /></button></div>
-      <div className="c">{children}</div>
-      <div className="f">{foot}</div>
-    </div>
-  </>
-}
 
 // "Ask for these minutes": the same work_add_manual_time save as "Add forgotten time" (goes for approval, as today).
 function AskTimeSheet({ a, projects, busy, onClose, onSend, today }) {
@@ -486,7 +474,7 @@ function AskTimeSheet({ a, projects, busy, onClose, onSend, today }) {
   }
   const fld = { height: 44, width: '100%', borderRadius: 'var(--r-sm)', border: '1px solid var(--line-2)', background: 'var(--card-2)', padding: '0 12px', marginTop: 6 }
   return (
-    <Sheet title="Ask for these minutes" onClose={onClose} foot={<>
+    <OfficeSheet title="Ask for these minutes" onClose={onClose} foot={<>
       <button type="button" className="btn o" onClick={onClose}>Cancel</button>
       <button type="button" className="btn y" disabled={busy} onClick={send}><Send size={18} strokeWidth={1.6} aria-hidden="true" />Send for approval</button>
     </>}>
@@ -504,6 +492,6 @@ function AskTimeSheet({ a, projects, busy, onClose, onSend, today }) {
       <label style={{ display: 'block', marginTop: 12 }}>Why the timer was off<textarea value={why} maxLength={300} rows={3} onChange={(e) => setWhy(e.target.value)}
         style={{ ...fld, height: 'auto', padding: 12 }} placeholder="For example: client call on my phone about the hoarding size" /></label>
       {err && <p className="note" role="alert" style={{ color: 'var(--rose-t)' }}>{err}</p>}
-    </Sheet>
+    </OfficeSheet>
   )
 }

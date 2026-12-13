@@ -1,0 +1,176 @@
+// New office job card (design office_simple.html openTask), Safika trial. Every button calls the same work_* function the old
+// TaskDetailModal uses, with the same arguments; the server decides who may do what and says why not.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Play, Pause, Check, Send, Undo2, FileText, Clock } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import { workRpc } from '../../utils/workFinish'
+import { toastError, toastSuccess } from '../v2/Toast'
+import { istTodayISO } from '../../utils/istDate'
+import { addDaysISO, fmtDateShort } from '../../utils/workUtils'
+import { isoDow } from '../../utils/workRepeat'
+import OfficeSheet from './OfficeSheet'
+
+const nextMonday = (today) => addDaysISO(today, (8 - isoDow(today)) % 7 || 7)
+const TIMES = [['11:00', '11 AM'], ['14:00', '2 PM'], ['17:00', '5 PM'], ['19:00', '7 PM']]
+const DECLINE = ['Too busy right now', 'Not my skill', 'Missing details', 'Wrong person']
+const fmt12 = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}` }
+
+export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, runId, onStart, onPause, onClose, onChanged }) {
+  const navigate = useNavigate()
+  const today = istTodayISO()
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const latch = useRef(false)
+  const [comment, setComment] = useState('')
+  const [later, setLater] = useState(null)
+  const [why, setWhy] = useState('')
+  const [back, setBack] = useState(false)
+  const [backWhy, setBackWhy] = useState('')
+  const [quote, setQuote] = useState(null)
+  const [formErr, setFormErr] = useState('')
+
+  const load = useCallback(async () => {
+    setErr('')
+    const [t, p, s, c] = await Promise.all([
+      supabase.from('work_tasks').select('id,title,project_id,note,created_by,due_date,template_id,is_urgent').eq('id', taskId).maybeSingle(),
+      supabase.from('work_task_parts').select('id,assignee_id,label,due_date,due_time,status,finished_at,postponed_until,reject_kind,reject_reason').eq('task_id', taskId).order('created_at'),
+      supabase.from('work_task_steps').select('*').eq('task_id', taskId).order('position'),
+      supabase.from('work_task_comments').select('id,user_id,body,created_at').eq('task_id', taskId).order('created_at'),
+    ])
+    const e = t.error || p.error || s.error || c.error
+    if (e || !t.data) { setErr(e?.message || 'Job not found.'); return }
+    setD({ task: t.data, parts: p.data || [], steps: s.data || [], comments: c.data || [] })
+    // Same quote lookup as TaskDetailModal (Phase 786): auto jobs end with the quote number.
+    const ref = (t.data.title || '').match(/\((UA[-/][A-Z0-9/-]+)\)\s*$/)?.[1]
+    if (ref) supabase.from('quotes').select('id,quote_number,segment').eq('quote_number', ref).limit(1).then(({ data: q }) => setQuote(q?.[0] || null), () => setQuote(null))
+  }, [taskId])
+  useEffect(() => { load() }, [load])
+
+  // calls = one [name, args] pair, or a list run in order under one latch (due day then due time).
+  const run = async (name, args, ok, after) => {
+    if (latch.current) return false
+    latch.current = true; setBusy(true)
+    try {
+      for (const [n, a] of Array.isArray(name) ? name : [[name, args]]) {
+        const { error } = await workRpc(n, a)
+        if (error) throw error
+      }
+      if (ok) toastSuccess(ok)
+      after?.()
+      await load(); onChanged?.()
+      return true
+    } catch (e) { toastError(e, 'That did not work.'); return false } finally { latch.current = false; setBusy(false) }
+  }
+
+  const task = d?.task
+  const mine = d?.parts.find((p) => p.assignee_id === uid)
+  const by = task && task.created_by !== uid ? nameOf(task.created_by) : ''
+  const open = mine && mine.status !== 'finished' && mine.status !== 'postponed'
+  const done = mine?.status === 'finished'
+  const running = mine && runId === mine.id
+  const canReopen = done && mine.finished_at && Date.now() - new Date(mine.finished_at).getTime() < 48 * 3600 * 1000
+  const due = mine?.due_date || task?.due_date
+  const dueLine = mine?.status === 'postponed' && mine.postponed_until ? `back ${fmtDateShort(mine.postponed_until)}`
+    : due ? `due ${due === today ? 'today' : due === addDaysISO(today, 1) ? 'tomorrow' : fmtDateShort(due)}${mine?.due_time ? ` ${fmt12(mine.due_time.slice(0, 5))}` : ''}` : ''
+
+  const setDue = (iso) => run('work_set_due', { p_task: task.id, p_part: mine.id, p_due: iso }, `Due ${iso === today ? 'today' : fmtDateShort(iso)}`)
+  const setTime = async (t) => {
+    if (t <= new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })) return toastError('', 'That time has already passed today.')
+    run([...(due !== today ? [['work_set_due', { p_task: task.id, p_part: mine.id, p_due: today }]] : []),
+      ['work_set_due_time', { p_task: task.id, p_part: mine.id, p_time: t }]], null, `Due today ${fmt12(t)}`)
+  }
+  const sendComment = () => { const b = comment.trim(); if (b) run('work_add_comment', { p_task: task.id, p_body: b }, null, () => setComment('')) }
+  const saveLater = () => {
+    if (!later) return setFormErr('Pick a day.')
+    if (by && !why.trim()) return setFormErr(`Write why, so ${by.split(' ')[0]} knows.`)
+    setFormErr('')
+    // She is the one asking for the delay; the reason is shown on the job.
+    run('work_postpone_part', { p_part: mine.id, p_until: later, p_by_users: [uid], p_by_client: null, p_reason: why.trim() || null },
+      `Moved to ${fmtDateShort(later)}${by ? `. ${by.split(' ')[0]} can see why.` : ''}`, onClose)
+  }
+  const sendBack = () => {
+    if (backWhy.trim().length < 3) return setFormErr('Write the reason, at least a few words.')
+    setFormErr('')
+    run('work_reject_part', { p_part: mine.id, p_reason: backWhy.trim() }, `Sent back to ${by.split(' ')[0]}.`, onClose)
+  }
+
+  const foot = !d ? null : <>
+    <button type="button" className="btn o" onClick={onClose}>Close</button>
+    {mine?.status === 'postponed' && <button type="button" className="btn y" disabled={busy} onClick={() => run('work_move_part', { p_part: mine.id, p_to: 'assigned' }, 'Back on your list.')}><Undo2 size={18} strokeWidth={1.6} aria-hidden="true" />Bring back now</button>}
+    {open && (running
+      ? <button type="button" className="btn y" disabled={busy} onClick={() => { onPause(); onClose() }}><Pause size={18} strokeWidth={1.6} aria-hidden="true" />Pause</button>
+      : <button type="button" className="btn o" disabled={busy} onClick={() => { onStart(mine.id); onClose() }}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Start</button>)}
+    {open && <button type="button" className={`btn ${running ? 'o' : 'y'}`} disabled={busy} onClick={() => run('work_finish_part', { p_part: mine.id, p_note: null }, by ? `Done. ${by.split(' ')[0]} can see it.` : 'Done.', onClose)}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Done</button>}
+    {canReopen && <button type="button" className="btn y" disabled={busy} onClick={() => run('work_move_part', { p_part: mine.id, p_to: 'in_process' }, 'Reopened')}><Undo2 size={18} strokeWidth={1.6} aria-hidden="true" />Reopen</button>}
+  </>
+
+  return (
+    <OfficeSheet title={task?.title || 'Job'} onClose={onClose} foot={foot}>
+      {err && <div className="err" role="alert">{err} <button type="button" className="btn o sm" onClick={load}>Try again</button></div>}
+      {!d && !err && <p style={{ color: 'var(--muted)' }} aria-busy="true">Loading...</p>}
+      {d && <>
+        <p style={{ color: 'var(--muted)' }}>{projName(task.project_id) || 'No client'}{by ? ` · from ${by}` : ''}{dueLine ? ` · ${dueLine}` : ''}{task.is_urgent ? ' · Urgent' : ''}</p>
+        {quote && <div className="kv"><span>Made from won quote {quote.quote_number}</span>
+          <button type="button" className="btn o" style={{ height: 44 }} onClick={() => { onClose(); navigate(quote.segment === 'GOVERNMENT' ? `/proposal/${quote.id}` : `/quotes/${quote.id}`) }}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />Open quote</button></div>}
+        {mine?.reject_kind === 'sent_back' && mine.reject_reason && <div className="rule"><span><Undo2 size={16} strokeWidth={1.6} /></span><div>Sent back to you: {mine.reject_reason}</div></div>}
+        {task.note && <><div className="lbl">Note</div><p style={{ whiteSpace: 'pre-wrap', fontSize: 14 }}>{task.note}</p></>}
+        {task.template_id && <><div className="lbl">Repeats</div><p style={{ fontSize: 14 }}>A new copy is made on its days. Your head can stop it.</p></>}
+        {d.steps.length > 0 && <><div className="lbl">Steps</div>{d.steps.map((s) => (
+          <label key={s.id} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, cursor: 'pointer' }}>
+            <input type="checkbox" checked={s.done} disabled={busy} style={{ width: 20, height: 20 }} onChange={(e) => run('work_toggle_step', { p_step: s.id, p_done: e.target.checked })} />{s.label}</label>))}</>}
+        {done && <div className="rule"><span><Clock size={16} strokeWidth={1.6} /></span><div>You can reopen a job for 2 days after you finish it. After that, ask your head.</div></div>}
+
+        {open && <>
+          <div className="lbl">Due day</div>
+          <div className="chips">{[['Today', today], ['Tomorrow', addDaysISO(today, 1)], ['Monday', nextMonday(today)]].map(([l, iso]) =>
+            <button key={l} type="button" className={`chip${due === iso ? ' on' : ''}`} disabled={busy} onClick={() => setDue(iso)}>{l}</button>)}</div>
+          <div className="lbl">Due time today</div>
+          <div className="chips">{TIMES.map(([t, l]) =>
+            <button key={t} type="button" className={`chip${due === today && mine.due_time?.slice(0, 5) === t ? ' on' : ''}`} disabled={busy} onClick={() => setTime(t)}>{l}</button>)}</div>
+        </>}
+
+        <div className="lbl">Comments</div>
+        {d.comments.length === 0 && <p style={{ color: 'var(--muted)', fontSize: 13 }}>No comments yet.</p>}
+        {d.comments.map((c) => <div key={c.id} className="cm"><div className="bb"><small>{nameOf(c.user_id)} · {new Date(c.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}</small>{c.body}</div></div>)}
+        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+          <input className="fld" value={comment} maxLength={1000} placeholder="Write a comment" aria-label="Write a comment" onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sendComment() }} />
+          <button type="button" className="btn y" aria-label="Send comment" disabled={busy || !comment.trim()} onClick={sendComment} style={{ flex: 'none' }}><Send size={18} strokeWidth={1.6} /></button>
+        </div>
+        <p className="note" style={{ marginTop: 6 }}>{by ? `${by.split(' ')[0]} is told when you write.` : 'Everyone on the job is told.'}</p>
+
+        {open && <details className="mr"><summary>More: later, give to{task.created_by === uid ? ', urgent' : ''}{by ? ', send back' : ''}</summary>
+          <div className="lbl">Do it later</div>
+          <div className="chips">{[['Tomorrow', addDaysISO(today, 1)], ['Monday', nextMonday(today)], ['Next week', addDaysISO(today, 7)]].map(([l, iso]) =>
+            <button key={l} type="button" className={`chip${later === iso ? ' on' : ''}`} onClick={() => setLater(iso)}>{l}</button>)}</div>
+          <input className="fld" value={why} maxLength={300} placeholder={by ? `Why? ${by.split(' ')[0]} will see this` : 'Why? (optional)'} aria-label="Why" style={{ marginTop: 10 }} onChange={(e) => setWhy(e.target.value)} />
+          <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={saveLater}>Move to later</button>
+
+          <div className="lbl">Change</div>
+          <div className="chips">
+            {task.created_by === uid && <button type="button" className={`chip${task.is_urgent ? ' on' : ''}`} disabled={busy}
+              onClick={() => run('work_set_urgent', { p_task: task.id, p_urgent: !task.is_urgent }, task.is_urgent ? 'Not urgent now' : 'Marked urgent')}>{task.is_urgent ? 'Urgent · tap to remove' : 'Mark urgent'}</button>}
+            <select className="fld" style={{ flex: 1, minWidth: 180 }} aria-label="Give to someone else" value="" disabled={busy}
+              onChange={(e) => { const to = e.target.value; if (to) run('work_reassign_part', { p_part: mine.id, p_to: to }, `Given to ${nameOf(to).split(' ')[0]}. They get a message.`, onClose) }}>
+              <option value="">Give to someone else</option>
+              {users.filter((u) => u.id !== uid).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+          </div>
+
+          {by && <>
+            <div className="lbl">Not mine?</div>
+            {!back
+              ? <button type="button" className="btn o" style={{ width: '100%' }} onClick={() => setBack(true)}><Undo2 size={18} strokeWidth={1.6} aria-hidden="true" />Send back to {by.split(' ')[0]}</button>
+              : <>
+                  <div className="chips">{DECLINE.map((r) => <button key={r} type="button" className={`chip${backWhy === r ? ' on' : ''}`} onClick={() => setBackWhy(r)}>{r}</button>)}</div>
+                  <input className="fld" value={backWhy} maxLength={300} placeholder={`Reason. ${by.split(' ')[0]} will see this`} aria-label="Reason" style={{ marginTop: 10 }} onChange={(e) => setBackWhy(e.target.value)} />
+                  <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={sendBack}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Send back</button>
+                </>}
+          </>}
+          <div className="err" role="alert">{formErr}</div>
+        </details>}
+      </>}
+    </OfficeSheet>
+  )
+}
