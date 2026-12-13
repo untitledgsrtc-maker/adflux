@@ -115,8 +115,9 @@ export function ToastViewport({ bottomGap = 16 } = {}) {
   const toasts = useToastStore((s) => s.toasts)
   const dismiss = useToastStore((s) => s.dismiss)
   const big = useToastStore((s) => s.big)
-  const topT = toasts.filter(t => t.top)
-  const botT = toasts.filter(t => !t.top)
+  // While a big moment covers the screen, every toast goes to the top so none sits on its buttons.
+  const topT = toasts.filter(t => t.top || big)
+  const botT = toasts.filter(t => !t.top && !big)
 
   if (!toasts.length && !big) return null
 
@@ -130,7 +131,7 @@ export function ToastViewport({ bottomGap = 16 } = {}) {
           const Icon = ICON[t.type] || ICON.info
           return (
             <div key={t.id} className="tst-banner" onClick={() => dismiss(t.id)}>
-              <Icon size={22} strokeWidth={1.6} style={{ flexShrink: 0, color: t.type === 'success' ? 'var(--v2-green, #10B981)' : 'var(--v2-blue, #3B82F6)' }} />
+              <Icon size={22} strokeWidth={1.6} style={{ flexShrink: 0, color: TOP_ICON[t.type] || TOP_ICON.info }} />
               <span style={{ flex: 1, wordBreak: 'break-word' }}>{t.message}</span>
             </div>
           )
@@ -204,6 +205,8 @@ export function ToastViewport({ bottomGap = 16 } = {}) {
     </>
   )
 }
+
+const TOP_ICON = { success: 'var(--v2-green, #10B981)', info: 'var(--v2-blue, #3B82F6)', warning: 'var(--v2-amber, #F59E0B)', danger: 'var(--v2-rose, #EF4444)' }
 
 const CONFETTI = Array.from({ length: 22 }, (_, i) => {
   const a = (i / 22) * Math.PI * 2, d = 90 + (i % 3) * 35
