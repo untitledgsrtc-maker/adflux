@@ -78,7 +78,9 @@ export default function TcQuotesV2() {
       const b = computeBalance(q)
       if (b.kind === 'due' && b.amount > 0) { due += b.amount; dueN += 1 }
     }
-    return { due, dueN, win: sent > 0 ? Math.round((won / sent) * 100) : 0 }
+    const pct = sent > 0 ? (won / sent) * 100 : 0
+    // a small win (14,160 of 33 lakh = 0.4%) must not read as 0%
+    return { due, dueN, win: pct > 0 && pct < 1 ? '<1' : Math.round(pct) }
   }, [rows])
 
   const t = term.trim().toLowerCase()

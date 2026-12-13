@@ -130,7 +130,7 @@ export default function TcLeadV2() {
       supabase.from('lead_activities').select('id, activity_type, outcome, notes, created_at').eq('lead_id', id).neq('activity_type', 'status_change').order('created_at', { ascending: false }).limit(40),
       supabase.from('lead_stage_log').select('id, old_stage, new_stage, lost_reason, changed_at').eq('lead_id', id).order('changed_at', { ascending: false }).limit(40),
       supabase.from('quotes').select('id, quote_number, created_at, created_by, sales_person_name, total_amount').eq('lead_id', id).order('created_at', { ascending: false }).limit(10),
-      supabase.from('follow_ups').select('follow_up_date, follow_up_time, note').eq('lead_id', id).eq('is_done', false).order('follow_up_date').order('follow_up_time').limit(1),
+      supabase.from('follow_ups').select('follow_up_date, follow_up_time, note').eq('lead_id', id).eq('is_done', false).order('follow_up_date').order('follow_up_time').limit(20),
       // own rows (RLS); fallback when the Phase 807 lookup returns null
       supabase.from('call_logs').select('duration_seconds, call_at, direction').eq('lead_id', id).gte('duration_seconds', 10).order('call_at', { ascending: false }).limit(200),
       supabase.from('presentation_sessions').select('id, duration_seconds, ended_at').eq('lead_id', id).order('ended_at', { ascending: false }).limit(20),
@@ -165,7 +165,8 @@ export default function TcLeadV2() {
       { id: 'added', t: 'lead_added', at: l.created_at, title: 'Lead added', d: l.source ? `From ${l.source}` : '' },
     ].filter(r => r.at).sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
     if (run !== runRef.current) return
-    setHist(rows); setFu(f.data?.[0] || null); setMeetFu(mf.data?.[0] || null); setMeetDone((a.data || []).some(meetingDone))
+    // sales: a booked meeting shows before the auto call-back (design)
+    setHist(rows); setFu((isSalesNew(profile) && (f.data || []).find(x => /^Meeting/.test(x.note || ''))) || f.data?.[0] || null); setMeetFu(mf.data?.[0] || null); setMeetDone((a.data || []).some(meetingDone))
     const acts = a.data || [], calls = callRows.filter(c => c.direction !== 'missed')
     const calOut = acts.filter(r => r.activity_type === 'call' && r.outcome)
     const weekAgo = Date.now() - 7 * 864e5

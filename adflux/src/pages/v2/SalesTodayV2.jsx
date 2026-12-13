@@ -48,6 +48,7 @@ const leadName = (l) => l?.name || l?.company || 'Lead'
 const FRESH_MS = 30 * 60000, FRESH_GOAL_MS = 5 * 60000   // same as TcTodayV2: urgent for 30 min, goal 5 min
 const skipKey = uid => `sales-skip-${uid}-${istTodayISO()}`   // Skip for now: this phone, today only (no DB write)
 const readSkips = uid => { try { return JSON.parse(localStorage.getItem(skipKey(uid)) || '[]') } catch { return [] } }
+const sundayIST = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short' }).format(new Date()) === 'Sun'   // day off: no late reason
 const hourIst = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }).format(new Date()))
 
 function FreshBar({ age }) {
@@ -203,7 +204,7 @@ export default function SalesTodayV2() {
   async function startDay(gpsOverride) {
     if (startingRef.current) return
     const hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date())
-    const late = hm > '09:30'
+    const late = hm > '09:30' && !sundayIST()
     if (late && !lateReason.trim()) { setStartErr('Please add a reason - check-in is past 9:30 AM.'); return }
     startingRef.current = true; setStartBusy(true); setStartErr('')
     // never overwrite a check-in made on another phone or before a stale refresh
@@ -267,7 +268,7 @@ export default function SalesTodayV2() {
         <div className="focus">
           <span className="tag t-new">{new Date().toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' })} · {meetings.length} {meetings.length === 1 ? 'meeting' : 'meetings'} booked</span>
           <div className="head"><div><h2>Start your day</h2><div className="meta">Your location turns on for the day. It stops when you check out.</div></div></div>
-          {new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()) > '09:30' && (
+          {!sundayIST() && new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()) > '09:30' && (
             <>
               <label className="fl" htmlFor="st-late">Why late today?</label>
               <input id="st-late" className="tin" value={lateReason} onChange={e => setLateReason(e.target.value)} placeholder="Reason" style={{ marginBottom: 12 }} />
