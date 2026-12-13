@@ -2,10 +2,11 @@
 // Saves: set_user_ta_da + set_sales_head (same RPCs as RepProfileV2), person_notes, hr_change_requests, hr_people (Phase 880).
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, Plus, Send, FileText, Clock, AlertTriangle, User } from 'lucide-react'
+import { Check, Plus, Send, FileText, Clock, AlertTriangle, User, Power } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import HrSheet from '../../components/hr/HrSheet'
-import { toastSuccess } from '../../components/v2/Toast'
+import { toastSuccess, toastError } from '../../components/v2/Toast'
+import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { istTodayISO } from '../../utils/istDate'
 import { canEditPerson } from '../../utils/hrRules'
 import { Chips, useSave, must, Footer } from './CandidateSheets'
@@ -67,7 +68,7 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
       </> : <button type="button" className="btn o" style={{ flex: 1 }} onClick={onClose}>Close</button>}>
       <p style={{ color: 'var(--muted)', marginTop: 0 }}>{p.designation || p.role} · reports to {data.names[p.manager_id] || 'no one'}</p>
       {p.pending && <div className="rule"><Clock size={18} strokeWidth={1.6} /><div><b>Waiting for the owner:</b> {p.pending}</div></div>}
-      {p.left_on && <div className="rule"><AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--rose-t)' }} /><div><b>Leaving {dmy(p.left_on)}</b> · {p.left_reason}. The login is not switched off by itself; ask the owner on the last day.</div></div>}
+      {p.left_on && <LeavingList p={p} can={can.payRole} today={today} busy={s.busy} run={s.run} onChanged={onChanged} />}
       {s.err && <p className="err" role="alert">{s.err}</p>}
 
       <div className="lbl">Details</div>
@@ -124,7 +125,9 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
         ))}</div> : <p className="note" style={{ marginTop: 0 }}>No notes yet.</p>}
         <button type="button" className="btn o" style={{ width: '100%', marginTop: 8 }} onClick={() => onOpen('note')}><Plus size={16} strokeWidth={1.6} />Add a note</button>
         <div className="lbl">Letters</div>
-        <div className="chips"><button type="button" className="chip" onClick={() => navigate(`/hr/offer/${p.id}`)}><FileText size={14} strokeWidth={1.6} />Offer letter</button></div>
+        <div className="chips"><button type="button" className="chip" onClick={() => navigate(`/hr/offer/${p.id}`)}><FileText size={14} strokeWidth={1.6} />Offer letter</button>
+          {p.left_on && <button type="button" className="chip" onClick={() => letter('exp', p, today).catch(e => toastError(e, 'Could not make the letter.'))}><FileText size={14} strokeWidth={1.6} />Experience letter</button>}
+          <button type="button" className="chip" onClick={() => onOpen('warning')}><FileText size={14} strokeWidth={1.6} />Warning letter</button></div>
       </>}
       {!can.payRole && p.id === me?.id && <p className="note">Your pay, role and leave are set by the owner. Ask him if something is wrong.</p>}
     </HrSheet>
@@ -215,6 +218,61 @@ export function NoteSheet({ p, me, onClose, onSaved }) {
   )
 }
 
+// Phase 890: leaving list, worked out from facts (nothing to tick by hand). HR may switch the login off (set_user_active
+// allows hr, never for owners or herself); open leads can only be moved by the owner (reassign RPC), on his Approvals page.
+function LeavingList({ p, can, today, busy, run, onChanged }) {
+  const due = p.left_on <= today
+  const off = () => run(async () => {
+    if (!(await confirmDialog({ title: `Switch off ${p.name}'s login?`, danger: true, confirmLabel: 'Switch off',
+      message: (due ? '' : `Their last day is ${dmy(p.left_on)}, which is not here yet. `) + 'They can no longer open the app. The owner can switch it back on.' }))) return
+    must(await supabase.rpc('set_user_active', { p_user_id: p.id, p_active: false }))
+    toastSuccess(`${p.name}'s login is switched off`); await onChanged()
+  })
+  return (
+    <div className="box" style={{ margin: '12px 0' }}><h3>Leaving list<span>last day {dmy(p.left_on)}</span></h3>
+      <div className="tl">
+        <div><span>Why</span><b>{p.left_reason}</b></div>
+        <div><span>Open leads</span><b style={{ fontWeight: 500 }}>The owner moves them to another person on his Approvals page.</b></div>
+        <div><span>Last salary</span><b style={{ fontWeight: 500 }}>Shows the days worked. The owner pays it.</b></div>
+        <div><span>Experience letter</span><b style={{ fontWeight: 500 }}>Download it below, under Letters.</b></div>
+        <div><span>Login</span><b>{p.is_active ? (due ? 'Still on: switch it off' : 'On until the last day') : 'Switched off'}</b></div>
+      </div>
+      {can && p.is_active && <button type="button" className={'btn ' + (due ? 'r' : 'o')} style={{ width: '100%', marginTop: 10 }} disabled={busy} onClick={off}><Power size={16} strokeWidth={1.6} />Switch login off</button>}
+    </div>
+  )
+}
+
+async function letter(kind, p, today, w) { // throws, so a caller never reports success after a failed PDF
+  const L = await import('../../components/hr/HrLettersPDF')
+  const doc = kind === 'exp' ? <L.ExperienceLetter p={p} today={today} /> : <L.WarningLetter p={p} today={today} w={w} />
+  await L.downloadLetter(doc, `${kind === 'exp' ? 'Experience' : 'Warning'}_Letter_${p.name}`)
+}
+
+// Phase 890: warning letter. HR types the reason; the letter downloads and a "Warning" note is saved in the file.
+export function WarningSheet({ p, me, onClose, onSaved }) {
+  const [reason, setReason] = useState('')
+  const [details, setDetails] = useState('')
+  const s = useSave()
+  const save = () => s.run(async () => {
+    if (!reason.trim()) throw 'Write the reason in one line.'
+    if (!details.trim()) throw 'Write what happened.'
+    await letter('wrn', p, istTodayISO(), { reason: reason.trim(), details: details.trim() }) // PDF first: a failed letter saves no note
+    must(await supabase.from('person_notes').insert({ user_id: p.id, kind: 'note', body: `Warning letter: ${reason.trim()}. ${details.trim()}`, for_owner: true, created_by: me.id }))
+    toastSuccess('Warning letter downloaded and noted for the owner'); onSaved()
+  })
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={'Warning letter · ' + p.name}
+      footer={<Footer busy={s.busy} onCancel={onClose} onSave={save} label="Download letter" />}>
+      <label className="lbl" htmlFor="wr-r" style={{ display: 'block', marginTop: 0 }}>Reason (one line)</label>
+      <input id="wr-r" className="fld" value={reason} onChange={e => { setReason(e.target.value); s.setErr('') }} placeholder="For example: late to office 6 times in November" />
+      <label className="lbl" htmlFor="wr-d" style={{ display: 'block' }}>What happened</label>
+      <textarea id="wr-d" className="fld ta" value={details} onChange={e => { setDetails(e.target.value); s.setErr('') }} placeholder="Dates and facts, in plain words" />
+      <p className="note">The letter goes out on the company letterhead, signed by the owner. A note is saved in this file and marked for the owner.</p>
+      <p className="err" role="alert">{s.err}</p>
+    </HrSheet>
+  )
+}
+
 // PS5. Probation length is not a live rule yet, so HR sets the end date by hand (6 months from joining is only the first guess).
 export function ProbationSheet({ p, me, onClose, onSaved, onLetGo }) {
   const [until, setUntil] = useState(p.probation_until || (p.joined ? addMonths(p.joined.slice(0, 10), 6) : ''))
@@ -270,7 +328,7 @@ export function LeavingSheet({ p, me, why: whyFirst, onClose, onSaved }) {
       {last === 'Pick a date' && <input type="date" className="fld" aria-label="Last working day" value={date} min={addDays(t, -60)} onChange={e => setDate(e.target.value)} />}
       <div className="lbl">Why</div>
       <Chips label="Why" options={['Took another job', 'Personal reason', 'Asked to leave', 'Did not pass probation']} value={why} onPick={setWhy} />
-      <div className="rule"><AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--rose-t)' }} /><div>The login is not switched off by itself yet. On the last day, ask the owner to switch it off and move open leads to the manager.</div></div>
+      <div className="rule"><AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--rose-t)' }} /><div>On the last day, switch the login off from the leaving list in this file. The owner moves their open leads to someone else.</div></div>
       <div className="rule"><FileText size={18} strokeWidth={1.6} /><div>The last salary shows the days worked. The owner pays it.</div></div>
       <p className="err" role="alert">{s.err}</p>
     </HrSheet>
