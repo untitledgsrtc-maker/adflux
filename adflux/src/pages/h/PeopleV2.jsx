@@ -23,7 +23,7 @@ const COL = { rose: 'var(--rose-t)', amber: 'var(--amber-t)', violet: 'var(--vio
 export async function loadPeople(meId, { includeMe = false } = {}) {
   const today = istTodayISO()
   const lvFrom = today.slice(5, 7) >= '04' ? today.slice(0, 4) + '-01-01' : (+today.slice(0, 4) - 1) + '-04-01' // this calendar year + this Apr-Mar
-  const [ur, hp, of, nt, cr, sp, ws, wt, lv, po, dg, rn, st, rs, hd] = await Promise.all([
+  const [ur, hp, of, nt, cr, sp, ws, wt, lv, po, dg, rn, st, rs, hd, hl] = await Promise.all([
     supabase.from('users').select('id, name, role, team_role, designation, manager_id, profile_image_url, whatsapp_number, allow_ta, allow_da, allow_hotel, allow_other, is_active, is_sales_head, created_at').neq('role', 'agency').order('name'),
     supabase.from('hr_people').select('*'),
     supabase.from('hr_offers').select('converted_user_id, mobile, dob, joining_date, emergency_contact_name, emergency_contact_phone, emergency_contact_rel, pan_card_path, aadhaar_card_path, bank_account_number, bank_name, bank_ifsc, invite_token, accepted_terms_at, created_at').not('converted_user_id', 'is', null).order('created_at', { ascending: false }),
@@ -41,7 +41,10 @@ export async function loadPeople(meId, { includeMe = false } = {}) {
     // evening report sent today: same sources as work_daily_checkin (+ HR's own day report)
     supabase.from('work_report_shares').select('user_id').eq('work_date', today),
     supabase.from('hr_day_reports').select('user_id').eq('report_date', today),
+    supabase.from('holidays').select('holiday_date').eq('is_active', true).eq('holiday_date', today),
   ])
+  // Sunday or a holiday: nobody is expected in, so no one is 'not in yet'
+  const offToday = new Date(today + 'T00:00:00Z').getUTCDay() === 0 || !!(hl.data && hl.data.length)
   const sentToday = new Set([...(rs.error ? [] : rs.data), ...(hd.error ? [] : hd.data)].map(r => r.user_id))
   const e = [ur, hp, of, nt, cr, sp, ws, wt, lv, po, dg].find(x => x.error)?.error
   if (e) throw e
@@ -82,21 +85,24 @@ export async function loadPeople(meId, { includeMe = false } = {}) {
     const onLeave = u.id in leaveToday && !(leaveToday[u.id] && checkIn) // half day + checked in shows the check-in
     const joined = h.joined_on || o?.joining_date || (u.created_at && new Date(u.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))
     const jn = join[u.id] || {}, lateJobs = joined && joined < today ? jn.late || [] : [] // HR joining jobs are due on the joining day, as on the joining list
+    // no probation date saved: 6 months from joining (the offer letter rule), shown only while it has not ended
+    const prob6 = joined && (() => { const d = new Date(joined + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 6); return d.toISOString().slice(0, 10) })()
+    const probUntil = h.probation_until || (prob6 && prob6 >= today ? prob6 : null)
     const late = checkIn && (FIELD.includes(u.role) ? ['late', 'half_day'].includes(s?.check_in_status) : istHM(checkIn) > '10:15')
     const r = {
-      ...u, ...h, name: u.name || 'No name', offer: o, missing, notes: notes[u.id] || [], phone: u.whatsapp_number || o?.mobile || '',
+      ...u, ...h, probation_until: probUntil, name: u.name || 'No name', offer: o, missing, notes: notes[u.id] || [], phone: u.whatsapp_number || o?.mobile || '',
       joined, paid: paidLeaveLeft({ joined, leaves: leaveRows[u.id] }, { today }), evening: !!s?.evening_summary_sent_at || sentToday.has(u.id), head: u.team_role === 'sales_manager' || u.is_sales_head,
-      leaveDays: leaveDays[u.id] || 0, today: onLeave ? 'leave' : s?.check_out_at ? 'out' : checkIn ? (late ? 'late' : 'in') : 'not', checkIn, checkOut: s?.check_out_at,
+      leaveDays: leaveDays[u.id] || 0, today: onLeave ? 'leave' : s?.check_out_at ? 'out' : checkIn ? (late ? 'late' : 'in') : offToday ? 'off' : 'not', checkIn, checkOut: s?.check_out_at,
       pending: c && [c.new_role, c.new_salary && '₹' + Number(c.new_salary).toLocaleString('en-IN'), c.new_manager_id && 'reports to ' + (names[c.new_manager_id] || ''), 'from ' + dmy(c.from_date)].filter(Boolean).join(' · '),
     }
     r.reminders = u.is_active ? [
       ...(r.left_on ? [{ key: 'leaving', text: `Leaving ${dmy(r.left_on)} · ${r.left_reason}`, tone: 'rose' }] : []),
-      ...peopleReminders({ lateJobs, failedTests: jn.failed, probation_until: h.probation_until, probation_decision: h.probation_decision, missing, ownerNote, dob: o?.dob, photo: !!u.profile_image_url }, { today }),
+      ...peopleReminders({ lateJobs, failedTests: jn.failed, probation_until: probUntil, probation_decision: h.probation_decision, missing, ownerNote, dob: o?.dob, photo: !!u.profile_image_url }, { today }),
     ] : []
     return r
   })
   return {
-    today, people, names, divisor, users: ur.data,
+    today, offToday, people, names, divisor, users: ur.data,
     salary: Object.fromEntries(sp.data.map(x => [x.user_id, Number(x.monthly_salary) || 0])),
     designations: dg.data.map(d => d.name),
   }
@@ -209,7 +215,7 @@ export default function PeopleV2() {
       )}
 
       <div className="st2">
-        {[['Working', working.length, 'green', Users], ['Not in yet', notIn.length, 'rose', Clock, notIn.map(p => p.name.split(' ')[0]).join(', ')],
+        {[['Working', working.length, 'green', Users], ['Not in yet', notIn.length, 'rose', Clock, data.offToday ? 'Off today' : notIn.map(p => p.name.split(' ')[0]).join(', ')],
           ['On leave today', onLeave.length, 'violet', Calendar, onLeave.map(p => p.name.split(' ')[0]).join(', ')], ['Papers missing', working.filter(p => p.missing.length).length, 'rose', FileText],
           ['On probation', working.filter(p => p.probation_until && !p.probation_decision).length, 'amber', Clock], ['Left this year', left.filter(p => (p.left_on || '').startsWith(yr)).length, 'blue', Undo2]].map(([l, v, c, I, s], i) => (
           <div key={l} className="sti" style={{ '--i': i, '--tc': `var(--${c})`, '--tt': `var(--${c}-t)` }}>

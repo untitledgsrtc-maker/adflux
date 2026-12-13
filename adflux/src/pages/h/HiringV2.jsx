@@ -132,7 +132,6 @@ export default function HiringV2() {
     return <button type="button" className={cls} onClick={() => act(r)}><I size={16} strokeWidth={1.6} />{b.label}</button>
   }
 
-  const dateLine = ist({ weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
   const head = { home: true, action: <button type="button" className="btn o" onClick={() => setSheet({ kind: 'add' })}><Plus size={16} strokeWidth={1.6} />Add candidate</button> }
 
   if (error) return (
@@ -161,14 +160,14 @@ export default function HiringV2() {
   const hhmm = ts => ist({ hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ts)).replace(':00', '').toUpperCase()
   const match = r => !q || `${r.c.name} ${r.c.role_applied || ''} ${r.c.phone || ''}`.toLowerCase().includes(q.toLowerCase())
   const open = rows.filter(r => OPEN.has(r.step.stage))
-  const joining = rows.filter(r => r.step.stage === 'joining')
+  // one person can have two candidate rows (added twice): show them once, newest row
+  const joining = rows.filter(r => r.step.stage === 'joining').sort((a, b) => Date.parse(b.c.created_at || 0) - Date.parse(a.c.created_at || 0))
+    .filter((r, i, all) => { const k = String(r.c.phone || '').replace(/\D/g, '').slice(-10) || r.c.id; return all.findIndex(x => (String(x.c.phone || '').replace(/\D/g, '').slice(-10) || x.c.id) === k) === i })
   const dropped = rows.filter(r => r.step.stage === 'dropped')
   const monthName = ist({ month: 'short' }).format(new Date())
 
   return (
     <HrFrame {...head}>
-      <p className="gd" style={{ margin: '-6px 4px 14px' }}>{dateLine} · {mine.length ? `${mine.length} ${mine.length === 1 ? 'person needs' : 'people need'} you` : 'no one is waiting for you'}</p>
-
       {first ? (
         <section className="hero">
           <span className="eb"><span className="ld" />Do this first · {daysAgoText(first.since, today) === 'today' ? 'added today' : `waiting ${daysAgoText(first.since, today)}`}</span>

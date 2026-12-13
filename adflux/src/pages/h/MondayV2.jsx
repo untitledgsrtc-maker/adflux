@@ -20,6 +20,8 @@ const TEAMS = {
 }
 const teamKey = (r) => (r === 'sales_manager' ? 'sales' : r)
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10)
+// chips show a first name, ALL-CAPS names in normal case (design: Aarti, Nikhil)
+const firstName = (n) => { const w = (n || '').trim().split(/\s+/)[0] || ''; return w === w.toUpperCase() ? w.charAt(0) + w.slice(1).toLowerCase() : w }
 const weekStart = (iso) => addDays(iso, -((new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7))
 const longDay = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 const shortDay = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -29,7 +31,9 @@ export default function MondayV2() {
   const me = useAuthStore(s => s.profile)
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'one' ? 'one' : 'thanks'
-  const date = weekStart(istTodayISO()) // Phase 803.2: the latest Monday (today if Monday)
+  const t0 = istTodayISO()
+  // Phase 803.2: the latest Monday (today if Monday); on Sunday (off day) the coming Monday, as in the design
+  const date = new Date(t0 + 'T00:00:00Z').getUTCDay() === 0 ? addDays(t0, 1) : weekStart(t0)
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const loaded = useRef(false)
@@ -152,7 +156,7 @@ function Thanks({ d, date, today, reload }) {
       </div>
       <div className="box"><h3>Not thanked in 4 weeks<span>{notThanked.length}</span></h3>
         <div className="chips">
-          {notThanked.map(u => <button key={u.id} type="button" className="chip" onClick={() => { if (!has('user', u.id)) setTo([...to, { kind: 'user', id: u.id }]); window.scrollTo(0, 0) }}><Plus size={14} strokeWidth={1.6} />{u.name}</button>)}
+          {notThanked.map(u => <button key={u.id} type="button" className="chip" onClick={() => { if (!has('user', u.id)) setTo([...to, { kind: 'user', id: u.id }]); window.scrollTo(0, 0) }}><Plus size={14} strokeWidth={1.6} />{firstName(u.name)}</button>)}
           {!notThanked.length && <p className="note" style={{ margin: 0 }}>Everyone was thanked.</p>}
         </div>
         <p className="note">Only you see this list. Tap a name to put it in the form.</p>
