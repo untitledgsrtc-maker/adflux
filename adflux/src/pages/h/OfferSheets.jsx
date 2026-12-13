@@ -325,7 +325,7 @@ function loginMessage(d) {
     '', 'Please sign in and keep this message safe.',
   ].filter(l => l !== null).join('\n')
 }
-async function viewCard(path) {
+export async function viewCard(path) {
   const { data, error } = await supabase.storage.from('hr-offer-pii').createSignedUrl(path, 600)
   if (error || !data?.signedUrl) return toastError(error, 'Could not open the card.')
   openExternalUrl(data.signedUrl)

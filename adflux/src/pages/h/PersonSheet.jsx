@@ -1,0 +1,278 @@
+// HR person file + its popups (design hr_simple.html openP / chg / headP / noteP / prob / leaveP; checklist PS1-PS6).
+// Saves: set_user_ta_da + set_sales_head (same RPCs as RepProfileV2), person_notes, hr_change_requests, hr_people (Phase 880).
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Check, Plus, Send, FileText, Clock, AlertTriangle, User } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import HrSheet from '../../components/hr/HrSheet'
+import { toastSuccess } from '../../components/v2/Toast'
+import { istTodayISO } from '../../utils/istDate'
+import { canEditPerson } from '../../utils/hrRules'
+import { Chips, useSave, must, Footer } from './CandidateSheets'
+import { viewCard } from './OfferSheets'
+
+export const dmy = (d) => d ? new Date(String(d).slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''
+export const rupees = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN')
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10)
+const addMonths = (d, n) => { // 31 Jan + 1 month = 28 Feb, not 3 Mar
+  const [y, m, day] = d.split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + n, 1)), last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), Math.min(day, last))).toISOString().slice(0, 10)
+}
+const dmyT = (ts) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
+const TA = [['allow_ta', 'Travel per km'], ['allow_da', 'Daily allowance'], ['allow_hotel', 'Hotel'], ['allow_other', 'Other costs']]
+const KIND = ['Talk', 'Warning', 'Praise', 'Salary talk']
+
+// Who the person file is about: one merged row from PeopleV2.loadPeople.
+export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
+  const navigate = useNavigate()
+  const can = canEditPerson(me || {}, p)
+  const s = useSave()
+  const [x, setX] = useState(null) // this month's attendance, thank-yous, last one-on-one
+  const today = istTodayISO(), month = today.slice(0, 8) + '01'
+  const field = ['sales', 'telecaller'].includes(p.role)
+
+  useEffect(() => {
+    let off = false
+    Promise.all([
+      field ? supabase.from('work_sessions').select('check_in_at, check_in_status').eq('user_id', p.id).gte('work_date', month)
+        : supabase.from('work_time_entries').select('started_at').eq('user_id', p.id).gte('started_at', month + 'T00:00:00+05:30'),
+      supabase.from('thank_you_recipients').select('thank_you_id, thank_yous!inner(meeting_date)').eq('user_id', p.id).gte('thank_yous.meeting_date', month),
+      supabase.from('one_on_ones').select('meeting_date, has_issue, issue, status').eq('user_id', p.id).order('meeting_date', { ascending: false }).limit(1),
+    ]).then(([a, t, o]) => {
+      if (off) return
+      const rows = a.data || []
+      const att = field
+        ? { present: rows.filter(r => r.check_in_at).length, late: rows.filter(r => ['late', 'half_day'].includes(r.check_in_status)).length, absent: rows.filter(r => r.check_in_status === 'absent').length }
+        : { present: new Set(rows.map(r => new Date(r.started_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))).size }
+      setX({ att, err: a.error || t.error || o.error, thanks: (t.data || []).length, one: (o.data || [])[0] })
+    })
+    return () => { off = true }
+  }, [p.id, field, month])
+
+  const travel = (k) => s.run(async () => {
+    const v = { p_user_id: p.id, p_ta: p.allow_ta, p_da: p.allow_da, p_hotel: p.allow_hotel, p_other: p.allow_other }
+    v['p_' + k.slice(6)] = !p[k]
+    must(await supabase.rpc('set_user_ta_da', v))
+    toastSuccess(`${TA.find(t => t[0] === k)[1]} is ${p[k] ? 'off' : 'on'} for ${p.name}`)
+    await onChanged() // keep the buttons locked until p has the new values
+  })
+
+  const o = p.offer, sal = data.salary[p.id] || 0, monthName = new Date(today + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
+  const one = x?.one
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={p.name}
+      footer={can.payRole ? <>
+        <button type="button" className="btn o" onClick={() => onOpen('leaving')}>{p.left_on ? 'Change leaving' : 'Person is leaving'}</button>
+        <button type="button" className="btn o" style={{ flex: 1 }} onClick={() => onOpen('change')}>Change pay or role</button>
+      </> : <button type="button" className="btn o" style={{ flex: 1 }} onClick={onClose}>Close</button>}>
+      <p style={{ color: 'var(--muted)', marginTop: 0 }}>{p.designation || p.role} · reports to {data.names[p.manager_id] || 'no one'}</p>
+      {p.pending && <div className="rule"><Clock size={18} strokeWidth={1.6} /><div><b>Waiting for the owner:</b> {p.pending}</div></div>}
+      {p.left_on && <div className="rule"><AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--rose-t)' }} /><div><b>Leaving {dmy(p.left_on)}</b> · {p.left_reason}. The login is not switched off by itself; ask the owner on the last day.</div></div>}
+      {s.err && <p className="err" role="alert">{s.err}</p>}
+
+      <div className="lbl">Details</div>
+      <div className="tl">
+        <div><span>Photo</span><b>{p.profile_image_url ? 'Added' : 'Not added'}</b></div>
+        <div><span>Joined</span><b>{p.joined ? dmy(p.joined) : 'Not recorded'}{p.probation_until && !p.probation_decision ? ` · probation ends ${dmy(p.probation_until)}` : p.probation_decision === 'confirmed' ? ' · confirmed' : ''}</b>
+          {can.payRole && !p.probation_decision && <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => onOpen('probation')}>{p.probation_until ? 'Decide' : 'Set probation'}</button>}</div>
+        <div><span>Salary</span><b>{sal ? rupees(sal) + ' a month' : 'Not set'}</b></div>
+        <div><span>Phone</span><b>{p.phone || 'Not filled'}</b></div>
+        <div><span>Emergency contact</span><b>{o?.emergency_contact_name ? [o.emergency_contact_rel, o.emergency_contact_name, o.emergency_contact_phone].filter(Boolean).join(' · ') : 'Not filled'}</b></div>
+        {can.salesHead && <div><span>Sales Head</span><b>{p.head ? 'Yes' : 'No'}</b><button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => onOpen('head')}>{p.head ? 'Remove' : 'Make Sales Head'}</button></div>}
+      </div>
+
+      {can.travel && <>
+        <div className="lbl">Travel money · what this person can claim</div>
+        <div className="tl">{TA.map(([k, l]) => (
+          <div key={k}><span>{l}</span><b style={{ color: `var(--${p[k] ? 'green' : 'rose'}-t)` }}>{p[k] ? 'On' : 'Off'}</b>
+            <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} disabled={s.busy} onClick={() => travel(k)}>Turn {p[k] ? 'off' : 'on'}</button></div>
+        ))}</div>
+        <p className="note" style={{ marginTop: 6 }}>Off means ₹0 for that part. Km is still recorded.</p>
+      </>}
+
+      <div className="lbl">Papers</div>
+      {!o ? <p className="note" style={{ marginTop: 0 }}>No offer in the app for {p.name}, so the papers are not here.</p> : <div className="tl">
+        {[['Aadhaar', o.aadhaar_card_path], ['PAN', o.pan_card_path], ['Bank details', o.bank_account_number && 'bank'], ['Signed offer letter', o.accepted_terms_at && 'signed']].map(([l, v]) => (
+          <div key={l}><span>{l}</span><b style={{ color: `var(--${v ? 'green' : 'rose'}-t)` }}>{v ? 'In the file' : 'Missing'}</b>
+            {v && !['bank', 'signed'].includes(v) && <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => viewCard(v)}>See</button>}</div>
+        ))}
+      </div>}
+
+      <div className="lbl">Leave · this year</div>
+      <div className="tl">
+        <div><span>Taken</span><b>{p.leaveDays} day{p.leaveDays === 1 ? '' : 's'}</b></div>
+        {sal > 0 && <div><span>Each leave day cuts</span><b>{rupees(sal / data.divisor)}</b></div>}
+      </div>
+
+      <div className="lbl">Attendance · {monthName}</div>
+      {!x ? <div className="skel" style={{ height: 44 }} /> : x.err ? <p className="err">Could not load attendance.</p> : <div className="tl">
+        <div><span>Present</span><b>{x.att.present} days</b></div>
+        {field && <><div><span>Late</span><b>{x.att.late} days</b></div><div><span>Absent</span><b>{x.att.absent} days</b></div></>}
+      </div>}
+
+      <div className="lbl">Monday meeting</div>
+      {x && <div className="tl">
+        <div><span>Thank-yous</span><b>{x.thanks} this month</b></div>
+        <div><span>One-on-one</span><b>{!one ? 'Not started yet' : one.has_issue && one.status === 'open' ? 'Open issue: ' + one.issue : `Last met ${dmy(one.meeting_date)} · no open issue`}</b></div>
+      </div>}
+
+      {can.payRole && <>
+        <div className="lbl">Notes and talks · only you and the owner see these</div>
+        {p.notes.length ? <div className="tl">{p.notes.map(n => (
+          <div key={n.id} style={{ alignItems: 'flex-start' }}><span style={{ width: 90 }}>{dmyT(n.created_at)}</span>
+            <b style={{ fontWeight: 500 }}>{n.body}{n.for_owner && <> <span className="tag t-amber">for the owner</span></>}</b></div>
+        ))}</div> : <p className="note" style={{ marginTop: 0 }}>No notes yet.</p>}
+        <button type="button" className="btn o" style={{ width: '100%', marginTop: 8 }} onClick={() => onOpen('note')}><Plus size={16} strokeWidth={1.6} />Add a note</button>
+        <div className="lbl">Letters</div>
+        <div className="chips"><button type="button" className="chip" onClick={() => navigate(`/hr/offer/${p.id}`)}><FileText size={14} strokeWidth={1.6} />Offer letter</button></div>
+      </>}
+      {!can.payRole && p.id === me?.id && <p className="note">Your pay, role and leave are set by the owner. Ask him if something is wrong.</p>}
+    </HrSheet>
+  )
+}
+
+// PS2: goes to the owner as an hr_change_requests row; the owner decides (only admin / co_owner can approve).
+export function ChangeSheet({ p, data, me, onClose, onSaved }) {
+  const sal = data.salary[p.id] || 0
+  const heads = data.users.filter(u => u.id !== p.id && (u.id === p.manager_id || (u.is_active && (u.role === 'admin' || u.team_role === 'sales_manager' || /head/i.test(u.designation || '')))))
+  const [role, setRole] = useState(p.designation || '')
+  const [amount, setAmount] = useState(sal ? String(Math.round(sal)) : '')
+  const [mgr, setMgr] = useState(data.names[p.manager_id] || '')
+  const [from, setFrom] = useState('1st of next month')
+  const [why, setWhy] = useState('')
+  const s = useSave()
+  const save = () => s.run(async () => {
+    const n = Number(amount.replace(/[,\s₹]/g, ''))
+    if (!Number.isInteger(n) || n <= 0) throw 'Type the salary in whole rupees.'
+    const mgrId = heads.find(u => u.name === mgr)?.id || null
+    if (role === (p.designation || '') && n === Math.round(sal) && mgrId === (p.manager_id || null)) throw 'Nothing is changed yet.'
+    const t = istTodayISO()
+    must(await supabase.from('hr_change_requests').insert({
+      user_id: p.id, new_role: role || null, new_salary: n, new_manager_id: mgrId,
+      from_date: from === 'Today' ? t : addMonths(t.slice(0, 8) + '01', 1), note: why.trim() || null, status: 'pending', asked_by: me.id,
+    }))
+    toastSuccess('Sent to the owner'); onSaved()
+  })
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={'Change pay or role · ' + p.name}
+      footer={<><button type="button" className="btn o" disabled={s.busy} onClick={onClose}>Cancel</button>
+        <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={save}><Send size={16} strokeWidth={1.6} />{s.busy ? 'Sending…' : 'Send to owner'}</button></>}>
+      <p style={{ color: 'var(--muted)', marginTop: 0 }}>Now: {p.designation || p.role} · {sal ? rupees(sal) + ' a month' : 'salary not set'} · reports to {data.names[p.manager_id] || 'no one'}</p>
+      <label className="lbl" htmlFor="ch-role" style={{ display: 'block' }}>Role</label>
+      <select id="ch-role" className="fld" value={role} onChange={e => setRole(e.target.value)}>
+        {[...new Set([p.designation, ...data.designations].filter(Boolean))].map(d => <option key={d}>{d}</option>)}
+      </select>
+      <label className="lbl" htmlFor="ch-sal" style={{ display: 'block' }}>Salary each month</label>
+      <input id="ch-sal" className="fld" inputMode="numeric" value={amount} onChange={e => { setAmount(e.target.value); s.setErr('') }} />
+      <div className="lbl">Reports to</div><Chips label="Reports to" options={heads.map(u => u.name)} value={mgr} onPick={setMgr} />
+      <div className="lbl">From</div><Chips label="From" options={['1st of next month', 'Today']} value={from} onPick={setFrom} />
+      <label className="lbl" htmlFor="ch-why" style={{ display: 'block' }}>Why (optional)</label>
+      <input id="ch-why" className="fld" value={why} onChange={e => setWhy(e.target.value)} placeholder="One line for the owner" />
+      <p className="err" role="alert">{s.err}</p>
+      <p className="note">A salary or role change goes to the owner first. The letter is ready after he says yes.</p>
+    </HrSheet>
+  )
+}
+
+// PS3: same RPC as the old person page (Phase 817).
+export function HeadSheet({ p, onClose, onSaved }) {
+  const s = useSave()
+  const save = () => s.run(async () => {
+    must(await supabase.rpc('set_sales_head', { p_user_id: p.id, p_on: !p.head }))
+    toastSuccess(p.head ? `${p.name} is no longer Sales Head` : `${p.name} is now Sales Head`); onSaved()
+  })
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={(p.head ? 'Remove Sales Head · ' : 'Make Sales Head · ') + p.name}
+      footer={<Footer busy={s.busy} onCancel={onClose} onSave={save} label={p.head ? 'Remove Sales Head' : 'Make Sales Head'} danger={p.head} />}>
+      {p.head
+        ? <div className="rule" style={{ marginTop: 0 }}><User size={18} strokeWidth={1.6} /><div>{p.name} goes back to Sr. Sales Executive. Their team moves to the owner. The score goes back to their own work from tomorrow.</div></div>
+        : <div className="rule" style={{ marginTop: 0 }}><User size={18} strokeWidth={1.6} /><div>{p.name} becomes Sales Head. Every private sales person and telecaller who reports to no one or to the owner moves under {p.name}. Their score becomes the team average from tomorrow.</div></div>}
+      <p className="err" role="alert">{s.err}</p>
+    </HrSheet>
+  )
+}
+
+// PS4
+export function NoteSheet({ p, me, onClose, onSaved }) {
+  const [kind, setKind] = useState('Talk')
+  const [text, setText] = useState('')
+  const [owner, setOwner] = useState(false)
+  const s = useSave()
+  const save = () => s.run(async () => {
+    if (!text.trim()) throw 'Write what was said.'
+    must(await supabase.from('person_notes').insert({ user_id: p.id, kind: kind === 'Talk' ? 'talk' : 'note', body: `${kind}: ${text.trim()}`, for_owner: owner, created_by: me.id }))
+    toastSuccess('Note saved'); onSaved()
+  })
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={'Add a note · ' + p.name}
+      footer={<Footer busy={s.busy} onCancel={onClose} onSave={save} label="Save note" />}>
+      <div className="lbl" style={{ marginTop: 0 }}>Kind</div><Chips label="Kind" options={KIND} value={kind} onPick={setKind} />
+      <label className="lbl" htmlFor="nt-text" style={{ display: 'block' }}>What was said</label>
+      <textarea id="nt-text" className="fld ta" value={text} onChange={e => { setText(e.target.value); s.setErr('') }} placeholder="What the person said, and what was agreed" />
+      <label className="ck"><input type="checkbox" checked={owner} onChange={e => setOwner(e.target.checked)} /><span>Talk to the owner about this</span></label>
+      <p className="err" role="alert">{s.err}</p>
+    </HrSheet>
+  )
+}
+
+// PS5. Probation length is not a live rule yet, so HR sets the end date by hand (6 months from joining is only the first guess).
+export function ProbationSheet({ p, me, onClose, onSaved, onLetGo }) {
+  const [until, setUntil] = useState(p.probation_until || (p.joined ? addMonths(p.joined.slice(0, 10), 6) : ''))
+  const [d, setD] = useState('')
+  const s = useSave()
+  const save = () => s.run(async () => {
+    if (d === 'End here') return onLetGo()
+    if (!until) throw 'Pick the day probation ends.'
+    const row = { user_id: p.id, probation_until: d === 'Extend 1 month' ? addMonths(until, 1) : until, updated_by: me.id, updated_at: new Date().toISOString() }
+    if (d === 'Confirm as permanent') row.probation_decision = 'confirmed'
+    must(await supabase.from('hr_people').upsert(row, { onConflict: 'user_id' }))
+    toastSuccess(d === 'Confirm as permanent' ? `${p.name} is confirmed` : d ? 'Probation extended by 1 month' : 'Probation date saved'); onSaved()
+  })
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={'Probation · ' + p.name}
+      footer={<><button type="button" className="btn o" disabled={s.busy} onClick={onClose}>Later</button>
+        <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={save}><Check size={16} strokeWidth={1.6} />{s.busy ? 'Saving…' : 'Save'}</button></>}>
+      <p style={{ color: 'var(--muted)', marginTop: 0 }}>{p.designation || p.role}{p.joined ? ' · joined ' + dmy(p.joined) : ''}</p>
+      <label className="lbl" htmlFor="pr-until" style={{ display: 'block' }}>Probation ends on</label>
+      <input id="pr-until" type="date" className="fld" value={until} onChange={e => { setUntil(e.target.value); s.setErr('') }} />
+      {p.probation_until && <><div className="lbl">Decision</div><Chips label="Decision" options={['Confirm as permanent', 'Extend 1 month', 'End here']} value={d} onPick={setD} /></>}
+      <p className="err" role="alert">{s.err}</p>
+      <p className="note">The owner sees your decision.</p>
+    </HrSheet>
+  )
+}
+
+// PS6. Records the last day and why (hr_people). Switching the login off stays with the owner for now.
+export function LeavingSheet({ p, me, why: whyFirst, onClose, onSaved }) {
+  const t = istTodayISO()
+  const endWeek = addDays(t, (6 - new Date(t + 'T00:00:00Z').getUTCDay() + 7) % 7)
+  const endMonth = addDays(addMonths(t.slice(0, 8) + '01', 1), -1)
+  const [last, setLast] = useState(p.left_on ? 'Pick a date' : 'End of this month')
+  const [date, setDate] = useState(p.left_on || '')
+  const [why, setWhy] = useState(whyFirst || p.left_reason || '')
+  const s = useSave()
+  const day = { Today: t, 'End of this week': endWeek, 'End of this month': endMonth }[last] || date
+  const save = () => s.run(async () => {
+    if (!day) throw 'Pick the last working day.'
+    if (!why) throw 'Pick why.'
+    const row = { user_id: p.id, left_on: day, left_reason: why, updated_by: me.id, updated_at: new Date().toISOString() }
+    if (why === 'Did not pass probation') row.probation_decision = 'let_go'
+    else if (p.probation_decision === 'let_go') row.probation_decision = null
+    must(await supabase.from('hr_people').upsert(row, { onConflict: 'user_id' }))
+    toastSuccess(`${p.name} is leaving ${dmy(day)}`); onSaved()
+  })
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={p.name + ' is leaving'}
+      footer={<><button type="button" className="btn o" disabled={s.busy} onClick={onClose}>Cancel</button>
+        <button type="button" className="btn r" style={{ flex: 1 }} disabled={s.busy} onClick={save}>{s.busy ? 'Saving…' : 'Mark as leaving'}</button></>}>
+      <div className="lbl" style={{ marginTop: 0 }}>Last working day</div>
+      <Chips label="Last working day" options={['Today', 'End of this week', 'End of this month', 'Pick a date']} value={last} onPick={setLast} />
+      {last === 'Pick a date' && <input type="date" className="fld" aria-label="Last working day" value={date} min={addDays(t, -60)} onChange={e => setDate(e.target.value)} />}
+      <div className="lbl">Why</div>
+      <Chips label="Why" options={['Took another job', 'Personal reason', 'Asked to leave', 'Did not pass probation']} value={why} onPick={setWhy} />
+      <div className="rule"><AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--rose-t)' }} /><div>The login is not switched off by itself yet. On the last day, ask the owner to switch it off and move open leads to the manager.</div></div>
+      <div className="rule"><FileText size={18} strokeWidth={1.6} /><div>The last salary shows the days worked. The owner pays it.</div></div>
+      <p className="err" role="alert">{s.err}</p>
+    </HrSheet>
+  )
+}

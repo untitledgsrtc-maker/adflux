@@ -135,3 +135,24 @@ test('leaveDates_month_end_and_single_day', () => {
   assert.deepEqual(leaveDates('2026-12-15', '').ok, ['2026-12-15'])
   assert.deepEqual(leaveDates('2026-12-15', '2026-12-10').ok, ['2026-12-15'])
 })
+
+import { peopleReminders, canEditPerson } from './hrRules.js'
+test('peopleReminders_probation_and_nothing_due', () => {
+  const r = peopleReminders({ joined_on: '2026-06-20', probation_until: '2026-12-19', photo: true, missing: [] }, { today: '2026-12-13' })
+  assert.deepEqual(r.find(x => x.key === 'probation'), { key: 'probation', text: 'Probation ends in 6 days', tone: 'amber' })
+  assert.deepEqual(peopleReminders({ photo: true, missing: [] }, { today: '2026-12-13' }), [])
+  assert.equal(peopleReminders({ probation_until: '2026-12-19', probation_decision: 'confirmed', photo: true, missing: [] }, { today: '2026-12-13' }).length, 0)
+})
+test('peopleReminders_papers_owner_birthday_photo', () => {
+  const r = peopleReminders({ missing: ['PAN'], ownerNote: 'Late 3 times', dob: '1998-12-14', photo: false }, { today: '2026-12-13' })
+  assert.deepEqual(r.map(x => x.key), ['papers', 'owner', 'birthday', 'photo'])
+  assert.equal(r[0].text, 'Papers missing: PAN')
+  assert.equal(r[2].text, 'Birthday tomorrow')
+})
+test('canEditPerson_rules', () => {
+  const none = { travel: false, salesHead: false, payRole: false }
+  assert.deepEqual(canEditPerson({ role: 'hr', id: 'r' }, { role: 'admin' }), none)
+  assert.deepEqual(canEditPerson({ role: 'hr', id: 'r' }, { id: 'r', role: 'hr' }), none)
+  assert.deepEqual(canEditPerson({ role: 'hr' }, { role: 'sales' }), { travel: true, salesHead: true, payRole: true })
+  assert.equal(canEditPerson({ role: 'hr' }, { role: 'telecaller' }).salesHead, false)
+})

@@ -122,3 +122,24 @@ export function leaveDates(from, to, { holidays = [], existing = [] } = {}) {
   }
   return { ok, skipped }
 }
+
+
+// What a person's file asks HR to do, in the People list order. p = { probation_until, probation_decision, missing[], ownerNote, dob, photo }.
+export function peopleReminders(p, { today }) {
+  const out = []
+  if (p.probation_until && !p.probation_decision) {
+    const n = dayDiff(today, p.probation_until)
+    if (n <= 14) out.push({ key: 'probation', text: n < 0 ? `Probation ended ${-n} day${n === -1 ? '' : 's'} ago` : n === 0 ? 'Probation ends today' : `Probation ends in ${n} day${n === 1 ? '' : 's'}`, tone: 'amber' })
+  }
+  if (p.missing?.length) out.push({ key: 'papers', text: 'Papers missing: ' + p.missing.join(', '), tone: 'rose' })
+  if (p.ownerNote) out.push({ key: 'owner', text: 'Talk to the owner: ' + p.ownerNote, tone: 'amber' })
+  if (p.dob && p.dob.slice(5, 10) === new Date(Date.parse(today + 'T00:00:00Z') + 86400000).toISOString().slice(5, 10)) out.push({ key: 'birthday', text: 'Birthday tomorrow', tone: 'violet' })
+  if (p.photo === false) out.push({ key: 'photo', text: 'No profile photo', tone: 'muted' })
+  return out
+}
+
+// HR never edits her own file or an owner's file (the DB refuses those too). Sales Head is for sales people only.
+export function canEditPerson(viewer, person) {
+  const ok = !(person.id && person.id === viewer.id) && !['admin', 'co_owner'].includes(person.role)
+  return { travel: ok, salesHead: ok && person.role === 'sales', payRole: ok }
+}
