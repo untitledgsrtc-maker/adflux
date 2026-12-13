@@ -90,6 +90,7 @@ import {
   ClipboardList, Lightbulb, Calculator, HeartHandshake, UserRound,
 } from 'lucide-react'
 import { isSalesNew } from '../../utils/salesTrial'
+import { canOpenHrNew } from '../../utils/hrTrial'
 import { useAuth } from '../../hooks/useAuth'
 import { useQuoteStore } from '../../store/quoteStore'
 import { initials } from '../../utils/formatters'
@@ -394,6 +395,17 @@ const MOBILE_NAV_SALES_NEW = [
   { to: '/tc/quotes',    label: 'Quotes',     icon: FileText },
 ]
 
+// New HR pages (hr_simple.html, Phase 880): the 6-item menu on /h/ paths, same list on the phone.
+const HR_NEW_NAV = [
+  { to: '/h/hiring',    label: 'Hiring',         icon: UserPlus },
+  { to: '/h/approvals', label: 'Approvals',      icon: CheckSquare },
+  { to: '/h/monday',    label: 'Monday meeting', icon: HeartHandshake },
+  { to: '/h/people',    label: 'People',         icon: Users },
+  { to: '/h/roles',     label: 'Roles',          icon: ClipboardList },
+  { to: '/h/me',        label: 'Me',             icon: UserRound },
+]
+const MOBILE_NAV_HR_NEW = HR_NEW_NAV.map(i => i.to === '/h/monday' ? { ...i, label: 'Monday' } : i)
+
 // Telecaller redesign frame: on the new /tc pages the bottom bar opens the new pages.
 const MOBILE_NAV_TC_NEW = [
   { to: '/tc/today',          label: 'Today',          icon: Sun },
@@ -656,8 +668,10 @@ export function V2AppShell() {
   const isTelecaller = profile?.team_role === 'telecaller'
   // Telecaller redesign: /tc pages draw their own top bar + incentive card (TcBar, TcTodayV2).
   // Phase 853: sales trial reps get the same single page bar on the new /s and /tc pages (design bar()).
+  const onHrNew = location.pathname.startsWith('/h/') && canOpenHrNew(profile)
   const onTc = (isTelecaller && location.pathname.startsWith('/tc/'))
     || (isSalesNew(profile) && /^\/(s|tc)\//.test(location.pathname))
+    || onHrNew   // Phase 880: the HR pages draw their own top bar (HrFrame)
   const isAgency     = profile?.role === 'agency'
   const isHR         = profile?.role === 'hr'   // Phase 109 — HR login
   const isAccounts   = profile?.role === 'accounts'   // Phase 182 — Accounts login
@@ -665,6 +679,7 @@ export function V2AppShell() {
   const isStaff      = profile?.role === 'staff'   // Phase 365 — creative / office staff
   const isOfficeAdmin = profile?.role === 'office_admin'   // Phase 391
   const baseNav =
+    onHrNew        ? HR_NEW_NAV :
     isPrivileged   ? ADMIN_NAV :
     isManager      ? MANAGER_NAV :
     isHR           ? HR_NAV :
@@ -681,6 +696,7 @@ export function V2AppShell() {
   // for visual balance — empty slot kept since agency is desktop-
   // mostly anyway).
   const baseMobileNav =
+    onHrNew        ? MOBILE_NAV_HR_NEW :
     isPrivileged   ? MOBILE_NAV_ADMIN :
     isManager      ? MOBILE_NAV_MANAGER :
     isHR           ? MOBILE_NAV_HR :

@@ -17,6 +17,7 @@ const CheckInV2 = lazyWithRetry(() => import('./pages/v2/CheckInV2'))   // Phase
 const PresentView = lazyWithRetry(() => import('./pages/v2/PresentView'))  // Phase 181 — in-app deck + timer
 const QuotePrintDoc = lazyWithRetry(() => import('./pages/QuotePrintDoc'))  // AI real-PDF — login-less print page for the headless-Chromium render service
 import { isSalesNew } from './utils/salesTrial'
+import { canOpenHrNew } from './utils/hrTrial'
 import CheckInGate        from './components/v2/CheckInGate'   // Phase 60
 const ManagerDashboardV2 = lazyWithRetry(() => import('./pages/v2/ManagerDashboardV2')) // Phase 61
 const CoachTeamV2 = lazyWithRetry(() => import('./pages/v2/CoachTeamV2')) // Phase 574
@@ -108,6 +109,12 @@ const TelecallerV2 = lazyWithRetry(() => import('./pages/v2/TelecallerV2'))
 const TcTodayV2 = lazyWithRetry(() => import('./pages/v2/TcTodayV2'))
 const TcPayV2 = lazyWithRetry(() => import('./pages/v2/TcPayV2'))
 const TcMeV2 = lazyWithRetry(() => import('./pages/v2/TcMeV2'))
+const HrHiringV2 = lazyWithRetry(() => import('./pages/h/HiringV2'))
+const HrApprovalsV2 = lazyWithRetry(() => import('./pages/h/ApprovalsV2'))
+const HrMondayV2 = lazyWithRetry(() => import('./pages/h/MondayV2'))
+const HrPeopleV2 = lazyWithRetry(() => import('./pages/h/PeopleV2'))
+const HrRolesV2 = lazyWithRetry(() => import('./pages/h/RolesV2'))
+const HrMeV2 = lazyWithRetry(() => import('./pages/h/MeV2'))
 const TcLeaveV2 = lazyWithRetry(() => import('./pages/v2/TcLeaveV2'))
 const TcCallsV2 = lazyWithRetry(() => import('./pages/v2/TcCallsV2'))
 const TcFollowUpsV2 = lazyWithRetry(() => import('./pages/v2/TcFollowUpsV2'))
@@ -421,6 +428,13 @@ function SalesNewOnly({ children }) {
   return isSalesNew(profile) ? children : <Navigate to="/" replace />
 }
 
+// New HR pages (hr_simple.html): admin / co_owner by link while built; Riya after her check (hrTrial.js).
+function HrNewOnly({ children }) {
+  const { profile, loading } = useAuth()
+  if (loading) return <LoadingScreen />
+  return canOpenHrNew(profile) ? children : <Navigate to="/" replace />
+}
+
 function RootRedirect() {
   const { user, profile, loading } = useAuth()
   if (loading) return <LoadingScreen />
@@ -591,6 +605,12 @@ export default function App() {
           <Route path="/leads/:id"                 element={<RequireNonAgency><TcRedirect to="/tc/lead/:id"><SalesNewRedirect to="/tc/lead/:id"><LeadDetailV2 /></SalesNewRedirect></TcRedirect></RequireNonAgency>} />
           <Route path="/work"                      element={<StaffToMyWork><SalesNewRedirect><WorkV2 /></SalesNewRedirect></StaffToMyWork>} />
           <Route path="/s/route"                   element={<SalesNewOnly><ErrorBoundary label="Sales route"><SalesRouteV2 /></ErrorBoundary></SalesNewOnly>} />
+          <Route path="/h/hiring"                  element={<HrNewOnly><ErrorBoundary label="HR Hiring (new)"><HrHiringV2 /></ErrorBoundary></HrNewOnly>} />
+          <Route path="/h/approvals"               element={<HrNewOnly><ErrorBoundary label="HR Approvals (new)"><HrApprovalsV2 /></ErrorBoundary></HrNewOnly>} />
+          <Route path="/h/monday"                  element={<HrNewOnly><ErrorBoundary label="HR Monday (new)"><HrMondayV2 /></ErrorBoundary></HrNewOnly>} />
+          <Route path="/h/people"                  element={<HrNewOnly><ErrorBoundary label="HR People (new)"><HrPeopleV2 /></ErrorBoundary></HrNewOnly>} />
+          <Route path="/h/roles"                   element={<HrNewOnly><ErrorBoundary label="HR Roles (new)"><HrRolesV2 /></ErrorBoundary></HrNewOnly>} />
+          <Route path="/h/me"                      element={<HrNewOnly><ErrorBoundary label="HR Me (new)"><HrMeV2 /></ErrorBoundary></HrNewOnly>} />
           <Route path="/s/today"                   element={<SalesNewOnly><ErrorBoundary label="Sales Today (new)"><SalesTodayV2 /></ErrorBoundary></SalesNewOnly>} />
           {/* Phase 230 — Operations field app (exec) + Head desk console. */}
           <Route path="/ops"                       element={<RequireOps execToHome><OpsWorkV2 /></RequireOps>} />
