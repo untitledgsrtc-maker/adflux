@@ -28,6 +28,7 @@ import V2Hero from '../../components/v2/V2Hero'
 import ProofLink from '../../components/payments/ProofLink'
 import GpsOffReasonApprovals from '../../components/work/GpsOffReasonApprovals'
 import AppLockApprovals from '../../components/work/AppLockApprovals'
+import ChangeRequestApprovals from '../../components/hr/ChangeRequestApprovals'
 import OffsiteCheckinApprovals from '../../components/work/OffsiteCheckinApprovals'
 import MeetingLocationRequests from '../../components/work/MeetingLocationRequests'
 // Phase 360 - private-LED quotes priced below Rs 600/screen wait here for the
@@ -221,6 +222,7 @@ export default function PendingApprovalsV2() {
       {/* Phase 789 - accounts decides payments only; the other queues are admin work */}
       {!isAccounts && <>
       <QuotePriceApprovals hideWhenEmpty />
+      {profile?.role === 'admin' && <ChangeRequestApprovals />}{/* Phase 889: HR pay / role changes, owner only */}
       <AppLockApprovals />
       <GpsOffReasonApprovals />
       <OffsiteCheckinApprovals />
