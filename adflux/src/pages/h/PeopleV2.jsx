@@ -11,7 +11,7 @@ import { useAuthStore } from '../../store/authStore'
 import { istTodayISO } from '../../utils/istDate'
 import { peopleReminders, dupKey } from '../../utils/hrRules'
 import { openExternalUrl } from '../../utils/openExternal'
-import { PersonSheet, ChangeSheet, HeadSheet, NoteSheet, ProbationSheet, LeavingSheet, WarningSheet, dmy } from './PersonSheet'
+import { PersonSheet, ChangeSheet, HeadSheet, NoteSheet, ProbationSheet, JoinedSheet, LeavingSheet, WarningSheet, dmy } from './PersonSheet'
 
 const FIELD = ['sales', 'telecaller']
 const istHM = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' })
@@ -216,6 +216,7 @@ export default function PeopleV2() {
       {person && sheet.kind === 'note' && <NoteSheet p={person} me={me} onClose={back} onSaved={done} />}
       {person && sheet.kind === 'probation' && <ProbationSheet p={person} me={me} onClose={back} onSaved={done}
         onLetGo={() => setSheet(sh => ({ ...sh, kind: 'leaving', why: 'Did not pass probation' }))} />}
+      {person && sheet.kind === 'joined' && <JoinedSheet p={person} me={me} onClose={back} onSaved={done} />}
       {person && sheet.kind === 'leaving' && <LeavingSheet p={person} me={me} why={sheet.why} onClose={back} onSaved={done} />}
     </HrFrame>
   )

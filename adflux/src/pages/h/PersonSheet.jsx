@@ -94,7 +94,7 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
         <div><span>Photo</span><b>{p.profile_image_url ? 'Added' : 'Not added'}{can.payRole && <> · <button type="button" className="chip" disabled={s.busy} onClick={() => pic.current?.click()}>{p.profile_image_url ? 'Change' : 'Add photo'}</button>
           <input ref={pic} type="file" accept="image/*" hidden onChange={upload} /></>}</b></div>
         {rep && <div><span>Evening report</span><b>{repToday ? 'Shared today ' + new Date(repToday.shared_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : 'Not shared today'} · {rep.length} of last 7 days</b></div>}
-        <div><span>Joined</span><b>{p.joined ? dmy(p.joined) : 'Not recorded'}{p.probation_until && !p.probation_decision ? ` · probation ends ${dmy(p.probation_until)}` : p.probation_decision === 'confirmed' ? ' · confirmed' : ''}</b>
+        <div><span>Joined</span><b>{p.joined ? dmy(p.joined) : 'Not recorded'}{can.payRole && <> · <button type="button" className="chip" onClick={() => onOpen('joined')}>Fix date</button></>}{p.probation_until && !p.probation_decision ? ` · probation ends ${dmy(p.probation_until)}` : p.probation_decision === 'confirmed' ? ' · confirmed' : ''}</b>
           {can.payRole && !p.probation_decision && <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => onOpen('probation')}>{p.probation_until ? 'Decide' : 'Set probation'}</button>}</div>
         <div><span>Salary</span><b>{sal ? rupees(sal) + ' a month' : 'Not set'}</b></div>
         <div><span>Phone</span><b>{p.phone || 'Not filled'}</b></div>
@@ -316,6 +316,28 @@ export function ProbationSheet({ p, me, onClose, onSaved, onLetGo }) {
       {p.probation_until && <><div className="lbl">Decision</div><Chips label="Decision" options={['Confirm as permanent', 'Extend 1 month', 'End here']} value={d} onPick={setD} /></>}
       <p className="err" role="alert">{s.err}</p>
       <p className="note">The owner sees your decision.</p>
+    </HrSheet>
+  )
+}
+
+// PS5b. The first-day date. Many came from the day the login was made, not the real joining day; paid leave (from Apr 2027) counts from it.
+export function JoinedSheet({ p, me, onClose, onSaved }) {
+  const [on, setOn] = useState(p.joined ? p.joined.slice(0, 10) : '')
+  const s = useSave()
+  const save = () => s.run(async () => {
+    if (!on) throw 'Pick the first working day.'
+    if (on > new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })) throw 'The joining day cannot be in the future.'
+    must(await supabase.from('hr_people').upsert({ user_id: p.id, joined_on: on, updated_by: me.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }))
+    toastSuccess(`Joining date saved for ${p.name}`); onSaved()
+  })
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={'Joining date · ' + p.name}
+      footer={<><button type="button" className="btn o" disabled={s.busy} onClick={onClose}>Cancel</button>
+        <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={save}><Check size={16} strokeWidth={1.6} />{s.busy ? 'Saving…' : 'Save'}</button></>}>
+      <label className="lbl" htmlFor="jn-on" style={{ display: 'block' }}>First working day</label>
+      <input id="jn-on" type="date" className="fld" value={on} onChange={e => { setOn(e.target.value); s.setErr('') }} />
+      <p className="err" role="alert">{s.err}</p>
+      <p className="note">Use the real first day at work. Paid leave from April 2027 counts from this date.</p>
     </HrSheet>
   )
 }
