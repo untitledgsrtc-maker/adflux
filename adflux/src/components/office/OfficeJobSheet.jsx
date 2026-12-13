@@ -32,6 +32,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
   const [later, setLater] = useState(null)
   const [pickLater, setPickLater] = useState(false)
   const [pickDue, setPickDue] = useState(false)
+  const [dueDraft, setDueDraft] = useState('')
   const [giveTo, setGiveTo] = useState('')
   const [why, setWhy] = useState('')
   const [back, setBack] = useState(false)
@@ -149,8 +150,12 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
           <div className="lbl">Due day</div>
           <div className="chips">{dueOpts.map(([l, iso]) =>
             <button key={l} type="button" className={`chip${due === iso ? ' on' : ''}`} disabled={busy} onClick={() => setDue(iso)}>{l}</button>)}
-            <button type="button" className={`chip${pickDue || (due && !dueOpts.some(([, d]) => d === due)) ? ' on' : ''}`} disabled={busy} onClick={() => setPickDue(true)}>{due && !dueOpts.some(([, d]) => d === due) ? fmtDay(due, today) : 'Pick a date'}</button></div>
-          {pickDue && <input className="fld" type="date" min={today} defaultValue={due || ''} aria-label="Pick a due date" style={{ marginTop: 8 }} disabled={busy} onChange={(e) => { if (e.target.value && e.target.value !== due) setDue(e.target.value) }} />}
+            <button type="button" className={`chip${pickDue || (due && !dueOpts.some(([, d]) => d === due)) ? ' on' : ''}`} disabled={busy} onClick={() => { setPickDue(true); setDueDraft(due && due >= today ? due : '') }}>{due && !dueOpts.some(([, d]) => d === due) ? fmtDay(due, today) : 'Pick a date'}</button></div>
+          {pickDue && <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <input className="fld" type="date" min={today} value={dueDraft} aria-label="Pick a due date" style={{ flex: 1, minWidth: 0 }} disabled={busy} onChange={(e) => setDueDraft(e.target.value)} />
+            {/* typing fires a change per digit (year 0002...), so save only on the button */}
+            <button type="button" className="btn o" style={{ flex: 'none' }} disabled={busy || !dueDraft || dueDraft < today || dueDraft === due} onClick={() => setDue(dueDraft)}>Set due date</button>
+          </div>}
           <div className="lbl">Due time today</div>
           <div className="chips">{TIMES.map(([t, l]) =>
             <button key={t} type="button" className={`chip${due === today && mine.due_time?.slice(0, 5) === t ? ' on' : ''}`} disabled={busy} onClick={() => setTime(t)}>{l}</button>)}</div>
