@@ -44,6 +44,8 @@ export function timeOptions() {
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
 
 // meeting: sales reps get 'Book a meeting' (same two writes as TcLeadV2.saveMeeting / PostCallOutcomeModal).
+const MEET_TIMES = ['10:00', '11:00', '14:00', '16:00']   // design book()
+
 export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose, onSaved, onSettled, meeting = false }) {
   const profile = useAuthStore(s => s.profile)
   const [view, setView] = useState('main')   // main | int | times
@@ -215,17 +217,34 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
           </button>
         </>}
 
-        {view === 'meet' && <>
-          {back('int')}{who}
-          <h4>When is the meeting?</h4>
-          <label className="fl" htmlFor="tc-mpick">Date and time</label>
-          <input className="tin" id="tc-mpick" type="datetime-local" value={pick} onChange={e => setPick(e.target.value)} />
-          <label className="fl" htmlFor="tc-mnote">Note (optional)</label>
-          <input className="tin" id="tc-mnote" placeholder="e.g. Meet at their shop" value={mNote} onChange={e => setMNote(e.target.value)} />
-          <button type="button" className="cta" style={{ height: 52, fontSize: 16 }} disabled={saving || !pick} onClick={saveMeeting}>
-            {saving ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Book meeting'}
-          </button>
-        </>}
+        {view === 'meet' && (() => {
+          // Design book(): Day chips, Time chips, Place. Same save as before (place goes in the note, read back by placeOf).
+          const [pd, pt0] = pick.split('T'); const pt = (pt0 || '').slice(0, 5)
+          const days = [snoozeDate(istTodayISO())]
+          while (days.length < 3) days.push(snoozeDate(days[days.length - 1]))
+          const tom = istTodayPlusDays(1)
+          const dayName = d => d === tom ? 'Tomorrow' : new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'long' })
+          const set = (d, t) => setPick(`${d || pd}T${t || pt}`)
+          return <>
+            {back('int')}{who}
+            <h4>Next meeting</h4>
+            <label className="fl">Day</label>
+            <div className="pick">
+              {days.map(d => <button type="button" key={d} className={pd === d ? 'on' : ''} aria-pressed={pd === d} onClick={() => set(d)}>{dayName(d)}</button>)}
+              <input type="date" className="tin" style={{ width: 160, height: 44 }} aria-label="Pick a date" min={istTodayISO()} value={days.includes(pd) ? '' : pd} onChange={e => e.target.value && set(e.target.value)} />
+            </div>
+            <label className="fl">Time</label>
+            <div className="pick">
+              {MEET_TIMES.map(t => <button type="button" key={t} className={pt === t ? 'on' : ''} aria-pressed={pt === t} onClick={() => set(null, t)}>{time12(t)}</button>)}
+              <input type="time" className="tin" style={{ width: 130, height: 44 }} aria-label="Pick a time" value={MEET_TIMES.includes(pt) ? '' : pt} onChange={e => e.target.value && set(null, e.target.value)} />
+            </div>
+            <label className="fl" htmlFor="tc-mnote">Place</label>
+            <input className="tin" id="tc-mnote" placeholder="Their shop" value={mNote} onChange={e => setMNote(e.target.value)} />
+            <button type="button" className="cta" style={{ height: 52, fontSize: 16, marginTop: 12 }} disabled={saving || !pd || !pt} onClick={saveMeeting}>
+              {saving ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Save meeting'}
+            </button>
+          </>
+        })()}
 
         {view === 'times' && <>
           {back(timesFor === 'int' ? 'int' : 'main')}{who}
