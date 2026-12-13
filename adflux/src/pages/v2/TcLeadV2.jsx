@@ -107,7 +107,8 @@ export default function TcLeadV2() {
   const [edit, setEdit] = useState(null)   // { company, email, city, industry } while the Edit details sheet is open
   const [meetFu, setMeetFu] = useState(null)   // today's open meeting booking on this lead (design: I'm here replaces Call)
   const [here, setHere] = useState(false)
-  const [meet, setMeet] = useState(null)   // { date, time, note } while the Book a meeting sheet is open
+  const [meet, setMeet] = useState(null)   // { date, time, note, rep } while the Book a meeting sheet is open
+  const [reps, setReps] = useState(null)   // Phase 865: telecaller picks the sales person (design rule 3)
   const [sheetErr, setSheetErr] = useState('')
   const sheetRef = useRef(false)           // same-tick double-tap latch (CLAUDE.md section 47)
   const [meetDone, setMeetDone] = useState(false)   // a meeting was logged on this lead today
@@ -299,12 +300,26 @@ export default function TcLeadV2() {
     } catch (e) { setSheetErr('Could not save. Check the internet and try again.') }
     finally { setBusy(false); sheetRef.current = false }
   }
+  // Phase 865 (owner 13 Dec): a telecaller books for a sales rep; the lead is shared (she stays on it,
+  // the rep is added) and the booking is in the rep's name. One server call does the writes.
+  async function bookForRep(date, time, note) {
+    const rep = (reps || []).find(r => r.id === meet.rep)
+    if (!rep) { setSheetErr('Pick the sales person.'); return }
+    sheetRef.current = true; setBusy(true)
+    try {
+      const { error } = await supabase.rpc('tc_book_meeting_for_rep', { p_lead_id: lead.id, p_rep_id: rep.id, p_date: date, p_time: time, p_place: note || null })
+      if (error) { setSheetErr('Could not book. ' + error.message); return }
+      setMeet(null); toastSuccess(`Booked for ${rep.name}, ${dueLabel(date, time)}. It shows on their Today and they get a reminder.`); load()
+    } catch (e) { setSheetErr('Could not book. Check the internet and try again.') }
+    finally { setBusy(false); sheetRef.current = false }
+  }
   // Same two writes as the after-call box's Meeting choice (PostCallOutcomeModal): an open follow-up for the
   // booked time + a 'Meeting scheduled' timeline row, which the meeting counters and score leave out (section 33).
   async function saveMeeting() {
     if (sheetRef.current) return
     const { date, time } = meet, note = meet.note.trim()
     if (!date || !time) { setSheetErr('Pick the date and time.'); return }
+    if (isTc) return bookForRep(date, time, note)
     if (date < istTodayISO() || (date === istTodayISO() && time <= new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))) { setSheetErr('That time has already gone. Pick a later time.'); return }
     sheetRef.current = true; setBusy(true)
     try {
@@ -335,7 +350,12 @@ export default function TcLeadV2() {
 
   const fullPage = label => [label, () => { setMore(false); navigate(`/leads/${lead.id}`, { state: { full: true } }) }]
   const sales = isSalesNew(profile)
-  const openBook = () => { setMore(false); setSheetErr(''); setMeet({ date: bookDays()[0], time: '11:00', note: sales ? (placeOf(meetFu) || '') : '' }) }
+  const isTc = profile?.team_role === 'telecaller'   // Phase 865: telecaller books for a sales rep
+  const openBook = () => {
+    setMore(false); setSheetErr(''); setMeet({ date: bookDays()[0], time: '11:00', note: sales ? (placeOf(meetFu) || '') : '', rep: null })
+    if (isTc && !reps) supabase.from('users').select('id, name, segment_access').eq('is_active', true).eq('role', 'sales').in('team_role', ['sales', 'sales_manager']).order('name')
+      .then(({ data }) => setReps((data || []).filter(r => ['ALL', lead.segment].includes(r.segment_access || 'ALL'))))
+  }
   const openNote = () => { setMore(false); setSheetErr(''); setNoteDraft(lead.notes || '') }
   const MORE = sales ? [   // design more(): sales order
     [MapPin, 'Log a meeting now', () => { setMore(false); setLogNow(true) }],
@@ -509,7 +529,15 @@ export default function TcLeadV2() {
             <label className="fl" htmlFor="tcl-mp">Place</label>
             <input id="tcl-mp" className="tin" placeholder="e.g. Their shop" value={meet.note} onChange={e => setMeet(x => ({ ...x, note: e.target.value }))} />
           </> : <>
-          <p className="tcl-sub">{profile?.team_role === 'telecaller' ? 'A sales rep meets the client. You book the time.' : 'Pick when you will meet them.'}</p>
+          <p className="tcl-sub">{isTc ? 'A sales rep meets the client. You book the time.' : 'Pick when you will meet them.'}</p>
+          {isTc && <>
+            <label className="fl">Which sales person?</label>
+            <div className="pick">
+              {reps == null ? <Loader2 size={16} strokeWidth={1.6} className="spin" />
+                : reps.length ? reps.map(r => <button type="button" key={r.id} className={meet.rep === r.id ? 'on' : ''} onClick={() => setMeet(x => ({ ...x, rep: r.id }))}>{r.name}</button>)
+                : <span className="tcl-sub">No sales person found for this lead.</span>}
+            </div>
+          </>}
           <div className="tcl-duo">
             <div><label className="fl" htmlFor="tcl-md">Date</label><input id="tcl-md" className="tin" type="date" min={istTodayISO()} value={meet.date} onChange={e => setMeet(x => ({ ...x, date: e.target.value }))} /></div>
             <div><label className="fl" htmlFor="tcl-mt">Time</label><input id="tcl-mt" className="tin" type="time" value={meet.time} onChange={e => setMeet(x => ({ ...x, time: e.target.value }))} /></div>
@@ -517,7 +545,7 @@ export default function TcLeadV2() {
           <div><label className="fl" htmlFor="tcl-mn">Note (optional)</label><input id="tcl-mn" className="tin" placeholder="e.g. Meet at their shop" value={meet.note} onChange={e => setMeet(x => ({ ...x, note: e.target.value }))} /></div>
           </>}
           {sheetErr && <p className="tcl-err" role="alert">{sheetErr}</p>}
-          <button type="button" className="cta" disabled={busy} onClick={saveMeeting}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : sales ? 'Save meeting' : 'Book meeting'}</button>
+          <button type="button" className="cta" disabled={busy} onClick={saveMeeting}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : sales ? 'Save meeting' : isTc && meet.rep ? `Book for ${(reps || []).find(r => r.id === meet.rep)?.name || 'them'}` : 'Book meeting'}</button>
         </div>}
       </Modal>
       <WhatsAppSendModal open={waOpen} lead={lead} sheet={sales} initialTemplateId={tpl?.id} onClose={() => setWaOpen(false)}
