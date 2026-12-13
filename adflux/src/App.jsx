@@ -439,6 +439,13 @@ function OfficeNewOnly({ children }) {
   return isOfficeNew(profile) ? children : <Navigate to="/my-work" replace />
 }
 
+// Office trial people never land on the old page: every work notification links to /my-work (14 Dec 2026).
+function OldMyWork({ children }) {
+  const { profile, loading } = useAuth()
+  if (loading) return <LoadingScreen />
+  return isOfficeNew(profile) ? <Navigate to="/o/today" replace /> : children
+}
+
 // New HR pages (hr_simple.html): admin / co_owner by link while built; Riya after her check (hrTrial.js).
 function HrNewOnly({ children }) {
   const { profile, loading } = useAuth()
@@ -643,7 +650,7 @@ export default function App() {
           <Route path="/o/today"                   element={<OfficeNewOnly><ErrorBoundary label="Office Today (new)"><OfficeTodayV2 /></ErrorBoundary></OfficeNewOnly>} />
           <Route path="/o/hours"                   element={<OfficeNewOnly><ErrorBoundary label="Office hours (new)"><OfficeHoursV2 /></ErrorBoundary></OfficeNewOnly>} />
           <Route path="/o/me"                      element={<OfficeNewOnly><ErrorBoundary label="Office me (new)"><OfficeMeV2 /></ErrorBoundary></OfficeNewOnly>} />
-          <Route path="/my-work"                   element={<MyWorkV2 />} />
+          <Route path="/my-work"                   element={<OldMyWork><MyWorkV2 /></OldMyWork>} />
           <Route path="/team-work"                 element={<TeamWorkV2 />} />
           <Route path="/work-profile"              element={<WorkProfileV2 />} />
           <Route path="/ops-fix/:depotId"          element={<RequireOps execToHome><OpsFixV2 /></RequireOps>} />
