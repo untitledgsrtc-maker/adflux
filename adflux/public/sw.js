@@ -17,12 +17,11 @@
 // + srcDir: 'public' + filename: 'sw.js', Workbox precache manifest
 // is injected at build time via the precacheAndRoute call below.
 
-import { precacheAndRoute } from 'workbox-precaching'
+import { precacheAndRoute, matchPrecache } from 'workbox-precaching'
 import { registerRoute, NavigationRoute } from 'workbox-routing'
 import { CacheFirst, StaleWhileRevalidate, NetworkFirst } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
 import { CacheableResponsePlugin } from 'workbox-cacheable-response'
-import { createHandlerBoundToURL } from 'workbox-precaching'
 
 // ─── PRECACHE ───────────────────────────────────────────────────────
 // vite-plugin-pwa injects the build manifest here. Without it the
@@ -40,7 +39,22 @@ precacheAndRoute(self.__WB_MANIFEST || [])
 // this, `import('html2canvas')` for the PDF renderer was loading
 // HTML — Safari rejected it as "Expected a JavaScript-or-Wasm module
 // script but the server responded with a MIME type of text/html."
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), {
+// Phase 870 — page loads go to the network first (5 s cap), the saved
+// copy only when offline / slow / server error. A saved index.html from
+// an older deploy points at an entry file Vercel no longer serves (404)
+// -> blank page until the new SW finished installing (seen 13 Dec 2026).
+async function freshShellFirst({ request }) {
+  try {
+    const res = await Promise.race([
+      fetch(request),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000)),
+    ])
+    if (res.ok || res.type === 'opaqueredirect') return res
+  } catch { /* offline or slow: use the saved copy */ }
+  return (await matchPrecache('/index.html')) || fetch(request)
+}
+
+registerRoute(new NavigationRoute(freshShellFirst, {
   denylist: [
     /^\/assets\//,
     /^\/fonts\//,
