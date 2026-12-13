@@ -152,9 +152,9 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
             <button key={l} type="button" className={`chip${due === iso ? ' on' : ''}`} disabled={busy} onClick={() => setDue(iso)}>{l}</button>)}
             <button type="button" className={`chip${pickDue || (due && !dueOpts.some(([, d]) => d === due)) ? ' on' : ''}`} disabled={busy} onClick={() => { setPickDue(true); setDueDraft(due && due >= today ? due : '') }}>{due && !dueOpts.some(([, d]) => d === due) ? fmtDay(due, today) : 'Pick a date'}</button></div>
           {pickDue && <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-            <input className="fld" type="date" min={today} value={dueDraft} aria-label="Pick a due date" style={{ flex: 1, minWidth: 0 }} disabled={busy} onChange={(e) => setDueDraft(e.target.value)} />
+            <input className="fld" type="date" min={today} max={addDaysISO(today, 365)} value={dueDraft} aria-label="Pick a due date" style={{ flex: 1, minWidth: 0 }} disabled={busy} onChange={(e) => setDueDraft(e.target.value)} />
             {/* typing fires a change per digit (year 0002...), so save only on the button */}
-            <button type="button" className="btn o" style={{ flex: 'none' }} disabled={busy || !dueDraft || dueDraft < today || dueDraft === due} onClick={() => setDue(dueDraft)}>Set due date</button>
+            <button type="button" className="btn o" style={{ flex: 'none' }} disabled={busy || dueDraft.length !== 10 || dueDraft < today || dueDraft > addDaysISO(today, 365) || dueDraft === due} onClick={() => setDue(dueDraft)}>Set due date</button>
           </div>}
           <div className="lbl">Due time today</div>
           <div className="chips">{TIMES.map(([t, l]) =>
