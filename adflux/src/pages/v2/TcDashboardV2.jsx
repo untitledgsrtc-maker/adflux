@@ -209,7 +209,7 @@ export default function TcDashboardV2() {
   const con = d.calls ? Math.round((d.conn / d.calls) * 100) : 0
   const mCon = d.month.calls ? Math.round((d.month.conn / d.month.calls) * 100) : 0
   const tiles = sales ? [
-    ['m', 'Meetings today', d.meet.done, false, '/s/route'],
+    ['m', 'Meetings today', `${d.meet.done} / ${d.meet.target}`, false, '/s/route'],
     ['cb', 'Follow-ups due', d.tiles.cb, true, '/follow-ups'],
     ['con', 'Calls', d.calls, false, '/tc/calls'],
     ['n', 'New leads', d.tiles.q, false, '/tc/leads'],

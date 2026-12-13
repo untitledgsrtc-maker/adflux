@@ -254,6 +254,8 @@ export default function ProposedIncentiveCard({ compact = false, variant, onOpen
         const won  = forecast.wonUnsettledTotal || 0
         const stalePart = forecast.wonAge?.stale > 0 ? ` · ₹${fmt(forecast.wonAge.staleValue)} stale` : ''
         if (open === 0 && won === 0) return 'Forecast is flat — send quotes to build your open pipeline.'
+        // dashboard card (sales_minimal + telecaller_minimal dash()): always 'open + won-not-settled'
+        if (variant === 'tcdash' && open > 0) return `₹${fmt(open)} open + ₹${fmt(won)} won-not-settled${stalePart}.`
         if (won === 0)  return `Incremental on ₹${fmt(open)} open pipeline if every non-lost quote closes this month.`
         if (open === 0) return `₹${fmt(won)} from won quotes still collecting${stalePart}.`
         return `₹${fmt(open)} open + ₹${fmt(won)} won-not-settled${stalePart}.`

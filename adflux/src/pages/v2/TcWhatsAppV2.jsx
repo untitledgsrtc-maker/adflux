@@ -137,14 +137,18 @@ export default function TcWhatsAppV2() {
         : tab === 'chats' ? <>
             {chats.length > 0 && <>
               <div className="search"><Search size={18} strokeWidth={1.6} aria-hidden="true" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, number or message" aria-label="Search chats" /></div>
+              {sales && <div className="chips" role="group" aria-label="Lead came from">
+                {['all', ...sources].map(s => <button key={s} type="button" className={`chip${src === s ? ' on' : ''}`} aria-pressed={src === s} onClick={() => setSrc(s)}>{s === 'all' ? 'All sources' : s}</button>)}
+              </div>}
               <div className="chips" role="group" aria-label="Filter chats">
                 {FILTERS.map(([k, l]) => <button key={k} type="button" className={`chip${filt === k ? ' on' : ''}`} aria-pressed={filt === k} onClick={() => setFilt(k)}>{l}</button>)}
               </div>
+              {!sales && <>
               <label className="fl" htmlFor="tc-wa-src">Lead came from</label>
               <select id="tc-wa-src" className="tin" value={src} onChange={e => setSrc(e.target.value)}>
                 <option value="all">All sources</option>
                 {sources.map(s => <option key={s} value={s}>{s}</option>)}
-              </select>
+              </select></>}
             </>}
             {chats.length === 0 ? <div className="list"><div className="row"><div className="tx"><span>No chats assigned to you yet.</span></div></div></div>
               : shown.length === 0 ? <div className="list"><div className="row"><div className="tx"><b>No chats found</b><span>{q ? `Nothing matches "${q}".` : 'No chats with this filter.'}</span></div><button type="button" className="sec" style={{ width: 'auto', padding: '0 14px', height: 44, flex: 'none' }} onClick={() => { setQ(''); setFilt('all'); setSrc('all') }}>Show all</button></div></div>
@@ -161,7 +165,7 @@ export default function TcWhatsAppV2() {
                     </div>
                   )
                 })}</div>}
-            <p className="lead-in" style={{ marginTop: 12 }}>You can reply freely within 24 hours of their last message. After that, send a template.</p>
+            {!sales && <p className="lead-in" style={{ marginTop: 12 }}>You can reply freely within 24 hours of their last message. After that, send a template.</p>}
           </>
         : tpls.error ? <div className="err" role="alert">Could not load templates: {tpls.error}<button type="button" onClick={() => setTick(t => t + 1)}>Try again</button></div>
         : tpls.length === 0 ? <div className="list"><div className="row"><div className="tx"><span>No templates yet.</span></div></div></div>
