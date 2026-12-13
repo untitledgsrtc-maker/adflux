@@ -3,7 +3,7 @@
 // Phase 857 - sales trial "Today's route" (design sales_minimal.html route()).
 // Read only: km from daily_ta (the TA number), day start from work_sessions,
 // done meetings from lead_activities minus the section 33 prefixes.
-// shortcut: list only, no map; add the map when the owner asks.
+// Map = the shared RepMapPanel (own pins + today's GPS line; its km label is the same daily_ta number).
 
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -11,6 +11,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { istTodayISO } from '../../utils/istDate'
 import TcBar from '../../components/tc/TcBar'
+import RepMapPanel from '../../components/leads/RepMapPanel'
 import '../../styles/tc-new.css'
 
 const time = t => new Date(t).toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })   // 12:44 PM, as the design
@@ -44,6 +45,7 @@ export default function SalesRouteV2() {
   return (
     <div className="tcn pg">
       <TcBar title="Today's route" sub={data ? `${data.km.toFixed(1)} km so far` : ''} back={['/tc/me', 'Back to Me']} />
+      {profile?.id && <RepMapPanel userId={profile.id} defaultCollapsed={false} />}
       {err ? <div className="err" role="alert">Could not load your route: {err}</div>
         : !data ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
         : rows.length === 0 ? <div className="list"><div className="row"><div className="tx"><span>Your day has not started yet.</span></div></div></div>
