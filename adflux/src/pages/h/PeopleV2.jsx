@@ -255,7 +255,7 @@ export default function PeopleV2() {
         {(() => {
           const inToday = working.filter(p => p.checkIn), sent = inToday.filter(p => p.evening), notSent = inToday.filter(p => !p.evening)
           return inToday.length > 0 && <div className="box" style={{ marginTop: 12 }}><h3>Evening report today<span>{sent.length} of {inToday.length} sent</span></h3>
-            <p style={{ fontSize: 14, margin: 0 }}>Evening report sent: {sent.length} of {inToday.length}{notSent.length ? <> · not sent: <b>{notSent.map(p => p.name.split(' ')[0]).join(', ')}</b></> : ''}</p></div>
+            <p style={{ fontSize: 14, margin: 0 }}>{notSent.length ? <>Not sent yet: <b>{notSent.map(p => p.name.split(' ')[0]).join(', ')}</b></> : 'Everyone who came in has sent it.'}</p></div>
         })()}
         <p className="note">Times come from the check-in on their phone; office staff from the Work timer. Sales and telecalling are late by the app's own check-in rule; office after 10:15.</p>
       </>}
