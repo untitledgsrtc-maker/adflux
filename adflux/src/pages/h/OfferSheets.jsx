@@ -477,7 +477,7 @@ export function LoginSheet({ r, onClose, onSaved }) {
           <button type="button" className="btn o" onClick={onSaved}>Later</button>
           <button type="button" className="btn y" style={{ flex: 1 }} onClick={() => { openWhatsApp(r.c.phone || done.phone || '', msg); onSaved() }}><Send size={16} strokeWidth={1.6} />Send on WhatsApp</button>
         </>}>
-        <div className="rule" style={{ marginTop: 0 }}><Check size={18} strokeWidth={1.6} /><div><b>Login is ready.</b> Now send it to {fn}. {done.old ? 'This is the old login switched back on, so the old email and password stay.' : done.reused ? 'This email had a login already, so the old password stays.' : 'The password is shown only this once.'}</div></div>
+        <div className="rule" style={{ marginTop: 0 }}><Check size={18} strokeWidth={1.6} /><div><b>Login is ready.</b> Now send it to {fn}. {done.old ? 'Merged with the old login, so the old email and password stay.' : done.reused ? 'This email had a login already, so the old password stays.' : 'The password is shown only this once.'}</div></div>
         <div className="lbl">Message</div>
         <div className="msgb" style={{ whiteSpace: 'pre-line' }}>{msg}</div>
         <div className="chips" style={{ marginTop: 12 }}>
@@ -493,10 +493,10 @@ export function LoginSheet({ r, onClose, onSaved }) {
   if (pick) {
     const same = last10(pick.whatsapp_number) && last10(pick.whatsapp_number) === last10(o?.mobile || r.c.phone)
     return (
-      <HrSheet open onClose={() => !s.busy && onClose()} title={'Use old login · ' + r.c.name}
+      <HrSheet open onClose={() => !s.busy && onClose()} title={'Merge with old login · ' + r.c.name}
         footer={<>
           <button type="button" className="btn o" disabled={s.busy} onClick={() => { setPick(null); s.setErr('') }}><ChevronLeft size={16} strokeWidth={1.6} />Back</button>
-          <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={saveOld}><History size={16} strokeWidth={1.6} />{s.busy ? 'Switching on…' : 'Use this login'}</button>
+          <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={saveOld}><History size={16} strokeWidth={1.6} />{s.busy ? 'Merging…' : 'Merge'}</button>
         </>}>
         <div className="lbl" style={{ marginTop: 0 }}>Old login</div>
         <div className="tl">
@@ -519,7 +519,7 @@ export function LoginSheet({ r, onClose, onSaved }) {
     )
   }
   if (olds) return (
-    <HrSheet open onClose={onClose} title="Pick the old login"
+    <HrSheet open onClose={onClose} title="Pick the old login to merge with"
       footer={<button type="button" className="btn o" style={{ flex: 1 }} onClick={() => setOlds(null)}><ChevronLeft size={16} strokeWidth={1.6} />Back</button>}>
       <p className="note" style={{ marginTop: 0 }}>Logins that are switched off. Same mobile number shows first.</p>
       {olds.length ? <div className="box" style={{ padding: 0 }}>{olds.map((u, i) => {
@@ -553,7 +553,7 @@ export function LoginSheet({ r, onClose, onSaved }) {
           <div><span>Login email</span><b>{o.candidate_email}</b></div>
           <div><span>Mobile</span><b>{o.mobile || r.c.phone || 'Not filled'}</b></div>
         </div>
-        <button type="button" className="link" style={{ minHeight: 44 }} disabled={s.busy || locked} onClick={openOlds}>Worked here before? Use an old login</button>
+        <button type="button" className="link" style={{ minHeight: 44 }} disabled={s.busy || locked} onClick={openOlds}>Worked here before? Merge with an old login</button>
         {existing
           ? <div className="rule"><AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--amber-t)' }} /><div>{isHR ? 'This email already belongs to a staff member. Fix the offer with the new person\'s own email, or ask the owner.' : 'This email already has a login. Make login links it and keeps its existing password.'}</div></div>
           : <>
