@@ -3,7 +3,7 @@
 // and approvals come out the same. Old /my-work stays for everyone else. Hours: /o/hours; Day report: OfficeReportSheet.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Play, Pause, Check, Plus, Clock, Send, Coffee, AlertTriangle, LayoutGrid, List, Undo2, Bell } from 'lucide-react'
+import { Play, Pause, Check, Plus, Clock, Send, Coffee, AlertTriangle, LayoutGrid, List, Undo2, Bell, MessageSquare } from 'lucide-react'
 import '../../styles/office-new.css'
 import { supabase } from '../../lib/supabase'
 import { workRpc } from '../../utils/workFinish'
@@ -255,6 +255,8 @@ export default function OfficeTodayV2() {
     }
     return null
   }, [approved, running])
+  // Design: one banner at a time. "Still working?" goes first: unanswered, the timer stops by itself.
+  const ban = stillAsk ? 'still' : newJob ? 'new' : showStopped ? 'stop' : showLunch ? 'lunch' : longPause && !askTime ? 'pause' : ''
   const hide = (k) => { store.set(k); setHidden((n) => n + 1) }
 
   const resume = (en) => {
@@ -330,35 +332,35 @@ export default function OfficeTodayV2() {
               onStartCard={(id) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: id })}
               onCreateAndStart={createCardAndStart} />}
 
-        {newJob && (
+        {ban === 'new' && (
           <div className="ban" role="status"><Plus size={18} strokeWidth={1.6} aria-hidden="true" />
             <span><b>New job from {nameOf(newJob.by)}.</b> {newJob.title}{dueText({ due: newJob.due, dueTime: newJob.dueTime, status: 'assigned' }, today) ? ` · due ${dueText({ due: newJob.due, dueTime: newJob.dueTime, status: 'assigned' }, today).toLowerCase()}` : ''}</span><span style={{ flex: 1 }} />
             <button type="button" className="btn o" onClick={() => { setOpenTask(newJob.taskId); setNewJob(null) }}>Open</button>
             <button type="button" className="btn o" onClick={() => setNewJob(null)}>OK</button>
           </div>
         )}
-        {showStopped && (
+        {ban === 'stop' && (
           <div className="ban" role="status"><Clock size={18} strokeWidth={1.6} aria-hidden="true" />
             <span><b>Timer stopped at {fmtTimeIST(lastEntry.ended_at)}.</b> No mouse or keyboard for a while on {lastEntry.task_label || 'your job'}.</span><span style={{ flex: 1 }} />
             <button type="button" className="btn o" disabled={busy} onClick={() => { hide(stoppedKey); resume(lastEntry) }}>Start again</button>
             <button type="button" className="btn o" onClick={() => setAskTime({ from: istMinUp(new Date(lastEntry.ended_at).getTime()), to: nowMin, label: lastEntry.task_label, project: lastEntry.project_id, key: stoppedKey })}>I was still working</button>
           </div>
         )}
-        {stillAsk && (
+        {ban === 'still' && (
           <div className="ban" role="status"><Clock size={18} strokeWidth={1.6} aria-hidden="true" />
             <span><b>Still working on {running?.task_label || runItem?.title || 'this'}?</b> The timer has run {fmtDur(runSecs)} without a pause. It stops by itself if you do not answer.</span><span style={{ flex: 1 }} />
             <button type="button" className="btn y" disabled={busy} onClick={() => rpc('work_confirm_working', {})}>Yes, still working</button>
             <button type="button" className="btn o" disabled={busy} onClick={() => rpc('work_clock_stop', {}, 'Paused')}>Stop timer</button>
           </div>
         )}
-        {showLunch && (
+        {ban === 'lunch' && (
           <div className="ban" role="status"><Coffee size={18} strokeWidth={1.6} aria-hidden="true" />
             <span><b>Lunch is 1 to 2 PM.</b> It is not work time. Pause your timer before you go.</span><span style={{ flex: 1 }} />
             <button type="button" className="btn y" disabled={busy} onClick={() => rpc('work_clock_stop', {}, 'Paused for lunch')}>Pause now</button>
             <button type="button" className="btn o" onClick={() => hide(lunchKey)}>I am working</button>
           </div>
         )}
-        {longPause && !askTime && !showStopped && (
+        {ban === 'pause' && (
           <div className="ban" role="status"><Clock size={18} strokeWidth={1.6} aria-hidden="true" />
             <span><b>You were away {fmt12(longPause.a)} to {fmt12(longPause.b)}.</b> Lunch is 1 hour. What about the other {fmtDur(longPause.extra * 60)}?</span><span style={{ flex: 1 }} />
             <button type="button" className="btn o" onClick={() => setAskTime({ from: longPause.part[0], to: longPause.part[1], label: longPause.label, project: longPause.project, key: longPause.key })}>I was working</button>
@@ -386,12 +388,11 @@ export default function OfficeTodayV2() {
                   runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)}
                   onPlay={play} onPause={pause} hint="tick = done · play = start the timer"
                   empty="List done for today" />
-                {routine.length > 0 && <section className="grp">
+                {routine.some(isOpen) && <section className="grp">
                   <div className="gh"><h2>Daily routine</h2><span className="c num">{routineDone} of {routine.length}</span><span className="bar"><i style={{ width: `${100 * routineDone / routine.length}%` }} /></span><span className="sp" />
                     <span style={{ fontSize: 12, color: 'var(--muted)' }}>tick when done, no timer needed</span>
                     <button type="button" className="link" style={{ marginLeft: 10, minHeight: 44 }} onClick={() => setNewDaily(true)}>Add</button></div>
-                  {routine.some(isOpen) ? <JobList xs={routine.filter(isOpen)} all runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} bare />
-                    : <div className="lst"><p className="emp">All ticked for today.</p></div>}
+                  <JobList xs={routine.filter(isOpen)} all runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} bare />
                 </section>}
                 <LaterFold later={later} open={open.later} onToggle={() => setOpen((o) => ({ ...o, later: !o.later }))} runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
                 <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} />
@@ -541,7 +542,7 @@ function AskTimeSheet({ a, projects, busy, onClose, onSend, today }) {
   const [err, setErr] = useState('')
   const send = () => {
     if (!project) return setErr('Pick a client.')
-    if (why.trim().length < 5) return setErr('Write what you were doing, 5 letters or more.')
+    if (why.trim().length < 10) return setErr('Write at least 10 letters.')
     setErr('')
     onSend({ p_project: project, p_label: (a.label || why).trim().slice(0, 80), p_start: `${today}T${from}:00+05:30`, p_end: `${today}T${to}:00+05:30`, p_note: why.trim() })
   }
@@ -550,15 +551,15 @@ function AskTimeSheet({ a, projects, busy, onClose, onSend, today }) {
       <button type="button" className="btn o" onClick={onClose}>Cancel</button>
       <button type="button" className="btn y" disabled={busy} onClick={send}><Send size={18} strokeWidth={1.6} aria-hidden="true" />Send</button>
     </>}>
-      <p><b className="num">{fmt12(a.from)} to {fmt12(Math.min(1439, Math.max(a.from + 1, a.to)))}</b><br /><span style={{ color: 'var(--muted)' }}>{a.label || 'Work'}{a.project ? ` · ${projects.find((p) => p.id === a.project)?.name || ''}` : ''}</span></p>
+      <div className="kv"><span>{fmt12(a.from)} to {fmt12(Math.min(1439, Math.max(a.from + 1, a.to)))} · {a.label || 'Work'}</span><b className="num">{fmtDur(Math.max(60, (Math.min(1439, Math.max(a.from + 1, a.to)) - a.from) * 60))}</b></div>
       {!a.project && <select className="fld" value={project} onChange={(e) => setProject(e.target.value)} aria-label="Client" style={{ marginTop: 12 }}>
         <option value="">Pick a client</option>
         {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>}
-      <input className="fld" autoFocus maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} aria-label="What were you doing"
-        placeholder="What were you doing? Like: client call on my phone" style={{ marginTop: 12 }} onKeyDown={(e) => { if (e.key === 'Enter') send() }} />
+      <div className="lbl">What were you doing?</div>
+      <textarea className="fld" rows={3} autoFocus maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} aria-label="What were you doing" placeholder="Client call about the hoarding size" />
       {err && <div className="err" role="alert">{err}</div>}
-      <p className="note">Your head sees it and approves it, the same as forgotten time.</p>
+      <p className="note">Your head approves it. Until then these minutes are not counted.</p>
     </OfficeSheet>
   )
 }
@@ -631,7 +632,7 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
         <b>{i.title}</b>
         {(i.quote || (i.seconds >= 60 && !run)) && <div className="k3">{i.quote ? `Quote ${i.quote}` : ''}{i.quote && i.seconds >= 60 && !run ? ' · ' : ''}{i.seconds >= 60 && !run && <><span className="num">{fmtDur(i.seconds)}</span> today</>}</div>}
         <div className="k2"><span className="who">{i.by ? <><span className="av3">{i.by[0]}</span>from {i.by}</> : 'My own'}</span>
-          {i.cm > 0 && <span className="cmn">{i.cm} comment{i.cm > 1 ? 's' : ''}</span>}<span className="sp" />
+          {i.cm > 0 && <span className="cmn" aria-label={`${i.cm} comment${i.cm > 1 ? 's' : ''}`}><MessageSquare size={14} strokeWidth={1.6} aria-hidden="true" /><span className="num">{i.cm}</span></span>}<span className="sp" />
           <button type="button" className="ib" disabled={busy} aria-label={run ? 'Pause' : 'Start'} onClick={() => (run ? onPause() : onPlay(i))}>{run ? <Pause size={18} strokeWidth={1.6} /> : <Play size={18} strokeWidth={1.6} />}</button>
           <button type="button" className="ib" disabled={busy} aria-label="Done" onClick={() => onTick(i)}><Check size={18} strokeWidth={1.6} /></button></div>
       </div>
@@ -656,7 +657,7 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
                 ? xs.map((i, n) => (
                     <div key={i.id} className="dr" style={{ '--i': n }}>
                       <span className="ok"><Check size={14} strokeWidth={2.4} aria-hidden="true" /></span>
-                      <div role="button" tabIndex={0} onClick={() => onOpen(i)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(i) }}><b>{i.title}</b><span>{cname(i)}</span></div>
+                      <div role="button" tabIndex={0} onClick={() => onOpen(i)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(i) }}><b>{i.title}</b><span>{cname(i)}{i.seconds >= 60 ? ` · ${fmtDur(i.seconds)}` : ''}</span></div>
                       <button type="button" className="ib" disabled={busy} aria-label="Reopen" onClick={() => onTick(i)}><Undo2 size={18} strokeWidth={1.6} /></button>
                     </div>))
                 : ys.map(card)}

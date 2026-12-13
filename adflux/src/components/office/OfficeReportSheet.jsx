@@ -117,7 +117,7 @@ export default function OfficeReportSheet({ uid, name, today, entries, items, se
     </>}>
       {kv('Hours today', `${fmtDur(secs)} of 8h`)}
       {kv('Clock in', inTime ? `${inTime} · ${minOf(inRow.started_at) <= 615 ? 'on time' : 'late'}` : '-', inRow && minOf(inRow.started_at) > 615 ? 'var(--rose-t)' : null)}
-      {kv('Clock out', running ? 'Still working' : last ? fmtTimeIST(last.ended_at) : '-')}
+      {kv('Clock out', shared ? fmtTimeIST(shared.shared_at) : 'When you share, or 8 PM')}
       {span && kv('At work vs on a job', `${fmtDur(span.atWork)} · ${fmtDur(secs)}`)}
       {kv('Lunch 1-2 PM', lunchRan ? 'Timer ran, counted' : 'Not counted')}
       {kv('Finished', finished.length)}

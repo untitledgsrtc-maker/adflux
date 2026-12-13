@@ -148,7 +148,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
 
         <div className="lbl">Comments</div>
         {d.comments.length === 0 && <p style={{ color: 'var(--muted)', fontSize: 13 }}>No comments yet.</p>}
-        {d.comments.map((c) => <div key={c.id} className="cm"><div className="bb"><small>{nameOf(c.user_id)} · {new Date(c.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}</small>{c.body}</div></div>)}
+        {d.comments.map((c) => <div key={c.id} className="cm"><span className="av s" aria-hidden="true">{(nameOf(c.user_id) || '?')[0]}</span><div className="bb"><small>{nameOf(c.user_id)} · {new Date(c.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}</small>{c.body}</div></div>)}
         <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
           <input className="fld" value={comment} maxLength={1000} placeholder="Write a comment" aria-label="Write a comment" onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sendComment() }} />
           <button type="button" className="btn y" aria-label="Send comment" disabled={busy || !comment.trim()} onClick={sendComment} style={{ flex: 'none' }}><Send size={18} strokeWidth={1.6} /></button>

@@ -19,7 +19,8 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
   const [title, setTitle] = useState('')
   const [project, setProject] = useState('')
   const [day, setDay] = useState(today)
-  const [tTyped, setTTyped] = useState('')
+  // Design fills in 5:00 PM; after 5 PM that would be a passed time for today, so start empty then.
+  const [tTyped, setTTyped] = useState(() => (new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }) < '17' ? '5:00' : ''))
   const [ampm, setAmpm] = useState('PM')
   // Typed "5" / "5:30" + AM/PM -> "17:30"; '' when empty, null when it can't be read.
   const time = (() => { const m = tTyped.trim().match(/^(\d{1,2})(?:[:.](\d{2}))?$/); if (!tTyped.trim()) return ''; if (!m || +m[1] < 1 || +m[1] > 12 || +(m[2] || 0) > 59) return null; return `${String((+m[1] % 12) + (ampm === 'PM' ? 12 : 0)).padStart(2, '0')}:${m[2] || '00'}` })()

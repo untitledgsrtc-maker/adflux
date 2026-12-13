@@ -9,7 +9,8 @@ import { useAuth } from '../../hooks/useAuth'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { istTodayISO } from '../../utils/istDate'
 import { isoDow } from '../../utils/workRepeat'
-import { fmtDur, dayStartISO, addDaysISO, fmtTimeIST, fmtDateShort, clientColor } from '../../utils/workUtils'
+import { fmtDur, dayStartISO, addDaysISO, fmtTimeIST, fmtDateShort } from '../../utils/workUtils'
+import { pushToast } from '../../components/v2/Toast'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
 import OfficeForgotSheet from '../../components/office/OfficeForgotSheet'
@@ -88,12 +89,13 @@ export default function OfficeHoursV2() {
         </section>
 
         <div className="ds">
-          <div className="dsh"><b>Your day</b><span>time on the timer</span><span className="sp" /><span>10 AM to 7 PM</span></div>
+          <div className="dsh"><b>Your day</b><span>time on the timer · tap a block to see the job</span><span className="sp" /><span>10 AM to 7 PM</span></div>
           <div className="dsb">
             {todayRows.map((e, i) => {
               const a = Math.max(600, minOf(e.started_at)); const b = Math.min(1140, e.ended_at ? (dayOf(e.ended_at) === today ? minOf(e.ended_at) : 1440) : minOf(new Date(now).toISOString()))
               if (b <= a) return null
-              return <i key={e.id} title={`${projName(e.project_id) || 'No client'} · ${e.task_label || ''}`} style={{ '--i': i, left: `${(a - 600) / 540 * 100}%`, width: `${(b - a) / 540 * 100}%`, background: clientColor(projName(e.project_id)) }} />
+              const t = `${projName(e.project_id) || 'No client'} · ${e.task_label || 'Work'} · ${fmtTimeIST(e.started_at)}`
+              return <i key={e.id} role="button" tabIndex={0} aria-label={t} title={t} onClick={() => pushToast(t)} onKeyDown={(k) => { if (k.key === 'Enter') pushToast(t) }} style={{ '--i': i, left: `${(a - 600) / 540 * 100}%`, width: `${(b - a) / 540 * 100}%`, background: 'var(--blue)', cursor: 'pointer' }} />
             })}
             {(() => { const n = minOf(new Date(now).toISOString()); return n >= 600 && n <= 1140 ? <em style={{ left: `${(n - 600) / 540 * 100}%` }} /> : null })()}
           </div>
@@ -102,13 +104,12 @@ export default function OfficeHoursV2() {
 
         <div className="box" style={{ marginBottom: 16 }}>
           <h3>Day by day<span className="num">{fmtDur(weekSecs)}</span></h3>
-          <div className="bars">
+          <div className="bars" style={{ height: 170 }}>
             {week.map((w) => <div key={w.d}>
-              <i className={w.d === today ? 'today' : w.s >= 8 * 3600 ? 'full' : ''} style={{ height: `${Math.min(100, (w.s || 0) / (10 * 3600) * 100)}%` }} />
+              <i className={w.d === today ? 'today' : ''} style={{ height: `${Math.min(100, (w.s || 0) / (10 * 3600) * 100)}%` }} />
               <span>{w.l}</span><b className="num" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{w.s == null ? '-' : fmtDur(w.s)}</b>
             </div>)}
           </div>
-          <p className="note">Green = 8 hours or more. Only approved time counts. Same hours your pay uses.</p>
         </div>
 
         <div className="box">
