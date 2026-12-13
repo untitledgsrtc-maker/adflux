@@ -4,7 +4,7 @@
 // for her own file (canEditPerson).
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Send, MessageSquare, Clock, Plus, User, LogOut, RotateCw, Check } from 'lucide-react'
+import { Send, MessageSquare, Clock, Plus, User, LogOut, RotateCw, Check, HeartHandshake, ClipboardList, Briefcase, Lightbulb, MapPin, Wallet, ChevronRight } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import HrSheet from '../../components/hr/HrSheet'
@@ -53,6 +53,17 @@ async function loadMe(uid) {
   }
 }
 
+const MORE = [
+  [HeartHandshake, 'Monday meeting', 'Thank-yous and one-on-ones', '/h/monday'],
+  [ClipboardList, 'Roles and rules', 'Leave, pay and targets for each role', '/h/roles'],
+  [Clock, 'My Work', 'Your own tasks and timer', '/my-work'],
+  [Briefcase, 'Team Work', 'Everyone\'s hours and tasks', '/team-work'],
+  [Lightbulb, 'Team Evening', 'Scores and next-day actions', '/coach'],
+  [MapPin, 'Sales attendance', 'Who is out in the field', '/team-dashboard'],
+  [Wallet, 'TA Claims', 'Travel claims to check', '/admin/ta-payouts'],
+]
+const rowBtn = { width: '100%', background: 'transparent', borderLeft: 0, borderRight: 0, borderBottom: 0, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' }
+
 export default function MeV2() {
   const me = useAuthStore(s => s.profile)
   const signOut = useAuthStore(s => s.signOut)
@@ -95,6 +106,16 @@ export default function MeV2() {
       <section className="hero solo"><span className="eb">Work score · {monthName}</span>
         <b className="hn num">{score ?? '-'} <small>of 100</small></b>
         <span className="hc">{score == null ? (d.scoreFailed ? 'Could not load the score. Open this page again to retry.' : 'Shows after your first working day this month') : '85 or more = full variable pay · same number your pay uses'}</span></section>
+      {/* Phase 901: pages that are not on the phone bar, one tap each (same idea as the telecaller Me list) */}
+      <div className="lst" style={{ marginBottom: 16 }}>
+        {MORE.map(([Icon, label, sub, to], i) => (
+          <button key={to} type="button" className="row" style={{ ...rowBtn, '--i': i }} onClick={() => navigate(to)}>
+            <Icon size={18} strokeWidth={1.6} />
+            <span className="tx"><b>{label}</b><span>{sub}</span></span>
+            <ChevronRight size={16} strokeWidth={1.6} />
+          </button>
+        ))}
+      </div>
       <div className="md" style={{ position: 'static', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
         <div className="box"><h3>My hiring today<span>counted for you</span></h3>{lines.map(pt)}
           <button type="button" className="btn y" style={{ width: '100%', marginTop: 12 }} onClick={share}><Send size={16} strokeWidth={1.6} />Share evening report</button>
@@ -103,8 +124,6 @@ export default function MeV2() {
           {[['Talk to the owner about', d.ownerAbout.join(', ') || 'nothing yet'], ['Hiring this week', `${d.week.offers} offer${d.week.offers === 1 ? '' : 's'} out · ${d.week.joining} joining`], ['Open issues', d.open]].map(pt)}
           <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => setSheet('talk')}><MessageSquare size={16} strokeWidth={1.6} />Save today&apos;s talk</button>
           <p className="note">The list fills itself from notes you marked for the owner.</p></div>
-        <div className="box"><h3>My work and timer</h3><p className="note" style={{ marginTop: 0 }}>Your own tasks and hours. The same My work page all office staff use.</p>
-          <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => navigate('/my-work')}><Clock size={16} strokeWidth={1.6} />Open My work</button></div>
         <div className="box"><h3>My leave</h3>
           <button type="button" className="btn o" style={{ width: '100%' }} onClick={() => setSheet('leave')}><Plus size={16} strokeWidth={1.6} />Ask for leave</button>
           <p className="note">The owner approves your leave.</p></div>

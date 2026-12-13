@@ -412,7 +412,8 @@ const HR_NEW_NAV = [
   { to: '/h/roles',     label: 'Roles',          icon: ClipboardList },
   { to: '/h/me',        label: 'Me',             icon: UserRound },
 ]
-const MOBILE_NAV_HR_NEW = HR_NEW_NAV.map(i => i.to === '/h/monday' ? { ...i, label: 'Monday' } : i)
+// Phase 901: phone bar = 4 daily pages; Monday + Roles open from the Me page list (like the telecaller Me page).
+const MOBILE_NAV_HR_NEW = HR_NEW_NAV.filter(i => i.to !== '/h/monday' && i.to !== '/h/roles')
 
 // Telecaller redesign frame: on the new /tc pages the bottom bar opens the new pages.
 const MOBILE_NAV_TC_NEW = [
