@@ -2,6 +2,7 @@
 // Every button opens a popup here: call / interview / add / not selected (CandidateSheets), offer / link / login / joining (OfferSheets).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Phone, Clock, Calendar, Send, UserPlus, Plus, List, User, MessageSquare, Briefcase, RotateCw, Copy, Check } from 'lucide-react'
+import UserAvatar from '../../components/common/UserAvatar'
 import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import HrSheet from '../../components/hr/HrSheet'
@@ -227,7 +228,7 @@ export default function HiringV2() {
       {tab === 'rej' && <div className="lst">
         {dropped.filter(match).map((r, i) => (
           <div key={r.c.id} className="row td" style={{ '--i': i }}>
-            <span className="av2">{r.c.name[0]}</span>
+            <UserAvatar className="av2" name={r.c.name} userId={r.c.converted_user_id || r.offer?.converted_user_id} />
             <div className="tx" onClick={() => open1(r)} role="button" tabIndex={0} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && open1(r)} style={{ cursor: 'pointer' }}><b>{r.c.name}<small>{r.c.role_applied}</small></b>
               <span className="s2">Why: {r.c.reject_reason || (r.offer?.status === 'declined' ? 'Did not want the job' : r.offer?.status === 'no_show' ? 'Did not join' : 'No reason written')}</span></div>
             {r.c.stage === 'rejected' && !r.offer && <button type="button" className="btn o sm bw" onClick={() => bringBack(r)}><RotateCw size={16} strokeWidth={1.6} />Bring back</button>}
@@ -284,7 +285,7 @@ function Group({ title, note, rows, btn, onOpen, late }) {
       <div className="lst">
         {rows.map((r, i) => (
           <div key={r.c.id} className="row td" style={{ '--i': i }}>
-            <span className="av2">{r.c.name[0]}</span>
+            <UserAvatar className="av2" name={r.c.name} userId={r.c.converted_user_id || r.offer?.converted_user_id} />
             <div className="tx" onClick={() => onOpen(r)} role="button" tabIndex={0} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && onOpen(r)} style={{ cursor: 'pointer' }}>
               <b>{r.c.name}{r.c.role_applied && <small>{r.c.role_applied}</small>}</b>
               <span className="s2" style={{ color: late?.(r) ? 'var(--rose-t)' : TONE[r.step.tone], fontWeight: 600 }}>{late?.(r) ? 'Late · ' : ''}{r.step.status}</span>

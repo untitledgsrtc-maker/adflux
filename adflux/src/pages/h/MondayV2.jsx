@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Heart, Check, MessageSquare, Plus, X, RotateCw } from 'lucide-react'
+import UserAvatar from '../../components/common/UserAvatar'
 import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import HrSheet from '../../components/hr/HrSheet'
@@ -211,6 +212,7 @@ function Ones({ d, people, date, reload }) {
       <section className="hero">
         <span className="eb"><span className="ld" />Next person · {done} of {people.length} met this week</span>
         <div className="hr1">
+          <UserAvatar className="av2" name={next.name} userId={next.id} size={44} />
           <div className="tx"><b className="ht">{next.name} · {next.designation || 'Team'}</b><span className="hc">Last met {lastText(next.id)}. Ask how the week went. One tap if all is fine.</span></div>
           <span className="hn num">{done}<small> of {people.length}</small></span>
         </div>
@@ -227,7 +229,7 @@ function Ones({ d, people, date, reload }) {
       <div><div className="lst">
         {people.map((u, i) => (
           <div key={u.id} className="row td" style={{ '--i': i }}>
-            <span className="av2">{u.name[0]}</span>
+            <UserAvatar className="av2" name={u.name} userId={u.id} />
             <div className="tx"><b>{u.name}<small>{u.designation || ''}</small></b>{line(u)}</div>
             {thisWeek[u.id]
               ? <button type="button" className="btn o sm bw" onClick={() => setSheet(u)}>{thisWeek[u.id].has_issue ? 'Open' : 'Change'}</button>

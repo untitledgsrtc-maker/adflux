@@ -3,6 +3,7 @@
 // Score re-count needs no client call: trg_leaves_recompute_score does it on every status change.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Check, X, Plus, AlertTriangle, RotateCw, Users } from 'lucide-react'
+import UserAvatar from '../../components/common/UserAvatar'
 import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import HrSheet from '../../components/hr/HrSheet'
@@ -153,6 +154,7 @@ export default function ApprovalsV2() {
         <section className="hero">
           <span className="eb"><span className="ld" />Oldest · waiting {waitText(first.since)}</span>
           <div className="hr1">
+            <UserAvatar className="av2" name={first.name} userId={first.uid} size={44} />
             <div className="tx"><b className="ht">{first.label} · {first.name}</b><span className="hc">{first.line}{first.warn ? ' · ' + first.warn : ''}</span></div>
             <span className="hn num">1<small> of {all.length}</small></span>
           </div>
@@ -173,7 +175,7 @@ export default function ApprovalsV2() {
         <div><div className="lst">
           {list.map((x, i) => (
             <div key={x.key} className="row td" style={{ '--i': i }}>
-              <span className="av2">{x.name[0]}</span>
+              <UserAvatar className="av2" name={x.name} userId={x.uid} />
               <div className="tx">
                 <b>{x.name}<small>{x.label}</small></b>
                 <span className="s2">{x.line}</span>

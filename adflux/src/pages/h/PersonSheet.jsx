@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, Plus, Send, FileText, Clock, AlertTriangle, User, Power } from 'lucide-react'
+import UserAvatar from '../../components/common/UserAvatar'
 import { supabase } from '../../lib/supabase'
 import HrSheet from '../../components/hr/HrSheet'
 import { toastSuccess, toastError } from '../../components/v2/Toast'
@@ -108,7 +109,10 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
         <button type="button" className="btn o" onClick={() => onOpen('leaving')}>{p.left_on ? 'Change leaving' : 'Person is leaving'}</button>
         <button type="button" className="btn o" style={{ flex: 1 }} onClick={() => onOpen('change')}>Change pay or role</button>
       </> : <button type="button" className="btn o" style={{ flex: 1 }} onClick={onClose}>Close</button>}>
-      <p style={{ color: 'var(--muted)', marginTop: 0 }}>{p.designation || p.role} · reports to {data.names[p.manager_id] || 'no one'}</p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+        <UserAvatar className="av2" name={p.name} url={p.profile_image_url} userId={p.id} size={56} />
+        <p style={{ color: 'var(--muted)', margin: 0 }}>{p.designation || p.role} · reports to {data.names[p.manager_id] || 'no one'}</p>
+      </div>
       {p.pending && <div className="rule"><Clock size={18} strokeWidth={1.6} /><div><b>Waiting for the owner:</b> {p.pending}</div></div>}
       {p.left_on && <LeavingList p={p} can={can.payRole} today={today} busy={s.busy} run={s.run} onChanged={onChanged} />}
       {s.err && <p className="err" role="alert">{s.err}</p>}

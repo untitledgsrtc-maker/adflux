@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Users, Clock, Calendar, FileText, Undo2, Phone, RotateCw, Send, Check, User, MessageSquare, List } from 'lucide-react'
+import UserAvatar from '../../components/common/UserAvatar'
 import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import { toastError } from '../../components/v2/Toast'
@@ -184,7 +185,7 @@ export default function PeopleV2() {
   const yr = data.today.slice(0, 4)
   const row = (p, i, line2, btn) => (
     <div key={p.id + (line2?.key || '')} className="row td" style={{ '--i': i }}>
-      <span className="av2">{p.name[0]}</span>
+      <UserAvatar className="av2" name={p.name} url={p.profile_image_url} userId={p.id} />
       <div className="tx" role="button" tabIndex={0} onClick={() => setSheet({ kind: 'file', id: p.id })} onKeyDown={e => e.key === 'Enter' && setSheet({ kind: 'file', id: p.id })}>
         <b>{p.name}<small>{p.designation || p.role}</small></b>{line2}
       </div>
@@ -202,6 +203,7 @@ export default function PeopleV2() {
         <section className="hero">
           <span className="eb"><span className="ld" />Needs you · 1 of {needs.length}</span>
           <div className="hr1">
+            <UserAvatar className="av2" name={a.p.name} url={a.p.profile_image_url} userId={a.p.id} size={44} />
             <div className="tx"><b className="ht">{a.p.name} · {a.p.designation || a.p.role}</b><span className="hc">{a.text}{a.p.joined ? ' · joined ' + dmy(a.p.joined) : ''}</span></div>
             <span className="hn num">1<small> of {needs.length}</small></span>
           </div>
