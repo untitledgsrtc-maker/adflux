@@ -50,7 +50,8 @@ export default function TcQuotesV2() {
   const [term, setTerm] = useState('')
   const [chance, setChance] = useState({})
   const sales = isSalesNew(profile)
-  const FL = sales ? SALES_FILTERS : FILTERS
+  const design = sales || profile?.team_role === 'telecaller'   // Phase 863: telecaller design has the same chips + client picker
+  const FL = design ? SALES_FILTERS : FILTERS
   const [pick, setPick] = useState(null)   // sales: 'Quote for which client?' sheet, null | 'loading' | leads[]
 
   async function load() {
@@ -120,7 +121,7 @@ export default function TcQuotesV2() {
   return (
     <div className="tcn pg">
       <TcBar title="My quotes" />
-      {sales && pick !== null && (
+      {design && pick !== null && (
         <Sheet open onClose={() => setPick(null)} title="Quote for which client?">
           <div className="tcn tcl-sheet">
             <button type="button" className="sec" style={{ width: '100%', marginBottom: 12 }} onClick={() => quoteFor(null)}><Plus size={16} strokeWidth={1.6} />New client, not in my leads</button>
@@ -154,7 +155,7 @@ export default function TcQuotesV2() {
           </div>
           <div className="sh">
             <b>Latest first</b>
-            <button type="button" className="add" onClick={() => sales ? openPick() : navigate(profile?.segment_access === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new')}><Plus size={14} strokeWidth={1.6} />New quote</button>
+            <button type="button" className="add" onClick={() => design ? openPick() : navigate(profile?.segment_access === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new')}><Plus size={14} strokeWidth={1.6} />New quote</button>
           </div>
           {shown.length === 0
             ? <div className="list"><div className="done"><b>No quotes here</b><span>Try another filter or search.</span></div></div>
@@ -167,7 +168,7 @@ export default function TcQuotesV2() {
                   <div key={q.id} className="row tap" role="button" tabIndex={0} onClick={() => open(q)} onKeyDown={e => { if (e.key === 'Enter') open(q) }}>
                     <span className="bc-ring xs" style={{ '--p': c?.score || 0, '--c': c ? BAND_COLOR[c.band] : 'var(--v2-line)' }} aria-label={c ? `Buying chance ${c.score}` : 'Buying chance not known'}><b className="num">{c ? c.score : '-'}</b></span>
                     <div className="tx"><b>{q.client_name || q.client_company || 'Client'}</b><span className="one">{q.quote_number} · {dayMonth(q.created_at)}</span>
-                      {b && b.kind !== 'none' && <span className="one" style={{ color: b.kind === 'paid' ? 'var(--v2-green)' : 'var(--v2-amber)' }}>{b.kind === 'paid' ? 'Paid' : `${sales && paidOf(q) > 0 ? 'Partial, ' : ''}₹${inr(b.amount)} due`}</span>}</div>
+                      {b && b.kind !== 'none' && <span className="one" style={{ color: b.kind === 'paid' ? 'var(--v2-green)' : 'var(--v2-amber)' }}>{b.kind === 'paid' ? 'Paid' : `${design && paidOf(q) > 0 ? 'Partial, ' : ''}₹${inr(b.amount)} due`}</span>}</div>
                     <div className="rt"><b className="num">₹{inr(q.total_amount)}</b><span className={`tag sm ${tone}`} style={{ display: 'inline-flex', padding: '2px 8px', marginTop: 4 }}>{label}</span></div>
                   </div>
                 )

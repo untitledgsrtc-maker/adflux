@@ -56,7 +56,8 @@ export default function TcQuoteV2() {
   const [whyErr, setWhyErr] = useState('')
   const [opsKey, setOpsKey] = useState(0)
   const busyRef = useRef(false)   // §47 latch: one status save per tap
-  const sales = isSalesNew(profile)
+  // design quote page (sales_minimal + telecaller_minimal quote()): sales trial reps and, from Phase 863, telecallers
+  const sales = isSalesNew(profile) || profile?.team_role === 'telecaller'
   const [mail, setMail] = useState(null)        // sales: { pdfUrl, ref } while the email box is open
   const [lostWhyTxt, setLostWhyTxt] = useState('')
 
