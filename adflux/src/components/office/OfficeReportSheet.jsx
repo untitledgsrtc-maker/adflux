@@ -36,9 +36,9 @@ export default function OfficeReportSheet({ uid, name, today, entries, items, se
   const last = ap.filter((e) => e.ended_at).slice(-1)[0]
   const lunchRan = ap.some((e) => minOf(e.started_at) < 840 && (e.ended_at ? minOf(e.ended_at) : minOf(new Date().toISOString())) > 780)
   const finished = items.filter((i) => i.status === 'finished' && i.finishedDay === today)
-  const routine = items.filter((i) => i.auto && (i.due === today || i.finishedDay === today))
+  const routine = items.filter((i) => i.repeat && (i.due === today || i.finishedDay === today))   // same routine rule as Today
   const proc = items.filter((i) => i.status === 'in_process').length
-  const stillOpen = items.filter((i) => i.status !== 'finished' && i.status !== 'postponed' && !i.auto && (!i.due || i.due <= today)).length
+  const stillOpen = items.filter((i) => i.status !== 'finished' && i.status !== 'postponed' && !i.repeat && (!i.due || i.due <= today)).length
   const late = items.filter((i) => i.status !== 'finished' && i.status !== 'postponed' && dueState(i.due, i.status).cls === 'bad').length
   const proofs = finished.filter((i) => i.finishNote)
   const osDay = os?.day?.score != null ? os.day : null

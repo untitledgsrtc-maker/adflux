@@ -10,6 +10,7 @@ import { istTodayISO } from '../../utils/istDate'
 import { addDaysISO, fmtDateShort } from '../../utils/workUtils'
 import { isoDow } from '../../utils/workRepeat'
 import OfficeSheet from './OfficeSheet'
+import { confirmDialog } from '../v2/ConfirmDialog'
 
 const nextMonday = (today) => addDaysISO(today, (8 - isoDow(today)) % 7 || 7)
 const TIMES = [['11:00', '11 AM'], ['14:00', '2 PM'], ['17:00', '5 PM'], ['19:00', '7 PM']]
@@ -49,6 +50,20 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
   useEffect(() => { load() }, [load])
 
   // calls = one [name, args] pair, or a list run in order under one latch (due day then due time).
+  // Repeating duty she made herself: read its kind for the "Repeats" line, and let her stop it (same save as Repeating duties).
+  const [tpl, setTpl] = useState(null)
+  useEffect(() => {
+    const id = d?.task?.template_id
+    setTpl(null)
+    if (!id) return undefined
+    let on = true
+    supabase.from('work_templates').select('repeat_kind,is_active').eq('id', id).maybeSingle().then(({ data }) => { if (on) setTpl(data || null) })
+    return () => { on = false }
+  }, [d?.task?.template_id])
+  const stopRepeat = async () => {
+    if (!(await confirmDialog({ title: 'Stop repeating?', message: 'No more copies will be made. This copy stays on your list.', confirmLabel: 'Stop repeating', cancelLabel: 'Keep it', danger: true }))) return
+    if (await run('work_template_action', { p_id: d.task.template_id, p_action: 'stop' }, 'Stopped. No more copies.')) setTpl((t) => ({ ...(t || {}), is_active: false }))
+  }
   const run = async (name, args, ok, after) => {
     if (latch.current) return false
     latch.current = true; setBusy(true)
@@ -116,7 +131,9 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
           <button type="button" className="btn o" style={{ height: 44 }} onClick={() => { onClose(); navigate(quote.segment === 'GOVERNMENT' ? `/proposal/${quote.id}` : `/quotes/${quote.id}`) }}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />Open quote</button></div>}
         {mine?.reject_kind === 'sent_back' && mine.reject_reason && <div className="rule"><span><Undo2 size={16} strokeWidth={1.6} /></span><div>Sent back to you: {mine.reject_reason}</div></div>}
         {task.note && <><div className="lbl">Note</div><p style={{ whiteSpace: 'pre-wrap', fontSize: 14 }}>{task.note}</p></>}
-        {task.template_id && <><div className="lbl">Repeats</div><p style={{ fontSize: 14 }}>A new copy is made on its days. Your head can stop it.</p></>}
+        {task.template_id && <><div className="lbl">Repeats</div>
+          <p style={{ fontSize: 14 }}>{tpl?.repeat_kind === 'daily' ? 'Every working day, made at 7 AM.' : tpl?.repeat_kind === 'weekly' ? 'Every week on its day, made at 7 AM.' : tpl?.repeat_kind === 'monthly' ? 'Every month on its date, made at 7 AM.' : 'A new copy is made on its days, at 7 AM.'}{task.created_by !== uid ? ' The person who made it, or your head, can stop it.' : ''}</p>
+          {task.created_by === uid && tpl?.is_active !== false && <button type="button" className="btn o" style={{ width: '100%' }} disabled={busy} onClick={stopRepeat}>Stop repeating</button>}</>}
         {d.steps.length > 0 && <><div className="lbl">Steps</div>{d.steps.map((s) => (
           <label key={s.id} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, cursor: 'pointer' }}>
             <input type="checkbox" checked={s.done} disabled={busy} style={{ width: 20, height: 20 }} onChange={(e) => run('work_toggle_step', { p_step: s.id, p_done: e.target.checked })} />{s.label}</label>))}</>}

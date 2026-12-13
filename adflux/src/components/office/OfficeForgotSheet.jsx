@@ -56,7 +56,7 @@ export default function OfficeForgotSheet({ projects, onClose, onSent }) {
         ...(early ? { p_early_ok: true } : {}),
       })
       if (error) throw error
-      toastSuccess('Sent for approval. It shows under My requests.')
+      toastSuccess('Sent to your head. See it in My requests.')
       onSent()
     } catch (e) { toastError(e, 'Could not send.') } finally { latch.current = false; setBusy(false) }
   }

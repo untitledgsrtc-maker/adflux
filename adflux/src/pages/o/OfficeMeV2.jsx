@@ -13,7 +13,6 @@ import { isoDow } from '../../utils/workRepeat'
 import { addDaysISO, dayStartISO } from '../../utils/workUtils'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
-import { istGreeting } from '../../utils/hrRules'
 import ProfilePicUploader from '../../components/profile/ProfilePicUploader'
 import { RequestLeaveModal } from '../../components/leads/RepDayTools'
 import { loadOfficeScores } from '../../components/work/OnTimeScoreCard'
@@ -90,7 +89,7 @@ export default function OfficeMeV2() {
     <div className="ofn">
       <div className="bar">
         <span className="av2" aria-hidden="true"><UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={44} /></span>
-        <div className="who"><span className="eye">{profile?.designation || 'Office team'}</span><b>{istGreeting()}, {(profile?.name || '').split(' ')[0]}</b></div>
+        <div className="who"><span className="eye">{profile?.designation || 'Office team'}</span><b>Me</b></div>
         <NotificationPanel />
       </div>
       <header className="hd">

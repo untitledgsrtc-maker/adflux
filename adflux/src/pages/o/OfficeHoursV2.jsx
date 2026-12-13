@@ -8,7 +8,6 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { istTodayISO } from '../../utils/istDate'
-import { istGreeting } from '../../utils/hrRules'
 import { isoDow } from '../../utils/workRepeat'
 import { fmtDur, dayStartISO, addDaysISO, fmtTimeIST, fmtDateShort, clientColor } from '../../utils/workUtils'
 import UserAvatar from '../../components/common/UserAvatar'
@@ -69,7 +68,7 @@ export default function OfficeHoursV2() {
         <button type="button" className="av2" onClick={() => navigate('/o/me')} aria-label="Open my profile">
           <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={44} />
         </button>
-        <div className="who"><span className="eye">{profile?.designation || 'Office team'}</span><b>{istGreeting()}, {(profile?.name || '').split(' ')[0]}</b></div>
+        <div className="who"><span className="eye">{profile?.designation || 'Office team'}</span><b>My hours</b></div>
         <NotificationPanel />
       </div>
       <header className="hd">

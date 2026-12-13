@@ -768,6 +768,17 @@ export function V2AppShell() {
     })
     return () => { alive = false }
   }, [isPrivileged, location.pathname])
+  // Phase 895 - office trial (Safika only): open jobs on her Today menu item (head-count read, re-read on page change).
+  const officeNewNav = isOfficeNew(profile)
+  useEffect(() => {
+    if (!officeNewNav || !profile?.id) return
+    let alive = true
+    const soon = istTodayISO()
+    supabase.from('work_task_parts').select('id', { count: 'exact', head: true }).eq('assignee_id', profile.id)
+      .in('status', ['assigned', 'in_process']).or(`due_date.is.null,due_date.lte.${soon}`)
+      .then(({ count }) => { if (alive) setNavBadges({ '/o/today': count || 0 }) })
+    return () => { alive = false }
+  }, [officeNewNav, profile?.id, location.pathname])
   // Phase 654 - sales head: his reps' pending leaves / TA claims on his Leaves + TA Claims
   // links (RLS limits rows to his reps + himself; his own are left out - he cannot decide them).
   const isTeamHeadNav = profile?.team_role === 'sales_manager' && !isPrivileged
