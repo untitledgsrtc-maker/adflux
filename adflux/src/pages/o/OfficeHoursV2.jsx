@@ -15,6 +15,7 @@ import { pushToast } from '../../components/v2/Toast'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
 import OfficeForgotSheet from '../../components/office/OfficeForgotSheet'
+import OfficeMonthCal from '../../components/office/OfficeMonthCal'
 
 const WEEK_TARGET = 48 * 3600   // 8 h x 6 working days (owner 13 Dec 2026: full points at 8 h a day)
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -114,6 +115,8 @@ export default function OfficeHoursV2() {
             </div>)}
           </div>
         </div>
+
+        <OfficeMonthCal uid={uid} today={today} projName={projName} />
 
         <div className="box">
           <h3>My requests<span>last 7 days</span></h3>
