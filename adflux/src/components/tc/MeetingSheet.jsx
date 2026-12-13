@@ -15,8 +15,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, Plus, ChevronRight, ChevronLeft, CircleCheck, CircleX, CalendarDays, CalendarClock, FileText, Presentation, MessageSquare, Loader2, MapPin, RefreshCw } from 'lucide-react'
+import { Search, Plus, ChevronRight, ChevronLeft, CircleCheck, CircleX, CalendarDays, CalendarClock, FileText, Presentation, MessageSquare, MessageCircle, Loader2, MapPin, RefreshCw } from 'lucide-react'
 import TcSheet from './TcSheet'
+import WhatsAppPromptModal from '../leads/WhatsAppPromptModal'
 import MeetingLocationBlock from '../leads/MeetingLocationBlock'
 import VoiceInput from '../voice/VoiceInput'
 import { supabase } from '../../lib/supabase'
@@ -51,6 +52,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
   const [lead, setLead] = useState(startLead)
   const [booking, setBooking] = useState(startBooking)
   const [draft, setDraft] = useState(null)   // new client, saved with the meeting
+  const [waLead, setWaLead] = useState(null)   // design saveM: 'Send on WhatsApp?' after a saved meeting (not after Not interested)
   // Buying chance ring in the header (design); display only, initials until it loads
   const [chance, setChance] = useState(null)
   useEffect(() => {
@@ -233,16 +235,18 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
   }
 
   function done(l, msg) { doneRef.current = true; toastSuccess(msg); onSaved?.(l) }
+  const askWa = l => l?.phone ? setWaLead(l) : onClose?.()
   async function quick(kind) {
     const l = await saveMeeting(kind)
     if (!l) return
     done(l, kind === 'ni' ? (['QuoteSent', 'Won'].includes(l.stage) && !newRef.current ? 'Meeting saved. The lead has a quote, so its stage stays.' : 'Meeting saved. Lead closed.') : newRef.current ? 'Meeting saved. Lead kept for later.' : `Meeting saved. Check-in on ${new Date(`${nurtureCheckInDate(nDays)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.`)
-    onClose?.()
+    if (kind === 'ni') onClose?.(); else askWa(l)
   }
   async function intThen(go) {
     const l = await saveMeeting('int')
     if (!l) return
     done(l, 'Meeting saved.')
+    if (!go || go === 'wa') return askWa(l)
     onClose?.()
     if (go === 'quote') {
       navigate(l.segment === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new', { state: { prefill: {
@@ -275,7 +279,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
         if (aErr) toastError(aErr, 'Next meeting booked, but the history line did not save.')
       }
       done(l, `Meeting saved. Next meeting: ${new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${t12(time)}.`)
-      onClose?.()
+      askWa(l)
     } catch { setErr('Meeting saved, but the next meeting may not have booked. Check Follow-ups before booking again.') }
     finally { busyRef.current = false; setBusy(false) }
   }
@@ -310,6 +314,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
   while (days.length < 3) days.push(snoozeDate(days[days.length - 1]))
   const todo = booked.filter(b => b.leads && b.lead_id !== lead?.id)
 
+  if (waLead) return <WhatsAppPromptModal open stage="post_meeting" lead={waLead} profile={profile} variant="tc" onClose={() => onClose?.()} />
   return (
     <TcSheet open onClose={() => !busy && onClose?.()}>
       {view === 'find' && <>
@@ -378,6 +383,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
         <h4>Interested. What next?</h4>
         {opt(FileText, 'Send a quote', 'Form opens with the client filled in', () => intThen('quote'), '', true, { background: 'var(--accent-soft, rgba(255,230,0,.14))', color: 'var(--v2-ink-0)' })}
         {opt(Presentation, 'Show the presentation now', 'Opens full screen', () => intThen('present'), '', true, { background: 'var(--v2-blue-soft, rgba(59,130,246,.14))', color: 'var(--v2-blue, #3B82F6)' })}
+        {opt(MessageCircle, 'Send details on WhatsApp', 'Rate card and photos', () => intThen('wa'), '', true, { background: 'var(--v2-green-soft, rgba(16,185,129,.14))', color: 'var(--v2-green, #10B981)' })}
         {opt(CalendarDays, 'Book the next meeting', 'Pick day, time and place', () => openBook('int'), '', true, { background: 'var(--v2-blue-soft, rgba(59,130,246,.14))', color: 'var(--v2-blue, #3B82F6)' })}
         {errBox}
         <button type="button" className="linkbtn" disabled={busy} onClick={() => intThen(null)}>Save without a next step</button>
