@@ -21,6 +21,7 @@ import { paidOnTime, loadOfficeScores, monthRange } from '../../components/work/
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
 
+const QREF = /\s*\((UA[-/][A-Z0-9/-]+)\)\s*$/   // quote jobs end with the quote number (same rule as OfficeJobSheet)
 const ON_TIME = 10 * 60 + 15               // office_scores: in by 10:15 IST
 const DAY_TARGET = 8 * 3600                 // owner 13 Dec 2026: full hours points at 8 timer hours (same as live pay)
 const LUNCH_FROM = 13 * 60, LUNCH_TO = 14 * 60   // owner 13 Dec 2026: 1-2 PM is lunch, not work
@@ -199,7 +200,7 @@ export default function OfficeTodayV2() {
   // Time on each open job today: parts.seconds is only written when a job is finished.
   const partSecs = useMemo(() => { const m = {}; entries.forEach((e) => { if (e.part_id && e.ended_at && e.status === 'approved') m[e.part_id] = (m[e.part_id] || 0) + Math.max(0, (new Date(e.ended_at) - new Date(e.started_at)) / 1000 - (e.break_seconds || 0)) }); return m }, [entries])
   const items = useMemo(() => parts.map((p) => ({
-    id: p.id, taskId: p.task_id, status: p.status, title: p.task?.title || 'Job', client: projName(p.task?.project_id),
+    id: p.id, taskId: p.task_id, status: p.status, title: (p.task?.title || 'Job').replace(QREF, '') || 'Job', quote: (p.task?.title || '').match(QREF)?.[1] || '', client: projName(p.task?.project_id),
     by: p.task?.created_by && p.task.created_by !== uid ? nameOf(p.task.created_by) : '', urgent: !!p.task?.is_urgent, auto: !!p.task?.is_auto, repeat: !!p.task?.template_id,
     due: p.due_date || p.task?.due_date, dueTime: p.due_time, postponedUntil: p.postponed_until, finishedAt: p.finished_at, finishNote: p.finish_note,
     seconds: p.status === 'finished' ? (p.seconds || 0) : (partSecs[p.id] || 0), cm: extra.cm[p.task_id] || 0,
@@ -455,7 +456,7 @@ function JobList({ title, xs, all, onAll, runId, busy, today, onTick, onOpen, on
             <button type="button" className="tick" disabled={busy} aria-label={done ? 'Reopen' : 'Mark done'} onClick={() => onTick(x)}><span>{done && <Check size={16} strokeWidth={2.4} />}</span></button>
             <div className="tx" role="button" tabIndex={0} onClick={() => onOpen(x)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(x) }}>
               <b>{x.title}</b>
-              <span><i className="cl" style={{ fontStyle: 'normal' }}>{x.client || 'No client'}</i>{x.by ? ` · from ${x.by}` : ''}{x.cm ? ` · ${x.cm} comment${x.cm > 1 ? 's' : ''}` : ''}{x.urgent && !done ? ' · Urgent' : ''}{x.seconds >= 60 && !run ? ` · ${fmtDur(x.seconds)}${done ? '' : ' today'}` : ''}</span>
+              <span><i className="cl" style={{ fontStyle: 'normal' }}>{x.client || 'No client'}</i>{x.by ? ` · from ${x.by}` : ''}{x.quote ? ` · quote ${x.quote}` : ''}{x.cm ? ` · ${x.cm} comment${x.cm > 1 ? 's' : ''}` : ''}{x.urgent && !done ? ' · Urgent' : ''}{x.seconds >= 60 && !run ? ` · ${fmtDur(x.seconds)}${done ? '' : ' today'}` : ''}</span>
             </div>
             {run ? <span className="tag t-green"><span className="ld" />Running</span>
               : dt ? <span className={`tag ${red ? 't-red' : td ? 't-amber' : 't-grey'}`}>{dt}</span> : null}
@@ -628,7 +629,7 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
           {i.urgent && <span className="tag t-red">Urgent</span>}
           {dt && <span className={`tag ${i.due < today ? 't-red' : i.due === today ? 't-amber' : 't-grey'}`}><Clock size={12} strokeWidth={1.6} aria-hidden="true" />{dt}</span>}</div>
         <b>{i.title}</b>
-        {i.seconds >= 60 && !run && <div className="k3"><span className="num">{fmtDur(i.seconds)}</span> today</div>}
+        {(i.quote || (i.seconds >= 60 && !run)) && <div className="k3">{i.quote ? `Quote ${i.quote}` : ''}{i.quote && i.seconds >= 60 && !run ? ' · ' : ''}{i.seconds >= 60 && !run && <><span className="num">{fmtDur(i.seconds)}</span> today</>}</div>}
         <div className="k2"><span className="who">{i.by ? <><span className="av3">{i.by[0]}</span>from {i.by}</> : 'My own'}</span>
           {i.cm > 0 && <span className="cmn">{i.cm} comment{i.cm > 1 ? 's' : ''}</span>}<span className="sp" />
           <button type="button" className="ib" disabled={busy} aria-label={run ? 'Pause' : 'Start'} onClick={() => (run ? onPause() : onPlay(i))}>{run ? <Pause size={18} strokeWidth={1.6} /> : <Play size={18} strokeWidth={1.6} />}</button>
