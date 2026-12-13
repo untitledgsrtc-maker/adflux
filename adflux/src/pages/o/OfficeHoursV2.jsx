@@ -10,7 +10,7 @@ import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { istTodayISO } from '../../utils/istDate'
 import { isoDow } from '../../utils/workRepeat'
 import { fmtDur, dayStartISO, addDaysISO, fmtTimeIST } from '../../utils/workUtils'
-import { fmtDay } from '../../components/office/officeDates'
+import { fmtDay, fmtTime12 } from '../../components/office/officeDates'
 import { pushToast } from '../../components/v2/Toast'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
@@ -107,7 +107,7 @@ export default function OfficeHoursV2() {
           <h3>Day by day<span className="num">{fmtDur(weekSecs)}</span></h3>
           <div className="bars" style={{ height: 170 }}>
             {week.map((w) => <div key={w.d}>
-              <i className={w.d === today ? 'today' : ''} style={{ height: `${Math.min(100, (w.s || 0) / (10 * 3600) * 100)}%` }} />
+              <i className={w.d === today ? 'today' : ''} style={{ height: `${Math.min(100, (w.s || 0) / (10 * 3600) * 100)}%`, maxWidth: 'none', borderRadius: '10px 10px 6px 6px' }} />
               <span>{w.l}</span><b className="num" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{w.s == null ? '-' : fmtDur(w.s)}</b>
             </div>)}
           </div>
@@ -118,7 +118,7 @@ export default function OfficeHoursV2() {
           {asks.length === 0 && <p className="note">No forgotten time sent in the last 7 days.</p>}
           {asks.map((e) => <div key={e.id} className="row" style={{ paddingLeft: 0 }}>
             <div className="tx"><b>{e.task_label || 'Work'} · {projName(e.project_id) || 'No client'}</b>
-              <span>{fmtDay(dayOf(e.started_at), today)} · {fmtTimeIST(e.started_at)} to {e.ended_at ? fmtTimeIST(e.ended_at) : '-'}{e.note ? ` · ${e.note}` : ''}</span></div>
+              <span>{dayOf(e.started_at) === today ? 'Today' : fmtDay(dayOf(e.started_at))} · {fmtTime12(e.started_at)} to {e.ended_at ? fmtTime12(e.ended_at) : '-'}{e.note ? ` · ${e.note}` : ''}</span></div>
             <span className={`tag ${e.status === 'approved' ? 't-green' : e.status === 'declined' ? 't-red' : 't-amber'}`}>{e.status === 'approved' ? 'Approved' : e.status === 'declined' ? 'Declined' : 'Waiting'}</span>
           </div>)}
           <p className="note">Time for any of the last 7 days shows here until your head decides, and after.</p>

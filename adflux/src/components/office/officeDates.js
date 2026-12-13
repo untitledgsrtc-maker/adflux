@@ -20,3 +20,6 @@ export const fmtDue12 = (min) => {
 
 // Mid-sentence: "due today", "back tomorrow"; weekdays keep their capital.
 export const lowDay = (s) => s.replace(/^(Today|Tomorrow|Yesterday)\b/, (w) => w.toLowerCase())
+
+// "2:10 PM" in IST, as the design writes clock times.
+export const fmtTime12 = (iso) => new Date(iso).toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })
