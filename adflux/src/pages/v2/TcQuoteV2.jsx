@@ -21,6 +21,7 @@ import { downloadOtherMediaPdf } from '../../components/quotes/OtherMediaQuotePD
 import { PaymentModal } from '../../components/payments/PaymentModal'
 import { PaymentHistory } from '../../components/payments/PaymentHistory'
 import { WonPaymentModal } from '../../components/payments/WonPaymentModal'
+import { TcWonSheet, TcPaySheet } from '../../components/tc/TcPaymentSheets'
 import IncentiveForecastCard from '../../components/quotes/IncentiveForecastCard'
 import { FollowUpList } from '../../components/followups/FollowUpList'
 import { OpsPhotoRequestButton, OpsLivePhotos } from '../../components/ops/OpsPhotoRequest'
@@ -437,16 +438,31 @@ export default function TcQuoteV2() {
           onClose={() => setMail(null)}
           onSent={() => { logTouch('email', `Email · proposal ${mail.ref} · sent from app${mail.pdfUrl ? ' · PDF attached' : ''}`); if (quote.status === 'draft') setStatus('sent', 'Email sent. Marked as sent.') }} />
       )}
-      {payOpen && (
+      {/* Sales trial: design sheets (same saves). Telecallers keep the old pop-ups. */}
+      {isSalesNew(profile) && payOpen && (
+        <TcPaySheet quote={quote} totalPaid={totalPaid} existingPayments={payments} onClose={msg => { setPayOpen(false); if (typeof msg === 'string') toastSuccess(msg) }}
+          onSave={async data => { const r = await addPayment(data); if (!r.error) { fetchPayments(); fetchQuoteById(id) } return r }} />
+      )}
+      {isSalesNew(profile) && editPay && (
+        <TcPaySheet quote={quote} totalPaid={totalPaid - (editPay.amount_received || 0)} existingPayments={payments.filter(p => p.id !== editPay.id)}
+          initialPayment={editPay} onClose={msg => { setEditPay(null); if (typeof msg === 'string') toastSuccess(msg) }}
+          onSave={async data => { const r = await updatePayment(editPay.id, data); if (!r.error) { fetchPayments(); fetchQuoteById(id) } return r }} />
+      )}
+      {isSalesNew(profile) && wonOpen && (
+        <TcWonSheet quote={quote} totalPaid={totalPaid}
+          hasProof={(hookPayments || []).some(p => p.proof_path && p.approval_status !== 'rejected')}
+          onConfirm={saveWon} onClose={() => setWonOpen(false)} />
+      )}
+      {!isSalesNew(profile) && payOpen && (
         <PaymentModal quote={quote} totalPaid={totalPaid} existingPayments={payments} onClose={() => setPayOpen(false)}
           onSave={async data => { const r = await addPayment(data); if (!r.error) { fetchPayments(); fetchQuoteById(id) } return r }} />
       )}
-      {editPay && (
+      {!isSalesNew(profile) && editPay && (
         <PaymentModal quote={quote} totalPaid={totalPaid - (editPay.amount_received || 0)} existingPayments={payments.filter(p => p.id !== editPay.id)}
           initialPayment={editPay} onClose={() => setEditPay(null)}
           onSave={async data => { const r = await updatePayment(editPay.id, data); if (!r.error) { fetchPayments(); fetchQuoteById(id) } return r }} />
       )}
-      {wonOpen && (
+      {!isSalesNew(profile) && wonOpen && (
         <WonPaymentModal quote={quote} totalPaid={totalPaid}
           hasProof={(hookPayments || []).some(p => p.proof_path && p.approval_status !== 'rejected')}
           onConfirm={saveWon} onClose={() => setWonOpen(false)} />
