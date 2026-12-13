@@ -39,13 +39,14 @@ const SALES_FILTERS = [
   ['All', q => q],
   ['Meeting today', (q, m) => q.in('id', m.length ? m : [NO_ID])],
   ['New', q => q.eq('stage', 'New')],
+  ['Interested', q => q.eq('stage', 'Working').eq('heat', 'hot')],   // owner ask 13 Dec: a hot Working lead (also counted in Working)
   ['Working', q => q.eq('stage', 'Working')],
   ['Quote sent', q => q.eq('stage', 'QuoteSent')],
   ['Nurture', q => q.eq('stage', 'Nurture')],
   ['Won', q => q.eq('stage', 'Won')],
   ['Lost', q => q.eq('stage', 'Lost')],
 ]
-const SALES_TAG = { 'Meeting today': 't-cb', New: 't-new', Working: 't-int', 'Quote sent': 't-vi', Nurture: 't-old', Won: 't-int', Lost: 't-ni' }
+const SALES_TAG = { 'Meeting today': 't-cb', New: 't-new', Interested: 't-int', Working: 't-int', 'Quote sent': 't-vi', Nurture: 't-old', Won: 't-int', Lost: 't-ni' }
 const LABEL = l => l.stage === 'Working' ? (l.heat === 'hot' ? 'Interested' : 'Follow-up')
   : l.stage === 'QuoteSent' ? 'Quote sent' : l.stage
 const TAG = { New: 't-new', Interested: 't-int', 'Follow-up': 't-cb', 'Quote sent': 't-vi', Nurture: 't-old', Won: 't-int', Lost: 't-ni' }
@@ -165,7 +166,7 @@ export default function TcLeadsV2() {
         : rows.length === 0 ? <div className="list"><div className="done"><b>No leads here</b><span>Try another filter{term ? ' or search' : ''}.</span></div></div>
         : <div className="list">
             {rows.map(l => {
-              const label = !sales ? LABEL(l) : meetIds?.includes(l.id) ? 'Meeting today' : l.stage === 'QuoteSent' ? 'Quote sent' : l.stage
+              const label = !sales ? LABEL(l) : meetIds?.includes(l.id) ? 'Meeting today' : l.stage === 'Working' && l.heat === 'hot' ? 'Interested' : l.stage === 'QuoteSent' ? 'Quote sent' : l.stage
               return (
                 <div key={l.id} className="row tap" role="button" tabIndex={0}
                   onClick={() => openLead(l.id)} onKeyDown={e => { if (e.key === 'Enter') openLead(l.id) }}>
