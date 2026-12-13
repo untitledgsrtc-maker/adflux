@@ -119,3 +119,19 @@ test('cleanMobile', () => {
   assert.equal(cleanMobile('91 987654321'), '')
   assert.equal(cleanMobile('1234567890'), '')
 })
+
+import { leaveDates } from './hrRules.js'
+test('leaveDates_skips_sunday', () => {
+  assert.deepEqual(leaveDates('2026-12-12', '2026-12-14', { holidays: [], existing: [] }),
+    { ok: ['2026-12-12', '2026-12-14'], skipped: [{ date: '2026-12-13', why: 'Sunday' }] })
+})
+test('leaveDates_skips_holiday_and_existing', () => {
+  const r = leaveDates('2026-12-15', '2026-12-17', { holidays: ['2026-12-16'], existing: ['2026-12-17'] })
+  assert.deepEqual(r.ok, ['2026-12-15'])
+  assert.deepEqual(r.skipped, [{ date: '2026-12-16', why: 'Holiday' }, { date: '2026-12-17', why: 'Already on leave' }])
+})
+test('leaveDates_month_end_and_single_day', () => {
+  assert.deepEqual(leaveDates('2026-11-30', '2026-12-01').ok, ['2026-11-30', '2026-12-01'])
+  assert.deepEqual(leaveDates('2026-12-15', '').ok, ['2026-12-15'])
+  assert.deepEqual(leaveDates('2026-12-15', '2026-12-10').ok, ['2026-12-15'])
+})

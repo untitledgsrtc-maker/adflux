@@ -106,3 +106,19 @@ export function findDuplicate(phone, { candidates = [], offers = [], users = [] 
   const o = offers.find(x => dupKey(x.mobile) === k)
   return o ? { kind: 'offer', id: o.id, name: o.candidate_name } : null
 }
+
+// Leave days from..to (to blank or before from = one day). Sundays, holidays and days the
+// person already has leave are skipped and listed, so the form can show them before saving.
+export function leaveDates(from, to, { holidays = [], existing = [] } = {}) {
+  const ok = [], skipped = []
+  if (!from) return { ok, skipped }
+  const end = to && to > from ? to : from
+  const hol = new Set(holidays), have = new Set(existing)
+  for (let d = from; d <= end; d = new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10)) {
+    if (new Date(d + 'T00:00:00Z').getUTCDay() === 0) skipped.push({ date: d, why: 'Sunday' })
+    else if (hol.has(d)) skipped.push({ date: d, why: 'Holiday' })
+    else if (have.has(d)) skipped.push({ date: d, why: 'Already on leave' })
+    else ok.push(d)
+  }
+  return { ok, skipped }
+}
