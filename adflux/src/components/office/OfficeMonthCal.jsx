@@ -43,7 +43,7 @@ export default function OfficeMonthCal({ uid, today, projName }) {
   const title = new Date(Date.UTC(cur.y, cur.m, 1)).toLocaleDateString('en-IN', { timeZone: 'UTC', month: 'long', year: 'numeric' })
   const cells = [...Array(lead).fill(null), ...Array.from({ length: daysIn }, (_, i) => ymd(cur.y, cur.m, i + 1))]
   const list = byDay[sel] || []
-  const tagOf = (p) => (late(p) ? ['t-red', 'Late'] : p.status === 'finished' ? ['t-green', 'Done'] : p.status === 'postponed' ? ['t-grey', 'Later'] : p.status === 'in_process' ? ['t-blue', 'Doing'] : ['t-grey', 'To do'])
+  const tagOf = (p) => (late(p) ? ['t-red', 'Late'] : p.status === 'finished' ? ['t-green', 'Finished'] : p.status === 'postponed' ? ['t-grey', 'Postponed'] : p.status === 'in_process' ? ['t-blue', 'In process'] : ['t-grey', 'Assigned'])
 
   return (
     <div className="box mcal" style={{ marginBottom: 16 }}>

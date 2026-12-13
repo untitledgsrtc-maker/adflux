@@ -387,7 +387,7 @@ export default function OfficeTodayV2() {
             </>
           : <div className="lay">
               <div>
-                <JobList title="To do" xs={todo} all={open.todo} onAll={() => setOpen((o) => ({ ...o, todo: true }))}
+                <JobList title="Assigned" xs={todo} all={open.todo} onAll={() => setOpen((o) => ({ ...o, todo: true }))}
                   runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)}
                   onPlay={play} onPause={pause} hint="tick = done · play = start the timer"
                   empty="List done for today" />
@@ -421,7 +421,7 @@ export default function OfficeTodayV2() {
         <h2>{urgent.title}</h2>
         <p>{projName(urgent.project) || 'No client'}{dueText({ due: urgent.due, dueTime: urgent.dueTime, status: 'assigned' }, today) ? ` · due ${dueText({ due: urgent.due, dueTime: urgent.dueTime, status: 'assigned' }, today)}` : ''}</p>
         <button type="button" className="btn y" autoFocus disabled={busy} onClick={() => { const id = urgent.partId; setUrgent(null); rpc('work_clock_start', { p_project: null, p_label: null, p_part: id }, `Started ${urgent.title}`) }}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Start now</button>
-        <button type="button" className="btn o" onClick={() => { setUrgent(null); toastSuccess('Kept at the top of To do') }}>After my current job</button>
+        <button type="button" className="btn o" onClick={() => { setUrgent(null); toastSuccess('Kept at the top of Assigned') }}>After my current job</button>
       </div></div>}
       {reopen && <ReopenSheet item={reopen} busy={busy} today={today} onClose={() => setReopen(null)}
         onReopen={async () => { const ok = await rpc('work_move_part', { p_part: reopen.id, p_to: 'in_process' }, reopenMsg(reopen, today)); if (ok) setReopen(null) }} />}
@@ -591,7 +591,7 @@ function AskedBy({ rows, nameOf, today, busy, onAskAgain, onRemind, canRemind })
       <div className="gh"><h2>Asked by me</h2><span className="c num">{rows.length}</span></div>
       <div className="lst">
         {rows.map((r, k) => {
-          const [cls, lbl] = r.declined ? ['t-red', 'Declined'] : r.status === 'finished' ? ['t-green', 'Done'] : r.status === 'in_process' ? ['t-green', 'Doing'] : r.status === 'postponed' ? ['t-amber', 'Later'] : ['t-grey', 'Not started']
+          const [cls, lbl] = r.declined ? ['t-red', 'Declined'] : r.status === 'finished' ? ['t-green', 'Finished'] : r.status === 'in_process' ? ['t-green', 'In process'] : r.status === 'postponed' ? ['t-amber', 'Postponed'] : ['t-grey', 'Not started']
           const dt = r.status !== 'finished' ? dueText({ ...r, status: r.status }, today) : ''
           return (
             <div key={r.id} className="row" style={{ '--i': k, paddingLeft: 14 }}>
@@ -608,7 +608,7 @@ function AskedBy({ rows, nameOf, today, busy, onAskAgain, onRemind, canRemind })
   )
 }
 
-// Design board: Late / To do / Doing / Done today. Drag a card to Doing = start, to Done = mark done; buttons do the same without dragging.
+// Board: Late / Assigned / In process / Finished (old board names, owner 14 Dec 2026). Drag a card to Doing = start, to Done = mark done; buttons do the same without dragging.
 function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt, setFlt, onTick, onOpen, onPlay, onPause, onAddDaily }) {
   const [over, setOver] = useState('')
   const [more, setMore] = useState(false)
@@ -618,7 +618,7 @@ function Board({ items, doneToday, routine, routineDone, runId, busy, today, flt
   const keep = (i) => !flt || cname(i) === flt
   const colOf = (i) => (i.status === 'finished' ? 'done' : (runId === i.id || i.status === 'in_process') ? 'doing' : i.due && i.due < today ? 'late' : 'todo')
   const all = [...items, ...doneToday].filter(keep)
-  const COLS = [['late', 'Late', 'var(--rose)'], ['todo', 'To do', 'var(--blue)'], ['doing', 'Doing', 'var(--green)'], ['done', 'Done today', 'var(--subtle)']]
+  const COLS = [['late', 'Late', 'var(--rose)'], ['todo', 'Assigned', 'var(--blue)'], ['doing', 'In process', 'var(--green)'], ['done', 'Finished', 'var(--subtle)']]   // owner 14 Dec 2026: same names as the old board
   const drop = (col) => {
     const i = all.find((x) => x.id === drag.current); drag.current = null; setOver('')
     if (!i || busy) return
