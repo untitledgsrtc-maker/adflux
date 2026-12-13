@@ -608,7 +608,7 @@ function AskedBy({ rows, nameOf, today, busy, onAskAgain, onRemind, canRemind })
   )
 }
 
-// Board: Late / Assigned / In process / Finished (old board names, owner 14 Dec 2026). Drag a card to Doing = start, to Done = mark done; buttons do the same without dragging.
+// Board: Assigned / In process / Finished / Postponed / Late (old board names, Late last: owner 14 Dec 2026). Drag a card to Doing = start, to Done = mark done; buttons do the same without dragging.
 function Board({ items, postponed = [], doneToday, routine, routineDone, runId, busy, today, flt, setFlt, onTick, onOpen, onPlay, onPause, onAddDaily }) {
   const [over, setOver] = useState('')
   const [more, setMore] = useState(false)
@@ -618,7 +618,7 @@ function Board({ items, postponed = [], doneToday, routine, routineDone, runId, 
   const keep = (i) => !flt || cname(i) === flt
   const colOf = (i) => (i.status === 'postponed' ? 'later' : i.status === 'finished' ? 'done' : (runId === i.id || i.status === 'in_process') ? 'doing' : i.due && i.due < today ? 'late' : 'todo')
   const all = [...items, ...postponed, ...doneToday].filter(keep)
-  const COLS = [['late', 'Late', 'var(--rose)'], ['todo', 'Assigned', 'var(--blue)'], ['doing', 'In process', 'var(--green)'], ['done', 'Finished', 'var(--subtle)'], ['later', 'Postponed', 'var(--amber)']]   // owner 14 Dec 2026: same names + Postponed column as the old board
+  const COLS = [['todo', 'Assigned', 'var(--blue)'], ['doing', 'In process', 'var(--green)'], ['done', 'Finished', 'var(--subtle)'], ['later', 'Postponed', 'var(--amber)'], ['late', 'Late', 'var(--rose)']]   // owner 14 Dec 2026: same names + Postponed column as the old board
   const drop = (col) => {
     const i = all.find((x) => x.id === drag.current); drag.current = null; setOver('')
     if (!i || busy) return
