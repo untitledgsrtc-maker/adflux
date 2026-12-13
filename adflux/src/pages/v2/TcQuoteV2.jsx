@@ -27,7 +27,7 @@ import { FollowUpList } from '../../components/followups/FollowUpList'
 import { OpsPhotoRequestButton, OpsLivePhotos } from '../../components/ops/OpsPhotoRequest'
 import { shareQuoteViaWhatsApp } from '../../utils/shareQuoteWhatsApp'
 import { openExternalUrl } from '../../utils/openExternal'
-import { toastError, toastSuccess } from '../../components/v2/Toast'
+import { toastError, toastSuccess, celebrate } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import Modal from '../../components/tc/TcSheet'   // bottom sheet, same props as primitives/Modal
 import TcBar from '../../components/tc/TcBar'
@@ -111,7 +111,12 @@ export default function TcQuoteV2() {
     try {
       const { error } = await updateQuoteStatus(quote.id, status)
       if (error) { toastError(error, 'Could not change the quote.'); return false }
-      toastSuccess(msg)
+      if (status === 'sent') celebrate({
+        kind: 'sheet', title: 'Quote sent',
+        detail: `${quote.quote_number || ''} · ₹${inr(quote.total_amount)} · ${quote.client_name || quote.client_company || 'Client'}`,
+        action: quote.lead_id ? { label: 'Open lead', onClick: () => navigate(`/tc/lead/${quote.lead_id}`) } : null,
+      })
+      else toastSuccess(msg)
       await fetchQuoteById(id)   // updateQuoteStatus does not refresh currentQuote; the buttons follow its status
       return true
     } finally { busyRef.current = false; setBusy(false) }
@@ -143,7 +148,7 @@ export default function TcQuoteV2() {
         status: 'won', campaign_start_date: paymentData.campaign_start_date, campaign_end_date: paymentData.campaign_end_date,
       })
       if (error) { toastError(error, 'Could not mark won.'); return }
-      toastSuccess(hasPayment && !isAdmin ? 'Marked won. Payment sent to admin for approval.' : 'Marked won.')
+      celebrate({ kind: 'won', title: 'Deal won', detail: `₹${inr(quote.total_amount)} · ${quote.client_name || quote.client_company || 'Client'}${hasPayment && !isAdmin ? ' · payment sent to admin for approval' : ''}` })
       fetchPayments(); fetchQuoteById(id)
     } finally { busyRef.current = false; setBusy(false) }
   }
@@ -440,7 +445,7 @@ export default function TcQuoteV2() {
       )}
       {/* Sales trial: design sheets (same saves). Telecallers keep the old pop-ups. */}
       {isSalesNew(profile) && payOpen && (
-        <TcPaySheet quote={quote} totalPaid={totalPaid} existingPayments={payments} onClose={msg => { setPayOpen(false); if (typeof msg === 'string') toastSuccess(msg) }}
+        <TcPaySheet quote={quote} totalPaid={totalPaid} existingPayments={payments} onClose={msg => { setPayOpen(false); if (typeof msg === 'string') celebrate({ kind: 'pop', title: 'Payment added', detail: msg }) }}
           onSave={async data => { const r = await addPayment(data); if (!r.error) { fetchPayments(); fetchQuoteById(id) } return r }} />
       )}
       {isSalesNew(profile) && editPay && (
@@ -455,7 +460,7 @@ export default function TcQuoteV2() {
       )}
       {!isSalesNew(profile) && payOpen && (
         <PaymentModal quote={quote} totalPaid={totalPaid} existingPayments={payments} onClose={() => setPayOpen(false)}
-          onSave={async data => { const r = await addPayment(data); if (!r.error) { fetchPayments(); fetchQuoteById(id) } return r }} />
+          onSave={async data => { const r = await addPayment(data); if (!r.error) { fetchPayments(); fetchQuoteById(id); celebrate({ kind: 'pop', title: 'Payment added', detail: `₹${inr(data?.amount_received)}` }) } return r }} />
       )}
       {!isSalesNew(profile) && editPay && (
         <PaymentModal quote={quote} totalPaid={totalPaid - (editPay.amount_received || 0)} existingPayments={payments.filter(p => p.id !== editPay.id)}

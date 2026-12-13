@@ -28,7 +28,10 @@
 // right.
 
 import { create } from 'zustand'
-import { X, CheckCircle2, AlertCircle, AlertTriangle, Info } from 'lucide-react'
+import { X, CheckCircle2, AlertCircle, AlertTriangle, Info, Trophy } from 'lucide-react'
+
+// Phase 880: on the new pages (/tc, /s, /present) saved/info toasts drop from the top; errors and warnings stay bottom right.
+const isNewPage = () => typeof window !== 'undefined' && /^\/(tc|s|present)(\/|$)/.test(window.location.pathname)
 
 let nextId = 0
 
@@ -37,7 +40,8 @@ const useToastStore = create((set, get) => ({
   push: (message, type = 'info', opts = {}) => {
     const id = ++nextId
     const ttl = opts.ttl ?? (type === 'danger' ? 8000 : type === 'warning' ? 6000 : 3000)   // design: saved/sent toasts ~3 s; warnings carry instructions, errors stay longer
-    set((s) => ({ toasts: [...s.toasts, { id, message, type }] }))
+    const top = (type === 'success' || type === 'info') && isNewPage()
+    set((s) => ({ toasts: [...s.toasts, { id, message, type, top }] }))
     if (ttl > 0) {
       setTimeout(() => get().dismiss(id), ttl)
     }
@@ -45,7 +49,22 @@ const useToastStore = create((set, get) => ({
   },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter(t => t.id !== id) })),
   clear:   () => set({ toasts: [] }),
+  // Phase 880: one big moment at a time. kind 'pop' (centre card), 'sheet' (slides up, next step), 'won' (celebration).
+  big: null,
+  celebrate: (opts) => {
+    const id = ++nextId
+    const ttl = opts.ttl ?? (opts.kind === 'sheet' ? 6000 : opts.kind === 'won' ? 2800 : 2300)
+    set({ big: { id, ...opts } })
+    if (ttl > 0) setTimeout(() => { if (get().big?.id === id) set({ big: null }) }, ttl)
+    return id
+  },
+  closeBig: () => set({ big: null }),
 }))
+
+// Big moments (presentation done, payment added, quote sent, deal won). Shown wherever the app frame is mounted.
+export function celebrate(opts) {
+  return useToastStore.getState().celebrate(opts)
+}
 
 // Imperative API — call from anywhere, no React context needed.
 export function pushToast(message, type = 'info', opts) {
@@ -95,11 +114,30 @@ const TINT = {
 export function ToastViewport({ bottomGap = 16 } = {}) {
   const toasts = useToastStore((s) => s.toasts)
   const dismiss = useToastStore((s) => s.dismiss)
+  const big = useToastStore((s) => s.big)
+  const topT = toasts.filter(t => t.top)
+  const botT = toasts.filter(t => !t.top)
 
-  if (!toasts.length) return null
+  if (!toasts.length && !big) return null
 
   return (
-    <div
+    <>
+    <style>{TOAST_CSS}</style>
+    {big && <BigMoment big={big} />}
+    {topT.length > 0 && (
+      <div role="status" aria-live="polite" className="tst-top">
+        {topT.map(t => {
+          const Icon = ICON[t.type] || ICON.info
+          return (
+            <div key={t.id} className="tst-banner" onClick={() => dismiss(t.id)}>
+              <Icon size={22} strokeWidth={1.6} style={{ flexShrink: 0, color: t.type === 'success' ? 'var(--v2-green, #10B981)' : 'var(--v2-blue, #3B82F6)' }} />
+              <span style={{ flex: 1, wordBreak: 'break-word' }}>{t.message}</span>
+            </div>
+          )
+        })}
+      </div>
+    )}
+    {botT.length > 0 && <div
       role="status"
       aria-live="polite"
       style={{
@@ -114,7 +152,7 @@ export function ToastViewport({ bottomGap = 16 } = {}) {
         pointerEvents: 'none',
       }}
     >
-      {toasts.map((t) => {
+      {botT.map((t) => {
         const Icon = ICON[t.type] || ICON.info
         const tint = TINT[t.type] || TINT.info
         return (
@@ -162,8 +200,76 @@ export function ToastViewport({ bottomGap = 16 } = {}) {
           </div>
         )
       })}
+    </div>}
+    </>
+  )
+}
+
+const CONFETTI = Array.from({ length: 22 }, (_, i) => {
+  const a = (i / 22) * Math.PI * 2, d = 90 + (i % 3) * 35
+  return { x: Math.round(Math.cos(a) * d), y: Math.round(Math.sin(a) * d), c: ['var(--v2-yellow, #FFE600)', 'var(--v2-green, #10B981)', 'var(--v2-blue, #3B82F6)', 'var(--v2-amber, #F59E0B)', 'var(--v2-ink-0, #f1f5f9)'][i % 5] }
+})
+
+function BigMoment({ big }) {
+  const close = useToastStore((s) => s.closeBig)
+  if (big.kind === 'won') return (
+    <div className="tst-won" role="alert" onClick={close}>
+      <div className="tst-burst" aria-hidden="true">{CONFETTI.map((p, i) => <i key={i} style={{ '--x': p.x + 'px', '--y': p.y + 'px', background: p.c }} />)}</div>
+      <Trophy size={56} strokeWidth={1.6} style={{ color: 'var(--v2-yellow, #FFE600)' }} />
+      <div className="tst-won-t">{big.title || 'Deal won'}</div>
+      {big.detail && <div className="tst-sub">{big.detail}</div>}
+    </div>
+  )
+  if (big.kind === 'sheet') return (
+    <div className="tst-dim tst-dim-b" onClick={close}>
+      <div className="tst-sheet" role="alert" onClick={e => e.stopPropagation()}>
+        <span className="tst-ring"><CheckCircle2 size={22} strokeWidth={1.6} /></span>
+        <div className="tst-t">{big.title}</div>
+        {big.detail && <div className="tst-sub">{big.detail}</div>}
+        {big.action && <button type="button" className="tst-cta" onClick={() => { close(); big.action.onClick() }}>{big.action.label}</button>}
+        <button type="button" className="tst-done" onClick={close}>Done</button>
+      </div>
+    </div>
+  )
+  return (
+    <div className="tst-dim" onClick={close}>
+      <div className="tst-pop" role="alert">
+        <span className="tst-ring"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path className="tst-ck" d="M10 21 l7 7 l14 -15" /></svg></span>
+        <div className="tst-t">{big.title}</div>
+        {big.detail && <div className="tst-sub">{big.detail}</div>}
+        <div className="tst-bar" />
+      </div>
     </div>
   )
 }
+
+const TOAST_CSS = `
+.tst-top{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 20px));z-index:9999;display:flex;flex-direction:column;gap:8px}
+.tst-banner{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--v2-ink-0,#f1f5f9);color:var(--v2-bg-0,#0f172a);font:600 14px/1.35 var(--v2-sans,"DM Sans",system-ui,sans-serif);box-shadow:var(--v2-shadow-pop,0 10px 30px rgba(0,0,0,.45));cursor:pointer;animation:tstDrop .35s cubic-bezier(.34,1.4,.64,1)}
+@keyframes tstDrop{from{transform:translateY(-130%);opacity:0}to{transform:none;opacity:1}}
+.tst-dim{position:fixed;inset:0;z-index:9999;background:var(--v2-scrim,rgba(2,6,23,.6));display:flex;align-items:center;justify-content:center;padding:24px;animation:tstFade .2s ease-out}
+@keyframes tstFade{from{opacity:0}to{opacity:1}}
+.tst-pop{width:min(320px,100%);background:var(--v2-bg-1,#1e293b);border:1px solid var(--v2-line,#334155);border-radius:20px;padding:26px 20px 20px;text-align:center;animation:tstPop .34s cubic-bezier(.34,1.56,.64,1)}
+@keyframes tstPop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
+.tst-ring{width:72px;height:72px;margin:0 auto 14px;border-radius:50%;background:var(--v2-green-soft,rgba(34,197,94,.14));color:var(--v2-green,#10B981);display:flex;align-items:center;justify-content:center}
+.tst-ck{stroke:var(--v2-green,#10B981);stroke-width:4;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:tstDraw .4s .18s ease-out forwards}
+@keyframes tstDraw{to{stroke-dashoffset:0}}
+.tst-t{color:var(--v2-ink-0,#f1f5f9);font:600 20px/1.3 var(--v2-display,"Space Grotesk",system-ui,sans-serif)}
+.tst-sub{color:var(--v2-ink-1,#94a3b8);font:400 14px/1.45 var(--v2-sans,"DM Sans",system-ui,sans-serif);margin-top:6px}
+.tst-bar{height:3px;margin-top:18px;border-radius:999px;background:var(--v2-yellow,#FFE600);transform-origin:left;animation:tstBar 2.2s linear forwards}
+@keyframes tstBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.tst-dim.tst-dim-b{align-items:flex-end;padding:0}
+.tst-sheet{width:min(560px,100%);background:var(--v2-bg-1,#1e293b);border-radius:20px 20px 0 0;padding:22px 18px calc(16px + env(safe-area-inset-bottom,0px));text-align:center;animation:tstUp .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes tstUp{from{transform:translateY(100%)}to{transform:none}}
+.tst-cta{width:100%;min-height:52px;margin-top:16px;border:0;border-radius:14px;background:var(--v2-yellow,#FFE600);color:var(--accent-fg,#0f172a);font:600 15px var(--v2-sans,"DM Sans",system-ui,sans-serif);cursor:pointer}
+.tst-done{width:100%;min-height:44px;margin-top:6px;border:0;background:transparent;color:var(--v2-ink-1,#94a3b8);font:600 15px var(--v2-sans,"DM Sans",system-ui,sans-serif);cursor:pointer}
+.tst-cta:focus-visible,.tst-done:focus-visible{outline:2px solid var(--v2-yellow,#FFE600);outline-offset:2px}
+.tst-won{position:fixed;inset:0;z-index:9999;background:var(--v2-bg-0,#0f172a);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;animation:tstFade .25s ease-out;cursor:pointer}
+.tst-won-t{color:var(--v2-yellow,#FFE600);font:700 34px/1.2 var(--v2-display,"Space Grotesk",system-ui,sans-serif);margin-top:12px;animation:tstPop .45s cubic-bezier(.34,1.56,.64,1)}
+.tst-burst{position:absolute;top:42%;left:50%}
+.tst-burst i{position:absolute;width:9px;height:9px;border-radius:2px;opacity:0;animation:tstBurst 1.2s ease-out forwards}
+@keyframes tstBurst{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(280deg)}}
+@media (prefers-reduced-motion: reduce){.tst-banner,.tst-dim,.tst-pop,.tst-sheet,.tst-won,.tst-won-t,.tst-bar{animation:none!important}.tst-ck{animation:none!important;stroke-dashoffset:0}.tst-burst{display:none}}
+`
 
 export { useToastStore }

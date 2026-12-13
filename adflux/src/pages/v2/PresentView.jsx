@@ -8,7 +8,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { ArrowLeft, ChevronLeft, ChevronRight, Square, Loader2, Radio, MessageCircle, Mail } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
-import { toastError, toastSuccess } from '../../components/v2/Toast'
+import { toastError, toastSuccess, celebrate } from '../../components/v2/Toast'
 import MeetingWrapModal from '../../components/leads/MeetingWrapModal'
 import { buildPitchEmail } from '../../utils/pitchEmail'
 import { sendAppEmail } from '../../utils/sendEmail'
@@ -161,7 +161,8 @@ export default function PresentView() {
         })
         if (error) throw error
         logged = true
-        toastSuccess(`Presentation logged · ${fmtClock(dur)}`)
+        // /present has no toast frame; with the thank-you sheet next, the pop would expire unseen.
+        if (!(offerThanks && leadId)) celebrate({ kind: 'pop', title: 'Presentation logged', detail: `${fmtClock(dur)} shown` })
       }
       clearPresentation()
     } catch (e) {
