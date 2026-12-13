@@ -1,10 +1,289 @@
-// New HR page (design hr_simple.html). Stub until its plan task builds it.
+// HR Hiring (design hr_simple.html hire(), checklist H1-H12): one list, one status line, one button per person.
+// Buttons that need the later screens (call result, offer, login) open the existing HR pages until those land.
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Phone, Clock, Calendar, Send, UserPlus, Plus, List, User, MessageSquare, Briefcase, RotateCw } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
+import HrSheet from '../../components/hr/HrSheet'
+import { toastError, toastSuccess } from '../../components/v2/Toast'
+import { candidateStep, callLine, daysAgoText } from '../../utils/hrRules'
+import { istTodayISO } from '../../utils/istDate'
+import useAutoRefresh from '../../hooks/useAutoRefresh'
+
+const IC = { call: Phone, fixint: Calendar, result: Calendar, offer: Send, fix: MessageSquare, send: Send, owner: User, link: Send, login: UserPlus, joining: List }
+const TONE = { blue: 'var(--blue-t)', amber: 'var(--amber-t)', violet: 'var(--violet-t)', rose: 'var(--rose-t)', green: 'var(--green-t)', muted: 'var(--muted)' }
+const OPEN = new Set(['call', 'again', 'interview', 'offer', 'owner', 'candidate', 'login'])
+const ist = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', ...o })
+const istDay = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(ts))
+const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN')
+const shortDate = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const ago = (d, today) => { const a = daysAgoText(d + 'T06:00:00Z', today); return a === 'today' ? 'today' : a + ' ago' }
+const sameRole = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase()
+
+async function loadAll() {
+  const [cr, or, kr, jr] = await Promise.all([
+    supabase.from('hr_candidates').select('id, name, phone, role_applied, stage, source, created_at, converted_user_id, reject_reason').order('created_at', { ascending: false }).limit(2000),
+    supabase.from('hr_offers').select('id, candidate_id, status, approval_note, joining_date, fixed_salary_monthly, converted_user_id, created_at').not('candidate_id', 'is', null).order('created_at', { ascending: false }).limit(2000),
+    supabase.from('hr_candidate_calls').select('candidate_id, call_at, duration_seconds, outcome').order('call_at', { ascending: false }).limit(5000),
+    supabase.from('hr_jobs').select('*').order('created_at', { ascending: false }).limit(500),
+  ])
+  const err = cr.error || or.error || kr.error || jr.error
+  if (err) throw err
+  cr.data.reverse(); jr.data.reverse()
+  const offerBy = {}
+  for (const o of or.data) if (o.status !== 'cancelled' && !offerBy[o.candidate_id]) offerBy[o.candidate_id] = o // newest first: latest wins
+  const callsBy = {}
+  for (const k of kr.data) (callsBy[k.candidate_id] ||= []).push(k)
+  const userIds = [...new Set(cr.data.map(c => c.converted_user_id || offerBy[c.id]?.converted_user_id).filter(Boolean))]
+  const runBy = {}, joinedBy = {}
+  if (userIds.length) {
+    const [rr, pr, hp] = await Promise.all([
+      supabase.from('onboarding_runs').select('id, user_id, template_id').in('user_id', userIds).eq('status', 'active'),
+      supabase.from('onboarding_steps').select('id, template_id, owner').eq('is_active', true).limit(2000),
+      supabase.from('hr_people').select('user_id, joined_on').in('user_id', userIds),
+    ])
+    const e2 = rr.error || pr.error || hp.error
+    if (e2) throw e2
+    const runIds = rr.data.map(r => r.id)
+    const { data: prog, error: e3 } = runIds.length
+      ? await supabase.from('onboarding_progress').select('run_id, step_id, status').in('run_id', runIds).limit(5000)
+      : { data: [], error: null }
+    if (e3) throw e3
+    const joined = Object.fromEntries(hp.data.map(p => [p.user_id, p.joined_on]))
+    Object.assign(joinedBy, joined)
+    for (const r of rr.data) {
+      const steps = pr.data.filter(s => s.template_id === r.template_id)
+      const done = new Set(prog.filter(p => p.run_id === r.id && p.status === 'done').map(p => p.step_id))
+      const count = (xs) => [xs.filter(s => done.has(s.id)).length, xs.length]
+      runBy[r.user_id] = { joined_on: joined[r.user_id] || null, training: count(steps.filter(s => s.owner !== 'hr')), jobs: count(steps.filter(s => s.owner === 'hr')) }
+    }
+  }
+  return { cands: cr.data, offerBy, callsBy, runBy, joinedBy, jobs: jr.data }
+}
 
 export default function HiringV2() {
-  return (
-    <HrFrame title="Hiring" home>
-      <p className="gd" style={{ marginTop: 16 }}>Candidates, offers and joining in one list.</p>
+  const navigate = useNavigate()
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  const [tab, setTab] = useState('open')
+  const [q, setQ] = useState('')
+  const [job, setJob] = useState(null) // job being added / edited
+
+  const load = useCallback(async () => {
+    try { setData(await loadAll()); setError(null) } catch (e) { setError(e) }
+  }, [])
+  useEffect(() => { load() }, [load])
+  useAutoRefresh(load)
+
+  const today = istTodayISO()
+  const view = useMemo(() => {
+    if (!data) return null
+    const rows = data.cands.map(c => {
+      const offer = data.offerBy[c.id] || null, calls = data.callsBy[c.id] || []
+      const uid = c.converted_user_id || offer?.converted_user_id
+      const run = data.runBy[uid] || null
+      const step = candidateStep(c, offer, calls, run, today)
+      const sub = offer && OPEN.has(step.stage) ? `${rupees(offer.fixed_salary_monthly)} a month${offer.joining_date ? ' · joins ' + shortDate(offer.joining_date) : ''}` : callLine(calls, c.created_at, today)
+      return { c, offer, calls, run, step, sub, since: offer?.created_at || c.created_at, joinedOn: data.joinedBy[uid] || offer?.joining_date || null }
+    })
+    const mine = rows.filter(r => r.step.mine).sort((a, b) => Date.parse(a.since) - Date.parse(b.since))
+    const callsToday = Object.values(data.callsBy).flat().filter(k => istDay(k.call_at) === today)
+    const month = today.slice(0, 7)
+    const isJoined = r => (r.step.stage === 'joining' || r.step.stage === 'done') && r.joinedOn?.slice(0, 7) === month && r.joinedOn <= today
+    const count = st => rows.filter(r => st.includes(r.step.stage)).length
+    const jobs = data.jobs.map(j => {
+      const inList = rows.filter(r => OPEN.has(r.step.stage) && sameRole(r.c.role_applied, j.title)).length
+      const joined = rows.filter(r => (r.step.stage === 'joining' || r.step.stage === 'done') && sameRole(r.c.role_applied, j.title) && r.joinedOn && r.joinedOn >= istDay(j.created_at)).length
+      return { ...j, inList, joined }
+    }).filter(j => j.is_open && j.joined < j.need)
+    return {
+      rows, mine, jobs,
+      calls: { n: callsToday.length, up: callsToday.filter(k => k.outcome !== 'no_answer').length, min: Math.round(callsToday.reduce((s, k) => s + (k.duration_seconds || 0), 0) / 60) },
+      tiles: { toCall: count(['call', 'again']), interviews: count(['interview']), offers: rows.filter(r => r.offer && ['offer', 'owner', 'candidate', 'login'].includes(r.step.stage)).length, joined: rows.filter(isJoined).length },
+    }
+  }, [data, today])
+
+  const act = (r) => {
+    const k = r.step.button?.key
+    if (k === 'joining') navigate('/hr/onboarding')
+    else if (k === 'fixint' || k === 'result') navigate('/hr/candidates')
+    else navigate('/hr/offers')
+  }
+  const btn = (r, cls = 'btn o sm bw') => {
+    const b = r.step.button
+    if (!b) return null
+    const I = IC[b.key] || Send
+    if (b.key === 'call') return r.c.phone
+      ? <a className={cls} href={`tel:${r.c.phone}`}><I size={16} strokeWidth={1.6} />Call</a>
+      : <button type="button" className={cls} onClick={() => navigate('/hr/candidates')}><I size={16} strokeWidth={1.6} />Add number</button>
+    return <button type="button" className={cls} onClick={() => act(r)}><I size={16} strokeWidth={1.6} />{b.label}</button>
+  }
+
+  const dateLine = ist({ weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
+  const head = { home: true, action: <button type="button" className="btn o" onClick={() => navigate('/hr/candidates')}><Plus size={16} strokeWidth={1.6} />Add candidate</button> }
+
+  if (error) return (
+    <HrFrame {...head}>
+      <p className="err" role="alert">Could not load hiring. {error.message}</p>
+      <button type="button" className="btn o" onClick={load}><RotateCw size={16} strokeWidth={1.6} />Retry</button>
     </HrFrame>
+  )
+  if (!view) return (
+    <HrFrame {...head}>
+      <div className="skel" style={{ height: 150, marginBottom: 20 }} />
+      <div className="skel" style={{ height: 84, marginBottom: 20 }} />
+      <div className="skel" style={{ height: 260 }} />
+    </HrFrame>
+  )
+
+  const { rows, mine, tiles, calls, jobs } = view
+  const first = mine[0]
+  const match = r => !q || `${r.c.name} ${r.c.role_applied || ''} ${r.c.phone || ''}`.toLowerCase().includes(q.toLowerCase())
+  const open = rows.filter(r => OPEN.has(r.step.stage))
+  const joining = rows.filter(r => r.step.stage === 'joining')
+  const dropped = rows.filter(r => r.step.stage === 'dropped')
+  const monthName = ist({ month: 'short' }).format(new Date())
+
+  return (
+    <HrFrame {...head}>
+      <p className="gd" style={{ margin: '-6px 4px 14px' }}>{dateLine} · {mine.length ? `${mine.length} ${mine.length === 1 ? 'person needs' : 'people need'} you` : 'no one is waiting for you'}</p>
+
+      {first ? (
+        <section className="hero">
+          <span className="eb"><span className="ld" />Do this first · {daysAgoText(first.since, today) === 'today' ? 'added today' : `waiting ${daysAgoText(first.since, today)}`}</span>
+          <div className="hr1">
+            <div className="tx">
+              <b className="ht">{first.c.name}{first.c.role_applied ? ` · ${first.c.role_applied}` : ''}</b>
+              <span className="hc">{first.step.status} · {first.sub}</span>
+            </div>
+            <span className="hn num">1<small> of {mine.length}</small></span>
+          </div>
+          <div className="acts">{btn(first, 'btn y')}<button type="button" className="btn o" onClick={() => { setTab('open'); setQ(first.c.name) }}>See {first.c.name.split(' ')[0]}</button></div>
+        </section>
+      ) : (
+        <section className="hero solo">
+          <span className="eb">All caught up</span>
+          <b className="hn num">0 <small>waiting for you</small></b>
+          <span className="hc">New candidates and offer news show up here.</span>
+        </section>
+      )}
+
+      <div className="st2">
+        {[['Calls today', calls.n, 'green', Phone, `${calls.up} picked up · ${calls.min} min`], ['To call', tiles.toCall, 'blue', Clock], ['Interviews', tiles.interviews, 'violet', Calendar],
+          ['Offers out', tiles.offers, 'amber', Send], [`Joined in ${monthName}`, tiles.joined, 'rose', UserPlus]].map(([l, v, c, I, s], i) => (
+          <div key={l} className="sti" style={{ '--i': i, '--tc': `var(--${c})`, '--tt': `var(--${c}-t)` }}>
+            <span className="it"><I size={18} strokeWidth={1.6} /></span>
+            <div><small>{l}</small><b className="num">{v}</b>{s && <small>{s}</small>}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="tbar">
+        <div className="tabs">
+          {[['open', 'Open', open.length], ['join', 'Joining', joining.length], ['rej', 'Not selected', dropped.length], ['jobs', 'Open jobs', jobs.length]].map(([k, l, n]) => (
+            <button key={k} type="button" className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}{n ? <span className="num">{n}</span> : null}</button>
+          ))}
+        </div>
+        <input className="fld" style={{ maxWidth: 300, margin: 0 }} placeholder="Search name, role or number" aria-label="Search" value={q} onChange={e => setQ(e.target.value)} />
+      </div>
+
+      {tab === 'open' && (() => {
+        const yours = mine.filter(match), waiting = open.filter(r => !r.step.mine && match(r))
+        return yours.length || waiting.length ? <>
+          <Group title="Your turn" note="oldest on top" rows={yours} btn={btn} />
+          <Group title="Waiting on someone else" note="nothing to do now" rows={waiting} btn={btn} />
+        </> : <p className="emp">{q ? 'No one matches.' : 'No one in the list. Add a candidate to start.'}</p>
+      })()}
+
+      {tab === 'join' && <>
+        {joining.filter(match).length ? <Group title="New people" note="joining jobs and training" rows={joining.filter(match)} btn={btn} /> : <p className="emp">No one here.</p>}
+        <button type="button" className="btn o" onClick={() => navigate('/hr/onboarding/templates')}><List size={16} strokeWidth={1.6} />Training steps by role</button>
+      </>}
+
+      {tab === 'rej' && <div className="lst">
+        {dropped.filter(match).map((r, i) => (
+          <div key={r.c.id} className="row td" style={{ '--i': i }}>
+            <span className="av2">{r.c.name[0]}</span>
+            <div className="tx"><b>{r.c.name}<small>{r.c.role_applied}</small></b>
+              <span className="s2">Why: {r.c.reject_reason || (r.offer?.status === 'declined' ? 'Did not want the job' : r.offer?.status === 'no_show' ? 'Did not join' : 'No reason written')}</span></div>
+          </div>
+        ))}
+        {!dropped.filter(match).length && <p className="emp">No one here.</p>}
+      </div>}
+
+      {tab === 'jobs' && <>
+        {jobs.length ? <div className="lst">
+          {jobs.map((j, i) => (
+            <div key={j.id} className="row td" style={{ '--i': i }}>
+              <span className="av2"><Briefcase size={16} strokeWidth={1.6} /></span>
+              <div className="tx"><b>{j.title}{j.city && <small>{j.city}</small>}</b>
+                <span className="s2">Need {j.need} · {j.inList} in the list · {j.joined} joined</span>
+                <span className="s2">{j.site ? `Posted on ${j.site}${j.posted_on ? ' · ' + ago(j.posted_on, today) : ''}` : <span className="late">Not posted yet</span>}</span></div>
+              <button type="button" className="btn o sm bw" onClick={() => setJob(j)}>{j.site ? 'Edit post' : 'Post job'}</button>
+            </div>
+          ))}
+        </div> : <p className="emp">No open jobs. Add the jobs you are hiring for.</p>}
+        <button type="button" className="btn o" style={{ marginTop: 12 }} onClick={() => setJob({})}><Plus size={16} strokeWidth={1.6} />Add a job</button>
+        <p className="note">A job closes by itself when enough people have joined. The owner sees this list.</p>
+      </>}
+
+      <JobSheet job={job} onClose={() => setJob(null)} onSaved={() => { setJob(null); load() }} />
+    </HrFrame>
+  )
+}
+
+function Group({ title, note, rows, btn }) {
+  if (!rows.length) return null
+  return (
+    <section className="grp">
+      <div className="gh"><h2>{title}</h2><span className="c num">{rows.length}</span><span className="sp" /><span className="gd">{note}</span></div>
+      <div className="lst">
+        {rows.map((r, i) => (
+          <div key={r.c.id} className="row td" style={{ '--i': i }}>
+            <span className="av2">{r.c.name[0]}</span>
+            <div className="tx">
+              <b>{r.c.name}{r.c.role_applied && <small>{r.c.role_applied}</small>}</b>
+              <span className="s2" style={{ color: TONE[r.step.tone], fontWeight: 600 }}>{r.step.status}</span>
+              <span className="s2">{r.sub}</span>
+            </div>
+            {btn(r)}
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+// Add or edit a job (design H10). Closing a job keeps it, just off the list.
+function JobSheet({ job, onClose, onSaved }) {
+  const [f, setF] = useState({})
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (job) setF({ title: job.title || '', city: job.city || '', need: job.need || 1, site: job.site || '', posted_on: job.posted_on || '' }) }, [job])
+  const set = k => e => setF(v => ({ ...v, [k]: e.target.value }))
+  async function save(extra = {}) {
+    if (!f.title.trim()) return toastError(null, 'Write the job name.')
+    const need = Number(f.need)
+    if (!Number.isInteger(need) || need < 1 || need > 50) return toastError(null, 'How many people: a number from 1 to 50.')
+    setBusy(true)
+    const row = { title: f.title.trim(), city: f.city.trim() || null, need, site: f.site.trim() || null, posted_on: f.posted_on || null, ...extra }
+    const { error } = job.id ? await supabase.from('hr_jobs').update(row).eq('id', job.id) : await supabase.from('hr_jobs').insert(row)
+    setBusy(false)
+    if (error) return toastError(error, 'Could not save the job.')
+    toastSuccess(extra.is_open === false ? 'Job closed.' : 'Job saved.')
+    onSaved()
+  }
+  return (
+    <HrSheet open={!!job} onClose={() => !busy && onClose()} title={job?.id ? 'Edit job' : 'Add a job'}
+      footer={<>
+        {job?.id && <button type="button" className="btn o" disabled={busy} onClick={() => save({ is_open: false })}>Close job</button>}
+        <button type="button" className="btn y" style={{ flex: 1 }} disabled={busy} onClick={() => save()}>{busy ? 'Saving…' : 'Save'}</button>
+      </>}>
+      <label className="lbl" htmlFor="job-title" style={{ display: 'block' }}>Job</label><input id="job-title" className="fld" value={f.title || ''} onChange={set('title')} placeholder="Telecaller" />
+      <label className="lbl" htmlFor="job-city" style={{ display: 'block' }}>City</label><input id="job-city" className="fld" value={f.city || ''} onChange={set('city')} placeholder="Vadodara" />
+      <label className="lbl" htmlFor="job-need" style={{ display: 'block' }}>How many people</label><input id="job-need" className="fld" inputMode="numeric" value={f.need ?? ''} onChange={set('need')} />
+      <label className="lbl" htmlFor="job-site" style={{ display: 'block' }}>Posted on (site)</label><input id="job-site" className="fld" value={f.site || ''} onChange={set('site')} placeholder="Work India" />
+      <label className="lbl" htmlFor="job-posted_on" style={{ display: 'block' }}>Posted date</label><input id="job-posted_on" className="fld" type="date" value={f.posted_on || ''} onChange={set('posted_on')} />
+    </HrSheet>
   )
 }

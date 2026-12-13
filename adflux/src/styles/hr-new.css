@@ -6,7 +6,7 @@
 --r-sm:var(--v2-r-sm);--r:var(--v2-r);--r-lg:var(--v2-r-lg);--sans:var(--v2-sans);--display:var(--v2-display);
 --bg:var(--v2-bg-0);--side:var(--v2-bg-0);--card:var(--v2-bg-1);--card-2:var(--v2-bg-2);--line:var(--v2-line);--line-2:var(--v2-line-2);
 --ink:var(--v2-ink-0);--ink-2:var(--v2-ink-1);--muted:var(--v2-ink-1);--subtle:var(--v2-ink-2);
---green-t:#34d399;--rose-t:#f87171;--amber-t:#fbbf24;--blue-t:#60a5fa;--violet-t:#a78bfa;--tint:.14;--ease:cubic-bezier(.2,.8,.2,1);--hero:linear-gradient(160deg,#1b2846,#111a30);
+--green-t:#34d399;--rose-t:#f87171;--amber-t:#fbbf24;--blue-t:#60a5fa;--violet-t:#a78bfa;--tint:.14;--ease:cubic-bezier(.2,.8,.2,1);--dep:linear-gradient(135deg,#4c0519 0%,#9f1239 45%,#e11d48 100%);--hero:linear-gradient(160deg,#1b2846,#111a30);
 color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
 .hrn button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .hrn input,.hrn select,.hrn textarea{font:inherit;color:var(--ink)}
