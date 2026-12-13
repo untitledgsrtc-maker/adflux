@@ -111,6 +111,7 @@ const TcTodayV2 = lazyWithRetry(() => import('./pages/v2/TcTodayV2'))
 const TcPayV2 = lazyWithRetry(() => import('./pages/v2/TcPayV2'))
 const TcMeV2 = lazyWithRetry(() => import('./pages/v2/TcMeV2'))
 const OfficeTodayV2 = lazyWithRetry(() => import('./pages/o/OfficeTodayV2'))
+const OfficeHoursV2 = lazyWithRetry(() => import('./pages/o/OfficeHoursV2'))
 const HrHiringV2 = lazyWithRetry(() => import('./pages/h/HiringV2'))
 const HrApprovalsV2 = lazyWithRetry(() => import('./pages/h/ApprovalsV2'))
 const HrMondayV2 = lazyWithRetry(() => import('./pages/h/MondayV2'))
@@ -638,6 +639,7 @@ export default function App() {
           {/* Phase 365 — Work module. /my-work is open to every signed-in user (non-members only ask + follow);
               /team-work checks head access itself and bounces everyone else to /my-work. */}
           <Route path="/o/today"                   element={<OfficeNewOnly><ErrorBoundary label="Office Today (new)"><OfficeTodayV2 /></ErrorBoundary></OfficeNewOnly>} />
+          <Route path="/o/hours"                   element={<OfficeNewOnly><ErrorBoundary label="Office hours (new)"><OfficeHoursV2 /></ErrorBoundary></OfficeNewOnly>} />
           <Route path="/my-work"                   element={<MyWorkV2 />} />
           <Route path="/team-work"                 element={<TeamWorkV2 />} />
           <Route path="/work-profile"              element={<WorkProfileV2 />} />

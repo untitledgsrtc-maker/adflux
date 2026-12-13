@@ -1,0 +1,130 @@
+// src/pages/o/OfficeHoursV2.jsx - new office "My hours" page (design office_simple.html hours()), Safika trial (utils/officeTrial.js).
+// Read-only sums of work_time_entries (same approved-only, away-minutes-skipped rule as the old hours tab) + Add forgotten time.
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Plus, AlertTriangle } from 'lucide-react'
+import '../../styles/office-new.css'
+import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../hooks/useAuth'
+import useAutoRefresh from '../../hooks/useAutoRefresh'
+import { istTodayISO } from '../../utils/istDate'
+import { istGreeting } from '../../utils/hrRules'
+import { isoDow } from '../../utils/workRepeat'
+import { fmtDur, dayStartISO, addDaysISO, fmtTimeIST, fmtDateShort, clientColor } from '../../utils/workUtils'
+import UserAvatar from '../../components/common/UserAvatar'
+import NotificationPanel from '../../components/v2/NotificationPanel'
+import OfficeForgotSheet from '../../components/office/OfficeForgotSheet'
+
+const WEEK_TARGET = 48 * 3600   // 8 h x 6 working days (owner 13 Dec 2026: full points at 8 h a day)
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const dayOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+const minOf = (iso) => { const [h, m] = new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).split(':').map(Number); return h * 60 + m }
+
+export default function OfficeHoursV2() {
+  const { profile } = useAuth()
+  const navigate = useNavigate()
+  const uid = profile?.id
+  const today = istTodayISO()
+  const monday = addDaysISO(today, 1 - isoDow(today))
+  const since = monday < addDaysISO(today, -6) ? monday : addDaysISO(today, -6)   // week bars + last 7 days of requests
+  const [rows, setRows] = useState(null)
+  const [projects, setProjects] = useState([])
+  const [err, setErr] = useState('')
+  const [forgot, setForgot] = useState(false)
+  const [now, setNow] = useState(Date.now())
+
+  const load = useCallback(async () => {
+    if (!uid) return
+    setErr('')
+    const [en, pr] = await Promise.all([
+      supabase.from('work_time_entries').select('id,project_id,task_label,started_at,ended_at,break_seconds,status,source,note')
+        .eq('user_id', uid).gte('started_at', dayStartISO(since)).order('started_at').limit(1500),
+      supabase.from('work_projects').select('id,name').eq('is_active', true).order('name'),
+    ])
+    if (en.error || pr.error) { setErr((en.error || pr.error).message || 'Could not load.'); return }
+    setRows(en.data || []); setProjects(pr.data || []); setNow(Date.now())
+  }, [uid, since])
+  useEffect(() => { load() }, [load])
+  useAutoRefresh(load, { userId: uid, pollSeconds: 60 })
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(i) }, [])
+
+  const projName = useMemo(() => { const m = new Map(projects.map((p) => [p.id, p.name])); return (id) => m.get(id) || '' }, [projects])
+  const all = rows || []
+  const dur = (e) => Math.max(0, ((e.ended_at ? new Date(e.ended_at).getTime() : now) - new Date(e.started_at).getTime()) / 1000 - (e.break_seconds || 0))
+  const approved = all.filter((e) => e.status === 'approved')
+  const byDay = approved.reduce((m, e) => { const d = dayOf(e.started_at); m[d] = (m[d] || 0) + dur(e); return m }, {})
+  const lastDay = Math.max(6, isoDow(today))   // Sunday only shows on a Sunday
+  const week = DAYS.slice(0, lastDay).map((l, k) => { const d = addDaysISO(monday, k); return { l, d, s: d <= today ? (byDay[d] || 0) : null } })
+  const weekSecs = week.reduce((n, w) => n + (w.s || 0), 0)
+  const todaySecs = byDay[today] || 0
+  const todayRows = approved.filter((e) => dayOf(e.started_at) === today)
+  const lunchRan = todayRows.some((e) => minOf(e.started_at) < 14 * 60 && (e.ended_at ? (dayOf(e.ended_at) === today ? minOf(e.ended_at) : 1440) : minOf(new Date(now).toISOString())) > 13 * 60)
+  const asks = all.filter((e) => e.source === 'added_later').reverse()
+  const waiting = asks.filter((e) => e.status === 'pending').length
+
+  if (!uid) return null
+  return (
+    <div className="ofn">
+      <div className="bar">
+        <button type="button" className="av2" onClick={() => navigate('/work-profile')} aria-label="Open my profile">
+          <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={44} />
+        </button>
+        <div className="who"><span className="eye">{profile?.designation || 'Office team'}</span><b>{istGreeting()}, {(profile?.name || '').split(' ')[0]}</b></div>
+        <NotificationPanel />
+      </div>
+      <header className="hd">
+        <div><h1>My hours</h1><div className="d">This week</div></div>
+        <div className="sp" />
+        <button type="button" className="btn y" onClick={() => setForgot(true)}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />Add forgotten time</button>
+      </header>
+
+      {err && <div className="ban" role="alert"><AlertTriangle size={18} strokeWidth={1.6} aria-hidden="true" /><span>{err}</span><span style={{ flex: 1 }} /><button type="button" className="btn o" onClick={load}>Try again</button></div>}
+      {rows === null && !err && <div className="lst" style={{ height: 220, opacity: 0.5 }} aria-busy="true" />}
+
+      {rows !== null && <>
+        <section className="hero solo">
+          <span className="eb">Hours this week</span>
+          <b className="hn num">{fmtDur(weekSecs)} <small>of 48h</small></b>
+          <span className="hc">Today {fmtDur(todaySecs)} so far · {lunchRan ? 'your timer ran in lunch time, it counts today' : 'pause your timer for lunch 1-2 PM'} · {waiting} waiting for your head&apos;s OK</span>
+        </section>
+
+        <div className="ds">
+          <div className="dsh"><b>Your day</b><span>time on the timer</span><span className="sp" /><span>10 AM to 7 PM</span></div>
+          <div className="dsb">
+            {todayRows.map((e, i) => {
+              const a = Math.max(600, minOf(e.started_at)); const b = Math.min(1140, e.ended_at ? (dayOf(e.ended_at) === today ? minOf(e.ended_at) : 1440) : minOf(new Date(now).toISOString()))
+              if (b <= a) return null
+              return <i key={e.id} title={`${projName(e.project_id) || 'No client'} · ${e.task_label || ''}`} style={{ '--i': i, left: `${(a - 600) / 540 * 100}%`, width: `${(b - a) / 540 * 100}%`, background: clientColor(projName(e.project_id)) }} />
+            })}
+            {(() => { const n = minOf(new Date(now).toISOString()); return n >= 600 && n <= 1140 ? <em style={{ left: `${(n - 600) / 540 * 100}%` }} /> : null })()}
+          </div>
+          {todayRows.length === 0 && <p className="note">No timer time today yet.</p>}
+        </div>
+
+        <div className="box" style={{ marginBottom: 16 }}>
+          <h3>Day by day<span className="num">{fmtDur(weekSecs)}</span></h3>
+          <div className="bars">
+            {week.map((w) => <div key={w.d}>
+              <i className={w.d === today ? 'today' : w.s >= 8 * 3600 ? 'full' : ''} style={{ height: `${Math.min(100, (w.s || 0) / (10 * 3600) * 100)}%` }} />
+              <span>{w.l}</span><b className="num" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{w.s == null ? '-' : fmtDur(w.s)}</b>
+            </div>)}
+          </div>
+          <p className="note">Green = 8 hours or more. Only approved time counts. Same hours your pay uses.</p>
+        </div>
+
+        <div className="box">
+          <h3>My requests<span>last 7 days</span></h3>
+          {asks.length === 0 && <p className="note">No forgotten time sent in the last 7 days.</p>}
+          {asks.map((e) => <div key={e.id} className="row" style={{ paddingLeft: 0 }}>
+            <div className="tx"><b>{e.task_label || 'Work'} · {projName(e.project_id) || 'No client'}</b>
+              <span>{dayOf(e.started_at) === today ? 'Today' : fmtDateShort(dayOf(e.started_at))} · {fmtTimeIST(e.started_at)} to {e.ended_at ? fmtTimeIST(e.ended_at) : '-'}{e.note ? ` · ${e.note}` : ''}</span></div>
+            <span className={`tag ${e.status === 'approved' ? 't-green' : e.status === 'declined' ? 't-red' : 't-amber'}`}>{e.status === 'approved' ? 'Approved' : e.status === 'declined' ? 'Declined' : 'Waiting'}</span>
+          </div>)}
+          <p className="note">Time for any of the last 7 days shows here until your head decides, and after.</p>
+        </div>
+      </>}
+
+      {forgot && <OfficeForgotSheet projects={projects} onClose={() => setForgot(false)} onSent={() => { setForgot(false); load() }} />}
+    </div>
+  )
+}

@@ -1,8 +1,8 @@
 // src/pages/o/OfficeTodayV2.jsx - new office Today page (design _design_reference/office_simple.html today()), Safika trial
 // (utils/officeTrial.js). Saves ONLY through the same work_* functions the old /my-work page uses, so hours, on-time score
-// and approvals come out the same. Old /my-work stays for everyone else (and for her hours tab + evening report until batch 3).
+// and approvals come out the same. Old /my-work stays for everyone else. Hours: /o/hours; Day report: OfficeReportSheet.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Play, Pause, Check, Plus, Clock, Send, Coffee, AlertTriangle } from 'lucide-react'
 import '../../styles/office-new.css'
 import { supabase } from '../../lib/supabase'
@@ -17,6 +17,7 @@ import { fmtDur, fmtClock, dayStartISO, addDaysISO, fmtTimeIST, fmtDateShort, is
 import OfficeSheet from '../../components/office/OfficeSheet'
 import OfficeJobSheet from '../../components/office/OfficeJobSheet'
 import OfficeAskSheet from '../../components/office/OfficeAskSheet'
+import OfficeReportSheet from '../../components/office/OfficeReportSheet'
 import { paidOnTime, loadOfficeScores, monthRange, scoreBand } from '../../components/work/OnTimeScoreCard'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
@@ -64,6 +65,7 @@ export default function OfficeTodayV2() {
   const latch = useRef(false)
   const [newTask, setNewTask] = useState(false)
   const [openTask, setOpenTask] = useState(null)
+  const [report, setReport] = useState(false)
   const [newJob, setNewJob] = useState(null)
   const [askTime, setAskTime] = useState(null)   // { from, to, label, project } for "ask for these minutes"
   const [open, setOpen] = useState({})           // folds: later / done / all of To do
@@ -78,7 +80,7 @@ export default function OfficeTodayV2() {
       supabase.from('work_time_entries').select('*').eq('user_id', uid).is('ended_at', null).maybeSingle(),
       supabase.from('work_time_entries').select('*').eq('user_id', uid).gte('started_at', dayStartISO(today)).order('started_at'),
       supabase.from('work_task_parts')
-        .select('id,task_id,assignee_id,due_date,due_time,created_at,status,finished_at,postponed_until,task:work_tasks(id,title,project_id,created_by,due_date,is_auto,is_urgent)')
+        .select('id,task_id,assignee_id,due_date,due_time,created_at,status,finished_at,finish_note,postponed_until,task:work_tasks(id,title,project_id,created_by,due_date,is_auto,is_urgent)')
         .eq('assignee_id', uid).or(`status.neq.finished,finished_at.gte.${dayStartISO(addDaysISO(today, -2))}`).limit(300),
     ])
     const e = [pr, us, run, en, pa].find((r) => r.error)
@@ -175,7 +177,7 @@ export default function OfficeTodayV2() {
   const items = useMemo(() => parts.map((p) => ({
     id: p.id, taskId: p.task_id, status: p.status, title: p.task?.title || 'Job', client: projName(p.task?.project_id),
     by: p.task?.created_by && p.task.created_by !== uid ? nameOf(p.task.created_by) : '', urgent: !!p.task?.is_urgent, auto: !!p.task?.is_auto,
-    due: p.due_date || p.task?.due_date, dueTime: p.due_time, postponedUntil: p.postponed_until, finishedAt: p.finished_at,
+    due: p.due_date || p.task?.due_date, dueTime: p.due_time, postponedUntil: p.postponed_until, finishedAt: p.finished_at, finishNote: p.finish_note,
     createdDay: p.created_at ? new Date(p.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : null,
     finishedDay: p.finished_at ? new Date(p.finished_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : null,
   })), [parts, projName, nameOf, uid])
@@ -338,13 +340,14 @@ export default function OfficeTodayV2() {
             <div className="pt"><div>Hours today<b className="num">{fmtDur(todaySecs)} of 8h</b></div><i><em style={{ width: `${Math.min(100, todaySecs / DAY_TARGET * 100)}%` }} /></i></div>
             {paidOnTime(profile?.role) && <div className="pt" style={{ marginTop: 14 }}><div>Work score · month so far<b className="num">{score == null ? '-' : `${Math.round(score)} of 100`}</b></div><i><em style={{ width: `${score == null ? 0 : Math.min(100, score)}%` }} /></i></div>}
             {paidOnTime(profile?.role) && <p className="note">{band.pill}. Lunch 1 to 2 PM is not work time.</p>}
-            <Link to="/my-work" className="btn o" style={{ width: '100%', marginTop: 14, textDecoration: 'none' }}><Send size={18} strokeWidth={1.6} aria-hidden="true" />Day report and hours</Link>
+            <button type="button" className="btn o" style={{ width: '100%', marginTop: 14 }} onClick={() => setReport(true)}><Send size={18} strokeWidth={1.6} aria-hidden="true" />Day report</button>
           </div></aside>
         </div>
       </>}
 
       {askTime && <AskTimeSheet a={askTime} projects={projects} busy={busy} onClose={() => setAskTime(null)}
         onSend={async (args) => { const ok = await rpc('work_add_manual_time', args, 'Sent for approval.'); if (ok) { hide(askTime.key); setAskTime(null) } }} today={today} />}
+      {report && <OfficeReportSheet uid={uid} name={profile?.name} today={today} entries={entries} items={items} secs={todaySecs} projName={projName} onClose={() => setReport(false)} />}
       {newTask && <OfficeAskSheet projects={projects} users={users} meId={uid} onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} />}
       {openTask && <OfficeJobSheet taskId={openTask} uid={uid} users={users} nameOf={nameOf} projName={projName} runId={running?.part_id}
         onStart={(id) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: id })} onPause={() => rpc('work_clock_stop', {}, 'Paused')}

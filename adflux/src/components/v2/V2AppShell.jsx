@@ -341,10 +341,10 @@ const STAFF_NAV = [
   { to: '/my-offer',          label: 'My Offer',       icon: FileText },
 ]
 
-// New office Work pages (office_simple.html), trial people only: Today first; the old page keeps hours + day report until batch 3.
+// New office Work pages (office_simple.html), trial people only: Today (with the Day report) and My hours.
 const OFFICE_NEW_NAV = [
   { to: '/o/today',           label: 'Today',          icon: Briefcase },
-  { to: '/my-work',           label: 'Hours & report', icon: ClockIcon },
+  { to: '/o/hours',           label: 'My hours',       icon: ClockIcon },
   ...STAFF_NAV.slice(1),
 ]
 
