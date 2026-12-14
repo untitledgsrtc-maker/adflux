@@ -61,6 +61,8 @@ export function candidateStep(c, offer, calls, run, today) {
   if (c.stage === 'hired') return S('offer', 'Selected · fill the offer', 'green', 'offer', 'Fill offer', true)
   if (c.stage === 'interview') return S('interview', c.next_at ? `Interview · ${whenText(c.next_at, today)}` : 'Interview booked', 'violet', 'result', 'Interview result', true)
   if (c.stage === 'shortlisted') return S('interview', 'Shortlisted · fix the interview time', 'violet', 'fixint', 'Fix interview', true)
+  // Future prospect: a call-back more than a week away waits in Later, not Your turn.
+  if (calls?.length && c.next_at && dayDiff(today, istDay(c.next_at)) > 7) return S('later', `Call back · ${whenText(c.next_at, today)}`, 'muted', 'call', 'Call', false)
   return calls?.length ? S('again', c.next_at ? `Call again · ${whenText(c.next_at, today)}` : 'Call again', 'amber', 'call', 'Call', true) : S('call', 'Not called yet', 'blue', 'call', 'Call', true)
 }
 

@@ -27,6 +27,11 @@ test('candidateStep_called_once_is_call_again', () => {
   const s = candidateStep(cand(), null, [{ outcome: 'no_answer' }], null, T)
   assert.equal(s.stage, 'again'); assert.equal(s.button.label, 'Call'); assert.equal(s.mine, true)
 })
+test('candidateStep_callback_months_away_is_later_not_mine', () => {
+  const s = candidateStep(cand({ next_at: '2027-03-15T05:30:00Z' }), null, [{ outcome: 'callback' }], null, T)
+  assert.equal(s.stage, 'later'); assert.equal(s.mine, false); assert.equal(s.button.label, 'Call')
+  assert.equal(candidateStep(cand({ next_at: '2026-12-16T05:30:00Z' }), null, [{ outcome: 'callback' }], null, T).stage, 'again')
+})
 test('candidateStep_shortlisted_and_interview', () => {
   assert.equal(candidateStep(cand({ stage: 'shortlisted' }), null, [], null, T).button.label, 'Fix interview')
   assert.equal(candidateStep(cand({ stage: 'interview' }), null, [], null, T).button.label, 'Interview result')

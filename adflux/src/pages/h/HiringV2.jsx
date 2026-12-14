@@ -16,7 +16,7 @@ import { OfferSheet, OwnerSheet, LinkSheet, CancelOfferSheet, LoginSheet, Joinin
 
 const IC = { call: Phone, fixint: Calendar, result: Calendar, offer: Send, fix: MessageSquare, send: Send, owner: User, link: Send, login: UserPlus, joining: List }
 const TONE = { blue: 'var(--blue-t)', amber: 'var(--amber-t)', violet: 'var(--violet-t)', rose: 'var(--rose-t)', green: 'var(--green-t)', muted: 'var(--muted)' }
-const OPEN = new Set(['call', 'again', 'interview', 'offer', 'owner', 'candidate', 'login'])
+const OPEN = new Set(['call', 'again', 'later', 'interview', 'offer', 'owner', 'candidate', 'login'])
 const ist = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', ...o })
 const istDay = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(ts))
 const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN')
@@ -212,11 +212,12 @@ export default function HiringV2() {
       {tab === 'open' && (() => {
         const isSet = r => isTimed(r) && istDay(r.c.next_at) <= today
         const setToday = mine.filter(r => isSet(r) && match(r)).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
-        const yours = mine.filter(r => !isSet(r) && match(r)), waiting = open.filter(r => !r.step.mine && match(r))
-        return setToday.length || yours.length || waiting.length ? <>
+        const yours = mine.filter(r => !isSet(r) && match(r)), waiting = open.filter(r => !r.step.mine && r.step.stage !== 'later' && match(r)), later = open.filter(r => r.step.stage === 'later' && match(r)).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
+        return setToday.length || yours.length || waiting.length || later.length ? <>
           <Group title="At a set time today" note="earliest on top · late in red" rows={setToday} btn={btn} onOpen={open1} late={r => Date.parse(r.c.next_at) < Date.now()} />
           <Group title="Your turn" note="oldest on top" rows={yours} btn={btn} onOpen={open1} />
           <Group title="Waiting on someone else" note="nothing to do now" rows={waiting} btn={btn} onOpen={open1} />
+          <Group title="Later" note="future prospects · back in Your turn a week before the date" rows={later} btn={btn} onOpen={open1} />
         </> : <p className="emp">{q ? 'No one matches.' : 'No one in the list. Add a candidate to start.'}</p>
       })()}
 
