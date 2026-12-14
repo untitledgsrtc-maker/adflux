@@ -74,7 +74,6 @@ export default function OfficeTodayV2() {
   const [asked, setAsked] = useState([])         // jobs she gave other people (same query as the old Asked by me tab)
   const [view, setView] = useState(() => store.get('ofn_view_list') ? 'list' : (window.innerWidth > 720 ? 'board' : 'list'))
   const [flt, setFlt] = useState('')             // board client filter
-  const [newDaily, setNewDaily] = useState(false)
   const [extra, setExtra] = useState({ cm: {} })   // comment counts per task (quote number: work_tasks.source_quote_id is not readable by staff)
   const [idleMin, setIdleMin] = useState(0)        // "No mouse or keyboard for N minutes"
   const [shared, setShared] = useState(null)       // today's Day report share time
@@ -218,13 +217,9 @@ export default function OfficeTodayV2() {
   // Same "on today's list" rule as the old board (MyWorkV2 showNow): no date / due within 2 days / given by hand today / nudged.
   const showNow = (i) => !i.due || i.due <= addDaysISO(today, 2) || (!i.auto && i.createdDay === today) || nudgedSet.has(i.id)
   const rank = (i) => (i.due && i.due < today ? 0 : i.urgent ? 1 : 2)
-  // Daily routine = repeating jobs for today (tick only, no timer); a late one stays in To do so it is not hidden.
-  // Only repeating jobs (template) count as routine; quote / HR jobs are auto too but need a timer.
-  const isRoutine = (i) => i.repeat && (!i.due || i.due === today)
+  // owner 14 Dec 2026: repeating jobs are separate cards with a timer, as on the old board (no Daily routine box)
   const nextCopy = (i) => i.repeat && i.due && i.due > today   // tomorrow's copy waits under later days
-  const routine = items.filter((i) => isRoutine(i) && (isOpen(i) || (i.status === 'finished' && i.finishedDay === today)))
-  const routineDone = routine.filter((i) => i.status === 'finished').length
-  const todo = items.filter((i) => isOpen(i) && showNow(i) && !isRoutine(i) && !nextCopy(i))
+  const todo = items.filter((i) => isOpen(i) && showNow(i) && !nextCopy(i))
     .sort((a, b) => rank(a) - rank(b) || String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.dueTime || '').localeCompare(String(b.dueTime || '')))
   const later = items.filter((i) => (isOpen(i) && (!showNow(i) || nextCopy(i))) || i.status === 'postponed')
   const doneToday = items.filter((i) => i.status === 'finished' && i.finishedDay === today)
@@ -280,7 +275,7 @@ export default function OfficeTodayV2() {
       setReopen(i); return undefined
     }
     if (i.by && !i.repeat) { setDoneAsk(i); return undefined }   // design: one line for the person who gave it, goes in the Day report
-    return rpc('work_finish_part', { p_part: i.id, p_note: null }, isRoutine(i) ? 'Ticked. Nice.' : 'Done.')
+    return rpc('work_finish_part', { p_part: i.id, p_note: null }, 'Done.')
   }
   // Jobs she gave others: one row per other person's part; open, or finished today.
   const askedRows = asked.map((p) => ({ ...p, title: p.task?.title || 'Job', due: p.due_date || p.task?.due_date, dueTime: p.due_time, declined: p.reject_kind === 'declined' && p.status === 'assigned' }))
@@ -384,9 +379,9 @@ export default function OfficeTodayV2() {
 
         {view === 'board'
           ? <>
-              <Board nowMin={nowMin} items={todo} postponed={later.filter((i) => i.status === 'postponed')} doneToday={doneToday} routine={routine} routineDone={routineDone} runId={running?.part_id} busy={busy} today={today}
+              <Board nowMin={nowMin} items={todo} postponed={later.filter((i) => i.status === 'postponed')} doneToday={doneToday} runId={running?.part_id} busy={busy} today={today}
                 flt={flt} setFlt={setFlt}
-                onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} onAddDaily={() => setNewDaily(true)} />
+                onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
               <LaterFold later={later} open={open.later} onToggle={() => setOpen((o) => ({ ...o, later: !o.later }))} runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
               <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} />
               <div style={{ maxWidth: 420, marginTop: 22 }}>{myDay}</div>
@@ -397,12 +392,6 @@ export default function OfficeTodayV2() {
                   runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)}
                   onPlay={play} onPause={pause} hint="tick = done · play = start the timer"
                   empty="List done for today" />
-                {routine.some(isOpen) && <section className="grp">
-                  <div className="gh"><h2>Daily routine</h2><span className="c num">{routineDone} of {routine.length}</span><span className="bar"><i style={{ width: `${100 * routineDone / routine.length}%` }} /></span><span className="sp" />
-                    <span style={{ fontSize: 12, color: 'var(--muted)' }}>tick when done, no timer needed</span>
-                    <button type="button" className="link" style={{ marginLeft: 10, minHeight: 44 }} onClick={() => setNewDaily(true)}>Add</button></div>
-                  <JobList xs={routine.filter(isOpen)} all runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} bare />
-                </section>}
                 <LaterFold later={later} open={open.later} onToggle={() => setOpen((o) => ({ ...o, later: !o.later }))} runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
                 <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} />
                 {doneToday.length > 0 && <section className="grp">
@@ -420,7 +409,6 @@ export default function OfficeTodayV2() {
         onSend={async (args) => { const ok = await rpc('work_add_manual_time', args, 'Sent to your head. See it in My requests.'); if (ok) { hide(askTime.key); setAskTime(null) } }} today={today} />}
       {report && <OfficeReportSheet uid={uid} name={profile?.name} today={today} entries={entries} items={items} secs={todaySecs} projName={projName} onClose={() => { setReport(false); load() }} />}
       {newTask && <OfficeAskSheet projects={projects} users={users} meId={uid} to="" onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} />}
-      {newDaily && <OfficeAskSheet projects={projects} users={users} meId={uid} daily onClose={() => setNewDaily(false)} onCreated={() => { setNewDaily(false); load() }} />}
       {urgent && <div className="urgx on" role="alertdialog" aria-label="Urgent job"><div className="ub">
         <span className="ur"><AlertTriangle size={32} strokeWidth={1.6} aria-hidden="true" /></span>
         <span className="ue">Urgent job · from {nameOf(urgent.by).split(' ')[0]}</span>
@@ -613,7 +601,7 @@ function AskedBy({ rows, nameOf, today, busy, onAskAgain, onRemind, canRemind })
 }
 
 // Board: Assigned / In process / Finished / Late / Postponed (old board names, owner 14 Dec 2026). Drag a card to Doing = start, to Done = mark done; buttons do the same without dragging.
-function Board({ nowMin, items, postponed = [], doneToday, routine, routineDone, runId, busy, today, flt, setFlt, onTick, onOpen, onPlay, onPause, onAddDaily }) {
+function Board({ nowMin, items, postponed = [], doneToday, runId, busy, today, flt, setFlt, onTick, onOpen, onPlay, onPause }) {
   const [over, setOver] = useState('')
   const [more, setMore] = useState(false)
   const drag = useRef(null)
@@ -635,9 +623,6 @@ function Board({ nowMin, items, postponed = [], doneToday, routine, routineDone,
     else if (colOf(i) === col) return
     else if (col === 'done' || i.status === 'finished') onTick(i)
   }
-  const rt = routine.filter(keep)
-  const rtDone = flt ? rt.filter((i) => i.status === 'finished').length : routineDone
-  const ro = rt.filter((i) => i.status !== 'finished')
   const card = (i, n) => {
     const run = runId === i.id; const dt = dueText(i, today, true)
     return (
@@ -670,7 +655,7 @@ function Board({ nowMin, items, postponed = [], doneToday, routine, routineDone,
           return (
             <section key={k} className={`bc2${over === k ? ' over' : ''}`} style={{ '--col': col }}
               onDragOver={(e) => { e.preventDefault(); setOver(k) }} onDragLeave={() => setOver('')} onDrop={(e) => { e.preventDefault(); drop(k) }}>
-              <h3><i />{label}<span>{xs.length + (k === 'todo' ? ro.length : 0)}</span></h3>
+              <h3><i />{label}<span>{xs.length}</span></h3>
               {k === 'done'
                 ? xs.map((i, n) => (
                     <div key={i.id} className="dr" style={{ '--i': n }}>
@@ -680,12 +665,7 @@ function Board({ nowMin, items, postponed = [], doneToday, routine, routineDone,
                     </div>))
                 : ys.map(card)}
               {cut && <button type="button" className="more" onClick={() => setMore(true)}>Show {xs.length - ys.length} more</button>}
-              {k === 'todo' && rt.length > 0 && <div className="rb" style={{ marginTop: 8 }}>
-                <div className="rh"><b>Daily routine</b><span className="num">{rtDone} of {rt.length} ticked</span></div>
-                <div className="pg"><i style={{ width: `${100 * rtDone / rt.length}%` }} /></div>
-                {ro.map((i) => <button key={i.id} type="button" className="rr" disabled={busy} onClick={() => onTick(i)}><span className="bx" />{i.title}</button>)}
-              </div>}
-              {xs.length === 0 && !(k === 'todo' && rt.length) && <p className="emp">{k === 'late' ? 'Nothing late.' : k === 'later' ? 'Nothing postponed.' : 'Nothing here yet.'}</p>}
+              {xs.length === 0 && <p className="emp">{k === 'late' ? 'Nothing late.' : k === 'later' ? 'Nothing postponed.' : 'Nothing here yet.'}</p>}
             </section>
           )
         })}
