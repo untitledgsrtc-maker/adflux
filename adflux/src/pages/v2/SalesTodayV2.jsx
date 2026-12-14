@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Phone, MapPin, Navigation, Plus, ChevronRight, CheckCircle2, MessageSquare, Sun, Clock, WifiOff } from 'lucide-react'
+import { Phone, MapPin, Navigation, Plus, ChevronRight, CheckCircle2, MessageSquare, Sun, Clock, WifiOff, UserPlus } from 'lucide-react'
 import NoLeadFollowUps from '../../components/tc/NoLeadFollowUps'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -24,6 +24,7 @@ import { fenceErrorKind } from '../../utils/checkinFence'
 import ProposedIncentiveCard from '../../components/incentives/ProposedIncentiveCard'
 import TcBar from '../../components/tc/TcBar'
 import MeetingSheet from '../../components/tc/MeetingSheet'
+import TcLeadFormSheet from '../../components/tc/TcLeadFormSheet'
 import MeetingSheets, { placeOf } from '../../components/sales/MeetingSheets'
 import usePendingOutcomes from '../../hooks/usePendingOutcomes'
 import useTcCallChain from '../../hooks/useTcCallChain'
@@ -88,6 +89,7 @@ export default function SalesTodayV2() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
   const [logOpen, setLogOpen] = useState(false)
+  const [leadOpen, setLeadOpen] = useState(false)
   const [here, setHere] = useState(null)   // { lead, fu } for I'm here
   const [mSheet, setMSheet] = useState(null)   // { kind: 'dir' | 'move' | 'cancel', fu } (MeetingSheets)
   const [skips, setSkips] = useState([])
@@ -375,9 +377,15 @@ export default function SalesTodayV2() {
       {listCount > 1 && <button type="button" className="linkbtn" onClick={() => navigate('/tc/leads')}>{listCount - 1} more in your list <ChevronRight size={14} strokeWidth={1.6} /></button>}
       </>}
 
-      <button type="button" className="sec" style={{ width: '100%', marginTop: 12, height: 52 }} onClick={() => setLogOpen(true)}>
-        <Plus size={16} strokeWidth={1.6} />Log meeting
-      </button>
+      {/* Owner 14 Dec 2026: Log meeting + New lead side by side, as on the old /work page */}
+      <div className="two" style={{ marginTop: 12 }}>
+        <button type="button" className="sec" style={{ height: 52 }} onClick={() => setLogOpen(true)}>
+          <Plus size={16} strokeWidth={1.6} />Log meeting
+        </button>
+        <button type="button" className="sec" style={{ height: 52 }} onClick={() => setLeadOpen(true)}>
+          <UserPlus size={16} strokeWidth={1.6} />New lead
+        </button>
+      </div>
       </>}
 
       <DaySummaryCard onCheckOut={doCheckOut} autoCheckOutOnShare={false} checkedOut={!!session?.check_out_at} checkOutBusy={checkingOut} />
@@ -385,6 +393,7 @@ export default function SalesTodayV2() {
       {fenceMsg && <OffsiteCheckinPrompt message={fenceMsg} onClose={() => setFenceMsg('')} onRetry={(gps) => { setFenceMsg(''); startDay(gps) }} />}
       {(logOpen || here) && <MeetingSheet lead={here?.lead} booking={here?.fu} booked={meetings.filter(m => !m.done)} onClose={() => { setLogOpen(false); setHere(null) }} onSaved={() => load(true)} />}
 
+      <TcLeadFormSheet open={leadOpen} onClose={() => setLeadOpen(false)} onAdded={() => load(true)} onSaved={id => { setLeadOpen(false); navigate(`/tc/lead/${id}`) }} />
       <MeetingSheets open={mSheet} setOpen={setMSheet} chance={chance} onChanged={() => load(true)} />
       {callModals}
     </div>
