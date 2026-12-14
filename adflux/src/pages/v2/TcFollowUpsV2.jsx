@@ -69,6 +69,7 @@ export default function TcFollowUpsV2() {
   const groups = useMemo(() => {
     const byKey = new Map()
     for (const r of rows || []) {
+      if (r.lead?.stage === 'Lost') continue   // owner 14 Dec 2026: a lost lead's old call-back is not work (Today hides it too); Won stays for payment/renewal
       const key = r.lead_id || r.quote_id || r.id
       if (!byKey.has(key)) byKey.set(key, [])
       byKey.get(key).push(r)
