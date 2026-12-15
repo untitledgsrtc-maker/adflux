@@ -316,10 +316,11 @@ export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenI
     if (dup && !savedId.current) throw `${dup.name} has this number, ${DUP_WORD[dup.kind]}.`
     if (f.source === 'Referral' && !f.ref) throw 'Pick who sent this person.'
     if (!savedId.current) {
-      const spoke = f.now === 'Coming for interview'
+      const phoneInt = f.now === 'Telephonic interview' // interview over the phone: same Interview result step, marked in notes
+      const spoke = f.now === 'Coming for interview' || phoneInt
       const { data, error } = await supabase.from('hr_candidates').insert({
         name: f.name.trim(), phone, role_applied: f.role || null, source: f.source, referred_by: f.source === 'Referral' ? f.ref : null,
-        stage: f.now === 'Already selected' ? 'hired' : spoke ? 'interview' : 'applied', next_at: spoke ? when?.iso ?? null : null, created_by: useAuthStore.getState().profile?.id ?? null,
+        stage: f.now === 'Already selected' ? 'hired' : spoke ? 'interview' : 'applied', next_at: spoke ? when?.iso ?? null : null, notes: phoneInt ? 'Telephonic interview' : undefined, created_by: useAuthStore.getState().profile?.id ?? null,
         // shortcut: a lost reply after a saved insert would add twice on retry; rare, HR sees the duplicate box next time
       }).select('id').single()
       if (error) throw error
@@ -349,8 +350,8 @@ export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenI
         </select>
       </>}
       <div className="lbl">Where is this person now?</div>
-      <Chips label="Where now" options={['Not called yet', 'Coming for interview', 'Already selected']} value={f.now} onPick={set('now')} />
-      {f.now === 'Coming for interview' && <WhenPick onChange={setWhen} />}
+      <Chips label="Where now" options={['Not called yet', 'Telephonic interview', 'Coming for interview', 'Already selected']} value={f.now} onPick={set('now')} />
+      {(f.now === 'Coming for interview' || f.now === 'Telephonic interview') && <WhenPick onChange={setWhen} />}
       {f.now === 'Already selected' && <p className="note">Skips calls and interview. Fill the offer, the owner approves it, then make the login straight away.</p>}
       <p className="err" role="alert">{s.err}</p>
     </HrSheet>

@@ -10,6 +10,7 @@ import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { candidateStep, callLine, daysAgoText, sameName } from '../../utils/hrRules'
 import { istTodayISO } from '../../utils/istDate'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
+import { useAuthStore } from '../../store/authStore'
 import { CandidateFile, CallSheet, InterviewSheet, RejectSheet, AddSheet, AddManySheet } from './CandidateSheets'
 import TrainingStepsSheet from './TrainingStepsSheet'
 import { OfferSheet, OwnerSheet, LinkSheet, CancelOfferSheet, LoginSheet, JoiningSheet } from './OfferSheets'
@@ -26,15 +27,18 @@ const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).
 const sameRole = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase()
 
 async function loadAll() {
-  const [cr, or, kr, jr, dr, ur] = await Promise.all([
+  const me = useAuthStore.getState().profile?.id
+  const [cr, or, kr, jr, dr, ur, pc] = await Promise.all([
     supabase.from('hr_candidates').select('id, name, phone, role_applied, stage, source, created_at, converted_user_id, reject_reason, rejected_at, next_at, notes, resume_path, referred_by').order('created_at', { ascending: false }).limit(2000),
     supabase.from('hr_offers').select('id, candidate_id, status, approval_note, joining_date, fixed_salary_monthly, converted_user_id, created_at').not('candidate_id', 'is', null).order('created_at', { ascending: false }).limit(2000),
     supabase.from('hr_candidate_calls').select('candidate_id, call_at, duration_seconds, outcome').order('call_at', { ascending: false }).limit(5000),
     supabase.from('hr_jobs').select('*').order('created_at', { ascending: false }).limit(500),
     supabase.from('designations').select('name, auth_role').eq('is_active', true).order('display_order'),
     supabase.from('users').select('name').eq('is_active', true).order('name').limit(500),
+    // Her phone's own call log (APK), so calls made outside the app's Call popup count too.
+    supabase.from('call_logs').select('duration_seconds').eq('user_id', me).eq('direction', 'outgoing').gte('call_at', istTodayISO() + 'T00:00:00+05:30').limit(2000),
   ])
-  const err = cr.error || or.error || kr.error || jr.error || dr.error || ur.error
+  const err = cr.error || or.error || kr.error || jr.error || dr.error || ur.error || pc.error
   if (err) throw err
   cr.data.reverse(); jr.data.reverse()
   const offerBy = {}
@@ -68,7 +72,7 @@ async function loadAll() {
     }
   }
   const roles = dr.data.filter(d => !['admin', 'co_owner'].includes(d.auth_role)).map(d => d.name)
-  return { cands: cr.data, offerBy, callsBy, runBy, joinedBy, hasRun, jobs: jr.data, roles, team: ur.data.map(u => u.name).filter(Boolean) }
+  return { cands: cr.data, offerBy, callsBy, runBy, joinedBy, hasRun, jobs: jr.data, phoneCalls: pc.data, roles, team: ur.data.map(u => u.name).filter(Boolean) }
 }
 
 export default function HiringV2() {
@@ -114,7 +118,10 @@ export default function HiringV2() {
     }).filter(j => j.is_open && j.joined < j.need)
     return {
       rows, mine, jobs,
-      calls: { n: callsToday.length, up: callsToday.filter(k => k.outcome !== 'no_answer').length, min: Math.round(callsToday.reduce((s, k) => s + (k.duration_seconds || 0), 0) / 60) },
+      // Phone log when the phone sends one (APK); else only the calls saved here.
+      calls: data.phoneCalls.length
+        ? { n: data.phoneCalls.length, up: data.phoneCalls.filter(k => k.duration_seconds >= 10).length, min: Math.round(data.phoneCalls.reduce((s, k) => s + (k.duration_seconds || 0), 0) / 60), saved: callsToday.length }
+        : { n: callsToday.length, up: callsToday.filter(k => k.outcome !== 'no_answer').length, min: Math.round(callsToday.reduce((s, k) => s + (k.duration_seconds || 0), 0) / 60) },
       tiles: { toCall: count(['call', 'again']), interviews: count(['interview']), offers: rows.filter(r => r.offer && ['offer', 'owner', 'candidate', 'login'].includes(r.step.stage)).length, joined: rows.filter(isJoined).length },
     }
   }, [data, today])
@@ -191,7 +198,7 @@ export default function HiringV2() {
       )}
 
       <div className="st2">
-        {[['Calls today', calls.n, 'green', Phone, `${calls.up} picked up · ${calls.min} min`], ['To call', tiles.toCall, 'blue', Clock], ['Interviews', tiles.interviews, 'violet', Calendar],
+        {[['Calls today', calls.n, 'green', Phone, `${calls.up} picked up · ${calls.min} min${calls.saved != null ? ` · ${calls.saved} saved` : ''}`], ['To call', tiles.toCall, 'blue', Clock], ['Interviews', tiles.interviews, 'violet', Calendar],
           ['Offers out', tiles.offers, 'amber', Send], [`Joined in ${monthName}`, tiles.joined, 'rose', UserPlus]].map(([l, v, c, I, s], i) => (
           <div key={l} className="sti" style={{ '--i': i, '--tc': `var(--${c})`, '--tt': `var(--${c}-t)` }}>
             <span className="it"><I size={18} strokeWidth={1.6} /></span>
