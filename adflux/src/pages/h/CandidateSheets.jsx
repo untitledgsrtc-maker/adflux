@@ -1,6 +1,6 @@
 // HR Hiring popups (design hr_simple.html openC / act / addC / addMany / rejC, checklist HS1-HS6, HS14).
 // Every sheet keeps what was typed when a save fails and shows the red line; Save again retries once.
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Phone, Check, List, FileText, User, X, Upload } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import HrSheet from '../../components/hr/HrSheet'
@@ -285,16 +285,20 @@ async function uploadResume(id, file, oldPath) {
 }
 
 // Team + offers for the duplicate check (candidates come from the page).
+// load() lets Add wait for the check instead of refusing on a slow phone (Phase 903.11).
 function useDupData(cands) {
-  const [d, setD] = useState({ candidates: cands, users: [], offers: [], ready: false })
-  useEffect(() => {
-    let live = true
-    Promise.all([supabase.from('users').select('id, name, phone').eq('is_active', true).limit(1000), supabase.from('hr_offers').select('id, candidate_name, mobile').neq('status', 'cancelled').limit(2000)])
-      .then(([u, o]) => { if (live) setD({ candidates: cands, users: u.data || [], offers: o.data || [], ready: !u.error && !o.error }) })
-    return () => { live = false }
+  const [d, setD] = useState({ users: [], offers: [], ready: false })
+  const load = useCallback(async () => {
+    const [u, o] = await Promise.all([supabase.from('users').select('id, name, phone').eq('is_active', true).limit(1000), supabase.from('hr_offers').select('id, candidate_name, mobile').neq('status', 'cancelled').limit(2000)])
+    if (u.error || o.error) throw 'Could not check the team list. Check the internet and tap Add again.'
+    const next = { users: u.data || [], offers: o.data || [], ready: true }
+    setD(next)
+    return { candidates: cands, ...next }
   }, [cands])
-  return d
+  useEffect(() => { load().catch(() => {}) }, [load])
+  return { candidates: cands, ...d, load }
 }
+
 const DUP_WORD = { user: 'already in the team', candidate: 'already in your list', offer: 'already has an offer' }
 
 // HS4 Add candidate.
@@ -313,8 +317,10 @@ export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenI
     const phone = cleanMobile(f.phone)
     if (!f.name.trim()) throw 'Write the name.'
     if (!phone) throw 'Phone needs a 10 digit mobile number.'
-    if (!dupData.ready && !savedId.current) throw 'Still checking the team list for this number. Tap Add again in a moment.'
-    if (dup && !savedId.current) throw `${dup.name} has this number, ${DUP_WORD[dup.kind]}.`
+    if (!savedId.current) {
+      const d2 = findDuplicate(f.phone, dupData.ready ? dupData : await dupData.load())
+      if (d2) throw `${d2.name} has this number, ${DUP_WORD[d2.kind]}.`
+    }
     if (f.source === 'Referral' && !f.ref) throw 'Pick who sent this person.'
     if (!savedId.current) {
       const phoneInt = f.now === 'Telephonic interview' // interview over the phone: same Interview result step, marked in notes
@@ -387,7 +393,7 @@ export function AddManySheet({ cands, roles, onClose, onSaved }) {
   })
   const save = () => s.run(async () => {
     if (!ok.length) throw 'Paste the list or upload a file first. Each line needs a name and a 10 digit number.'
-    if (!dupData.ready) throw 'Still checking the team list for these numbers. Tap Add again in a moment.'
+    if (!dupData.ready) { await dupData.load(); throw 'Checked the team list. Look at the list again, then tap Add.' }
     const me = useAuthStore.getState().profile?.id ?? null, sl = now !== 'Not called yet'
     must(await supabase.from('hr_candidates').insert(ok.map(x => ({
       name: x.name, phone: x.phone, role_applied: roles.find(k => k.toLowerCase() === (x.role || '').toLowerCase()) || x.role || role || null,
