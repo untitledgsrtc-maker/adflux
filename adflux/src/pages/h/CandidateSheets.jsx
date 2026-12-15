@@ -97,9 +97,10 @@ export function CallSheet({ r, onClose, onSaved }) {
   const save = () => s.run(async () => {
     if (!o) throw 'Pick what happened.'
     if (o === 'Not selected' && !why) throw 'Pick a reason.'
-    const notes = note.trim()
+    const phoneInt = o === 'Telephonic interview' // interview over the phone: same Interview result step, marked in notes
+    const notes = phoneInt && !/telephonic interview/i.test(note) ? ['Telephonic interview', note.trim()].filter(Boolean).join('\n') : note.trim()
     let patch, outcome
-    if (o === 'Coming for interview') { notPast(when.iso); patch = { stage: 'interview', next_at: when.iso }; outcome = 'shortlisted' }
+    if (o === 'Coming for interview' || phoneInt) { notPast(when.iso); patch = { stage: 'interview', next_at: when.iso }; outcome = 'shortlisted' }
     else if (o === 'Call again later') {
       patch = { next_at: again === 'Today 4 PM' ? at(today, 16) : again === 'In 3 days' ? at(dayChoices(today)[3].date, 11) : at(nextWorkday(today), 11) }; outcome = 'callback'
       notPast(patch.next_at)
@@ -111,7 +112,7 @@ export function CallSheet({ r, onClose, onSaved }) {
     } else { patch = rejectPatch(why); outcome = 'rejected' }
     await saveCandidate(r.c.id, { ...patch, notes: notes || null })
     await logCall(r.c.id, outcome, notes !== (r.c.notes || '').trim() ? notes : null) // only what was added on this call
-    toastSuccess(o === 'Coming for interview' ? `Interview booked · ${whenText(when.iso, today)}` : o === 'Not selected' || o === 'Not interested' ? 'Moved to Not selected' : o === 'Future prospect' ? `Call back · ${whenText(patch.next_at, today)}` : 'Call saved')
+    toastSuccess(o === 'Coming for interview' || phoneInt ? `${phoneInt ? 'Phone interview' : 'Interview'} booked · ${whenText(when.iso, today)}` : o === 'Not selected' || o === 'Not interested' ? 'Moved to Not selected' : o === 'Future prospect' ? `Call back · ${whenText(patch.next_at, today)}` : 'Call saved')
     onSaved()
   })
   return (
@@ -120,8 +121,8 @@ export function CallSheet({ r, onClose, onSaved }) {
       {r.c.phone && <a className="bign num" href={`tel:${dupKey(r.c.phone)}`} style={{ display: 'block' }}>{r.c.phone}</a>}
       <div className="rule"><Phone size={18} strokeWidth={1.6} /><div><b>Call from your phone.</b> Then pick what happened.</div></div>
       <div className="lbl">What happened?</div>
-      <Chips label="What happened" options={['Coming for interview', 'Call again later', 'Did not pick up', 'Not interested', 'Future prospect', 'Not selected']} value={o} onPick={v => { setO(v); s.setErr('') }} />
-      {o === 'Coming for interview' && <WhenPick onChange={setWhen} />}
+      <Chips label="What happened" options={['Telephonic interview', 'Coming for interview', 'Call again later', 'Did not pick up', 'Not interested', 'Future prospect', 'Not selected']} value={o} onPick={v => { setO(v); s.setErr('') }} />
+      {(o === 'Coming for interview' || o === 'Telephonic interview') && <WhenPick onChange={setWhen} />}
       {o === 'Call again later' && <><div className="lbl">When?</div><Chips label="When" options={['Today 4 PM', 'Tomorrow 11 AM', 'In 3 days']} value={again} onPick={setAgain} /></>}
       {o === 'Did not pick up' && <p className="note">Stays in Your turn. Next try: {whenText(at(nextWorkday(today), 11), today).toLowerCase()}.</p>}
       {o === 'Not interested' && <p className="note">Moves to Not selected. Bring back any time from that tab.</p>}
