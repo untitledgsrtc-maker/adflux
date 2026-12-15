@@ -55,3 +55,7 @@ SELECT (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'pu
        (SELECT count(*) FROM storage.buckets WHERE id = 'work-done' AND NOT public) AS bucket_ok,
        (SELECT count(*) FROM pg_policies WHERE schemaname = 'storage' AND policyname LIKE 'work_done_%') AS policies,
        (SELECT count(*) FROM pg_proc WHERE proname = 'work_set_finish_image') AS rpc_ok;
+
+-- 895.27.1 (15 Dec 2026): work_task_parts uses column-level SELECT grants; without this every job popup that reads finish_image failed ("permission denied for table work_task_parts").
+GRANT SELECT (finish_image) ON public.work_task_parts TO authenticated;
+NOTIFY pgrst, 'reload schema';
