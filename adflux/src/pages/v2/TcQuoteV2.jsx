@@ -445,31 +445,31 @@ export default function TcQuoteV2() {
           onClose={() => setMail(null)}
           onSent={() => { logTouch('email', `Email · proposal ${mail.ref} · sent from app${mail.pdfUrl ? ' · PDF attached' : ''}`); if (quote.status === 'draft') setStatus('sent', 'Email sent. Marked as sent.') }} />
       )}
-      {/* Sales trial: design sheets (same saves). Telecallers keep the old pop-ups. */}
-      {isSalesNew(profile) && payOpen && (
+      {/* Sales trial + telecallers: design sheets (same saves). Others keep the old pop-ups. */}
+      {sales && payOpen && (
         <TcPaySheet quote={quote} totalPaid={totalPaid} existingPayments={payments} onClose={msg => { setPayOpen(false); if (typeof msg === 'string') celebrate({ kind: 'pop', title: 'Payment added', detail: msg }) }}
           onSave={async data => { const r = await addPayment(data); if (!r.error) { fetchPayments(); fetchQuoteById(id) } return r }} />
       )}
-      {isSalesNew(profile) && editPay && (
+      {sales && editPay && (
         <TcPaySheet quote={quote} totalPaid={totalPaid - (editPay.amount_received || 0)} existingPayments={payments.filter(p => p.id !== editPay.id)}
           initialPayment={editPay} onClose={msg => { setEditPay(null); if (typeof msg === 'string') toastSuccess(msg) }}
           onSave={async data => { const r = await updatePayment(editPay.id, data); if (!r.error) { fetchPayments(); fetchQuoteById(id) } return r }} />
       )}
-      {isSalesNew(profile) && wonOpen && (
+      {sales && wonOpen && (
         <TcWonSheet quote={quote} totalPaid={totalPaid}
           hasProof={(hookPayments || []).some(p => p.proof_path && p.approval_status !== 'rejected')}
           onConfirm={saveWon} onClose={() => setWonOpen(false)} />
       )}
-      {!isSalesNew(profile) && payOpen && (
+      {!sales && payOpen && (
         <PaymentModal quote={quote} totalPaid={totalPaid} existingPayments={payments} onClose={() => setPayOpen(false)}
           onSave={async data => { const r = await addPayment(data); if (!r.error) { fetchPayments(); fetchQuoteById(id); celebrate({ kind: 'pop', title: 'Payment added', detail: `₹${inr(data?.amount_received)}` }) } return r }} />
       )}
-      {!isSalesNew(profile) && editPay && (
+      {!sales && editPay && (
         <PaymentModal quote={quote} totalPaid={totalPaid - (editPay.amount_received || 0)} existingPayments={payments.filter(p => p.id !== editPay.id)}
           initialPayment={editPay} onClose={() => setEditPay(null)}
           onSave={async data => { const r = await updatePayment(editPay.id, data); if (!r.error) { fetchPayments(); fetchQuoteById(id) } return r }} />
       )}
-      {!isSalesNew(profile) && wonOpen && (
+      {!sales && wonOpen && (
         <WonPaymentModal quote={quote} totalPaid={totalPaid}
           hasProof={(hookPayments || []).some(p => p.proof_path && p.approval_status !== 'rejected')}
           onConfirm={saveWon} onClose={() => setWonOpen(false)} />
