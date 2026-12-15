@@ -561,12 +561,15 @@ export default function TeamDashboardV2() {
         // FK embed `lead:lead_id(...)` may resolve null on RLS
         // edge cases — handled client-side via optional chaining
         // in the row transform.
-        supabase.from('lead_activities')
-          .select('id, created_at, created_by, activity_type, outcome, gps_lat, gps_lng, lead:lead_id(id, name, company)')
+        // Owner 15 Dec 2026: every DONE meeting of 90 days (was newest 500 rows incl. booked-for-later and
+        // auto check-in rows, which pushed older real meetings, e.g. switched-off reps', off the map).
+        fetchAllPages((f, t) => supabase.from('lead_activities')
+          .select('id, created_at, created_by, activity_type, outcome, gps_lat, gps_lng, notes, rep:created_by(name), lead:lead_id(id, name, company)')
           .in('activity_type', ['meeting', 'site_visit'])
           .gte('created_at', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString())
-          .order('created_at', { ascending: false })
-          .limit(500),
+          .order('created_at', { ascending: false }).order('id')
+          .range(f, t))
+          .then(r => ({ ...r, data: (r.data || []).filter(a => !/^(Meeting scheduled|I'm here · auto-check-in)/.test(a.notes || '')) })),
 
         // Phase 112.3 — TC "Qualified today": positive-outcome calls in
         // the period, grouped client-side by created_by. Read only on
@@ -872,6 +875,7 @@ export default function TeamDashboardV2() {
           lead_id:   a.lead?.id || null,
           lead_name: a.lead?.name || '',
           lead_company: a.lead?.company || '',
+          rep_name:  a.rep?.name || '',
         }))
       setLeadActivitiesGeo(geoRows)
 
@@ -1214,7 +1218,7 @@ export default function TeamDashboardV2() {
     for (const a of leadActivitiesGeo) {
       seen.add(a.id)
       const pos = { lat: a.lat, lng: a.lng }
-      const repName = repNameById.get(a.created_by) || '—'
+      const repName = repNameById.get(a.created_by) || a.rep_name || '—'
       const timeStr = new Date(a.created_at).toLocaleTimeString('en-IN', {
         hour: '2-digit', minute: '2-digit', hour12: true,
       })
