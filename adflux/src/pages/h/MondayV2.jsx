@@ -34,7 +34,11 @@ export default function MondayV2() {
   const tab = params.get('tab') === 'one' ? 'one' : 'thanks'
   const t0 = istTodayISO()
   // Phase 803.2: the latest Monday (today if Monday); on Sunday (off day) the coming Monday, as in the design
-  const date = new Date(t0 + 'T00:00:00Z').getUTCDay() === 0 ? addDays(t0, 1) : weekStart(t0)
+  const latest = new Date(t0 + 'T00:00:00Z').getUTCDay() === 0 ? addDays(t0, 1) : weekStart(t0)
+  // A past meeting can be picked (?d=), so missed weeks can be filled in. Any day picks that week's Monday.
+  const picked = /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') || '') ? weekStart(params.get('d')) : latest
+  const date = picked > latest ? latest : picked
+  const setDate = (v) => { const p = Object.fromEntries(params); if (v && weekStart(v) !== latest) p.d = weekStart(v); else delete p.d; setParams(p) }
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const loaded = useRef(false)
@@ -70,9 +74,14 @@ export default function MondayV2() {
     <HrFrame title="Monday meeting" sub={sub}>
       <div className="tbar"><div className="tabs">
         {[['thanks', 'Thank-you', todayThanks.length], ['one', 'One-on-one', `${met} of ${people.length}`]].map(([k, l, n]) => (
-          <button key={k} type="button" className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => setParams(k === 'one' ? { tab: 'one' } : {})}>{l}{n ? <span className="num">{n}</span> : null}</button>
+          <button key={k} type="button" className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => { const p = Object.fromEntries(params); if (k === 'one') p.tab = 'one'; else delete p.tab; setParams(p) }}>{l}{n ? <span className="num">{n}</span> : null}</button>
         ))}
-      </div></div>
+      </div>
+        <label className="gd" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Meeting
+          <input type="date" className="fld" style={{ margin: 0, width: 'auto' }} aria-label="Meeting date" value={date} max={latest} onChange={e => setDate(e.target.value)} />
+        </label>
+        {date !== latest && <button type="button" className="btn o" onClick={() => setDate(null)}>Back to this week</button>}
+      </div>
       {tab === 'thanks'
         ? <Thanks d={d} date={date} today={todayThanks} reload={load} />
         : <Ones d={d} people={people} date={date} reload={load} />}
@@ -153,7 +162,7 @@ function Thanks({ d, date, today, reload }) {
             <span style={{ flex: 1, fontSize: 14 }}><b style={{ color: 'var(--ink)' }}>{byId[t.from_user_id]?.name || 'Former staff'}</b> thanked <b style={{ color: 'var(--ink)' }}>{t.to.map(recName).join(', ')}</b><br />"{t.reason}"</span>
             <button type="button" className="ib" aria-label="Delete" onClick={() => remove(t)}><X size={16} strokeWidth={1.6} /></button>
           </div>
-        )) : <p className="emp">No thank-yous yet today.</p>}
+        )) : <p className="emp">No thank-yous for this meeting yet.</p>}
       </div>
       <div className="box"><h3>Not thanked in 4 weeks<span>{notThanked.length}</span></h3>
         <div className="chips">
