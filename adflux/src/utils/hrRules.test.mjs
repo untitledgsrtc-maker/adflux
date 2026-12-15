@@ -15,7 +15,7 @@ test('istGreeting_uses_ist_not_utc', () => {
   assert.equal(istGreeting(new Date('2026-12-13T19:00:00Z')), 'Good morning')    // 12:30 AM IST next day
 })
 
-import { candidateStep, callLine, daysAgoText } from './hrRules.js'
+import { candidateStep, callLine, daysAgoText, sameName } from './hrRules.js'
 const T = '2026-12-14'
 const cand = (o = {}) => ({ id: 'c1', stage: 'applied', created_at: '2026-12-05T06:00:00Z', converted_user_id: null, ...o })
 
@@ -32,6 +32,14 @@ test('candidateStep_callback_months_away_is_later_not_mine', () => {
   assert.equal(s.stage, 'later'); assert.equal(s.mine, false); assert.equal(s.button.label, 'Call')
   assert.equal(candidateStep(cand({ next_at: '2026-12-16T05:30:00Z' }), null, [{ outcome: 'callback' }], null, T).stage, 'again')
 })
+test('candidateStep_accepted_past_joining_day_is_late_red', () => {
+  const late = candidateStep(cand({ stage: 'hired' }), { status: 'accepted', joining_date: '2026-12-07' }, [], null, T)
+  assert.equal(late.tone, 'rose')
+  assert.equal(late.status, 'Late · joining day was 7 Dec · no login yet')
+  assert.equal(candidateStep(cand({ stage: 'hired' }), { status: 'accepted', joining_date: T }, [], null, T).status, 'Joins today · make the login')
+  assert.equal(candidateStep(cand({ stage: 'hired' }), { status: 'accepted', joining_date: '2026-12-20' }, [], null, T).tone, 'green')
+})
+
 test('candidateStep_shortlisted_and_interview', () => {
   assert.equal(candidateStep(cand({ stage: 'shortlisted' }), null, [], null, T).button.label, 'Fix interview')
   assert.equal(candidateStep(cand({ stage: 'interview' }), null, [], null, T).button.label, 'Interview result')
@@ -187,4 +195,12 @@ test('absentDays_skips_sunday_holiday_leave_and_present', () => {
 test('leavingJobs_from_facts', () => {
   assert.deepEqual(leavingJobs({ left_on: '2026-11-30', left_reason: 'Took another job', is_active: false }).map(x => x[1]), [true, true])
   assert.deepEqual(leavingJobs({ is_active: false }).map(x => x[1]), [false, true])
+})
+
+test('sameName_finds_open_twin_with_other_number', () => {
+  const list = [{ id: 'a', name: 'Mittal  Parmar', phone: '9408408863', stage: 'applied' }, { id: 'b', name: 'mittal parmar', phone: '8799516425', stage: 'interview' },
+    { id: 'c', name: 'Mittal Parmar', phone: '7000000000', stage: 'rejected' }, { id: 'd', name: 'Riya Shah', phone: '9000000000', stage: 'applied' }]
+  assert.deepEqual(sameName('Mittal Parmar', '8799516425', list).map(x => x.id), ['a'])
+  assert.deepEqual(sameName('Riya Shah', '9000000000', list), [])
+  assert.deepEqual(sameName('  ', '1', list), [])
 })

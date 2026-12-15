@@ -7,7 +7,7 @@ import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import HrSheet from '../../components/hr/HrSheet'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
-import { candidateStep, callLine, daysAgoText } from '../../utils/hrRules'
+import { candidateStep, callLine, daysAgoText, sameName } from '../../utils/hrRules'
 import { istTodayISO } from '../../utils/istDate'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { CandidateFile, CallSheet, InterviewSheet, RejectSheet, AddSheet, AddManySheet } from './CandidateSheets'
@@ -102,7 +102,7 @@ export default function HiringV2() {
       const sub = offer && OPEN.has(step.stage) ? `${rupees(offer.fixed_salary_monthly)} a month${offer.joining_date ? ' · joins ' + shortDate(offer.joining_date) : ''}` : callLine(calls, c.created_at, today)
       return { c, offer, calls, run, step, sub, since: offer?.created_at || c.created_at, joinedOn }
     })
-    const mine = rows.filter(r => r.step.mine).sort((a, b) => Date.parse(a.since) - Date.parse(b.since))
+    const mine = rows.filter(r => r.step.mine).sort((a, b) => (b.step.tone === 'rose') - (a.step.tone === 'rose') || Date.parse(a.since) - Date.parse(b.since)) // red (late / sent back) first
     const callsToday = Object.values(data.callsBy).flat().filter(k => istDay(k.call_at) === today)
     const month = today.slice(0, 7)
     const isJoined = r => (r.step.stage === 'joining' || r.step.stage === 'done') && r.joinedOn?.slice(0, 7) === month && r.joinedOn <= today
@@ -215,7 +215,7 @@ export default function HiringV2() {
         const yours = mine.filter(r => !isSet(r) && match(r)), waiting = open.filter(r => !r.step.mine && r.step.stage !== 'later' && match(r)), later = open.filter(r => r.step.stage === 'later' && match(r)).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
         return setToday.length || yours.length || waiting.length || later.length ? <>
           <Group title="At a set time today" note="earliest on top · late in red" rows={setToday} btn={btn} onOpen={open1} late={r => Date.parse(r.c.next_at) < Date.now()} />
-          <Group title="Your turn" note="oldest on top" rows={yours} btn={btn} onOpen={open1} />
+          <Group title="Your turn" note="red first · then oldest" rows={yours} btn={btn} onOpen={open1} />
           <Group title="Waiting on someone else" note="nothing to do now" rows={waiting} btn={btn} onOpen={open1} />
           <Group title="Later" note="future prospects · back in Your turn a week before the date" rows={later} btn={btn} onOpen={open1} />
         </> : <p className="emp">{q ? 'No one matches.' : 'No one in the list. Add a candidate to start.'}</p>
@@ -273,7 +273,7 @@ export default function HiringV2() {
         if (r.offer && sheet.kind === 'login') return <LoginSheet key={r.c.id} {...p} />
         if (r.offer && sheet.kind === 'loginNow') return <LoginSheet key={r.c.id} {...p} direct />
         if (sheet.kind === 'joining') return <JoiningSheet key={r.c.id} {...p} />
-        return <CandidateFile key={r.c.id} {...p} roles={data.roles} onOpen={(x, kind) => kind ? open1(x, kind) : act(x)} />
+        return <CandidateFile key={r.c.id} {...p} roles={data.roles} twins={sameName(r.c.name, r.c.phone, data.cands).filter(x => x.id !== r.c.id)} onOpenId={id => setSheet({ kind: 'file', id })} onOpen={(x, kind) => kind ? open1(x, kind) : act(x)} />
       })()}
     </HrFrame>
   )

@@ -56,7 +56,12 @@ export function candidateStep(c, offer, calls, run, today) {
     case 'pending_approval': return S('owner', 'Offer is with the owner', 'muted', 'owner', "Owner's screen", false)
     case 'approved': return S('offer', 'Owner said yes · send the offer link', 'green', 'send', 'Send link', true)
     case 'sent': case 'filled': return S('candidate', 'Offer link sent · waiting for the candidate', 'muted', 'link', 'Offer link', false)
-    case 'accepted': return S('login', 'Offer accepted', 'green', 'login', 'Make login', true)
+    case 'accepted': { // Phase 903.5: past the joining day with no login = late, shown red and on top of Your turn
+      const j = offer.joining_date
+      if (j && j < today) return S('login', `Late · joining day was ${new Date(j + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} · no login yet`, 'rose', 'login', 'Make login', true)
+      if (j === today) return S('login', 'Joins today · make the login', 'amber', 'login', 'Make login', true)
+      return S('login', 'Offer accepted', 'green', 'login', 'Make login', true)
+    }
   }
   if (c.stage === 'hired') return S('offer', 'Selected · fill the offer', 'green', 'offer', 'Fill offer', true)
   if (c.stage === 'interview') return S('interview', c.next_at ? `Interview · ${whenText(c.next_at, today)}` : 'Interview booked', 'violet', 'result', 'Interview result', true)
@@ -107,6 +112,14 @@ export function findDuplicate(phone, { candidates = [], offers = [], users = [] 
   if (c) return { kind: 'candidate', id: c.id, name: c.name }
   const o = offers.find(x => dupKey(x.mobile) === k)
   return o ? { kind: 'offer', id: o.id, name: o.candidate_name } : null
+}
+
+// Phase 903.5: same name, other number, still open = maybe added twice (the phone check cannot see it). Warn only, never block.
+const nameKey = (n) => String(n ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+export function sameName(name, phone, candidates = []) {
+  const k = nameKey(name), p = dupKey(phone)
+  if (!k) return []
+  return candidates.filter(c => nameKey(c.name) === k && dupKey(c.phone) !== p && c.stage !== 'rejected')
 }
 
 // Leave days from..to (to blank or before from = one day). Sundays, holidays and days the

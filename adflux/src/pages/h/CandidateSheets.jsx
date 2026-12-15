@@ -9,10 +9,10 @@ import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { useAuthStore } from '../../store/authStore'
 import { openExternalUrl } from '../../utils/openExternal'
 import { useOffers, buildOfferUrl } from '../../hooks/useOffers'
-import { parseCandidates, findDuplicate, dupKey, cleanMobile, whenText } from '../../utils/hrRules'
+import { parseCandidates, findDuplicate, sameName, dupKey, cleanMobile, whenText } from '../../utils/hrRules'
 import { istTodayISO } from '../../utils/istDate'
 
-export const WHY = ['Salary expectation too high', 'Not reachable', 'Did not come for interview', 'Not suitable for the role', 'Took another job']
+export const WHY = ['Salary expectation too high', 'Not reachable', 'Did not come for interview', 'Not suitable for the role', 'Took another job', 'Added twice']
 const SOURCES = ['Work India', 'Naukri', 'Referral', 'Walk-in', 'Instagram']
 const TIMES = [['11 AM', 11], ['1 PM', 13], ['3 PM', 15], ['5 PM', 17]]
 const OUTCOME_TEXT = { connected: 'picked up', no_answer: 'not picked up', callback: 'call again', not_interested: 'not interested', shortlisted: 'coming for interview', rejected: 'not selected' }
@@ -189,7 +189,7 @@ export function RejectSheet({ r, onClose, onSaved }) {
 }
 
 // HS1 Candidate file.
-export function CandidateFile({ r, roles, onClose, onSaved, onOpen }) {
+export function CandidateFile({ r, roles, twins = [], onClose, onSaved, onOpen, onOpenId }) {
   const [note, setNote] = useState(r.c.notes || '')
   const [edit, setEdit] = useState(null)
   const s = useSave()
@@ -251,6 +251,7 @@ export function CandidateFile({ r, roles, onClose, onSaved, onOpen }) {
         <p style={{ fontWeight: 600, marginTop: 6, color: `var(--${r.step.tone === 'muted' ? 'muted' : r.step.tone + '-t'})` }}>{r.step.status}</p>
         {r.c.next_at && r.step.mine && <p className="gd">Next: {whenText(r.c.next_at, today)}</p>}
         {r.offer?.approval_note && <div className="rule"><User size={18} strokeWidth={1.6} /><div><b>Owner's note.</b> {r.offer.approval_note}</div></div>}
+        {twins.map(t => <div key={t.id} className="rule" style={{ borderColor: 'var(--amber)' }}><User size={18} strokeWidth={1.6} /><div><b>Same name in your list</b> with another number ({t.phone || 'none'}). If it is the same person, keep one and move the other to Not selected · Added twice. <button type="button" className="chip" onClick={() => onOpenId(t.id)}>Open</button></div></div>)}
         <label className="lbl" htmlFor="cf-note" style={{ display: 'block' }}>Your notes</label>
         <textarea id="cf-note" className="fld ta" value={note} onChange={e => setNote(e.target.value)} placeholder="Experience, salary now, salary asked, when they can join" />
         <div className="lbl">Story so far</div>
@@ -303,6 +304,7 @@ export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenI
   const s = useSave()
   const dupData = useDupData(cands)
   const dup = findDuplicate(f.phone, dupData)
+  const twin = !dup && sameName(f.name, f.phone, cands)[0]
   const set = k => v => setF(x => ({ ...x, [k]: v?.target ? v.target.value : v }))
   const savedId = useRef(null) // a retry after a failed resume upload does not add the person twice
   const close = () => savedId.current ? onSaved() : onClose() // person already saved: reload the list
@@ -336,6 +338,7 @@ export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenI
       <label className="lbl" htmlFor="ad-name" style={{ display: 'block' }}>Name</label><input id="ad-name" className="fld" value={f.name} onChange={set('name')} placeholder="Full name" />
       <label className="lbl" htmlFor="ad-phone" style={{ display: 'block' }}>Phone</label><input id="ad-phone" className="fld" inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="10 digit number" />
       {dup && <div className="rule" style={{ borderColor: 'var(--amber)' }}><User size={18} strokeWidth={1.6} /><div><b>{dup.name}</b> has this number, {DUP_WORD[dup.kind]}.{dup.kind === 'candidate' && <> <button type="button" className="chip" onClick={() => onOpenId(dup.id)}>Open</button></>}</div></div>}
+      {twin && <div className="rule" style={{ borderColor: 'var(--amber)' }}><User size={18} strokeWidth={1.6} /><div><b>{twin.name}</b> is already in your list with another number ({twin.phone || 'none'}). Same person? <button type="button" className="chip" onClick={() => onOpenId(twin.id)}>Open</button></div></div>}
       <div className="lbl">Role</div><Chips label="Role" options={roles} value={f.role} onPick={set('role')} />
       <div className="lbl">Came from</div><Chips label="Came from" options={SOURCES} value={f.source} onPick={set('source')} />
       {f.source === 'Referral' && <>
