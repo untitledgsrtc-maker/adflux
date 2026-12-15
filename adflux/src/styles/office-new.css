@@ -491,6 +491,9 @@ color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
 .ofn .sti small{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);font-weight:600}
 .ofn .sti b{font-size:22px;margin:0}
 .ofn .kc2.run{border-color:var(--green);box-shadow:0 0 0 3px rgba(16,185,129,.16)}
+/* owner 15 Dec 2026: an open urgent job is a red, blinking card */
+.ofn .kc2.urg,.ofn .row.urg{border-color:var(--rose);background:rgba(239,68,68,var(--tint));animation:ofn-rise .2s var(--ease) both,ofn-urg 1.2s ease-in-out infinite}
+@keyframes ofn-urg{50%{border-color:rgba(239,68,68,.25);box-shadow:0 0 0 4px rgba(239,68,68,.28)}}
 .ofn .tag .ld{width:6px;height:6px;border-radius:50%;background:currentColor;animation:ofn-ping 1.8s infinite}
 .ofn .fc .chip.on,.ofn .chips .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 @media (max-width:720px){.ofn .hero{border-radius:var(--r);padding:14px 16px}

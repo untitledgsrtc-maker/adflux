@@ -455,7 +455,7 @@ function JobList({ title, xs, all, onAll, runId, busy, today, onTick, onOpen, on
         const dl = x.urgent && !done && dt ? `Urgent · ${dt}` : dt
         const dc = red ? 'rose-t' : td ? 'amber-t' : 'muted'
         return (
-          <div key={x.id} className={`row${done ? ' dn' : ''}${run ? ' run' : ''}`} style={{ '--i': k }}>
+          <div key={x.id} className={`row${done ? ' dn' : ''}${run ? ' run' : ''}${x.urgent && !done ? ' urg' : ''}`} style={{ '--i': k }}>
             <button type="button" className="tick" disabled={busy} aria-label={done ? 'Reopen' : 'Mark done'} onClick={() => onTick(x)}><span>{done && <Check size={16} strokeWidth={2.4} />}</span></button>
             <div className="tx" role="button" tabIndex={0} onClick={() => onOpen(x)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(x) }}>
               <b>{x.title}</b>
@@ -626,7 +626,7 @@ function Board({ nowMin, items, postponed = [], doneToday, runId, busy, today, f
   const card = (i, n) => {
     const run = runId === i.id; const dt = dueText(i, today, true)
     return (
-      <div key={i.id} className={`kc2${run ? ' run' : ''}`} style={{ '--i': n }} draggable={!busy} onDragStart={(e) => { drag.current = i.id; e.dataTransfer.setData('text/plain', i.id) }}
+      <div key={i.id} className={`kc2${run ? ' run' : ''}${i.urgent && i.status !== 'finished' ? ' urg' : ''}`} style={{ '--i': n }} draggable={!busy} onDragStart={(e) => { drag.current = i.id; e.dataTransfer.setData('text/plain', i.id) }}
         role="button" tabIndex={0} onClick={(e) => { if (!e.target.closest('button')) onOpen(i) }} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(i) }}>
         <div className="k1"><span className="cl2" style={{ color: 'var(--muted)' }}>{cname(i)}</span>
           {run && <span className="tag t-green"><span className="ld" />Running</span>}
