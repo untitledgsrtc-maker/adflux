@@ -24,7 +24,7 @@ const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).
 async function loadMe(uid) {
   const today = istTodayISO(), month = today.slice(0, 8) + '01'
   const monday = addDays(today, -((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7))
-  const [sc, calls, added, ints, offers, joined, weekOffers, notes, open, mine, rep] = await Promise.all([
+  const [sc, calls, added, ints, offers, joined, weekOffers, notes, open, mine, rep, pc] = await Promise.all([
     loadOfficeScores(month, today),
     supabase.from('hr_candidate_calls').select('duration_seconds, outcome').eq('called_by', uid).gte('call_at', dayStart(today)).limit(2000),
     supabase.from('hr_candidates').select('id', { count: 'exact', head: true }).gte('created_at', dayStart(today)),
@@ -36,8 +36,10 @@ async function loadMe(uid) {
     supabase.from('one_on_ones').select('id', { count: 'exact', head: true }).eq('has_issue', true).eq('status', 'open'),
     supabase.from('one_on_ones').select('id, meeting_date, has_issue, issue, solution, status, resolved_at').eq('user_id', uid).order('meeting_date', { ascending: false }).limit(1),
     supabase.from('hr_day_reports').select('shared_at').eq('user_id', uid).eq('report_date', today).maybeSingle(),
+    // Phone log (APK), same count as the Hiring page tile (Phase 903.9).
+    supabase.from('call_logs').select('duration_seconds').eq('user_id', uid).eq('direction', 'outgoing').gte('call_at', dayStart(today)).limit(2000),
   ])
-  const e = [calls, added, ints, offers, joined, weekOffers, notes, open, mine].find(x => x.error)?.error
+  const e = [calls, added, ints, offers, joined, weekOffers, notes, open, mine, pc].find(x => x.error)?.error
   if (e) throw e
   const ids = [...new Set(notes.data.map(n => n.user_id))]
   const { data: who, error: e2 } = ids.length ? await supabase.from('users').select('id, name').in('id', ids) : { data: [] }
@@ -45,7 +47,9 @@ async function loadMe(uid) {
   const k = calls.data
   return {
     today, month, scoreFailed: sc === null, score: (sc || []).find(r => r.user_id === uid) || null,
-    calls: { n: k.length, up: k.filter(x => x.outcome !== 'no_answer').length, min: Math.round(k.reduce((s, x) => s + (x.duration_seconds || 0), 0) / 60) },
+    calls: pc.data.length
+      ? { n: pc.data.length, up: pc.data.filter(x => x.duration_seconds >= 10).length, min: Math.round(pc.data.reduce((s, x) => s + (x.duration_seconds || 0), 0) / 60) }
+      : { n: k.length, up: k.filter(x => x.outcome !== 'no_answer').length, min: Math.round(k.reduce((s, x) => s + (x.duration_seconds || 0), 0) / 60) },
     added: added.count || 0, ints: ints.count || 0, offers: offers.count || 0, joined: joined.count || 0,
     week: { offers: weekOffers.data.length, joining: weekOffers.data.filter(o => o.joining_date && o.joining_date >= today).length },
     ownerAbout: [...new Set(who.map(u => u.name))], open: open.count || 0, last: mine.data[0] || null,
@@ -80,7 +84,7 @@ export default function MeV2() {
 
   const monthName = new Date(d.month + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
   const score = d.score?.score != null ? Math.round(d.score.score) : null
-  const lines = [['Calls to candidates', `${d.calls.n} · ${d.calls.up} picked up`], ['Talk time', d.calls.min + ' min'], ['Candidates added', d.added], ['Interviews · offers · joined', `${d.ints} · ${d.offers} · ${d.joined}`]]
+  const lines = [['Calls made', `${d.calls.n} · ${d.calls.up} picked up`], ['Talk time', d.calls.min + ' min'], ['Candidates added', d.added], ['Interviews · offers · joined', `${d.ints} · ${d.offers} · ${d.joined}`]]
   const share = async () => {
     const body = `${me.name} · HR · ${dmy(d.today)}\n` + lines.map(([l, v]) => `${l}: ${v}`).join('\n')
     openExternalUrl('https://wa.me/?text=' + encodeURIComponent(body)) // open first, on the tap
