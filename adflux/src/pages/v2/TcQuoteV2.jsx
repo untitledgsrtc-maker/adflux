@@ -172,7 +172,11 @@ export default function TcQuoteV2() {
           const path = `pdfs/quote-${ref}.pdf`   // pdfs/ is the folder FileProvider shares (Phase 102.I.1)
           await Filesystem.writeFile({ path, data: btoa(bin), directory: Directory.Cache, recursive: true })
           const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache })
-          await Share.share({ title: `Quote ${quote.quote_number || ''}`.trim(), text: `Quote ${quote.quote_number || ''}`.trim(), files: [uri], dialogTitle: 'Share quote PDF' })
+          const shared = await Share.share({ title: `Quote ${quote.quote_number || ''}`.trim(), text: `Quote ${quote.quote_number || ''}`.trim(), files: [uri], dialogTitle: 'Share quote PDF' })
+          // Sharing the PDF to a client counts as sending it (Aarti / Rima shared drafts this way, 15 Dec 2026).
+          const via = /whatsapp/i.test(shared?.activityType || '') ? 'whatsapp' : 'note'
+          logTouch(via, `Quote PDF ${quote.quote_number || ''} shared from the app${shared?.activityType ? ' · ' + shared.activityType : ''}`)
+          if (quote.status === 'draft') { setBusy(false); await setStatus('sent', 'PDF shared. Marked as sent.') }
         } catch (e) {
           if (/cancel/i.test(e?.message || String(e))) return
           openExternalUrl(url)
