@@ -14,7 +14,7 @@ import { peopleReminders, dupKey, paidLeaveLeft, leavingJobs } from '../../utils
 import { openExternalUrl } from '../../utils/openExternal'
 import { JoiningSheet } from './OfferSheets'
 import { AddLeaveSheet } from './ApprovalsV2'
-import { PersonSheet, ChangeSheet, HeadSheet, NoteSheet, ProbationSheet, JoinedSheet, LeavingSheet, WarningSheet, dmy } from './PersonSheet'
+import { PersonSheet, ChangeSheet, HeadSheet, NoteSheet, ProbationSheet, JoinedSheet, DetailsSheet, LeavingSheet, WarningSheet, dmy } from './PersonSheet'
 
 const FIELD = ['sales', 'telecaller']
 const istHM = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' })
@@ -79,7 +79,12 @@ export async function loadPeople(meId, { includeMe = false } = {}) {
 
   const people = ur.data.filter(u => !['admin', 'co_owner'].includes(u.role) && (includeMe || u.id !== meId)).map(u => {
     const h = hpm[u.id] || {}, o = ofm[u.id], c = crm[u.id]
-    const missing = o ? [['Aadhaar', o.aadhaar_card_path], ['PAN', o.pan_card_path], ['Bank details', o.bank_account_number], ['Signed offer letter', o.accepted_terms_at]].filter(x => !x[1]).map(x => x[0]) : []
+    // Phase 903.5: papers saved on hr_people (staff with no offer in the app) win; else the offer's. Bank and contact go as a set.
+    const bk = h.bank_account_number ? h : o || {}, em = h.emergency_contact_name ? h : o || {}
+    const papers = { aadhaar_card_path: h.aadhaar_card_path || o?.aadhaar_card_path, pan_card_path: h.pan_card_path || o?.pan_card_path,
+      bank_name: bk.bank_name, bank_account_number: bk.bank_account_number, bank_ifsc: bk.bank_ifsc,
+      emergency_contact_name: em.emergency_contact_name, emergency_contact_rel: em.emergency_contact_rel, emergency_contact_phone: em.emergency_contact_phone }
+    const missing = [['Aadhaar', papers.aadhaar_card_path], ['PAN', papers.pan_card_path], ['Bank details', papers.bank_account_number], ...(o ? [['Signed offer letter', o.accepted_terms_at]] : [])].filter(x => !x[1]).map(x => x[0])
     const ownerNote = (notes[u.id] || []).find(n => n.for_owner && n.created_at >= since)?.body
     const s = wsm[u.id], first = wtm[u.id]
     const checkIn = s?.check_in_at || first?.started_at // same as TeamTable: the Work timer counts as being in
@@ -91,7 +96,7 @@ export async function loadPeople(meId, { includeMe = false } = {}) {
     const probUntil = h.probation_until || (prob6 && prob6 >= today ? prob6 : null)
     const late = checkIn && (FIELD.includes(u.role) ? ['late', 'half_day'].includes(s?.check_in_status) : istHM(checkIn) > '10:15')
     const r = {
-      ...u, ...h, probation_until: probUntil, name: u.name || 'No name', offer: o, missing, notes: notes[u.id] || [], phone: u.whatsapp_number || o?.mobile || '',
+      ...u, ...h, probation_until: probUntil, name: u.name || 'No name', offer: o, papers, missing, notes: notes[u.id] || [], phone: u.whatsapp_number || o?.mobile || '',
       joined, paid: paidLeaveLeft({ joined, leaves: leaveRows[u.id] }, { today }), evening: !!s?.evening_summary_sent_at || sentToday.has(u.id), head: u.team_role === 'sales_manager' || u.is_sales_head,
       leaveDays: leaveDays[u.id] || 0, today: onLeave ? 'leave' : s?.check_out_at ? 'out' : checkIn ? (late ? 'late' : 'in') : offToday ? 'off' : 'not', checkIn, checkOut: s?.check_out_at,
       pending: c && [c.new_role, c.new_salary && '₹' + Number(c.new_salary).toLocaleString('en-IN'), c.new_manager_id && 'reports to ' + (names[c.new_manager_id] || ''), 'from ' + dmy(c.from_date)].filter(Boolean).join(' · '),
@@ -246,7 +251,7 @@ export default function PeopleV2() {
           <div className="lst">
             {working.filter(match).map((p, i) => row(p, i, <>
               <span className="s2">Reports to {data.names[p.manager_id] || 'no one'}{p.joined ? ' · joined ' + dmy(p.joined) : ''}</span>
-              <span className="s2">Leave {p.leaveDays} day{p.leaveDays === 1 ? '' : 's'} this year · {paidText(p)} · {!p.offer ? 'no offer in the app' : p.missing.length ? <span style={{ color: 'var(--rose-t)', fontWeight: 600 }}>{p.missing.length} paper{p.missing.length > 1 ? 's' : ''} missing</span> : 'all papers in'}</span>
+              <span className="s2">Leave {p.leaveDays} day{p.leaveDays === 1 ? '' : 's'} this year · {paidText(p)} · {p.missing.length ? <span style={{ color: 'var(--rose-t)', fontWeight: 600 }}>{p.missing.length} paper{p.missing.length > 1 ? 's' : ''} missing</span> : 'all papers in'}</span>
             </>))}
             {!working.filter(match).length && <p className="emp">No one matches.</p>}
           </div></section>
@@ -289,6 +294,7 @@ export default function PeopleV2() {
         onClose={() => setSheet(null)} onSaved={done} />}
       {person && sheet.kind === 'leave' && <MarkLeave p={person} data={data} me={me} onClose={closeSheet} onSaved={done} />}
       {person && sheet.kind === 'joined' && <JoinedSheet p={person} me={me} onClose={back} onSaved={done} />}
+      {person && sheet.kind === 'details' && <DetailsSheet p={person} me={me} onClose={back} onSaved={done} />}
       {person && sheet.kind === 'leaving' && <LeavingSheet p={person} me={me} why={sheet.why} onClose={back} onSaved={done} />}
     </HrFrame>
   )

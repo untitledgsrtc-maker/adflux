@@ -87,6 +87,16 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
     must(await supabase.rpc('hr_set_profile_photo', { p_user_id: p.id, p_url: url }))
     toastSuccess(`Photo added for ${p.name}`); await onChanged()
   }) }
+  // Phase 903.5: HR uploads an Aadhaar / PAN photo for staff (same bucket + folder rule as the candidate form), saved on hr_people.
+  const card = useRef(null)
+  const uploadCard = (e) => { const f = e.target.files?.[0], k = e.target.dataset.k; e.target.value = ''; if (!f || !k) return; s.run(async () => {
+    if (f.size > 10 * 1024 * 1024) throw 'File too large (max 10 MB).'
+    const ext = (f.name.split('.').pop() || 'jpg').toLowerCase()
+    const path = `staff-${p.id}/${k}/${Date.now()}.${ext}`
+    must(await supabase.storage.from('hr-offer-pii').upload(path, f, { contentType: f.type, upsert: false }))
+    must(await supabase.from('hr_people').upsert({ user_id: p.id, [k + '_card_path']: path, updated_by: me.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }))
+    toastSuccess(`${k === 'pan' ? 'PAN' : 'Aadhaar'} saved for ${p.name}`); await onChanged()
+  }) }
   const rep = x?.rep, repToday = rep?.find(r => r.report_date === today)
 
   const travel = (k) => s.run(async () => {
@@ -101,7 +111,7 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
     if (!dupKey(p.phone)) return toastError(null, `No phone number for ${p.name}.`)
     openWhatsApp(p.phone, `Hi ${p.name.split(' ')[0]}, please send a photo of your ${p.missing.join(', ')} to HR on this number. Thank you.`)
   }
-  const o = p.offer, sal = data.salary[p.id] || 0, salOk = !!x?.sal && Math.round(Number(x.sal.new_salary)) === Math.round(sal), monthName = new Date(today + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
+  const o = p.offer, pp = p.papers || {}, sal = data.salary[p.id] || 0, salOk = !!x?.sal && Math.round(Number(x.sal.new_salary)) === Math.round(sal), monthName = new Date(today + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
   const one = x?.one
   return (
     <HrSheet open onClose={() => !s.busy && onClose()} title={p.name}
@@ -127,7 +137,8 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
           {can.payRole && !p.probation_decision && <button type="button" className="link" style={{ minHeight: 44 }} onClick={() => onOpen('probation')}>{p.probation_until ? 'Decide' : 'Set probation'}</button>}</div>
         <div><span>Salary</span><b>{sal ? rupees(sal) + ' a month' : 'Not set'}</b></div>
         <div><span>Phone</span><b>{p.phone || 'Not filled'}</b></div>
-        <div><span>Emergency contact</span><b>{o?.emergency_contact_name ? [o.emergency_contact_rel, o.emergency_contact_name, o.emergency_contact_phone].filter(Boolean).join(' · ') : 'Not filled'}</b></div>
+        <div><span>Emergency contact</span><b>{pp.emergency_contact_name ? [pp.emergency_contact_rel, pp.emergency_contact_name, pp.emergency_contact_phone].filter(Boolean).join(' · ') : 'Not filled'}</b>
+          {can.payRole && <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => onOpen('details')}>{pp.emergency_contact_name ? 'Fix' : 'Add'}</button>}</div>
         {can.salesHead && <div><span>Sales Head</span><b>{p.head ? 'Yes · 1% of team sales' : 'No'}</b><button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => onOpen('head')}>{p.head ? 'Remove' : 'Make Sales Head'}</button></div>}
       </div>
 
@@ -141,13 +152,15 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
       </>}
 
       <div className="lbl">Papers</div>
-      {!o ? <p className="note" style={{ marginTop: 0 }}>No offer in the app for {p.name}, so the papers are not here.</p> : <div className="tl">
-        {[['Aadhaar', o.aadhaar_card_path], ['PAN', o.pan_card_path], ['Bank details', o.bank_account_number && 'bank'], ['Signed offer letter', o.accepted_terms_at && 'signed']].map(([l, v]) => (
-          <div key={l}><span>{l}</span><b style={{ color: `var(--${v ? 'green' : 'rose'}-t)` }}>{!v ? 'Missing' : v === 'bank' && bank ? [o.bank_name, 'account ending ' + String(o.bank_account_number).replace(/\s/g, '').slice(-4), o.bank_ifsc].filter(Boolean).join(' · ') : 'In the file'}</b>
-            {v ? <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => v === 'bank' ? setBank(b => !b) : v === 'signed' ? (o.invite_token ? openExternalUrl(buildOfferUrl(o.invite_token)) : toastError(null, 'No link for this offer.')) : viewCard(v)}>{v === 'bank' && bank ? 'Hide' : 'See'}</button>
-              : can.payRole && <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={askPapers}>Ask on WhatsApp</button>}</div>
+      <div className="tl">
+        {[['Aadhaar', pp.aadhaar_card_path, 'aadhaar'], ['PAN', pp.pan_card_path, 'pan'], ['Bank details', pp.bank_account_number && 'bank', 'bank'], ...(o ? [['Signed offer letter', o.accepted_terms_at && 'signed']] : [])].map(([l, v, k]) => (
+          <div key={l}><span>{l}</span><b style={{ color: `var(--${v ? 'green' : 'rose'}-t)` }}>{!v ? 'Missing' : v === 'bank' && bank ? [pp.bank_name, 'account ending ' + String(pp.bank_account_number).replace(/\s/g, '').slice(-4), pp.bank_ifsc].filter(Boolean).join(' · ') : 'In the file'}</b>
+            {v && <button type="button" className="link" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => v === 'bank' ? setBank(b => !b) : v === 'signed' ? (o.invite_token ? openExternalUrl(buildOfferUrl(o.invite_token)) : toastError(null, 'No link for this offer.')) : viewCard(v)}>{v === 'bank' && bank ? 'Hide' : 'See'}</button>}
+            {can.payRole && k && <button type="button" className="link" style={{ marginLeft: v ? 0 : 'auto', minHeight: 44 }} disabled={s.busy} onClick={() => k === 'bank' ? onOpen('details') : (card.current.dataset.k = k, card.current.click())}>{v ? 'Change' : k === 'bank' ? 'Add' : 'Upload'}</button>}
+            {!v && can.payRole && <button type="button" className="link" style={{ minHeight: 44 }} onClick={askPapers}>Ask</button>}</div>
         ))}
-      </div>}
+        <input ref={card} type="file" accept="image/*,application/pdf" hidden onChange={uploadCard} />
+      </div>
 
       <div className="lbl">Leave · this year</div>
       <div className="tl">
@@ -372,6 +385,43 @@ export function JoinedSheet({ p, me, onClose, onSaved }) {
       <input id="jn-on" type="date" className="fld" value={on} onChange={e => { setOn(e.target.value); s.setErr('') }} />
       <p className="err" role="alert">{s.err}</p>
       <p className="note">Use the real first day at work. Paid leave from April 2027 counts from this date.</p>
+    </HrSheet>
+  )
+}
+
+// PS5c. Bank details + emergency contact for staff (Phase 903.5). Saved on hr_people; the file shows these before the offer's.
+export function DetailsSheet({ p, me, onClose, onSaved }) {
+  const pp = p.papers || {}
+  const [f, setF] = useState({ bank_name: pp.bank_name || '', bank_account_number: pp.bank_account_number || '', bank_ifsc: pp.bank_ifsc || '',
+    emergency_contact_name: pp.emergency_contact_name || '', emergency_contact_rel: pp.emergency_contact_rel || '', emergency_contact_phone: pp.emergency_contact_phone || '' })
+  const s = useSave()
+  const set = (k) => (e) => { setF(v => ({ ...v, [k]: e.target.value })); s.setErr('') }
+  const save = () => s.run(async () => {
+    const v = Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.trim() || null]))
+    v.bank_account_number = v.bank_account_number && v.bank_account_number.replace(/\s/g, '')
+    v.bank_ifsc = v.bank_ifsc && v.bank_ifsc.toUpperCase()
+    if (v.bank_account_number && !/^\d{6,18}$/.test(v.bank_account_number)) throw 'Account number should be 6 to 18 digits.'
+    if (v.bank_ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(v.bank_ifsc)) throw 'IFSC looks wrong. It is 11 letters and numbers, like SBIN0001234.'
+    if (v.bank_account_number && !v.bank_ifsc) throw 'Add the IFSC with the account number.'
+    if (v.emergency_contact_phone && dupKey(v.emergency_contact_phone).length !== 10) throw 'Emergency phone should be a 10-digit mobile number.'
+    if (v.emergency_contact_name && !v.emergency_contact_phone) throw 'Add the emergency contact phone.'
+    must(await supabase.from('hr_people').upsert({ user_id: p.id, ...v, updated_by: me.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }))
+    toastSuccess(`Details saved for ${p.name}`); onSaved()
+  })
+  const fld = (k, label, props = {}) => <><label className="lbl" htmlFor={'dt-' + k} style={{ display: 'block' }}>{label}</label>
+    <input id={'dt-' + k} className="fld" value={f[k]} onChange={set(k)} {...props} /></>
+  return (
+    <HrSheet open onClose={() => !s.busy && onClose()} title={'Bank and contact · ' + p.name}
+      footer={<><button type="button" className="btn o" disabled={s.busy} onClick={onClose}>Cancel</button>
+        <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={save}><Check size={16} strokeWidth={1.6} />{s.busy ? 'Saving…' : 'Save'}</button></>}>
+      {fld('bank_name', 'Bank name')}
+      {fld('bank_account_number', 'Account number', { inputMode: 'numeric', autoComplete: 'off' })}
+      {fld('bank_ifsc', 'IFSC', { autoCapitalize: 'characters', autoComplete: 'off' })}
+      {fld('emergency_contact_name', 'Emergency contact name')}
+      {fld('emergency_contact_rel', 'Relation (father, wife, ...)')}
+      {fld('emergency_contact_phone', 'Emergency contact phone', { type: 'tel', inputMode: 'tel' })}
+      <p className="err" role="alert">{s.err}</p>
+      <p className="note">Only HR and the owner can see these.</p>
     </HrSheet>
   )
 }
