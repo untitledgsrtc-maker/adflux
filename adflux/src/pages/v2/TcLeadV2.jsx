@@ -13,7 +13,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Phone, MessageCircle, FileText, MoreHorizontal, Clock, Repeat, Plus, StickyNote, CalendarDays,
   Presentation, Mail, Contact, Share2, ChevronRight, ChevronDown, Loader2, MapPin, Trash2, Eye, MessageSquare,
-  CircleCheck, PhoneOff, Pencil,
+  CircleCheck, PhoneOff, Pencil, XCircle,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -29,7 +29,7 @@ import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import { formatCurrency } from '../../utils/formatters'
 import { buyingChance } from '../../utils/buyingChance'
-import { scheduleFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
+import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
 import { isSalesNew } from '../../utils/salesTrial'
 import { placeOf } from '../../components/sales/MeetingSheets'
 import { timeOptions, time12 } from '../../components/tc/TcOutcomeSheet'
@@ -40,6 +40,9 @@ import { shareEmailDirect } from '../../utils/shareDirect'
 import { downloadToCache } from '../../utils/downloadToCache'
 import { openEmail } from '../../utils/openExternal'
 import '../../styles/tc-new.css'
+
+// Mark as lost (owner 15 Dec 2026): plain words -> leads_lost_reason_check values
+const LOST_WHY = [['NoNeed', 'No need now'], ['Price', 'Price too high'], ['Competitor', 'Chose another company'], ['Timing', 'Not the right time'], ['NoResponse', 'Could not reach them'], ['WrongContact', 'Wrong number']]
 
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
 const PICKED = { positive: 'Interested', negative: 'Not interested', no_answer: 'Not answered', callback: 'Busy, call me later', neutral: 'Maybe' }
@@ -117,6 +120,7 @@ export default function TcLeadV2() {
   const [mail, setMail] = useState(null)   // { to, subject }
   const [delOpen, setDelOpen] = useState(false)
   const [logNow, setLogNow] = useState(false)
+  const [lostWhy, setLostWhy] = useState(null)   // null = Mark as lost sheet closed, '' = open, nothing picked
 
   const runRef = useRef(0)
   async function load() {
@@ -229,6 +233,25 @@ export default function TcLeadV2() {
     navigate('/tc/leads')
   }
   // Sales note sheet: the lead's note + a 'note' history row (design noteSheet / lnoteSave).
+  // Same writes as ChangeStageModal's Lost (stage + reason + status_change row + close open tasks).
+  // The database closes the lead's open follow-ups on Lost (trg_z_close_followups_on_terminal); phone alarms cancelled here.
+  async function saveLost() {
+    if (sheetRef.current) return
+    if (!lostWhy) { setSheetErr('Pick a reason.'); return }
+    sheetRef.current = true; setBusy(true)
+    try {
+      const { data: open } = await supabase.from('follow_ups').select('id').eq('lead_id', lead.id).eq('is_done', false)
+      const { data, error } = await supabase.from('leads').update({ stage: 'Lost', lost_reason: lostWhy, updated_at: new Date().toISOString() }).eq('id', lead.id).select('id')
+      if (error || !data?.length) { setSheetErr('Could not save. ' + (error?.message || 'You may not be allowed to change this lead.')); return }
+      const label = LOST_WHY.find(([v]) => v === lostWhy)?.[1] || lostWhy
+      const { error: aErr } = await supabase.from('lead_activities').insert([{ lead_id: lead.id, activity_type: 'status_change', notes: `Stage → Lost · Lost reason: ${label}`, created_by: profile?.id }])
+      if (aErr) toastError(aErr, 'Marked lost, but the history line did not save.')
+      supabase.from('lead_tasks').update({ status: 'done', completed_at: new Date().toISOString() }).eq('lead_id', lead.id).eq('status', 'open').then(() => {}, () => {})
+      if (open?.length) Promise.allSettled(open.map(r => cancelFollowUpAlarm(r.id)))
+      setLead(x => ({ ...x, stage: 'Lost', lost_reason: lostWhy })); setLostWhy(null); toastSuccess('Lead marked lost.'); load()
+    } catch (e) { setSheetErr('Could not save. Check the internet and try again.') }
+    finally { setBusy(false); sheetRef.current = false }
+  }
   async function saveNote() {
     if (sheetRef.current) return
     const n = noteDraft.trim()
@@ -378,6 +401,7 @@ export default function TcLeadV2() {
     [Contact, ...fullPage('Scan visiting card')],
     [Share2, ...fullPage('Upload a file')],
   ]
+  if (lead && !['Lost', 'Won'].includes(lead.stage)) MORE.push([XCircle, 'Mark as lost', () => { setMore(false); setSheetErr(''); setLostWhy('') }])
   const desk = typeof window !== 'undefined' && window.matchMedia('(min-width: 1000px)').matches
   const kv = (k, v) => <div className="kv"><span>{k}</span>{v ? <b>{v}</b> : <b className="add-t">Add</b>}</div>
 
@@ -582,6 +606,20 @@ export default function TcLeadV2() {
           </div>}
         </Modal>
       </>
+      <Modal open={lostWhy !== null} onClose={() => !busy && setLostWhy(null)} title="Mark as lost" size="sm">
+        {lostWhy !== null && <div className="tcn tcl-sheet">
+          <p className="tcl-sub">{lead.name || lead.company || 'Lead'}</p>
+          <div className="fl">Why is it lost?</div>
+          <div role="radiogroup" aria-label="Why is it lost?">
+            {LOST_WHY.map(([v, l]) => (
+              <button key={v} type="button" role="radio" aria-checked={lostWhy === v} className={`lpick${lostWhy === v ? ' on' : ''}`} onClick={() => { setLostWhy(v); setSheetErr('') }}>{l}</button>
+            ))}
+          </div>
+          {sheetErr && <p className="tcl-err" role="alert">{sheetErr}</p>}
+          <button type="button" className="cta danger" disabled={busy} onClick={saveLost}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Mark as lost'}</button>
+          <p className="lead-in" style={{ fontSize: 12, textAlign: 'center', margin: 0 }}>Its call-backs close. No call is counted.</p>
+        </div>}
+      </Modal>
       {sales && <>
         <Modal open={delOpen} onClose={() => !busy && setDelOpen(false)} size="sm">
           {delOpen && <div className="tcn tcl-sheet">
