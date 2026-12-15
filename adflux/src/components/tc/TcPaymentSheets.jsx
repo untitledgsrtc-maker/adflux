@@ -3,11 +3,11 @@
 // WonPaymentModal.onConfirm and PaymentModal.onSave send on a private quote, so the page's existing
 // saves (addPayment / updatePayment / updateQuoteStatus) are unchanged. Keep the rules identical to
 // those two modals (amount checks, final-payment tick, duplicate warning, client proof).
-import { useMemo, useRef, useState } from 'react'
-import { CircleCheck, Loader2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CircleCheck, Loader2, Copy, MessageCircle, Plus } from 'lucide-react'
 import TcSheet from './TcSheet'
-import PaymentProofField from '../payments/PaymentProofField'
-import { paymentNeedsProof, quoteHasProof, uploadPaymentProof, removePaymentProof } from '../../utils/paymentProof'
+import { paymentNeedsProof, quoteHasProof, uploadPaymentProof, removePaymentProof, fetchReviewUrl, MAX_PROOF_BYTES } from '../../utils/paymentProof'
+import { openWhatsApp } from '../../utils/whatsapp'
 import { PAYMENT_MODES } from '../../utils/constants'
 import { istTodayISO } from '../../utils/istDate'
 import { useAuthStore } from '../../store/authStore'
@@ -40,9 +40,45 @@ function PayFields({ f, set, left, wait, needsProof, onFile, proof, setProof, pr
       <label className="fl" htmlFor="pnote">Notes (optional)</label>
       <input id="pnote" className="tin" placeholder="e.g. Part payment, rest next week" value={f.payment_notes} onChange={e => set('payment_notes', e.target.value)} />
       {needsProof
-        ? <PaymentProofField value={proof} onChange={setProof} clientPhone={clientPhone} error={proofErr} />
+        ? <ProofBox value={proof} onChange={setProof} clientPhone={clientPhone} error={proofErr} />
         : onFile && <p style={flab}>Client proof is already on file.</p>}
     </>
+  )
+}
+
+// Design pbox (telecaller_minimal.html payFields): same value { type, file } and limits as the
+// shared PaymentProofField; one picker, the type follows the file (video = testimonial video).
+function ProofBox({ value, onChange, clientPhone, error }) {
+  const [url, setUrl] = useState(null)   // null = loading, '' = not set
+  const [msg, setMsg] = useState('')
+  const fileRef = useRef(null)
+  useEffect(() => {
+    let alive = true
+    fetchReviewUrl().then(u => alive && setUrl(u || '')).catch(() => alive && setUrl(''))
+    return () => { alive = false }
+  }, [])
+  async function copy() { try { await navigator.clipboard.writeText(url); setMsg('Link copied.') } catch { setMsg('Could not copy. Press and hold the link to copy it.') } }
+  return (
+    <div className="pbox" style={error ? { borderColor: 'var(--v2-rose)' } : undefined}>
+      <b>Client proof</b>
+      <span>Needed with the first payment. Ask the client for a Google review and send them the link.</span>
+      {url === null ? <span>Loading the review link...</span>
+        : url === '' ? <span style={{ color: 'var(--v2-rose)' }}>The review link is not set. Ask admin to add it in Master.</span>
+        : <div className="plink"><span className="num">{url}</span>
+            <button type="button" onClick={copy} aria-label="Copy review link"><Copy size={14} strokeWidth={1.6} />Copy</button>
+            {clientPhone && <button type="button" aria-label="Send review link on WhatsApp" onClick={() => openWhatsApp(clientPhone, `Thank you for choosing us. It would mean a lot if you could leave us a quick Google review: ${url}`)}><MessageCircle size={14} strokeWidth={1.6} />Send</button>}
+          </div>}
+      <input ref={fileRef} type="file" accept="image/*,video/*" style={{ display: 'none' }} onChange={e => {
+        const f = e.target.files?.[0]; e.target.value = ''
+        if (!f) return
+        if (f.size > MAX_PROOF_BYTES) { setMsg('That file is over 100 MB. Send a screenshot or a shorter video.'); return }
+        setMsg(''); onChange({ type: f.type.startsWith('video/') ? 'video' : 'google_review', file: f })
+      }} />
+      <button type="button" className={`proof${value.file ? ' on' : ''}`} onClick={() => fileRef.current?.click()}>
+        {value.file ? <><CircleCheck size={16} strokeWidth={1.6} />Proof added · tap to change</> : <><Plus size={16} strokeWidth={1.6} />Add review screenshot or video</>}
+      </button>
+      {(msg || error) && <span role="status" style={{ marginTop: 8, color: error ? 'var(--v2-rose)' : undefined }}>{error || msg}</span>}
+    </div>
   )
 }
 
@@ -102,7 +138,6 @@ export function TcWonSheet({ quote, totalPaid = 0, hasProof = false, onConfirm, 
 
   return (
     <TcSheet open title="Mark won" onClose={() => !busy && onClose?.()}>
-      <h4 style={{ marginTop: 6 }}>Mark won</h4>
       <p className="lead-in">{who(quote)} · {quote.quote_number || quote.ref_number} · {rupee(total)}</p>
       <div style={duo}>
         <div><label className="fl" htmlFor="cs">Campaign starts</label>
@@ -178,7 +213,6 @@ export function TcPaySheet({ quote, totalPaid = 0, existingPayments = [], initia
 
   return (
     <TcSheet open title={isEdit ? 'Edit payment' : 'Add payment'} onClose={() => !busy && onClose?.()}>
-      <h4 style={{ marginTop: 6 }}>{isEdit ? 'Edit payment' : 'Add payment'}</h4>
       <p className="lead-in">{who(quote)} · {quote.quote_number || quote.ref_number}</p>
       {!isEdit && balance <= 0
         ? <p className="lead-in">This quote is fully paid. No more payments can be added.</p>

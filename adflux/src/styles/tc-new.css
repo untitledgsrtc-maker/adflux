@@ -551,3 +551,15 @@
 
 /* Phase 865: meeting-sheet note (design .note10), e.g. 3 meetings this month */
 .tcn .note10 { font-size: 12px; color: var(--v2-amber, #F59E0B); margin: 6px 0 0; }
+
+/* Phase 880.11: payment client proof box (design pbox / plink / proof) */
+.tcn .pbox { margin-top: 14px; padding: 12px; border: 1px solid var(--v2-line); border-radius: var(--v2-r); background: var(--v2-bg-1); }
+.tcn .pbox > b { display: block; font-size: 14px; color: var(--v2-ink-0); }
+.tcn .pbox > span { display: block; font-size: 13px; color: var(--tcn-muted, var(--v2-ink-1)); margin-top: 2px; }
+.tcn .plink { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.tcn .plink span { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; color: var(--v2-ink-0); }
+.tcn .plink button { flex: none; height: 44px; padding: 0 12px; border: 1px solid var(--tcn-line-2, var(--v2-line)); border-radius: var(--v2-r-sm); background: none; color: var(--v2-ink-0); font: inherit; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.tcn .proof { width: 100%; min-height: 48px; margin-top: 12px; border: 1.5px dashed var(--tcn-line-2, var(--v2-line)); border-radius: var(--v2-r); display: flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 14px; font-weight: 600; color: var(--tcn-muted, var(--v2-ink-1)); background: none; cursor: pointer; }
+.tcn .proof:hover, .tcn .plink button:hover { color: var(--v2-ink-0); border-color: var(--v2-ink-2); }
+.tcn .proof.on { border-style: solid; border-color: var(--v2-green); color: var(--v2-green); }
+.tcn .proof:focus-visible, .tcn .plink button:focus-visible { outline: 2px solid var(--v2-blue); outline-offset: 2px; }
