@@ -11,6 +11,7 @@ import UserAvatar from '../common/UserAvatar'
 import RejectModal from './RejectModal'
 import { fmtDur, fmtDateShort, fmtTimeIST, dueState, STATUS_LABEL, initialsOf } from '../../utils/workUtils'
 import DateField from './DateField'
+import { ShotView } from '../office/FinishShot'
 
 const EVENT_TEXT = {
   declined: 'declined this task',
@@ -40,7 +41,7 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
     setErr('')
     const [t, p, s, c, l] = await Promise.all([
       supabase.from('work_tasks').select('id,title,project_id,note,created_by,due_date,status,template_id,finished_at,created_at,is_urgent').eq('id', taskId).maybeSingle(),
-      supabase.from('work_task_parts').select('id,task_id,assignee_id,label,due_date,due_time,status,started_at,finished_at,finish_note,seconds,created_at,postponed_until,postponed_by_users,postponed_by_client,postpone_count,reject_kind,reject_reason,rejected_by,rejected_at').eq('task_id', taskId).order('created_at'),
+      supabase.from('work_task_parts').select('id,task_id,assignee_id,label,due_date,due_time,status,started_at,finished_at,finish_note,finish_image,seconds,created_at,postponed_until,postponed_by_users,postponed_by_client,postpone_count,reject_kind,reject_reason,rejected_by,rejected_at').eq('task_id', taskId).order('created_at'),
       supabase.from('work_task_steps').select('*').eq('task_id', taskId).order('position'),
       supabase.from('work_task_comments').select('*').eq('task_id', taskId).order('created_at'),
       supabase.from('work_task_log').select('*').eq('task_id', taskId).order('created_at', { ascending: false }).limit(60),
@@ -161,6 +162,7 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
                       onChange={(e) => run(() => rpc('work_set_due_time', { p_task: task.id, p_part: p.id, p_time: e.target.value || null }))} />
                   )}
                   {p.finish_note && <div className="wk-sm">Note: {p.finish_note}</div>}
+                  {p.finish_image && <ShotView path={p.finish_image} style={{ maxWidth: 320 }} />}
                   {p.reject_reason && p.status !== 'finished' && (
                     <div className="wk-sm" style={{ color: 'var(--danger)', marginTop: 4 }}>
                       {p.reject_kind === 'declined' ? 'Declined' : 'Sent back'} by {nameOf(p.rejected_by)}: {p.reject_reason}

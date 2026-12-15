@@ -18,6 +18,7 @@ import OfficeSheet from '../../components/office/OfficeSheet'
 import OfficeJobSheet from '../../components/office/OfficeJobSheet'
 import OfficeAskSheet from '../../components/office/OfficeAskSheet'
 import OfficeReportSheet from '../../components/office/OfficeReportSheet'
+import { ShotPick, saveFinishShot } from '../../components/office/FinishShot'
 import { paidOnTime, loadOfficeScores, monthRange } from '../../components/work/OnTimeScoreCard'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
@@ -425,7 +426,13 @@ export default function OfficeTodayV2() {
       {reopen && <ReopenSheet item={reopen} busy={busy} today={today} onClose={() => setReopen(null)}
         onReopen={async () => { const ok = await rpc('work_move_part', { p_part: reopen.id, p_to: 'in_process' }, reopenMsg(reopen, today)); if (ok) setReopen(null) }} />}
       {doneAsk && <DoneSheet item={doneAsk} busy={busy} onClose={() => setDoneAsk(null)}
-        onSave={async (note) => { const ok = await rpc('work_finish_part', { p_part: doneAsk.id, p_note: note }, `Done. ${doneAsk.by.split(' ')[0]} can see it.`); if (ok) setDoneAsk(null) }} />}
+        onSave={async (note, shot) => {
+          const ok = await rpc('work_finish_part', { p_part: doneAsk.id, p_note: note }, `Done. ${doneAsk.by.split(' ')[0]} can see it.`)
+          if (!ok) return
+          const part = doneAsk.id; setDoneAsk(null)
+          // the job is finished either way; a failed picture only says so
+          if (shot) saveFinishShot(uid, part, shot).then(() => load(), (e) => toastError(e, 'Finished, but the screenshot did not save. Add it from the job.'))
+        }} />}
       {openTask && <OfficeJobSheet taskId={openTask} uid={uid} users={users} nameOf={nameOf} projName={projName} runId={running?.part_id}
         onStart={(id) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: id })} onPause={() => rpc('work_clock_stop', {}, 'Paused')}
         onClose={() => setOpenTask(null)} onChanged={load} />}
@@ -703,7 +710,8 @@ function ReopenSheet({ item, busy, today, onClose, onReopen }) {
 function DoneSheet({ item, busy, onClose, onSave }) {
   const [v, setV] = useState('')
   const [err, setErr] = useState('')
-  const save = () => { if (v.trim().length < 5) return setErr('Write one line, 5 letters or more.'); setErr(''); onSave(v.trim()) }
+  const [shot, setShot] = useState(null)
+  const save = () => { if (v.trim().length < 5) return setErr('Write one line, 5 letters or more.'); setErr(''); onSave(v.trim(), shot) }
   return (
     <OfficeSheet title="What did you do?" onClose={onClose} foot={<>
       <button type="button" className="btn o" onClick={onClose}>Cancel</button>
@@ -712,7 +720,8 @@ function DoneSheet({ item, busy, onClose, onSave }) {
       <input className="fld" autoFocus maxLength={120} value={v} onChange={(e) => setV(e.target.value)} aria-label="What you did"
         placeholder="One line. Like: 3 sizes sent on WhatsApp" style={{ marginTop: 12 }} onKeyDown={(e) => { if (e.key === 'Enter') save() }} />
       {err && <div className="err" role="alert">{err}</div>}
-      <p className="note">{item.by.split(' ')[0]} sees this line. It also goes in your day report.</p>
+      <ShotPick file={shot} setFile={setShot} disabled={busy} />
+      <p className="note">{item.by.split(' ')[0]} sees this line{shot ? ' and the screenshot' : ''}. The line also goes in your day report.</p>
     </OfficeSheet>
   )
 }

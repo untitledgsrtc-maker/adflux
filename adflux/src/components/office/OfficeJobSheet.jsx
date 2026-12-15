@@ -13,6 +13,7 @@ import { timeText as fmt12 } from '../../utils/workRepeat'
 import OfficeSheet from './OfficeSheet'
 import OfficePeoplePick, { niceName } from './OfficePeoplePick'
 import { confirmDialog } from '../v2/ConfirmDialog'
+import { ShotPick, ShotView, saveFinishShot } from './FinishShot'
 
 const TIMES = [['11:00', '11 AM'], ['14:00', '2 PM'], ['17:00', '5 PM'], ['19:00', '7 PM']]
 const DECLINE = ['Too busy right now', 'Not my skill', 'Missing details', 'Wrong person']
@@ -37,12 +38,13 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
   const [backWhy, setBackWhy] = useState('')
   const [quote, setQuote] = useState(null)
   const [formErr, setFormErr] = useState('')
+  const [shot, setShot] = useState(null)
 
   const load = useCallback(async () => {
     setErr('')
     const [t, p, s, c] = await Promise.all([
       supabase.from('work_tasks').select('id,title,project_id,note,created_by,due_date,template_id,is_urgent').eq('id', taskId).maybeSingle(),
-      supabase.from('work_task_parts').select('id,assignee_id,label,due_date,due_time,status,finished_at,postponed_until,reject_kind,reject_reason').eq('task_id', taskId).order('created_at'),
+      supabase.from('work_task_parts').select('id,assignee_id,label,due_date,due_time,status,finished_at,postponed_until,reject_kind,reject_reason,finish_image').eq('task_id', taskId).order('created_at'),
       supabase.from('work_task_steps').select('*').eq('task_id', taskId).order('position'),
       supabase.from('work_task_comments').select('id,user_id,body,created_at').eq('task_id', taskId).order('created_at'),
     ])
@@ -103,6 +105,12 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
     run([...(due !== today ? [['work_set_due', { p_task: task.id, p_part: mine.id, p_due: today }]] : []),
       ['work_set_due_time', { p_task: task.id, p_part: mine.id, p_time: t }]], null, `Due today ${fmt12(t)}`, onClose)
   }
+  const addShot = async () => {
+    if (latch.current || !shot) return
+    latch.current = true; setBusy(true)
+    try { await saveFinishShot(uid, mine.id, shot); setShot(null); toastSuccess(by ? `Screenshot saved. ${by.split(' ')[0]} can see it.` : 'Screenshot saved.'); await load() }
+    catch (e) { toastError(e, 'The screenshot did not save.') } finally { latch.current = false; setBusy(false) }
+  }
   const sendComment = () => { const b = comment.trim(); if (b) run('work_add_comment', { p_task: task.id, p_body: b }, null, () => setComment('')) }
   const saveLater = () => {
     if (!later) return setFormErr('Pick a day.')
@@ -144,6 +152,12 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
           <label key={s.id} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, cursor: 'pointer' }}>
             <input type="checkbox" checked={s.done} disabled={busy} style={{ width: 20, height: 20 }} onChange={(e) => run('work_toggle_step', { p_step: s.id, p_done: e.target.checked })} />{s.label}</label>))}</>}
         {done && <div className="rule"><span><Clock size={16} strokeWidth={1.6} /></span><div>You can reopen a job for 2 days after you finish it. After that, ask your head.</div></div>}
+        {done && <><div className="lbl">Screenshot</div>
+          {mine.finish_image
+            ? <ShotView path={mine.finish_image} />
+            : <><ShotPick file={shot} setFile={setShot} disabled={busy} />
+                {shot && <button type="button" className="btn y" style={{ width: '100%', marginTop: 8 }} disabled={busy} onClick={addShot}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Save screenshot</button>}</>}</>}
+        {d.parts.filter((p) => p.assignee_id !== uid && p.finish_image).map((p) => <div key={p.id}><div className="lbl">Screenshot from {niceName(nameOf(p.assignee_id)).split(' ')[0]}</div><ShotView path={p.finish_image} /></div>)}
 
         {open && !task.template_id && <>
           <div className="lbl">Due day</div>
