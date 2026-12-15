@@ -268,9 +268,10 @@ export default function HiringV2() {
         if (sheet.kind === 'reject') return <RejectSheet key={r.c.id} {...p} />
         if (sheet.kind === 'offer') return <OfferSheet key={r.c.id} {...p} />
         if (r.offer && sheet.kind === 'owner') return <OwnerSheet key={r.c.id} {...p} />
-        if (r.offer && sheet.kind === 'link') return <LinkSheet key={r.c.id} {...p} />
+        if (r.offer && sheet.kind === 'link') return <LinkSheet key={r.c.id} {...p} onMakeLogin={() => open1(r, 'loginNow')} />
         if (r.offer && sheet.kind === 'cancel') return <CancelOfferSheet key={r.c.id} {...p} />
         if (r.offer && sheet.kind === 'login') return <LoginSheet key={r.c.id} {...p} />
+        if (r.offer && sheet.kind === 'loginNow') return <LoginSheet key={r.c.id} {...p} direct />
         if (sheet.kind === 'joining') return <JoiningSheet key={r.c.id} {...p} />
         return <CandidateFile key={r.c.id} {...p} roles={data.roles} onOpen={(x, kind) => kind ? open1(x, kind) : act(x)} />
       })()}

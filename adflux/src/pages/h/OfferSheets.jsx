@@ -237,7 +237,7 @@ export function OwnerSheet({ r, onClose, onCancelOffer }) {
 }
 
 // HS9 Send link (owner said yes) / Offer link (sent, waiting). Same link + text as OfferDetailModal.
-export function LinkSheet({ r, onClose, onSaved, onCancelOffer }) {
+export function LinkSheet({ r, onClose, onSaved, onCancelOffer, onMakeLogin }) {
   const { markSent } = useOffers()
   const { offer: o, err, reload } = useFullOffer(r.offer.id)
   const [peek, setPeek] = useState(false)
@@ -272,6 +272,7 @@ export function LinkSheet({ r, onClose, onSaved, onCancelOffer }) {
           <button type="button" className="chip" onClick={() => copyText(url, 'Link')}><Copy size={18} strokeWidth={1.6} />Copy link</button>
           <button type="button" className="chip" onClick={() => setMail(true)}><Mail size={18} strokeWidth={1.6} />Send by email</button>
           <button type="button" className={'chip' + (peek ? ' on' : '')} aria-pressed={peek} onClick={() => setPeek(!peek)}><User size={18} strokeWidth={1.6} />See {fn}'s page</button>
+          {onMakeLogin && <button type="button" className="chip" onClick={onMakeLogin}><UserPlus size={18} strokeWidth={1.6} />Make login now, skip the link</button>}
           <button type="button" className="chip" onClick={() => onCancelOffer(r)}><X size={18} strokeWidth={1.6} />Cancel offer</button>
         </div>
         {peek && <>
@@ -413,7 +414,8 @@ async function linkOldLogin(offer, user) {
 const last10 = (v) => String(v || '').replace(/\D/g, '').slice(-10)
 
 // HS11 Make login: papers the candidate filled, temporary password, then the login is sent.
-export function LoginSheet({ r, onClose, onSaved }) {
+// direct: the owner approved the offer but the candidate link is skipped; no ID, bank or address details are collected.
+export function LoginSheet({ r, onClose, onSaved, direct = false }) {
   const { updateOffer, fetchOfferById } = useOffers()
   const { offer: o, err, reload } = useFullOffer(r.offer.id)
   const isHR = useAuthStore(st => st.profile?.role) === 'hr'
@@ -428,6 +430,7 @@ export function LoginSheet({ r, onClose, onSaved }) {
   const [pick, setPick] = useState(null) // the old login chosen, shown side by side before saving
   const s = useSave()
   const fn = first(r.c.name)
+  const ready = (x) => x.status === 'accepted' || (direct && ['approved', 'sent', 'filled'].includes(x.status) && !!x.approved_at)
   const openOlds = async () => {
     const { data, error } = await supabase.from('users').select('id, name, email, whatsapp_number, designation, role')
       .eq('is_active', false).not('role', 'in', '(admin,co_owner,agency)').order('name')
@@ -439,7 +442,7 @@ export function LoginSheet({ r, onClose, onSaved }) {
     const { data: fresh, error } = await fetchOfferById(o.id)
     if (error) throw error
     if (fresh.converted_user_id && fresh.converted_user_id !== pick.id) throw 'This offer already has a login.'
-    if (!fresh.converted_user_id && fresh.status !== 'accepted') throw 'The candidate has not accepted the offer yet.'
+    if (!fresh.converted_user_id && !ready(fresh)) throw 'The candidate has not accepted the offer yet.'
     setDone(await linkOldLogin(fresh, pick))
   })
   useEffect(() => {
@@ -460,12 +463,12 @@ export function LoginSheet({ r, onClose, onSaved }) {
     const linked = fresh.converted_user_id || fresh.status === 'converted_to_user'
     // linked but this phone still holds the password: the last try finished but its answer was lost; rerun (every step is safe twice) to show the message
     if (linked && !keptPw) { toastSuccess('Login is already made'); return onSaved() }
-    if (!linked && fresh.status !== 'accepted') throw 'The candidate has not accepted the offer yet.'
+    if (!linked && !ready(fresh)) throw direct ? 'The owner has not approved this offer yet.' : 'The candidate has not accepted the offer yet.'
     // the first try's password is the only one that works if that try made the login (admin_create_user never resets it)
     const usePw = keptPw || pw.trim()
     try { sessionStorage.setItem(pwKey, usePw) } catch { /* ignore */ }
     setPw(usePw); setLocked(true)
-    setDone(await convertOffer(fresh, usePw, !!existing, updateOffer)) // a failure keeps the password for the retry
+    setDone(await convertOffer({ ...fresh, mobile: fresh.mobile || last10(r.c.phone) || null }, usePw, !!existing, updateOffer)) // a failure keeps the password for the retry
     try { sessionStorage.removeItem(pwKey) } catch { /* ignore */ }
   })
 
@@ -537,6 +540,7 @@ export function LoginSheet({ r, onClose, onSaved }) {
         <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy || !o} onClick={make}><UserPlus size={16} strokeWidth={1.6} />{s.busy ? 'Making login…' : 'Make login'}</button>
       </>}>
       {!o ? <Loading err={err} onRetry={reload} /> : <>
+        {direct ? <div className="rule" style={{ marginTop: 0 }}><AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--amber-t)' }} /><div><b>Link skipped.</b> {fn}'s address, PAN, Aadhaar and bank details are not collected. Add them in People later.</div></div> : <>
         <div className="lbl" style={{ marginTop: 0 }}>What {fn} filled in the offer link</div>
         <div className="tl">
           {row("Father's name, birth date", [o.fathers_name, o.dob && dmy(o.dob) + ' ' + String(o.dob).slice(0, 4)].filter(Boolean).join(' · '))}
@@ -546,6 +550,7 @@ export function LoginSheet({ r, onClose, onSaved }) {
           {row('Bank', o.bank_name && `${o.bank_name} · account ending ${last4(o.bank_account_number)}${o.bank_ifsc ? ' · ' + o.bank_ifsc : ''}`)}
           {row('Emergency contact', o.emergency_contact_name && [o.emergency_contact_rel, o.emergency_contact_name, o.emergency_contact_phone].filter(Boolean).join(' · '))}
         </div>
+        </>}
         <div className="lbl">Login</div>
         <div className="tl">
           <div><span>Role and pay</span><b>{o.designation_name || o.position} · {payText(o)}</b></div>
