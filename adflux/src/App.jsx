@@ -569,14 +569,14 @@ export default function App() {
           <Route path="/dashboard"    element={<TcRedirect><SalesNewRedirect to="/tc/dashboard"><DashboardV2 /></SalesNewRedirect></TcRedirect>} />
           <Route path="/v2/dashboard" element={<DashboardV2 />} />
           {/* Shared — admin + sales */}
-          <Route path="/quotes"                    element={<SalesNewRedirect to="/tc/quotes"><QuotesV2 /></SalesNewRedirect>} />
+          <Route path="/quotes"                    element={<TcRedirect to="/tc/quotes"><SalesNewRedirect to="/tc/quotes"><QuotesV2 /></SalesNewRedirect></TcRedirect>} />
           {/* Phase 94 (26 May 2026) — path-param edit / renew routes.
               MUST be registered BEFORE /quotes/:id so React Router
               matches the more-specific path first. */}
           <Route path="/quotes/edit/:id"              element={<CreateQuoteV2 />} />
           <Route path="/quotes/edit/:id/other-media"  element={<CreateQuoteOtherMediaV2 />} />
           <Route path="/quotes/renew/:id"             element={<CreateQuoteV2 />} />
-          <Route path="/quotes/:id"                element={<SalesNewRedirect to="/tc/quote/:id"><QuoteDetail /></SalesNewRedirect>} />
+          <Route path="/quotes/:id"                element={<TcRedirect to="/tc/quote/:id"><SalesNewRedirect to="/tc/quote/:id"><QuoteDetail /></SalesNewRedirect></TcRedirect>} />
           {/* Quote chooser — Step 0 of new-quote flow. Sales reps
               with a single segment scope skip directly to the right
               wizard, but the chooser handles that case too. */}
