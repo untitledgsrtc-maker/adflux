@@ -355,11 +355,13 @@ export default function TcQuoteV2() {
         <button type="button" className="sec" style={{ width: '100%', margin: '12px 0' }} onClick={() => navigate('/tc/quote/new', { state: { renewalOf: quote.id } })}><Repeat size={16} strokeWidth={1.6} />Create renewal quote</button>
       )}
       {sales && (
-        <details className="ldet">
+        <details className="ldet" open>{/* owner 15 Dec 2026: client details shown on open, not hidden in a fold */}
           <summary>Client and campaign<span className="chev"><ChevronRight size={18} strokeWidth={1.6} /></span></summary>
           <div className="kv"><span>Company</span><b>{quote.client_company || '-'}</b></div>
           <div className="kv"><span>Phone</span><b className="num">{quote.client_phone || '-'}</b></div>
-          <div className="kv"><span>Email</span>{quote.client_email ? <b>{quote.client_email}</b> : <b style={{ color: 'var(--v2-ink-2)' }}>Not added</b>}</div>
+          <div className="kv"><span>Email</span>{quote.client_email ? <b style={{ overflowWrap: 'anywhere' }}>{quote.client_email}</b> : <b style={{ color: 'var(--v2-ink-2)' }}>Not added</b>}</div>
+          {quote.client_address && <div className="kv"><span>Address</span><b style={{ overflowWrap: 'anywhere' }}>{quote.client_address}</b></div>}
+          {quote.client_gst && <div className="kv"><span>GSTIN</span><b>{quote.client_gst}</b></div>}
           <div className="kv"><span>Duration</span><b>{quoteDurationLabel(quote.quote_cities, quote.duration_months)}</b></div>
           <div className="kv"><span>Type</span><b>{quote.revenue_type === 'renewal' ? 'Renewal' : 'New'}</b></div>
           <div className="kv"><span>Prepared by</span><b>{quote.created_by === profile?.id ? `${profile?.name || 'You'} (you)` : (quote.sales_person_name || '-')}</b></div>
