@@ -256,6 +256,9 @@ export default function TcQuoteV2() {
         <div className="kv"><span>{quoteDurationLabel(quote.quote_cities, quote.duration_months)} · {dayMonth(quote.created_at)}</span><span className={`tag sm ${tone}`}>{label}</span></div>
         {sales ? <b className="num" style={{ display: 'block', fontSize: 26, marginTop: 4 }}>₹{inr(quote.total_amount)}</b>
           : <div className="kv total"><span>Total incl. GST</span><b className="num">₹{inr(quote.total_amount)}</b></div>}
+        {/* owner 15 Dec 2026: client details at the top, not in a fold at the bottom */}
+        {sales && [['Company', quote.client_company], ['Phone', quote.client_phone], ['Email', quote.client_email], ['Address', quote.client_address], ['GSTIN', quote.client_gst]]
+          .filter(([, v]) => v).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><b style={{ fontFamily: 'inherit', fontSize: 14, overflowWrap: 'anywhere', textAlign: 'right' }}>{v}</b></div>)}
       </div>
 
       {viewOnly && <div className="info"><Info size={16} strokeWidth={1.6} /><span>Created by {quote.sales_person_name || 'another team member'}. This lead is yours now: you can view and send this quote, not change it.</span></div>}
@@ -355,13 +358,8 @@ export default function TcQuoteV2() {
         <button type="button" className="sec" style={{ width: '100%', margin: '12px 0' }} onClick={() => navigate('/tc/quote/new', { state: { renewalOf: quote.id } })}><Repeat size={16} strokeWidth={1.6} />Create renewal quote</button>
       )}
       {sales && (
-        <details className="ldet" open>{/* owner 15 Dec 2026: client details shown on open, not hidden in a fold */}
-          <summary>Client and campaign<span className="chev"><ChevronRight size={18} strokeWidth={1.6} /></span></summary>
-          <div className="kv"><span>Company</span><b>{quote.client_company || '-'}</b></div>
-          <div className="kv"><span>Phone</span><b className="num">{quote.client_phone || '-'}</b></div>
-          <div className="kv"><span>Email</span>{quote.client_email ? <b style={{ overflowWrap: 'anywhere' }}>{quote.client_email}</b> : <b style={{ color: 'var(--v2-ink-2)' }}>Not added</b>}</div>
-          {quote.client_address && <div className="kv"><span>Address</span><b style={{ overflowWrap: 'anywhere' }}>{quote.client_address}</b></div>}
-          {quote.client_gst && <div className="kv"><span>GSTIN</span><b>{quote.client_gst}</b></div>}
+        <details className="ldet">
+          <summary>Campaign details<span className="chev"><ChevronRight size={18} strokeWidth={1.6} /></span></summary>
           <div className="kv"><span>Duration</span><b>{quoteDurationLabel(quote.quote_cities, quote.duration_months)}</b></div>
           <div className="kv"><span>Type</span><b>{quote.revenue_type === 'renewal' ? 'Renewal' : 'New'}</b></div>
           <div className="kv"><span>Prepared by</span><b>{quote.created_by === profile?.id ? `${profile?.name || 'You'} (you)` : (quote.sales_person_name || '-')}</b></div>
