@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, ChevronRight, LogOut, Contact2, FileText, MapPin } from 'lucide-react'
+import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, ChevronRight, LogOut, Contact2, FileText, MapPin, GraduationCap } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { supabase } from '../../lib/supabase'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
@@ -46,14 +46,16 @@ export default function TcMeV2() {
       supabase.from('quotes').select('id', { count: 'exact', head: true })
         .eq('status', 'won').eq('created_by', profile.id)
         .gte('campaign_end_date', today).lte('campaign_end_date', istTodayPlusDays(60)),
-    ]).then(([wa, rn]) => { if (!off) setCounts({ '/tc/whatsapp': wa.count || 0, '/tc/renewals': rn.count || 0 }) }).catch(() => {})
+      // Phase 903.13: open training -> "My training" row (phone had no way to reach /my-onboarding)
+      supabase.from('onboarding_runs').select('id', { count: 'exact', head: true }).eq('user_id', profile.id).eq('status', 'active'),
+    ]).then(([wa, rn, ob]) => { if (!off) setCounts({ '/tc/whatsapp': wa.count || 0, '/tc/renewals': rn.count || 0, training: ob.count || 0 }) }).catch(() => {})
     return () => { off = true }
   }, [profile?.id])
   return (
     <div className="tcn pg">
       <TcBar title="Me" sub={`${profile?.name ? profile.name + ' · ' : ''}${profile?.team_role === 'telecaller' ? 'Telecaller' : 'Sales'}`} back={profile?.team_role === 'telecaller' ? ['/tc/today', 'Back to Today'] : ['/s/today', 'Back to Today']} />
       <div className="list menu">
-        {(profile?.team_role === 'telecaller' ? ITEMS : sales ? SALES_NEW : ITEMS.concat(SALES_EXTRA)).map(([Icon, label, to]) => (
+        {(counts.training > 0 ? [[GraduationCap, 'My training', '/my-onboarding']] : []).concat(profile?.team_role === 'telecaller' ? ITEMS : sales ? SALES_NEW : ITEMS.concat(SALES_EXTRA)).map(([Icon, label, to]) => (
           <button key={to} type="button" className="row" onClick={() => navigate(to)}>
             <span className="mic"><Icon size={16} strokeWidth={1.6} /></span>
             <b>{label}</b>

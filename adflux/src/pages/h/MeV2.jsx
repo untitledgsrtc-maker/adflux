@@ -4,7 +4,7 @@
 // for her own file (canEditPerson).
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Send, MessageSquare, Clock, Plus, User, LogOut, RotateCw, Check, HeartHandshake, ClipboardList, Briefcase, Lightbulb, MapPin, Wallet, ChevronRight } from 'lucide-react'
+import { Send, MessageSquare, Clock, Plus, User, LogOut, RotateCw, Check, HeartHandshake, ClipboardList, Briefcase, Lightbulb, MapPin, Wallet, ChevronRight, GraduationCap } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import HrSheet from '../../components/hr/HrSheet'
@@ -71,6 +71,15 @@ const rowBtn = { width: '100%', background: 'transparent', borderLeft: 0, border
 export default function MeV2() {
   const me = useAuthStore(s => s.profile)
   const signOut = useAuthStore(s => s.signOut)
+  // Phase 903.13: open training -> "My training" row first (phone had no way to reach /my-onboarding)
+  const [training, setTraining] = useState(0)
+  useEffect(() => {
+    if (!me?.id) return
+    let off = false
+    supabase.from('onboarding_runs').select('id', { count: 'exact', head: true }).eq('user_id', me.id).eq('status', 'active')
+      .then(({ count }) => { if (!off) setTraining(count || 0) })
+    return () => { off = true }
+  }, [me?.id])
   const navigate = useNavigate()
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
@@ -112,7 +121,7 @@ export default function MeV2() {
         <span className="hc">{score == null ? (d.scoreFailed ? 'Could not load the score. Open this page again to retry.' : 'Shows after your first working day this month') : '85 or more = full variable pay · same number your pay uses'}</span></section>
       {/* Phase 901: pages that are not on the phone bar, one tap each (same idea as the telecaller Me list) */}
       <div className="lst phone-only" style={{ marginBottom: 16 }}>
-        {MORE.map(([Icon, label, sub, to], i) => (
+        {(training > 0 ? [[GraduationCap, 'My training', 'Steps for your new job', '/my-onboarding']] : []).concat(MORE).map(([Icon, label, sub, to], i) => (
           <button key={to} type="button" className="row" style={{ ...rowBtn, '--i': i }} onClick={() => navigate(to)}>
             <Icon size={18} strokeWidth={1.6} />
             <span className="tx"><b>{label}</b><span>{sub}</span></span>

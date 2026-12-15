@@ -4,7 +4,7 @@
 // Leave uses the same RequestLeaveModal as My Offer.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Plus } from 'lucide-react'
+import { AlertTriangle, Plus, GraduationCap } from 'lucide-react'
 import '../../styles/office-new.css'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
@@ -33,6 +33,15 @@ export default function OfficeMeV2() {
   const monday = addDaysISO(today, 1 - isoDow(today))
   const from = `${ym}-01` < monday ? `${ym}-01` : monday
   const [data, setData] = useState(null)
+  // Phase 903.13: open training -> a box linking to /my-onboarding (the phone had no way in)
+  const [training, setTraining] = useState(0)
+  useEffect(() => {
+    if (!uid) return
+    let off = false
+    supabase.from('onboarding_runs').select('id', { count: 'exact', head: true }).eq('user_id', uid).eq('status', 'active')
+      .then(({ count }) => { if (!off) setTraining(count || 0) })
+    return () => { off = true }
+  }, [uid])
   const [err, setErr] = useState('')
   const [leave, setLeave] = useState(false)
   const setProfile = useAuthStore((s) => s.setProfile)
@@ -154,6 +163,10 @@ export default function OfficeMeV2() {
         </section>
 
         <div className="md" style={{ position: 'static', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
+          {training > 0 && <div className="box" style={{ gridColumn: '1/-1' }}>
+            <h3>My training<span>steps for your new job</span></h3>
+            <button type="button" className="btn y" style={{ width: '100%' }} onClick={() => navigate('/my-onboarding')}><GraduationCap size={18} strokeWidth={1.6} aria-hidden="true" />Open my training</button>
+          </div>}
           <div className="box" style={{ gridColumn: '1/-1' }}>
             <h3>Clock-in this week<span>on time by 10:15 AM</span></h3>
             <div className="ci">{WD.slice(0, 6).map((l, k) => { const d = addDaysISO(monday, k); const [c, t, at] = cell(d); return <div key={d}>{l}<b className="num">{d > today ? '' : at}</b>{t && <span className={`tag ${c}`}>{t === 'In' ? 'On time' : t === 'Added' ? 'Added only' : t}</span>}</div> })}</div>
