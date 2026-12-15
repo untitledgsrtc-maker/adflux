@@ -144,7 +144,12 @@ export default function OfficeTodayV2() {
         const { data } = await supabase.from('work_tasks').select('title,created_by,is_urgent,project_id,due_date').eq('id', ev.new?.task_id).maybeSingle()
         if (data?.created_by === uid) return
         const job = { taskId: ev.new?.task_id, partId: ev.new?.id, title: data?.title || 'A new job', by: data?.created_by, project: data?.project_id, due: ev.new?.due_date || data?.due_date, dueTime: ev.new?.due_time }
-        if (data?.is_urgent) { setUrgent(job); try { navigator.vibrate?.([120, 60, 120]) } catch { /* not supported */ } } else setNewJob(job)
+        if (data?.is_urgent) {
+          setUrgent(job); try { navigator.vibrate?.([120, 60, 120]) } catch { /* not supported */ }
+          // owner 15 Dec 2026: inside the Windows app, bring the window to the front over whatever she is working in
+          const tauri = window.__TAURI_INTERNALS__
+          if (tauri) { tauri.invoke('show_window', { label: 'main' }).catch(() => {}); tauri.invoke('bring_to_front', { label: 'main' }).catch(() => {}) }
+        } else setNewJob(job)
         try { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('New job for you', { body: data?.title || '', tag: `wk-part-${ev.new?.id}` }) } catch { /* not supported */ }
       })
       .subscribe()
