@@ -71,7 +71,7 @@ export default function OfficeTodayV2() {
   const [askTime, setAskTime] = useState(null)   // { from, to, label, project } for "ask for these minutes"
   const [open, setOpen] = useState({})           // folds: later / done / all of To do
   const [, setHidden] = useState(0)              // re-render after a banner is dismissed (dismissals live in localStorage)
-  const [doneAsk, setDoneAsk] = useState(null)   // job someone gave her: "What did you do?" before it is finished
+  const [doneAsk, setDoneAsk] = useState(null)   // "What did you do?" before a job is finished
   const [asked, setAsked] = useState([])         // jobs she gave other people (same query as the old Asked by me tab)
   const [view, setView] = useState(() => store.get('ofn_view_list') ? 'list' : (window.innerWidth > 720 ? 'board' : 'list'))
   const [flt, setFlt] = useState('')             // board client filter
@@ -280,7 +280,7 @@ export default function OfficeTodayV2() {
       if (i.repeat) return rpc('work_move_part', { p_part: i.id, p_to: 'in_process' }, reopenMsg(i, today))   // today's routine copy: no sheet
       setReopen(i); return undefined
     }
-    if (i.by && !i.repeat) { setDoneAsk(i); return undefined }   // design: one line for the person who gave it, goes in the Day report
+    if (!i.repeat) { setDoneAsk(i); return undefined }   // one line (+ optional screenshot) before finishing; owner 16 Dec 2026: own jobs too. Daily repeats stay one tap
     return rpc('work_finish_part', { p_part: i.id, p_note: null }, 'Done.')
   }
   // Jobs she gave others: one row per other person's part; open, or finished today.
@@ -427,7 +427,7 @@ export default function OfficeTodayV2() {
         onReopen={async () => { const ok = await rpc('work_move_part', { p_part: reopen.id, p_to: 'in_process' }, reopenMsg(reopen, today)); if (ok) setReopen(null) }} />}
       {doneAsk && <DoneSheet item={doneAsk} busy={busy} onClose={() => setDoneAsk(null)}
         onSave={async (note, shot) => {
-          const ok = await rpc('work_finish_part', { p_part: doneAsk.id, p_note: note }, `Done. ${doneAsk.by.split(' ')[0]} can see it.`)
+          const ok = await rpc('work_finish_part', { p_part: doneAsk.id, p_note: note }, doneAsk.by ? `Done. ${doneAsk.by.split(' ')[0]} can see it.` : 'Done.')
           if (!ok) return
           const part = doneAsk.id; setDoneAsk(null)
           // the job is finished either way; a failed picture only says so
@@ -721,7 +721,7 @@ function DoneSheet({ item, busy, onClose, onSave }) {
         placeholder="One line. Like: 3 sizes sent on WhatsApp" style={{ marginTop: 12 }} onKeyDown={(e) => { if (e.key === 'Enter') save() }} />
       {err && <div className="err" role="alert">{err}</div>}
       <ShotPick file={shot} setFile={setShot} disabled={busy} />
-      <p className="note">{item.by.split(' ')[0]} sees this line{shot ? ' and the screenshot' : ''}. The line also goes in your day report.</p>
+      <p className="note">{item.by ? `${item.by.split(' ')[0]} sees this line${shot ? ' and the screenshot' : ''}. The line also goes in your day report.` : `Your head can see this line${shot ? ' and the screenshot' : ''}. It also goes in your day report.`}</p>
     </OfficeSheet>
   )
 }
