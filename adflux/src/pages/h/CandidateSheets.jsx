@@ -289,7 +289,7 @@ async function uploadResume(id, file, oldPath) {
 function useDupData(cands) {
   const [d, setD] = useState({ users: [], offers: [], ready: false })
   const load = useCallback(async () => {
-    const [u, o] = await Promise.all([supabase.from('users').select('id, name, phone').eq('is_active', true).limit(1000), supabase.from('hr_offers').select('id, candidate_name, mobile').neq('status', 'cancelled').limit(2000)])
+    const [u, o] = await Promise.all([supabase.from('users').select('id, name, phone:whatsapp_number').eq('is_active', true).limit(1000), supabase.from('hr_offers').select('id, candidate_name, mobile').neq('status', 'cancelled').limit(2000)])
     if (u.error || o.error) throw 'Could not check the team list. Check the internet and tap Add again.'
     const next = { users: u.data || [], offers: o.data || [], ready: true }
     setD(next)
