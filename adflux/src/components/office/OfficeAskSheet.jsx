@@ -17,7 +17,8 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
   const today = istTodayISO()
   const tomorrow = addDaysISO(today, 1)
   const monday = nextMonday(today)
-  const [to, setTo] = useState(start)
+  const [tos, setTos] = useState(start ? [start] : [])   // owner 16 Dec 2026: one job can go to several people (server max 12)
+  const pick = (id) => setTos((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]))
   const [title, setTitle] = useState('')
   const [project, setProject] = useState('')
   const [day, setDay] = useState(today)
@@ -36,9 +37,10 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const latch = useRef(false)
-  const me = to === meId
+  const me = tos.length === 1 && tos[0] === meId
   const head = me ? (repeat === 'once' ? 'New job for me' : 'New daily duty') : 'Ask someone'
-  const firstName = (id) => niceName(users.find((u) => u.id === id)?.name || 'Someone').split(' ')[0]
+  const firstName = (id) => (id === meId ? 'you' : niceName(users.find((u) => u.id === id)?.name || 'Someone').split(' ')[0])
+  const names = (ids) => (ids.length <= 3 ? ids.map(firstName).join(', ') : `${ids.length} people`)
   const [pickDay, setPickDay] = useState(false)
   // A repeating job takes its weekday / day of month from the "By when" day; first copy from tomorrow (today's 7 AM run has passed).
   const notSunday = (iso) => (isoDow(iso) === 7 ? addDaysISO(iso, 1) : iso)
@@ -50,7 +52,8 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
 
   const send = async () => {
     if (latch.current) return
-    if (!to) return setErr('Pick who.')
+    if (!tos.length) return setErr('Pick who.')
+    if (tos.length > 12) return setErr('Pick 12 people or fewer.')
     if (!title.trim()) return setErr('Say what you need.')
     if (time === null) return setErr('Type the time like 5 or 5:30.')
     if (repeat === 'once' && time && day === today && time <= new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })) return setErr('That time has already passed today.')
@@ -64,20 +67,24 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
       if (repeat === 'once') {
         const { error } = await supabase.rpc('work_create_task', {
           p_title: title.trim(), p_project: project || null, p_note: null, p_due: day,
-          p_parts: [{ assignee: to, label: '', due: null }], p_due_time: time || null, p_steps: stepList, p_urgent: urgent,
+          p_parts: tos.map((id) => ({ assignee: id, label: '', due: null })), p_due_time: time || null, p_steps: stepList, p_urgent: urgent,
         })
         if (error) throw error
-        toastSuccess(me ? 'Added to your list.' : `Sent to ${firstName(to)} · due ${day === today ? 'today' : fmtDay(day, today)}.`)
+        toastSuccess(me ? 'Added to your list.' : `Sent to ${names(tos)} · due ${day === today ? 'today' : fmtDay(day, today)}.`)
       } else {
+        const saved = []
+        for (const id of tos) {   // a repeating job has one person, so each picked person gets their own
         const { error } = await supabase.rpc('work_save_template', {
-          p_title: title.trim(), p_project: project || null, p_assignee: to, p_repeat: repeat,
+          p_title: title.trim(), p_project: project || null, p_assignee: id, p_repeat: repeat,
           p_weekday: repeat === 'weekly' ? isoDow(day) : null, p_weekdays: repeat === 'weekly' ? [isoDow(day)] : null,
           p_month_day: repeat === 'monthly' ? md : null,
           p_start: repStart, p_end: stop === 'date' ? endDate : null, p_due_time: time || null, p_note: null, p_steps: stepList,
           p_max_runs: stop === 'times' ? Number(times) : null,
         })
-        if (error) throw error
-        { const how = repeat === 'daily' ? 'every working day' : repeat === 'weekly' ? 'every week' : 'every month'; toastSuccess(`${me ? 'Repeats' : `Sent to ${firstName(to)} · repeats`} ${how}. First one ${fmtDay(repStart, today)}.`) }
+        if (error) { if (saved.length) toastSuccess(`Saved for ${names(saved)} before the error.`); throw error }
+        saved.push(id)
+        }
+        { const how = repeat === 'daily' ? 'every working day' : repeat === 'weekly' ? 'every week' : 'every month'; toastSuccess(`${me ? 'Repeats' : `Sent to ${names(tos)} · repeats`} ${how}. First one ${fmtDay(repStart, today)}.`) }
       }
       onCreated()
     } catch (e) { toastError(e, 'Could not send.') } finally { latch.current = false; setBusy(false) }
@@ -88,8 +95,8 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
       <button type="button" className="btn o" onClick={onClose}>Cancel</button>
       <button type="button" className="btn y" disabled={busy} onClick={send}><Send size={18} strokeWidth={1.6} aria-hidden="true" />Send</button>
     </>}>
-      <div className="lbl">Who</div>
-      <OfficePeoplePick users={users.filter((u) => u.id !== meId)} me={users.find((u) => u.id === meId) || { id: meId, name: 'Me' }} value={to} onPick={setTo} />
+      <div className="lbl">Who{tos.length > 1 ? ` · ${tos.length} picked` : ''}</div>
+      <OfficePeoplePick users={users.filter((u) => u.id !== meId)} me={users.find((u) => u.id === meId) || { id: meId, name: 'Me' }} value={tos} onPick={pick} />
       <div className="lbl">What</div>
       <input className="fld" value={title} maxLength={120} placeholder="Reel edit for a client, 30 sec" aria-label="What" onChange={(e) => setTitle(e.target.value)} />
       <div className="lbl">Client</div>
