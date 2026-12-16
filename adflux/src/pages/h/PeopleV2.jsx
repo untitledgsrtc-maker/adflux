@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { Users, Clock, Calendar, FileText, Undo2, Phone, RotateCw, Send, Check, User, MessageSquare, List } from 'lucide-react'
 import UserAvatar from '../../components/common/UserAvatar'
 import { supabase } from '../../lib/supabase'
+import { loadHireJobs, hireKey } from '../../utils/hrHireJobs'
 import HrFrame from '../../components/hr/HrFrame'
 import { toastError } from '../../components/v2/Toast'
 import { useAuthStore } from '../../store/authStore'
@@ -27,7 +28,7 @@ export async function loadPeople(meId, { includeMe = false } = {}) {
   const [ur, hp, of, nt, cr, sp, ws, wt, lv, po, dg, rn, st, rs, hd, hl] = await Promise.all([
     supabase.from('users').select('id, name, role, team_role, designation, manager_id, profile_image_url, whatsapp_number, allow_ta, allow_da, allow_hotel, allow_other, is_active, is_sales_head, created_at').neq('role', 'agency').order('name'),
     supabase.from('hr_people').select('*'),
-    supabase.from('hr_offers').select('converted_user_id, mobile, dob, joining_date, emergency_contact_name, emergency_contact_phone, emergency_contact_rel, pan_card_path, aadhaar_card_path, bank_account_number, bank_name, bank_ifsc, invite_token, accepted_terms_at, created_at').not('converted_user_id', 'is', null).order('created_at', { ascending: false }),
+    supabase.from('hr_offers').select('converted_user_id, candidate_id, mobile, dob, joining_date, emergency_contact_name, emergency_contact_phone, emergency_contact_rel, pan_card_path, aadhaar_card_path, bank_account_number, bank_name, bank_ifsc, invite_token, accepted_terms_at, created_at').not('converted_user_id', 'is', null).order('created_at', { ascending: false }),
     supabase.from('person_notes').select('id, user_id, kind, body, for_owner, created_at').gte('created_at', new Date(Date.now() - 365 * 86400000).toISOString()).order('created_at', { ascending: false }).limit(1000),
     supabase.from('hr_change_requests').select('user_id, new_role, new_salary, new_manager_id, from_date').eq('status', 'pending'),
     supabase.from('staff_incentive_profiles').select('user_id, monthly_salary'),
@@ -54,13 +55,25 @@ export async function loadPeople(meId, { includeMe = false } = {}) {
   const pgr = runs.length ? await supabase.from('onboarding_progress').select('run_id, step_id, status, test_score, test_passed').in('run_id', runs.map(r => r.id)).limit(5000) : { data: [] }
   const pg = { data: pgr.error ? [] : pgr.data }
   const stepOf = Object.fromEntries(steps.map(x => [x.id, x])), runUser = Object.fromEntries(runs.map(r => [r.id, r.user_id]))
-  const join = {} // user -> { late: [hr job titles not done], failed: [[title, score]] }
+  const join = {} // user -> { late: [joining job titles past due], failed: [[title, score]] }
   for (const g of pg.data) {
     const x = stepOf[g.step_id], u = runUser[g.run_id]
     if (!x || g.status === 'done') continue
     const j = (join[u] ||= { late: [], failed: [] })
-    if (x.owner === 'hr') j.late.push(x.title)
-    else if (x.has_test && g.test_score != null && !g.test_passed) j.failed.push([x.title, g.test_score])
+    if (x.has_test && g.test_score != null && !g.test_passed) j.failed.push([x.title, g.test_score])
+  }
+  // late joining jobs = the person's My Work hire tasks past their due date (same reader as the Joining list)
+  const [hire, cd] = await Promise.all([
+    loadHireJobs().catch(() => ({})),
+    supabase.from('hr_candidates').select('id, name, converted_user_id').limit(5000),
+  ])
+  const candName = Object.fromEntries((cd.error ? [] : cd.data).map(c => [c.id, c.name]))
+  const userCand = {}
+  for (const c of cd.error ? [] : cd.data) if (c.converted_user_id) userCand[c.converted_user_id] = c.name
+  for (const o of of.data) if (o.candidate_id && !userCand[o.converted_user_id] && candName[o.candidate_id]) userCand[o.converted_user_id] = candName[o.candidate_id]
+  for (const [u, n] of Object.entries(userCand)) {
+    const late = (hire[hireKey(n)] || []).filter(j => j.status !== 'finished' && j.status !== 'postponed' && j.due && j.due < today).map(j => j.title)
+    if (late.length) (join[u] ||= { late: [], failed: [] }).late.push(...late)
   }
   const by = (rows, k = 'user_id') => { const m = {}; for (const r of rows) if (!m[r[k]]) m[r[k]] = r; return m }
   const hpm = by(hp.data), ofm = by(of.data, 'converted_user_id'), crm = by(cr.data), wsm = by(ws.data), wtm = by(wt.data)
@@ -90,7 +103,7 @@ export async function loadPeople(meId, { includeMe = false } = {}) {
     const checkIn = s?.check_in_at || first?.started_at // same as TeamTable: the Work timer counts as being in
     const onLeave = u.id in leaveToday && !(leaveToday[u.id] && checkIn) // half day + checked in shows the check-in
     const joined = h.joined_on || o?.joining_date || (u.created_at && new Date(u.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))
-    const jn = join[u.id] || {}, lateJobs = joined && joined < today ? jn.late || [] : [] // HR joining jobs are due on the joining day, as on the joining list
+    const jn = join[u.id] || {}, lateJobs = jn.late || [] // each job has its own due date (My Work)
     // no probation date saved: 6 months from joining (the offer letter rule), shown only while it has not ended
     const prob6 = joined && (() => { const d = new Date(joined + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 6); return d.toISOString().slice(0, 10) })()
     const probUntil = h.probation_until || (prob6 && prob6 >= today ? prob6 : null)
@@ -108,7 +121,7 @@ export async function loadPeople(meId, { includeMe = false } = {}) {
     return r
   })
   return {
-    today, offToday, people, names, divisor, users: ur.data,
+    today, offToday, people, names, divisor, users: ur.data, candNameOf: userCand,
     salary: Object.fromEntries(sp.data.map(x => [x.user_id, Number(x.monthly_salary) || 0])),
     designations: dg.data.map(d => d.name),
   }
@@ -290,7 +303,7 @@ export default function PeopleV2() {
       {person && sheet.kind === 'note' && <NoteSheet p={person} me={me} onClose={back} onSaved={done} />}
       {person && sheet.kind === 'probation' && <ProbationSheet p={person} me={me} onClose={back} onSaved={done}
         onLetGo={() => setSheet(sh => ({ ...sh, kind: 'leaving', why: 'Did not pass probation' }))} />}
-      {person && sheet.kind === 'joining' && <JoiningSheet r={{ c: { converted_user_id: person.id, name: person.name, role_applied: person.designation || person.role }, joinedOn: person.joined }}
+      {person && sheet.kind === 'joining' && <JoiningSheet r={{ c: { converted_user_id: person.id, name: data.candNameOf?.[person.id] || person.name, role_applied: person.designation || person.role }, joinedOn: person.joined }}
         onClose={() => setSheet(null)} onSaved={done} />}
       {person && sheet.kind === 'leave' && <MarkLeave p={person} data={data} me={me} onClose={closeSheet} onSaved={done} />}
       {person && sheet.kind === 'joined' && <JoinedSheet p={person} me={me} onClose={back} onSaved={done} />}

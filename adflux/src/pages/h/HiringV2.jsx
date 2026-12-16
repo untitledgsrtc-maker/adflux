@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Phone, Clock, Calendar, Send, UserPlus, Plus, List, User, MessageSquare, Briefcase, RotateCw, Copy, Check } from 'lucide-react'
 import UserAvatar from '../../components/common/UserAvatar'
 import { supabase } from '../../lib/supabase'
+import { loadHireJobs, hireKey, jobsDone } from '../../utils/hrHireJobs'
 import HrFrame from '../../components/hr/HrFrame'
 import HrSheet from '../../components/hr/HrSheet'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
@@ -68,7 +69,13 @@ async function loadAll() {
       const steps = pr.data.filter(s => s.template_id === r.template_id)
       const done = new Set(prog.filter(p => p.run_id === r.id && p.status === 'done').map(p => p.step_id))
       const count = (xs) => [xs.filter(s => done.has(s.id)).length, xs.length]
-      runBy[r.user_id] = { joined_on: joined[r.user_id] || null, training: count(steps.filter(s => s.owner !== 'hr')), jobs: count(steps.filter(s => s.owner === 'hr')) }
+      runBy[r.user_id] = { joined_on: joined[r.user_id] || null, training: count(steps), jobs: [0, 0] }
+    }
+    // joining jobs = the person's hire tasks on My Work (same reader as the Joining list); extra, so a failed read shows 0 of 0
+    const hire = await loadHireJobs().catch(() => ({}))
+    for (const c of cr.data) {
+      const uid = c.converted_user_id || offerBy[c.id]?.converted_user_id, js = hire[hireKey(c.name)]
+      if (runBy[uid] && js) runBy[uid].jobs = [jobsDone(js), js.length]
     }
   }
   const roles = dr.data.filter(d => !['admin', 'co_owner'].includes(d.auth_role)).map(d => d.name)

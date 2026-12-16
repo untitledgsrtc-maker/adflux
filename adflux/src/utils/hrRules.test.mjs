@@ -63,7 +63,7 @@ test('candidateStep_converted_is_joining_with_counts', () => {
   const run = { joined_on: '2026-12-08', training: [1, 3], jobs: [7, 13] }
   const s = candidateStep(cand({ stage: 'hired', converted_user_id: 'u1' }), { status: 'converted_to_user' }, [], run, T)
   assert.equal(s.stage, 'joining'); assert.equal(s.mine, false)
-  assert.equal(s.status, 'Joined 8 Dec · training 1 of 3 · your jobs 7 of 13')
+  assert.equal(s.status, 'Joined 8 Dec · training 1 of 3 · joining jobs 7 of 13')
   assert.deepEqual(s.button, { key: 'joining', label: 'Joining list' })
 })
 test('callLine_and_days', () => {

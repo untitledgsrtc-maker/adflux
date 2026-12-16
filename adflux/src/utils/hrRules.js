@@ -47,7 +47,7 @@ export function candidateStep(c, offer, calls, run, today) {
     if (!run) return S('done', 'Joined', 'green', null, null, false)
     const j = run.joined_on, d = j ? new Date(j + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : null
     const when = !j ? 'Login ready' : j > today ? `Joins ${d} · login ready` : `Joined ${d}`
-    return S('joining', `${when} · training ${run.training[0]} of ${run.training[1]} · your jobs ${run.jobs[0]} of ${run.jobs[1]}`, 'green', 'joining', 'Joining list', false)
+    return S('joining', `${when} · training ${run.training[0]} of ${run.training[1]} · joining jobs ${run.jobs[0]} of ${run.jobs[1]}`, 'green', 'joining', 'Joining list', false)
   }
   switch (offer?.status) {
     case 'draft': return offer.approval_note

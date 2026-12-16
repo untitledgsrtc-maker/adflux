@@ -580,7 +580,7 @@ from{transform:scale(.3);opacity:.9}to{transform:scale(11);opacity:0}}
 .hrn .tx .s2 svg{width:14px;height:14px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:1.6}
 .hrn .tx[onclick]{cursor:pointer}
 .hrn .row.td{padding-top:12px;padding-bottom:12px}
-.hrn .bw{min-width:164px}
+.hrn .bw{min-width:164px;width:auto} /* legacy-compat.css has a global .bw{width:100%} that hid the row name */
 .hrn .gd{font-size:12px;color:var(--muted)}
 .hrn .bign{font-size:32px;font-weight:700;letter-spacing:.03em;margin:10px 0 2px}
 .hrn .fld.ta{height:auto;min-height:88px;padding:10px 12px;resize:vertical;font:inherit;line-height:1.5;display:block}

@@ -15,6 +15,7 @@ import { shortenUrl, openWhatsApp } from '../../utils/whatsapp'
 import { openExternalUrl } from '../../utils/openExternal'
 import { istTodayISO } from '../../utils/istDate'
 import { useSave, must, Footer, rejectPatch } from './CandidateSheets'
+import { loadHireJobs, hireKey, jobsDone } from '../../utils/hrHireJobs'
 
 const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN')
 const dmy = (d) => d ? new Date(String(d).slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : 'not set'
@@ -573,18 +574,31 @@ export function LoginSheet({ r, onClose, onSaved, direct = false }) {
   )
 }
 
-// HS12 Joining list: the role's training steps + HR's joining jobs (onboarding_progress), tick HR's own.
+// HS12 Joining list: the role's training steps (onboarding_progress) + HR's joining jobs (the My Work hire tasks, utils/hrHireJobs).
 export function JoiningSheet({ r, onClose, onSaved }) {
   const uid = r.c.converted_user_id || r.offer?.converted_user_id
   const [st, setSt] = useState(null) // { run, items } | { none: true }
+  const [jobs, setJobs] = useState(null) // the person's hire tasks from My Work
+  const [names, setNames] = useState({}) // assignee id -> first name, for jobs that are not mine
   const [peek, setPeek] = useState(false)
   const [err, setErr] = useState(null)
   const s = useSave()
   const me = useAuthStore(x => x.profile?.id) ?? null
+  const isAdmin = useAuthStore(x => x.profile?.role) === 'admin'
   const today = istTodayISO()
   const fn = first(r.c.name)
   async function load() {
     setErr(null)
+    try {
+      const js = (await loadHireJobs())[hireKey(r.c.name)] || []
+      const other = [...new Set(js.map(j => j.assignee).filter(a => a && a !== me))]
+      if (other.length) {
+        const { data: us } = await supabase.from('users').select('id, name').in('id', other)
+        setNames(Object.fromEntries((us || []).map(u => [u.id, first(u.name)])))
+      }
+      setJobs(js)
+    } catch (e) { return setErr(e) }
+    if (!uid) return setSt({ none: true })
     const { data: run, error } = await supabase.from('onboarding_runs').select('id, template_id, status').eq('user_id', uid).maybeSingle()
     if (error) return setErr(error)
     if (!run) return setSt({ none: true })
@@ -609,9 +623,15 @@ export function JoiningSheet({ r, onClose, onSaved }) {
     must(await supabase.from('onboarding_progress').update({ status: done ? 'done' : 'pending', done_by: done ? me : null, done_at: done ? new Date().toISOString() : null }).eq('id', it.p.id))
     setSt(x => ({ ...x, items: x.items.map(y => y.id === it.id ? { ...y, p: { ...y.p, status: done ? 'done' : 'pending' } } : y) }))
   })
+  // a job ticks the same My Work task: finished, or reopened (allowed for its owner; admin is a work head)
+  const tickJob = (j) => s.run(async () => {
+    const done = j.status !== 'finished'
+    must(await supabase.rpc('work_move_part', { p_part: j.partId, p_to: done ? 'finished' : 'in_process' }))
+    setJobs(xs => xs.map(y => y.partId === j.partId ? { ...y, status: done ? 'finished' : 'in_process' } : y))
+  })
   const who = { hire: [fn, 'blue'], hr: ['You', 'violet'], manager: ['Manager', 'grey'] }
   const on = { background: 'var(--green)', borderColor: 'var(--green)' }
-  const training = st?.items?.filter(x => x.owner !== 'hr') || [], jobs = st?.items?.filter(x => x.owner === 'hr') || []
+  const training = st?.items || []
   const nDone = (xs) => xs.filter(x => x.p.status === 'done').length
   const joined = r.joinedOn
   // Same as the candidate file's "Did not join": offer -> no_show, candidate -> Not selected. Login is not switched off here.
@@ -653,9 +673,9 @@ export function JoiningSheet({ r, onClose, onSaved }) {
         <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={onSaved}>Done</button>
       </>}>
       <p className="gd">{r.c.role_applied || 'No role'} · {joined ? (joined > today ? 'joins ' : 'joined ') + dmy(joined) : 'joining date not set'}</p>
-      {err ? <Loading err={err} onRetry={load} /> : !st ? <Loading /> : st.none ? <>
+      {err ? <Loading err={err} onRetry={load} /> : !st || !jobs ? <Loading /> : <>{st.none ? <>
         <p className="emp">Training has not started for {fn}.</p>
-        <button type="button" className="btn o" disabled={s.busy} onClick={start}>Start training</button>
+        {uid && <button type="button" className="btn o" disabled={s.busy} onClick={start}>Start training</button>}
       </> : <>
         <div className="lbl">Training · {nDone(training)} of {training.length} steps</div>
         <div className="pg" style={{ marginBottom: 8 }}><i style={{ width: `${training.length ? nDone(training) / training.length * 100 : 0}%` }} /></div>
@@ -667,19 +687,23 @@ export function JoiningSheet({ r, onClose, onSaved }) {
             ? <button key={it.id} type="button" className="rr tall" aria-pressed={d} disabled={s.busy} onClick={() => tick(it)}>{body}</button>
             : <div key={it.id} className="rr tall" style={{ cursor: 'default' }}>{body}</div>
         })}
-        <div className="lbl">Your joining jobs · {nDone(jobs)} of {jobs.length}</div>
-        {jobs.map(it => {
-          const d = it.p.status === 'done', late = !d && joined && joined < today
-          return (
-            <button key={it.id} type="button" className="rr" aria-pressed={d} disabled={s.busy} onClick={() => tick(it)}>
-              <span className="bx" style={d ? on : undefined} />
-              <span style={{ flex: 1, fontSize: 14, ...(d ? { color: 'var(--muted)', textDecoration: 'line-through' } : {}) }}>{it.title}</span>
-              <small className={late ? 'late' : ''} style={late ? undefined : { color: 'var(--muted)' }}>{d ? 'done' : (late ? 'late · ' : '') + (joined ? 'due ' + dmy(joined) : 'due on joining')}</small>
-            </button>
-          )
+      </>}
+        <div className="lbl">Joining jobs · {jobsDone(jobs)} of {jobs.length}</div>
+        {jobs.map(j => {
+          const d = j.status === 'finished', late = !d && j.due && j.due < today
+          const mine = j.assignee === me || isAdmin, held = j.status === 'postponed'
+          const body = <>
+            <span className="bx" style={d ? on : undefined} />
+            <span style={{ flex: 1, fontSize: 14, ...(d ? { color: 'var(--muted)', textDecoration: 'line-through' } : {}) }}>{j.title}
+              {j.assignee !== me && <><br /><small style={{ color: 'var(--muted)' }}>{names[j.assignee] || 'Someone else'} does this</small></>}</span>
+            <small className={late ? 'late' : ''} style={late ? undefined : { color: 'var(--muted)' }}>{d ? 'done' : held ? 'postponed' : (late ? 'late · ' : '') + (j.due ? 'due ' + dmy(j.due) : '')}</small>
+          </>
+          return mine && !held
+            ? <button key={j.partId} type="button" className="rr" aria-pressed={d} disabled={s.busy} onClick={() => tickJob(j)}>{body}</button>
+            : <div key={j.partId} className="rr" style={{ cursor: 'default' }}>{body}</div>
         })}
-        {!jobs.length && <p className="note">No joining jobs for this role.</p>}
-        <p className="note">Steps with {fn}'s name are done on {fn}'s own phone. A test passes at 70% and can be taken again. Your joining jobs are due on the joining day.</p>
+        {!jobs.length && <p className="note">No joining jobs for {fn}. They are made when the candidate is marked Selected.</p>}
+        <p className="note">Steps with {fn}'s name are done on {fn}'s own phone. A test passes at 70% and can be taken again. Joining jobs are the same tasks as on My Work: a tick here ticks them there too.</p>
       </>}
       <p className="err" role="alert">{s.err}</p>
     </HrSheet>
