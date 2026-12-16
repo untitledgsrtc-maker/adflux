@@ -20,6 +20,7 @@ import { savePdfBlob } from '../../utils/savePdf'
 import { RequestLeaveModal } from '../../components/leads/RepDayTools'
 import { loadOfficeScores } from '../../components/work/OnTimeScoreCard'
 import { toastSuccess, toastError } from '../../components/v2/Toast'
+import OfficeUrgentAlert from '../../components/office/OfficeUrgentAlert'
 
 const ON_TIME = 10 * 60 + 15   // office_scores: in by 10:15 IST
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -143,6 +144,7 @@ export default function OfficeMeV2() {
   if (!uid) return null
   return (
     <div className="ofn">
+      <OfficeUrgentAlert />
       <div className="mn enter">
       <div className="bar">
         <span className="av2" aria-hidden="true"><UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={44} /></span>

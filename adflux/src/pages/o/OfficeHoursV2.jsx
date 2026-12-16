@@ -17,6 +17,7 @@ import NotificationPanel from '../../components/v2/NotificationPanel'
 import OfficeForgotSheet from '../../components/office/OfficeForgotSheet'
 import OfficeMonthCal from '../../components/office/OfficeMonthCal'
 import OfficeHoursRange from '../../components/office/OfficeHoursRange'
+import OfficeUrgentAlert from '../../components/office/OfficeUrgentAlert'
 
 const WEEK_TARGET = 48 * 3600   // 8 h x 6 working days (owner 13 Dec 2026: full points at 8 h a day)
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -66,6 +67,7 @@ export default function OfficeHoursV2() {
   if (!uid) return null
   return (
     <div className="ofn">
+      <OfficeUrgentAlert />
       <div className="mn enter">
       <div className="bar">
         <button type="button" className="av2" onClick={() => navigate('/o/me')} aria-label="Open my profile">

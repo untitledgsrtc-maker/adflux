@@ -19,6 +19,7 @@ import OfficeJobSheet from '../../components/office/OfficeJobSheet'
 import OfficeAskSheet from '../../components/office/OfficeAskSheet'
 import OfficeReportSheet from '../../components/office/OfficeReportSheet'
 import { ShotPick, saveFinishShot } from '../../components/office/FinishShot'
+import OfficeUrgentAlert from '../../components/office/OfficeUrgentAlert'
 import { paidOnTime, loadOfficeScores, monthRange } from '../../components/work/OnTimeScoreCard'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
@@ -78,7 +79,6 @@ export default function OfficeTodayV2() {
   const [extra, setExtra] = useState({ cm: {} })   // comment counts per task (quote number: work_tasks.source_quote_id is not readable by staff)
   const [idleMin, setIdleMin] = useState(0)        // "No mouse or keyboard for N minutes"
   const [shared, setShared] = useState(null)       // today's Day report share time
-  const [urgent, setUrgent] = useState(null)       // urgent job given to her: full-screen alert
   const [reopen, setReopen] = useState(null)
 
   const lastLoad = useRef(0)
@@ -145,12 +145,7 @@ export default function OfficeTodayV2() {
         const { data } = await supabase.from('work_tasks').select('title,created_by,is_urgent,project_id,due_date').eq('id', ev.new?.task_id).maybeSingle()
         if (data?.created_by === uid) return
         const job = { taskId: ev.new?.task_id, partId: ev.new?.id, title: data?.title || 'A new job', by: data?.created_by, project: data?.project_id, due: ev.new?.due_date || data?.due_date, dueTime: ev.new?.due_time }
-        if (data?.is_urgent) {
-          setUrgent(job); try { navigator.vibrate?.([120, 60, 120]) } catch { /* not supported */ }
-          // owner 15 Dec 2026: inside the Windows app, bring the window to the front over whatever she is working in
-          const tauri = window.__TAURI_INTERNALS__
-          if (tauri) { tauri.invoke('show_window', { label: 'main' }).catch(() => {}); tauri.invoke('bring_to_front', { label: 'main' }).catch(() => {}) }
-        } else setNewJob(job)
+        if (!data?.is_urgent) setNewJob(job)   // urgent jobs: OfficeUrgentAlert (same popup on every office page)
         try { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('New job for you', { body: data?.title || '', tag: `wk-part-${ev.new?.id}` }) } catch { /* not supported */ }
       })
       .subscribe()
@@ -415,14 +410,7 @@ export default function OfficeTodayV2() {
         onSend={async (args) => { const ok = await rpc('work_add_manual_time', args, 'Sent to your head. See it in My requests.'); if (ok) { hide(askTime.key); setAskTime(null) } }} today={today} />}
       {report && <OfficeReportSheet uid={uid} name={profile?.name} today={today} entries={entries} items={items} secs={todaySecs} projName={projName} onClose={() => { setReport(false); load() }} />}
       {newTask && <OfficeAskSheet projects={projects} users={users} meId={uid} to="" onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} />}
-      {urgent && <div className="urgx on" role="alertdialog" aria-label="Urgent job"><div className="ub">
-        <span className="ur"><AlertTriangle size={32} strokeWidth={1.6} aria-hidden="true" /></span>
-        <span className="ue">Urgent job · from {nameOf(urgent.by).split(' ')[0]}</span>
-        <h2>{urgent.title}</h2>
-        <p>{projName(urgent.project) || 'No client'}{dueText({ due: urgent.due, dueTime: urgent.dueTime, status: 'assigned' }, today) ? ` · due ${dueText({ due: urgent.due, dueTime: urgent.dueTime, status: 'assigned' }, today)}` : ''}</p>
-        <button type="button" className="btn y" autoFocus disabled={busy} onClick={() => { const id = urgent.partId; setUrgent(null); rpc('work_clock_start', { p_project: null, p_label: null, p_part: id }, `Started ${urgent.title}`) }}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Start now</button>
-        <button type="button" className="btn o" onClick={() => { setUrgent(null); toastSuccess('Kept at the top of Assigned') }}>After my current job</button>
-      </div></div>}
+      <OfficeUrgentAlert onStarted={load} />
       {reopen && <ReopenSheet item={reopen} busy={busy} today={today} onClose={() => setReopen(null)}
         onReopen={async () => { const ok = await rpc('work_move_part', { p_part: reopen.id, p_to: 'in_process' }, reopenMsg(reopen, today)); if (ok) setReopen(null) }} />}
       {doneAsk && <DoneSheet item={doneAsk} busy={busy} onClose={() => setDoneAsk(null)}
