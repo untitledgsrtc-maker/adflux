@@ -620,11 +620,11 @@ function Board({ nowMin, items, postponed = [], doneToday, runId, busy, today, f
   const cname = (i) => i.client || 'No client'
   const clients = [...new Set([...items, ...postponed, ...doneToday].map(cname))].sort()
   const keep = (i) => !flt || cname(i) === flt
-  // owner 14 Dec 2026: any open job past its due day, or past its due time today, goes to Late (even if started)
+  // owner 16 Dec 2026: no Late column; an open job past its due day or due time stays in its column and pulses red
   const overdue = (i) => !!i.due && (i.due < today || (i.due === today && !!i.dueTime && nowMin > Number(i.dueTime.slice(0, 2)) * 60 + Number(i.dueTime.slice(3, 5))))
-  const colOf = (i) => (i.status === 'postponed' ? 'later' : i.status === 'finished' ? 'done' : overdue(i) ? 'late' : (runId === i.id || i.status === 'in_process') ? 'doing' : 'todo')
+  const colOf = (i) => (i.status === 'postponed' ? 'later' : i.status === 'finished' ? 'done' : (runId === i.id || i.status === 'in_process') ? 'doing' : 'todo')
   const all = [...items, ...postponed, ...doneToday].filter(keep)
-  const COLS = [['todo', 'Assigned', 'var(--blue)'], ['doing', 'In process', 'var(--green)'], ['done', 'Finished', 'var(--subtle)'], ['late', 'Late', 'var(--rose)'], ['later', 'Postponed', 'var(--amber)']]   // owner 14 Dec 2026: same names + Postponed column as the old board
+  const COLS = [['todo', 'Assigned', 'var(--blue)'], ['doing', 'In process', 'var(--green)'], ['done', 'Finished', 'var(--subtle)'], ['later', 'Postponed', 'var(--amber)']]   // owner 14 Dec 2026: same names + Postponed column as the old board
   const drop = (col) => {
     const i = all.find((x) => x.id === drag.current); drag.current = null; setOver('')
     if (!i || busy) return
@@ -638,7 +638,7 @@ function Board({ nowMin, items, postponed = [], doneToday, runId, busy, today, f
   const card = (i, n) => {
     const run = runId === i.id; const dt = dueText(i, today, true)
     return (
-      <div key={i.id} className={`kc2${run ? ' run' : ''}${i.urgent && i.status !== 'finished' ? ' urg' : ''}`} style={{ '--i': n }} draggable={!busy} onDragStart={(e) => { drag.current = i.id; e.dataTransfer.setData('text/plain', i.id) }}
+      <div key={i.id} className={`kc2${run ? ' run' : ''}${i.urgent && i.status !== 'finished' ? ' urg' : ''}${!i.urgent && i.status !== 'finished' && i.status !== 'postponed' && overdue(i) ? ' late' : ''}`} style={{ '--i': n }} draggable={!busy} onDragStart={(e) => { drag.current = i.id; e.dataTransfer.setData('text/plain', i.id) }}
         role="button" tabIndex={0} onClick={(e) => { if (!e.target.closest('button')) onOpen(i) }} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(i) }}>
         <div className="k1"><span className="cl2" style={{ color: 'var(--muted)' }}>{cname(i)}</span>
           {run && <span className="tag t-green"><span className="ld" />Running</span>}
@@ -677,7 +677,7 @@ function Board({ nowMin, items, postponed = [], doneToday, runId, busy, today, f
                     </div>))
                 : ys.map(card)}
               {cut && <button type="button" className="more" onClick={() => setMore(true)}>Show {xs.length - ys.length} more</button>}
-              {xs.length === 0 && <p className="emp">{k === 'late' ? 'Nothing late.' : k === 'later' ? 'Nothing postponed.' : 'Nothing here yet.'}</p>}
+              {xs.length === 0 && <p className="emp">{k === 'later' ? 'Nothing postponed.' : 'Nothing here yet.'}</p>}
             </section>
           )
         })}
