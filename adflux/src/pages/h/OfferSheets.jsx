@@ -651,7 +651,7 @@ export function JoiningSheet({ r, onClose, onSaved }) {
     return (
       <HrSheet open onClose={() => { setVid(null); setPeek(false) }} title={fn + "'s phone · My training"}
         footer={<button type="button" className="btn o" style={{ flex: 1 }} onClick={() => { setVid(null); setPeek(false) }}>Back</button>}>
-        <p className="note" style={{ marginTop: 0 }}>This is what {fn} sees in the app until training is done. Read only.</p>
+        <p className="note" style={{ marginTop: 0 }}>This is what {fn} sees in the app until training is done. If you watched a step together, tap Watched together.</p>
         <b style={{ fontFamily: 'var(--display)', fontSize: 20, display: 'block', marginTop: 10 }}>Welcome, {fn}</b>
         <p style={{ color: 'var(--muted)', fontSize: 13 }}>{d} of {mineSteps.length} steps done</p>
         <div className="pg" style={{ margin: '8px 0 4px' }}><i style={{ width: `${mineSteps.length ? d / mineSteps.length * 100 : 0}%` }} /></div>
@@ -679,6 +679,9 @@ export function JoiningSheet({ r, onClose, onSaved }) {
                 </span>
                 <button type="button" className="btn o sm" style={{ marginTop: 8 }} onClick={() => setVid(null)}><X size={14} strokeWidth={1.6} />Close video</button>
               </span>)}
+            {it.owner === 'hire' && !it.has_test && (
+              <button type="button" className="btn o sm" style={{ display: 'flex', marginTop: 8 }} disabled={s.busy} onClick={() => tick(it)}>
+                <Check size={14} strokeWidth={1.6} />{it.p.status === 'done' ? 'Undo done' : 'Watched together'}</button>)}
           </div>
         ))}
       </HrSheet>
