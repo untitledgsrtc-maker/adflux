@@ -3,8 +3,10 @@
 // order: open material in-app, pass a test (answers scored server-side, never
 // exposed), tick their own steps. HR-owned steps show "HR is setting up".
 // Route guard = RequireAuth (all roles); a user with no run sees an empty state.
+// ?user=<id> (owner 16 Dec 2026): admin / co_owner / hr see that person's page exactly as they see it, read-only.
 // =============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   GraduationCap, CheckCircle2, Circle, FileText, Video, ExternalLink,
   ListChecks, Loader2, X, PartyPopper,
@@ -16,7 +18,12 @@ import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { openExternalUrl } from '../../utils/openExternal'
 
 export default function MyOnboardingV2() {
-  const profile = useAuthStore(s => s.profile)
+  const me = useAuthStore(s => s.profile)
+  const [params] = useSearchParams()
+  const askUser = params.get('user')
+  const view = !!askUser && askUser !== me?.id && ['admin', 'co_owner', 'hr'].includes(me?.role)   // read-only look at someone else's page
+  const [who, setWho] = useState(null)
+  const profile = view ? who : me
   const [run, setRun] = useState(null)
   const [steps, setSteps] = useState([])
   const [prog, setProg] = useState({})          // step_id -> progress row
@@ -39,6 +46,10 @@ export default function MyOnboardingV2() {
     setProg(Object.fromEntries((progRes.data || []).map(p => [p.step_id, p])))
     setLoading(false)
   }
+  useEffect(() => {
+    if (!view) { setWho(null); return }
+    supabase.from('users').select('id,name').eq('id', askUser).maybeSingle().then(({ data }) => { setWho(data || null); if (!data) setLoading(false) })
+  }, [view, askUser])
   useEffect(() => { if (profile?.id) load() }, [profile?.id])
 
   const { done, total } = useMemo(() => {
@@ -50,6 +61,7 @@ export default function MyOnboardingV2() {
   const allDone = total > 0 && done === total
 
   async function tick(step, makeDone) {
+    if (view) return
     const pr = prog[step.id]
     if (!pr) { toastError(null, 'This step is still being set up — check back soon.'); return }
     const patch = makeDone
@@ -66,6 +78,7 @@ export default function MyOnboardingV2() {
   const fileFor = (s, lang = run?.language) => (lang === 'gu' ? s.material_url_gu || s.material_url : s.material_url || s.material_url_gu)
 
   async function pickLang(lang) {
+    if (view) { setRun(r => ({ ...r, language: lang })); const s = askLang; setAskLang(null); if (s?.id) openMaterial(s, lang); return }   // view only: this screen, not saved
     const { error } = await supabase.rpc('set_my_onboarding_language', { p_lang: lang })
     if (error) { toastError(error, 'Could not save your language.'); return }
     setRun(r => ({ ...r, language: lang }))
@@ -90,6 +103,7 @@ export default function MyOnboardingV2() {
       <div className="v2d-page-head">
         <div className="v2d-page-kicker">Onboarding</div>
         <h1 className="v2d-page-title">Welcome, {name}</h1>
+        {view && <div role="note" style={{ ...card, marginTop: 12, padding: '10px 14px', borderColor: 'var(--accent, #FFE600)', color: 'var(--text)', fontSize: 13 }}>You are seeing {who?.name || 'this person'}'s training page as they see it. Nothing here can be ticked or changed.</div>}
         <div className="v2d-page-sub">Everything you need to know to get started. Work through it in order.</div>
       </div>
 
@@ -98,7 +112,7 @@ export default function MyOnboardingV2() {
       ) : !run ? (
         <div style={centerBox}>
           <GraduationCap size={28} style={{ opacity: .5 }} />
-          <div style={{ marginTop: 8 }}>No onboarding assigned yet. Your HR will set it up.</div>
+          <div style={{ marginTop: 8 }}>{view && !who ? 'Person not found.' : 'No onboarding assigned yet. Your HR will set it up.'}</div>
         </div>
       ) : (
         <>
@@ -146,13 +160,13 @@ export default function MyOnboardingV2() {
                             Open material
                           </button>
                         )}
-                        {mine && p && s.has_test && (
+                        {!view && mine && p && s.has_test && (
                           <button onClick={() => setTestStep(s)} style={{ ...actBtn, borderColor: isDone ? 'var(--border)' : 'var(--accent)' }}>
                             <ListChecks size={14} /> {isDone ? 'Retake test' : 'Take test'}
                             {p?.test_passed != null && <span style={{ marginLeft: 4, color: p.test_passed ? 'var(--success)' : 'var(--danger)' }}>{p.test_score}%</span>}
                           </button>
                         )}
-                        {mine && p && !s.has_test && (
+                        {!view && mine && p && !s.has_test && (
                           <button onClick={() => tick(s, !isDone)} style={{ ...actBtn, borderColor: isDone ? 'var(--border)' : 'var(--accent)', color: isDone ? 'var(--text-muted)' : 'var(--text)' }}>
                             {isDone ? 'Mark not done' : 'Mark done'}
                           </button>
