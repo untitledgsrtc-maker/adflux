@@ -2,7 +2,7 @@
 // Saves are the same as the old HR pages (SendOfferModal, OfferDetailModal): keep them identical until switch day.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Send, Check, FileText, User, X, Copy, Mail, Clock, AlertTriangle, UserPlus, Bell, History, ChevronLeft } from 'lucide-react'
+import { Send, Check, FileText, User, X, Play, Copy, Mail, Clock, AlertTriangle, UserPlus, Bell, History, ChevronLeft } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import HrSheet from '../../components/hr/HrSheet'
 import SendEmailModal from '../../components/v2/SendEmailModal'
@@ -13,6 +13,7 @@ import { useOffers, buildOfferUrl } from '../../hooks/useOffers'
 import { offerWhatsAppText, designationTargetKind, offerLoginArgs, offerTargets } from '../../utils/hrOffer'
 import { shortenUrl, openWhatsApp } from '../../utils/whatsapp'
 import { openExternalUrl } from '../../utils/openExternal'
+import { youtubeId } from '../../utils/youtube'
 import { istTodayISO } from '../../utils/istDate'
 import { useSave, must, Footer, rejectPatch } from './CandidateSheets'
 import { loadHireJobs, hireKey, jobsDone } from '../../utils/hrHireJobs'
@@ -581,6 +582,7 @@ export function JoiningSheet({ r, onClose, onSaved }) {
   const [jobs, setJobs] = useState(null) // the person's hire tasks from My Work
   const [names, setNames] = useState({}) // assignee id -> first name, for jobs that are not mine
   const [peek, setPeek] = useState(false)
+  const [vid, setVid] = useState(null) // { step, id }: YouTube video HR plays in the preview
   const [err, setErr] = useState(null)
   const s = useSave()
   const me = useAuthStore(x => x.profile?.id) ?? null
@@ -603,7 +605,7 @@ export function JoiningSheet({ r, onClose, onSaved }) {
     if (error) return setErr(error)
     if (!run) return setSt({ none: true })
     const [sr, pr] = await Promise.all([
-      supabase.from('onboarding_steps').select('id, step_order, title, description, owner, has_test, material_url').eq('template_id', run.template_id).eq('is_active', true).order('step_order'),
+      supabase.from('onboarding_steps').select('id, step_order, title, description, owner, has_test, material_type, material_url, material_url_gu').eq('template_id', run.template_id).eq('is_active', true).order('step_order'),
       supabase.from('onboarding_progress').select('id, step_id, status, test_score, test_passed').eq('run_id', run.id),
     ])
     if (sr.error || pr.error) return setErr(sr.error || pr.error)
@@ -647,8 +649,8 @@ export function JoiningSheet({ r, onClose, onSaved }) {
     const mineSteps = training
     const d = nDone(mineSteps)
     return (
-      <HrSheet open onClose={() => setPeek(false)} title={fn + "'s phone · My training"}
-        footer={<button type="button" className="btn o" style={{ flex: 1 }} onClick={() => setPeek(false)}>Back</button>}>
+      <HrSheet open onClose={() => { setVid(null); setPeek(false) }} title={fn + "'s phone · My training"}
+        footer={<button type="button" className="btn o" style={{ flex: 1 }} onClick={() => { setVid(null); setPeek(false) }}>Back</button>}>
         <p className="note" style={{ marginTop: 0 }}>This is what {fn} sees in the app until training is done. Read only.</p>
         <b style={{ fontFamily: 'var(--display)', fontSize: 20, display: 'block', marginTop: 10 }}>Welcome, {fn}</b>
         <p style={{ color: 'var(--muted)', fontSize: 13 }}>{d} of {mineSteps.length} steps done</p>
@@ -661,7 +663,23 @@ export function JoiningSheet({ r, onClose, onSaved }) {
                 : it.owner === 'manager' ? 'Your manager does this with you'
                 : it.owner !== 'hire' ? 'HR is setting this up'
                 : it.has_test ? (it.p.test_score != null ? `Test not passed yet · last ${it.p.test_score}%` : 'Test not taken yet') : 'Not done yet'}
-            </span></div>
+            </span>
+            {it.material_type === 'link' && (it.material_url || it.material_url_gu) && (
+              <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                {[['Hindi', it.material_url], ['Gujarati', it.material_url_gu]].filter(([, u]) => u).map(([lang, u]) => (
+                  <button key={lang} type="button" className="btn o sm" onClick={() => { const id = youtubeId(u); if (id) setVid({ step: it.id, id }); else openExternalUrl(u) }}>
+                    <Play size={14} strokeWidth={1.6} />Play {lang}</button>
+                ))}
+              </span>)}
+            {vid?.step === it.id && (
+              <span style={{ display: 'block', marginTop: 8 }}>
+                <span style={{ display: 'block', position: 'relative', paddingTop: '56.25%', borderRadius: 10, overflow: 'hidden', background: 'var(--bg)' }}>
+                  <iframe title="Training video" src={`https://www.youtube-nocookie.com/embed/${vid.id}?autoplay=1&rel=0&playsinline=1`}
+                    allow="autoplay; encrypted-media; fullscreen" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+                </span>
+                <button type="button" className="btn o sm" style={{ marginTop: 8 }} onClick={() => setVid(null)}><X size={14} strokeWidth={1.6} />Close video</button>
+              </span>)}
+          </div>
         ))}
       </HrSheet>
     )
