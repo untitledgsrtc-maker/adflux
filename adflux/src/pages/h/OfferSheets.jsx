@@ -603,7 +603,7 @@ export function JoiningSheet({ r, onClose, onSaved }) {
     if (error) return setErr(error)
     if (!run) return setSt({ none: true })
     const [sr, pr] = await Promise.all([
-      supabase.from('onboarding_steps').select('id, step_order, title, owner, has_test, material_url').eq('template_id', run.template_id).eq('is_active', true).order('step_order'),
+      supabase.from('onboarding_steps').select('id, step_order, title, description, owner, has_test, material_url').eq('template_id', run.template_id).eq('is_active', true).order('step_order'),
       supabase.from('onboarding_progress').select('id, step_id, status, test_score, test_passed').eq('run_id', run.id),
     ])
     if (sr.error || pr.error) return setErr(sr.error || pr.error)
@@ -655,6 +655,7 @@ export function JoiningSheet({ r, onClose, onSaved }) {
         <div className="pg" style={{ margin: '8px 0 4px' }}><i style={{ width: `${mineSteps.length ? d / mineSteps.length * 100 : 0}%` }} /></div>
         {mineSteps.map((it, i) => (
           <div key={it.id} className="hs"><b>{i + 1}. {it.title}</b><br />
+            {it.description && <span style={{ display: 'block', whiteSpace: 'pre-wrap', fontSize: 13, color: 'var(--muted)', margin: '4px 0' }}>{it.description}</span>}
             <span style={it.p.status === 'done' ? { color: 'var(--green-t)', fontWeight: 600 } : { color: 'var(--muted)' }}>
               {it.p.status === 'done' ? 'Done' + (it.p.test_score != null ? ` · test ${it.p.test_score}%` : '')
                 : it.owner === 'manager' ? 'Your manager does this with you'

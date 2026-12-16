@@ -111,7 +111,7 @@ export default function RolesV2() {
         {[['Salary', 'Typed for each person. No role has a default salary.'], ['New joiner', 'First month paid by days from the joining date.'],
           ['Probation', '6 months, as the offer letter says. HR sets the end date in the person file.'],
           ['Leave', d.v.leave, LEAVE_APR],
-          ['Training', d.steps.length ? `Steps written for: ${d.steps.join(', ')}. Other roles have none yet.` : 'No role has steps written yet.'],
+          ['Training', d.steps.length ? `Every new joiner gets the list for their job (${d.steps.length} lists: ${d.steps.map(r => r.replace(/_/g, ' ')).join(', ')}). Edit them in Training steps by role.` : 'No role has steps written yet.'],
           ['Days off', 'Sundays and the holiday list.']].map(row)}</div></div>
       <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,420px),1fr))' }}>
         {GROUPS.map(([t, who, roles, rules]) => (
