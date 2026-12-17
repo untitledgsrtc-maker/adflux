@@ -7,7 +7,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Lightbulb, Loader2, MessageCircle } from 'lucide-react'
+import { MessageCircle } from 'lucide-react'
+import '../../styles/office-new.css'
+import UserAvatar from '../../components/common/UserAvatar'
 import { supabase } from '../../lib/supabase'
 import { istTodayISO } from '../../utils/istDate'
 import { coachText, coachLink } from '../../utils/coachText'
@@ -34,6 +36,7 @@ export default function CoachTeamV2() {
   const [lang, setLang] = useState('en')
   const [tips, setTips] = useState({})   // Phase 577: user_id -> latest AI tip
   const [phones, setPhones] = useState({})   // Phase 616: user_id -> whatsapp_number
+  const [photos, setPhotos] = useState({})   // Phase 921: user_id -> profile photo
   const [group, setGroup] = useState('all')   // Phase 575/576: all | sales | office | ops
   // Phase 688: pick the day, one person, and see the movement over the last N days
   const today = istTodayISO()
@@ -67,8 +70,9 @@ export default function CoachTeamV2() {
         const map = {}
         ;(t || []).forEach(x => { if (!map[x.user_id]) map[x.user_id] = x })
         setTips(map)
-        const { data: u } = await supabase.from('users').select('id, whatsapp_number').in('id', ids)
+        const { data: u } = await supabase.from('users').select('id, whatsapp_number, profile_image_url').in('id', ids)
         setPhones(Object.fromEntries((u || []).map(x => [x.id, x.whatsapp_number])))
+        setPhotos(Object.fromEntries((u || []).map(x => [x.id, x.profile_image_url])))
       }
     }
     setLoading(false)
@@ -111,158 +115,147 @@ export default function CoachTeamV2() {
     openWhatsApp(phones[r.id] || '', lines.join('\n'))
   }
 
-  const pill = (active) => ({
-    minHeight: 36, padding: '0 14px', borderRadius: 999, fontSize: 13, cursor: 'pointer',
-    border: '1px solid var(--v2-line, #334155)',
-    background: active ? 'var(--v2-yellow, #FFE600)' : 'transparent',
-    color: active ? 'var(--accent-fg, #0f172a)' : 'var(--v2-ink-1, #cbd5e1)',
-  })
+  // Phase 921: new office look (admin_minimal.html tm_eve). Same data, same buttons; only the look changed.
+  const mainScore = (r) => (r.score_kind === 'ontime'
+    ? { v: office[r.id]?.score == null ? null : Math.round(Number(office[r.id].score)), good: 85, ok: 60 }
+    : { v: r.score_today, good: 70, ok: 40 })
+  const band = (r) => {
+    const { v, good, ok } = mainScore(r)
+    if (v == null) return null
+    return v >= good ? ['Good', 't-green'] : v >= ok ? ['Okay', 't-amber'] : ['Needs help', 't-red']
+  }
+  const shown = rows.filter((r) => !person || r.id === person).filter((r) => group === 'all' || (group === 'office' ? r.score_kind === 'ontime' : group === 'ops' ? r.score_kind === 'uptime' : r.score_kind === 'day'))
+  const rates = rows.map((r) => r.done_rate_14d).filter((v) => v != null)
+  const avgRate = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null
+  const needHelp = rows.filter((r) => band(r)?.[0] === 'Needs help').length
+  const chip = (on) => `chip${on ? ' on' : ''}`
 
   return (
-    <div className="v2" style={{ padding: '24px 20px', maxWidth: 1280, margin: '0 auto' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginBottom: 20 }}>
-        <div>
-          <div style={{ fontFamily: 'var(--v2-display, "Space Grotesk")', fontSize: 13, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--v2-ink-2, #94a3b8)', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Lightbulb size={14} strokeWidth={1.6} /> Team Evening
+    <div className="v2" style={{ padding: '0 20px 24px', maxWidth: 1280, margin: '0 auto' }}>
+      <div className="ofn" style={{ background: 'transparent' }}>
+        <header className="hd">
+          <div><h1>Team Evening</h1><div className="d">Score and next-day actions</div></div>
+          <div className="sp" />
+          <div className="chips">
+            <button type="button" className={chip(lang === 'en')} aria-pressed={lang === 'en'} onClick={() => setLang('en')}>English</button>
+            <button type="button" className={chip(lang === 'gu')} aria-pressed={lang === 'gu'} onClick={() => setLang('gu')}>ગુજરાતી</button>
           </div>
-          <h1 style={{ fontFamily: 'var(--v2-display, "Space Grotesk")', fontSize: 28, fontWeight: 700, margin: '6px 0 0', color: 'var(--v2-ink-0, #f1f5f9)' }}>
-            Score and next-day actions
-          </h1>
-          <div style={{ fontSize: 13, color: 'var(--v2-ink-2, #94a3b8)', marginTop: 4 }}>
-            Actions are built at 6:45 pm and checked at 11:45 pm. Done-rate = actions done in the last 14 days.
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button type="button" style={pill(lang === 'en')} onClick={() => setLang('en')}>English</button>
-          <button type="button" style={pill(lang === 'gu')} onClick={() => setLang('gu')}>ગુજરાતી</button>
-        </div>
-      </div>
+        </header>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-        <DateField value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Pick the day"
-          style={{ width: 170, minHeight: 36 }} className="v2d-ghost" />
-        {day !== today && <button type="button" style={pill(false)} onClick={() => setDay(today)}>Today</button>}
-        <select value={person} onChange={(e) => setPerson(e.target.value)} aria-label="Pick a person"
-          style={{ minHeight: 36, padding: '0 12px', borderRadius: 999, border: '1px solid var(--v2-line, #334155)', background: 'var(--v2-bg-1, #1e293b)', color: 'var(--v2-ink-1, #cbd5e1)', fontSize: 13, maxWidth: '100%' }}>
-          <option value="">Everyone</option>
-          {[...rows].sort((a, b) => String(a.name).localeCompare(String(b.name))).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-        </select>
-      </div>
+        <section className="hero mgmt solo">
+          <span className="eb">{day === today ? 'Today' : fmtDateShort(day)} · actions done in 14 days</span>
+          <b className="hn num">{avgRate == null ? '–' : `${avgRate}%`} <small>team average · {rows.length} {rows.length === 1 ? 'person' : 'people'}</small></b>
+          <span className="hc">{loading ? 'Loading…' : needHelp ? `${needHelp} ${needHelp === 1 ? 'person needs' : 'people need'} help` : 'No one below the line'} · actions are made at 6:45 pm and checked at 11:45 pm</span>
+        </section>
 
-      {/* Phase 688: movement chart - day score % and actions done % */}
-      <div style={{ padding: 14, borderRadius: 14, background: 'var(--v2-bg-1, #1e293b)', border: '1px solid var(--v2-line, #334155)', marginBottom: 14 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--v2-ink-0, #f1f5f9)' }}>
-            {person ? (rows.find((r) => r.id === person)?.name || 'Person') : 'Team average'} · last {span} days to {fmtDateShort(day)}
-          </div>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {[7, 14, 30].map((n) => <button key={n} type="button" style={pill(span === n)} onClick={() => setSpan(n)}>{n} days</button>)}
-          </div>
+        <div className="tbar">
+          <DateField value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Pick the day"
+            style={{ width: 170, height: 44 }} className="fld" />
+          {day !== today && <button type="button" className="btn o sm" onClick={() => setDay(today)}>Today</button>}
+          <select className="fld" style={{ height: 44, width: 'auto', maxWidth: '100%' }} value={person} onChange={(e) => setPerson(e.target.value)} aria-label="Pick a person">
+            <option value="">Everyone</option>
+            {[...rows].sort((a, b) => String(a.name).localeCompare(String(b.name))).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </select>
         </div>
-        {histErr ? (
-          <div style={{ color: 'var(--v2-rose, #EF4444)', fontSize: 13 }}>{histErr}</div>
-        ) : (
-          <MoveChart data={series} />
+
+        {/* Phase 688: movement chart - day score % and actions done % */}
+        <div className="box" style={{ marginBottom: 16 }}>
+          <h3>{person ? (rows.find((r) => r.id === person)?.name || 'Person') : 'Team average'}<span>last {span} days to {fmtDateShort(day)}</span></h3>
+          <div className="chips" style={{ marginBottom: 10 }}>
+            {[7, 14, 30].map((n) => <button key={n} type="button" className={chip(span === n)} aria-pressed={span === n} onClick={() => setSpan(n)}>{n} days</button>)}
+          </div>
+          {histErr ? <p className="err">{histErr}</p> : <MoveChart data={series} />}
+        </div>
+
+        {loading && (
+          <div className="tp" aria-busy="true">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="skel" style={{ height: 220 }} />)}
+          </div>
+        )}
+
+        {!loading && error && (
+          <div className="alert rose">
+            <div className="tx"><b>Could not load the team</b><span>{error}</span></div>
+            <button type="button" className="btn o sm" onClick={load}>Retry</button>
+          </div>
+        )}
+
+        {!loading && !error && rows.some((r) => r.score_kind !== 'day') && (
+          <div className="fc">
+            {[['all', 'All'], ['sales', 'Sales and telecallers'], ['office', 'Office team'], ['ops', 'Ops']].map(([k, l]) => (
+              <button key={k} type="button" className={chip(group === k)} aria-pressed={group === k} onClick={() => setGroup(k)}>{l}</button>
+            ))}
+          </div>
+        )}
+
+        {!loading && !error && rows.length === 0 && <div className="box"><p className="emp">No one to show yet.</p></div>}
+        {!loading && !error && rows.length > 0 && shown.length === 0 && <div className="box"><p className="emp">No one to show for this filter.</p></div>}
+
+        {!loading && !error && shown.length > 0 && (
+          <div className="tp" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))' }}>
+            {shown.map((r, j) => {
+              const b = band(r)
+              const off = office[r.id]
+              return (
+                <div key={r.id} className="pc" style={{ '--i': j, minWidth: 0 }}>
+                  <div className="t" style={{ flexWrap: 'wrap' }}>
+                    <UserAvatar className="av2" name={r.name} url={photos[r.id]} userId={r.id} size={40} />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</b>
+                      <span>{ROLE_LABEL[r.role] || String(r.role || '').replace(/_/g, ' ')}</span>
+                    </div>
+                    {b && <span className={`tag ${b[1]}`}>{b[0]}</span>}
+                    {(tips[r.id] || (r.next_actions || []).length > 0) && (
+                      <button type="button" className="btn o sm" onClick={() => shareOnWhatsApp(r)}
+                        title={phones[r.id] ? `Send to ${r.name} on WhatsApp` : 'No WhatsApp number saved - pick the chat'}
+                        aria-label={`Send ${r.name} the tip on WhatsApp`}>
+                        <MessageCircle size={16} strokeWidth={1.6} aria-hidden="true" />WhatsApp
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="minis" style={{ marginTop: 12 }}>
+                    {[
+                      r.score_kind === 'ontime'
+                        ? ['month score', off?.score == null ? '–' : `${Math.round(off.score)}`, tone(off?.score == null ? null : Number(off.score), 85, 60)]
+                        : [r.score_kind === 'uptime' ? (day === today ? 'uptime today' : 'uptime') : (day === today ? 'score today' : 'day score'), r.score_today == null ? '–' : `${r.score_today}%`, tone(r.score_today, 70, 40)],
+                      [day === today ? 'done today' : 'done that day', r.actions_today ? `${r.done_today}/${r.actions_today}` : '–', undefined],
+                      ['done in 14 days', r.done_rate_14d == null ? '–' : `${r.done_rate_14d}%`, tone(r.done_rate_14d, 70, 40)],
+                    ].map(([label, val, color]) => (
+                      <div key={label} className="mini"><b className="num" style={color ? { color } : undefined}>{val}</b><span>{label}</span></div>
+                    ))}
+                  </div>
+
+                  {r.score_kind === 'ontime' && off && off.score != null && (
+                    <p className="note">
+                      Tasks given {Math.round(off.task_pts)}/20 ({off.given_on_time} of {off.given} on time) · Hours {Math.round(off.hours_pts)}/50 ({Math.round(off.hours)}h) · In by 10:15 {Math.round(off.punct_pts)}/30 ({off.on_time_days} of {off.full_days} days)
+                    </p>
+                  )}
+
+                  {tips[r.id] && <p className="note" style={{ color: 'var(--ink-2)' }}>{lang === 'gu' ? 'સૂચન: ' : 'Tip: '}{tips[r.id][lang]}</p>}
+
+                  <div className="lbl">Next working day</div>
+                  {(r.next_actions || []).length === 0 ? (
+                    <p className="note" style={{ marginTop: 0 }}>No actions (nothing pending, or not made yet today).</p>
+                  ) : (
+                    <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>
+                      {r.next_actions.map((a, i) => {
+                        const to = coachLink(a)
+                        const text = coachText(a.kind, a.detail)[lang]
+                        return (
+                          <li key={i} style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--ink-2)' }}>
+                            {to ? <button type="button" className="link" style={{ textAlign: 'left', fontWeight: 500 }} onClick={() => navigate(to)}>{text}</button> : text}
+                          </li>
+                        )
+                      })}
+                    </ol>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         )}
       </div>
-
-      {loading && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, color: 'var(--v2-ink-2, #94a3b8)' }}>
-          <Loader2 size={20} style={{ animation: 'spin 1s linear infinite', marginRight: 8 }} /> Loading team…
-        </div>
-      )}
-
-      {!loading && error && (
-        <div style={{ padding: 16, borderRadius: 14, background: 'var(--danger-soft, rgba(239,68,68,0.12))', color: 'var(--v2-rose, #EF4444)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-          <span>{error}</span>
-          <button type="button" onClick={load} style={{ ...pill(false), color: 'inherit' }}>Retry</button>
-        </div>
-      )}
-
-      {!loading && !error && rows.some(r => r.score_kind !== 'day') && (
-        <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-          <button type="button" style={pill(group === 'all')} onClick={() => setGroup('all')}>All</button>
-          <button type="button" style={pill(group === 'sales')} onClick={() => setGroup('sales')}>Sales &amp; telecallers</button>
-          <button type="button" style={pill(group === 'office')} onClick={() => setGroup('office')}>Office team</button>
-          <button type="button" style={pill(group === 'ops')} onClick={() => setGroup('ops')}>Ops</button>
-        </div>
-      )}
-
-      {!loading && !error && rows.length === 0 && (
-        <div style={{ padding: 32, borderRadius: 14, background: 'var(--v2-bg-1, #1e293b)', border: '1px dashed var(--v2-line, #334155)', textAlign: 'center', color: 'var(--v2-ink-2, #94a3b8)' }}>
-          No reps to show yet.
-        </div>
-      )}
-
-      {!loading && !error && rows.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(360px, 100%), 1fr))', gap: 12 }}>
-          {rows.filter(r => !person || r.id === person).filter(r => group === 'all' || (group === 'office' ? r.score_kind === 'ontime' : group === 'ops' ? r.score_kind === 'uptime' : r.score_kind === 'day')).map(r => (
-            <div key={r.id} style={{ minWidth: 0, padding: 14, borderRadius: 14, background: 'var(--v2-bg-1, #1e293b)', border: '1px solid var(--v2-line, #334155)' }}>
-              {/* Phase 687 - header wraps on a phone (a long role tag pushed the card past the screen edge) */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-                <div style={{ minWidth: 0, fontFamily: 'var(--v2-display, "Space Grotesk")', fontSize: 17, fontWeight: 600, color: 'var(--v2-ink-0, #f1f5f9)' }}>{r.name}</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                  {(tips[r.id] || (r.next_actions || []).length > 0) && (
-                    <button type="button" className="v2d-ghost" onClick={() => shareOnWhatsApp(r)}
-                      title={phones[r.id] ? `Send to ${r.name} on WhatsApp` : 'No WhatsApp number saved - pick the chat'}
-                      aria-label={`Send ${r.name} the tip on WhatsApp`}>
-                      <MessageCircle size={14} />
-                      <span>WhatsApp</span>
-                    </button>
-                  )}
-                  <div style={{ fontSize: 12, padding: '3px 8px', borderRadius: 999, background: 'var(--v2-bg-2, #0f172a)', color: 'var(--v2-ink-2, #94a3b8)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{ROLE_LABEL[r.role] || String(r.role || '').replace(/_/g, ' ')}</div>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 10 }}>
-                {[
-                  r.score_kind === 'ontime'
-                    ? ['Month score', office[r.id]?.score == null ? '–' : `${Math.round(office[r.id].score)}`, tone(office[r.id]?.score == null ? null : Number(office[r.id].score), 85, 60)]
-                    : [r.score_kind === 'uptime' ? (day === today ? 'Uptime today' : 'Uptime') : (day === today ? 'Score today' : 'Day score'), r.score_today == null ? '–' : `${r.score_today}%`, tone(r.score_today, 70, 40)],
-                  [day === today ? 'Done today' : 'Done that day', r.actions_today ? `${r.done_today}/${r.actions_today}` : '–', 'var(--v2-ink-0, #f1f5f9)'],
-                  ['14-day done', r.done_rate_14d == null ? '–' : `${r.done_rate_14d}%`, tone(r.done_rate_14d, 70, 40)],
-                ].map(([label, val, color]) => (
-                  <div key={label} style={{ padding: 8, borderRadius: 10, background: 'var(--v2-bg-2, #0f172a)', border: '1px solid var(--v2-line, #334155)' }}>
-                    <div style={{ fontSize: 12, color: 'var(--v2-ink-2, #94a3b8)' }}>{label}</div>
-                    <div className="tabular-nums" style={{ fontFamily: 'var(--v2-display, "Space Grotesk")', fontSize: 17, fontWeight: 600, color }}>{val}</div>
-                  </div>
-                ))}
-              </div>
-
-              {r.score_kind === 'ontime' && office[r.id] && office[r.id].score != null && (
-                <div style={{ marginTop: 8, fontSize: 12, color: 'var(--v2-ink-2, #94a3b8)' }}>
-                  Tasks given {Math.round(office[r.id].task_pts)}/20 ({office[r.id].given_on_time} of {office[r.id].given} on time) · Hours {Math.round(office[r.id].hours_pts)}/50 ({Math.round(office[r.id].hours)}h) · In by 10:15 {Math.round(office[r.id].punct_pts)}/30 ({office[r.id].on_time_days} of {office[r.id].full_days} days)
-                </div>
-              )}
-
-              {tips[r.id] && (
-                <div style={{ marginTop: 10, padding: 8, borderRadius: 10, background: 'var(--v2-bg-2, #0f172a)', border: '1px solid var(--v2-line, #334155)', fontSize: 13, lineHeight: 1.4, color: 'var(--v2-ink-1, #cbd5e1)' }}>
-                  <span style={{ fontSize: 12, color: 'var(--v2-ink-2, #94a3b8)' }}>AI tip · </span>{tips[r.id][lang]}
-                </div>
-              )}
-
-              <div style={{ marginTop: 10, fontSize: 12, color: 'var(--v2-ink-2, #94a3b8)' }}>Next working day</div>
-              {(r.next_actions || []).length === 0 ? (
-                <div style={{ fontSize: 13, color: 'var(--v2-ink-1, #cbd5e1)', marginTop: 4 }}>No actions (nothing pending, or not built yet today).</div>
-              ) : (
-                <ol style={{ margin: '4px 0 0', paddingLeft: 18, display: 'grid', gap: 4 }}>
-                  {r.next_actions.map((a, i) => {
-                    const to = coachLink(a)
-                    const text = coachText(a.kind, a.detail)[lang]
-                    return (
-                      <li key={i} style={{ fontSize: 13, lineHeight: 1.4, color: 'var(--v2-ink-1, #cbd5e1)' }}>
-                        {to ? (
-                          <button type="button" onClick={() => navigate(to)} style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textAlign: 'left', cursor: 'pointer', font: 'inherit', textDecoration: 'underline', textDecorationColor: 'var(--v2-line, #334155)' }}>{text}</button>
-                        ) : text}
-                      </li>
-                    )
-                  })}
-                </ol>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
