@@ -17,6 +17,7 @@ import { useAuthStore } from '../../store/authStore'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { openExternalUrl } from '../../utils/openExternal'
 import TcBar from '../../components/tc/TcBar'
+import '../../styles/tc-new.css'   // telecaller frame styles (scoped to .tcn)
 
 export default function MyOnboardingV2({ tc = false }) {   // tc: telecaller frame at /tc/training (own bar, no incentive card)
   const me = useAuthStore(s => s.profile)
