@@ -73,7 +73,7 @@ export default function TeamWorkHrV2() {
       {who && <UserAvatar className="av2" name={data.names[t.uid]} url={sorted.find(p => p.id === t.uid)?.profile_image_url} userId={t.uid} />}
       <div className="tx"><b style={{ whiteSpace: 'normal' }}>{t.title}{t.label ? <small>{t.label}</small> : null}</b>
         <span className="s2">{[who && data.names[t.uid], t.client || 'No client', STATUS_LABEL[t.status] || t.status].filter(Boolean).join(' · ')}</span>
-        <span className="s2" style={t.late ? { color: 'var(--rose-t)', fontWeight: 600 } : undefined}>{t.late ? `${t.dueText} · due ${t.due}` : t.status === 'postponed' ? 'Waiting · postponed' : t.due ? `Due ${t.dueText}` : 'No due date'}</span>
+        <span className="s2" style={t.late ? { color: 'var(--rose-t)', fontWeight: 600 } : undefined}>{t.late ? `${t.dueText} · due ${new Date(t.due + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : t.status === 'postponed' ? 'Waiting · postponed' : t.due ? `Due ${t.dueText}` : 'No due date'}</span>
       </div>
     </div>
   )
