@@ -192,7 +192,7 @@ export default function PeopleV2() {
 
   const sub = `${working.length} people working · one file for each person`
   const action = <>
-    <button type="button" className="btn o" onClick={() => navigate('/h/team-work')}><Clock size={16} strokeWidth={1.6} />Team Work · view only</button>
+    <button type="button" className="btn o" onClick={() => navigate('/team-work')}><Clock size={16} strokeWidth={1.6} />Team Work · view only</button>
     <button type="button" className="btn o" onClick={() => navigate('/coach')}><FileText size={16} strokeWidth={1.6} />Team Evening · view only</button>
   </>
   if (error) return <HrFrame title="People" sub="One file for each person"><p className="err" role="alert">Could not load. {error.message}</p><button type="button" className="btn o" onClick={load}><RotateCw size={16} strokeWidth={1.6} />Retry</button></HrFrame>

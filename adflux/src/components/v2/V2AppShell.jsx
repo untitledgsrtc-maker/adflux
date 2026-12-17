@@ -413,8 +413,7 @@ const HR_NEW_NAV = [
   { to: '/h/me',        label: 'Me',             icon: UserRound },
 ]
 // Phase 899/902: Riya's computer side menu, on new and old pages alike = the new 6 + pages with no new home yet.
-const HR_NEW_DESK = [...HR_NEW_NAV, ...HR_NAV.filter(i => ['/admin/ta-payouts', '/team-dashboard', '/team-work', '/coach', '/my-work'].includes(i.to))
-  .map(i => i.to === '/team-work' ? { ...i, to: '/h/team-work' } : i)] // Phase 917: Team Work has a new HR page
+const HR_NEW_DESK = [...HR_NEW_NAV, ...HR_NAV.filter(i => ['/admin/ta-payouts', '/team-dashboard', '/team-work', '/coach', '/my-work'].includes(i.to))]
 // Phase 901: phone bar = 4 daily pages; Monday + Roles open from the Me page list (like the telecaller Me page).
 const MOBILE_NAV_HR_NEW = HR_NEW_NAV.filter(i => i.to !== '/h/monday' && i.to !== '/h/roles')
 
