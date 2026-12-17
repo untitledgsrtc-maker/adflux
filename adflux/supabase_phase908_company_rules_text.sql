@@ -27,7 +27,7 @@ PAY
 OTHER
 - Probation is 6 months. Notice: 15 days in probation, 30 days after.
 - Every Monday: team meeting, and a short one-on-one with HR.
-- Exact numbers for your role are on the Roles page. Ask HR if anything is not clear.$t$
+- Ask HR for the exact numbers for your role, or if anything is not clear.$t$
   FROM public.onboarding_templates t
  WHERE s.template_id = t.id AND t.kind = 'joining' AND t.is_active
    AND t.role IN ('sales', 'telecaller')
@@ -52,7 +52,7 @@ PAY
 OTHER
 - Probation is 6 months.
 - Every Monday: team meeting, and a short one-on-one with HR.
-- Exact numbers for your role are on the Roles page. Ask HR if anything is not clear.$t$
+- Ask HR for the exact numbers for your role, or if anything is not clear.$t$
   FROM public.onboarding_templates t
  WHERE s.template_id = t.id AND t.kind = 'joining' AND t.is_active
    AND t.role NOT IN ('sales', 'telecaller')

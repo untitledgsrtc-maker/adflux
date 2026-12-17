@@ -16,8 +16,9 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { openExternalUrl } from '../../utils/openExternal'
+import TcBar from '../../components/tc/TcBar'
 
-export default function MyOnboardingV2() {
+export default function MyOnboardingV2({ tc = false }) {   // tc: telecaller frame at /tc/training (own bar, no incentive card)
   const me = useAuthStore(s => s.profile)
   const [params] = useSearchParams()
   const askUser = params.get('user')
@@ -99,8 +100,9 @@ export default function MyOnboardingV2() {
   const name = (profile?.name || 'there').split(' ')[0]
 
   return (
-    <div className="v2d-page">
-      <div className="v2d-page-head">
+    <div className={tc ? 'tcn pg' : 'v2d-page'}>
+      {tc && <TcBar title="My training" sub="Steps for your new job" back={['/tc/me', 'Back to Me']} backToHistory />}
+      <div className="v2d-page-head" style={tc ? { display: 'none' } : undefined}>
         <div className="v2d-page-kicker">Onboarding</div>
         <h1 className="v2d-page-title">Welcome, {name}</h1>
         {view && <div role="note" style={{ ...card, marginTop: 12, padding: '10px 14px', borderColor: 'var(--accent, #FFE600)', color: 'var(--text)', fontSize: 13 }}>You are seeing {who?.name || 'this person'}'s training page as they see it. Nothing here can be ticked or changed.</div>}

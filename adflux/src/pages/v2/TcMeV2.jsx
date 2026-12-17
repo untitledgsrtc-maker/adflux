@@ -55,7 +55,7 @@ export default function TcMeV2() {
     <div className="tcn pg">
       <TcBar title="Me" sub={`${profile?.name ? profile.name + ' · ' : ''}${profile?.team_role === 'telecaller' ? 'Telecaller' : 'Sales'}`} back={profile?.team_role === 'telecaller' ? ['/tc/today', 'Back to Today'] : ['/s/today', 'Back to Today']} />
       <div className="list menu">
-        {(counts.training > 0 ? [[GraduationCap, 'My training', '/my-onboarding']] : []).concat(profile?.team_role === 'telecaller' ? ITEMS : sales ? SALES_NEW : ITEMS.concat(SALES_EXTRA)).map(([Icon, label, to]) => (
+        {(counts.training > 0 ? [[GraduationCap, 'My training', profile?.team_role === 'telecaller' ? '/tc/training' : '/my-onboarding']] : []).concat(profile?.team_role === 'telecaller' ? ITEMS : sales ? SALES_NEW : ITEMS.concat(SALES_EXTRA)).map(([Icon, label, to]) => (
           <button key={to} type="button" className="row" onClick={() => navigate(to)}>
             <span className="mic"><Icon size={16} strokeWidth={1.6} /></span>
             <b>{label}</b>

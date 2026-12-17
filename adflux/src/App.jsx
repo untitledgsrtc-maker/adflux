@@ -696,6 +696,7 @@ export default function App() {
           <Route path="/tc/renewals"               element={<ErrorBoundary label="Telecaller Renewals (new)"><TcRenewalsV2 /></ErrorBoundary>} />
           <Route path="/tc/whatsapp"               element={<ErrorBoundary label="Telecaller WhatsApp (new)"><TcWhatsAppV2 /></ErrorBoundary>} />
           <Route path="/tc/dashboard"              element={<ErrorBoundary label="Telecaller Dashboard (new)"><TcDashboardV2 /></ErrorBoundary>} />
+          <Route path="/tc/training"               element={<ErrorBoundary label="Telecaller Training (new)"><MyOnboardingV2 tc /></ErrorBoundary>} />
           <Route path="/tc/lead/:id"               element={<ErrorBoundary label="Telecaller Lead (new)"><TcLeadV2 /></ErrorBoundary>} />
           <Route path="/voice"                     element={<VoiceLogV2 />} />
           <Route path="/voice/evening"             element={<EveningVoiceV2 />} />
@@ -716,7 +717,7 @@ export default function App() {
           <Route path="/my-performance"            element={<SalesNewRedirect to="/tc/pay"><MyPerformanceV2 /></SalesNewRedirect>} />
           <Route path="/my-offer"                  element={<MyOfferV2 />} />
           {/* Phase 282 — every role's own onboarding (empty state if none assigned). */}
-          <Route path="/my-onboarding"             element={<MyOnboardingV2 />} />
+          <Route path="/my-onboarding"             element={<TcRedirect to="/tc/training"><MyOnboardingV2 /></TcRedirect>} />
           {/* Phase 103.F — rep's saved admin messages (push tap target) */}
           <Route path="/messages"                  element={<MessagesV2 />} />
 
