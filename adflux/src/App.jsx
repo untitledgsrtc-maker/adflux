@@ -117,6 +117,7 @@ const HrHiringV2 = lazyWithRetry(() => import('./pages/h/HiringV2'))
 const HrApprovalsV2 = lazyWithRetry(() => import('./pages/h/ApprovalsV2'))
 const HrMondayV2 = lazyWithRetry(() => import('./pages/h/MondayV2'))
 const HrPeopleV2 = lazyWithRetry(() => import('./pages/h/PeopleV2'))
+const HrTeamWorkV2 = lazyWithRetry(() => import('./pages/h/TeamWorkHrV2'))
 const HrRolesV2 = lazyWithRetry(() => import('./pages/h/RolesV2'))
 const HrMeV2 = lazyWithRetry(() => import('./pages/h/MeV2'))
 const TcLeaveV2 = lazyWithRetry(() => import('./pages/v2/TcLeaveV2'))
@@ -635,6 +636,7 @@ export default function App() {
           <Route path="/h/approvals"               element={<HrNewOnly><ErrorBoundary label="HR Approvals (new)"><HrApprovalsV2 /></ErrorBoundary></HrNewOnly>} />
           <Route path="/h/monday"                  element={<HrNewOnly><ErrorBoundary label="HR Monday (new)"><HrMondayV2 /></ErrorBoundary></HrNewOnly>} />
           <Route path="/h/people"                  element={<HrNewOnly><ErrorBoundary label="HR People (new)"><HrPeopleV2 /></ErrorBoundary></HrNewOnly>} />
+          <Route path="/h/team-work"               element={<HrNewOnly><ErrorBoundary label="HR Team Work (new)"><HrTeamWorkV2 /></ErrorBoundary></HrNewOnly>} />
           <Route path="/h/roles"                   element={<HrNewOnly><ErrorBoundary label="HR Roles (new)"><HrRolesV2 /></ErrorBoundary></HrNewOnly>} />
           <Route path="/h/me"                      element={<HrNewOnly><ErrorBoundary label="HR Me (new)"><HrMeV2 /></ErrorBoundary></HrNewOnly>} />
           <Route path="/s/today"                   element={<SalesNewOnly><ErrorBoundary label="Sales Today (new)"><SalesTodayV2 /></ErrorBoundary></SalesNewOnly>} />
@@ -658,7 +660,7 @@ export default function App() {
           <Route path="/o/hours"                   element={<OfficeNewOnly><ErrorBoundary label="Office hours (new)"><OfficeHoursV2 /></ErrorBoundary></OfficeNewOnly>} />
           <Route path="/o/me"                      element={<OfficeNewOnly><ErrorBoundary label="Office me (new)"><OfficeMeV2 /></ErrorBoundary></OfficeNewOnly>} />
           <Route path="/my-work"                   element={<OldMyWork><MyWorkV2 /></OldMyWork>} />
-          <Route path="/team-work"                 element={<TeamWorkV2 />} />
+          <Route path="/team-work"                 element={<HrNewRedirect to="/h/team-work"><TeamWorkV2 /></HrNewRedirect>} />{/* Phase 917: Riya gets the HR-look view-only page */}
           <Route path="/work-profile"              element={<WorkProfileV2 />} />
           <Route path="/ops-fix/:depotId"          element={<RequireOps execToHome><OpsFixV2 /></RequireOps>} />
           <Route path="/ops-admin"                 element={<RequirePrivileged><Navigate to="/ops-command" replace /></RequirePrivileged>} />

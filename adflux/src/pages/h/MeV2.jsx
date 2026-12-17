@@ -61,7 +61,7 @@ const MORE = [
   [HeartHandshake, 'Monday meeting', 'Thank-yous and one-on-ones', '/h/monday'],
   [ClipboardList, 'Roles and rules', 'Leave, pay and targets for each role', '/h/roles'],
   [Clock, 'My Work', 'Your own tasks and timer', '/my-work'],
-  [Briefcase, 'Team Work', 'Everyone\'s hours and tasks', '/team-work'],
+  [Briefcase, 'Team Work', 'Everyone\'s hours and tasks', '/h/team-work'],
   [Lightbulb, 'Team Evening', 'Scores and next-day actions', '/coach'],
   [MapPin, 'Sales attendance', 'Who is out in the field', '/team-dashboard'],
   [Wallet, 'TA Claims', 'Travel claims to check', '/admin/ta-payouts'],
