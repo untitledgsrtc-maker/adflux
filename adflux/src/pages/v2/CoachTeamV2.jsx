@@ -129,6 +129,10 @@ export default function CoachTeamV2() {
   const avgRate = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null
   const needHelp = rows.filter((r) => band(r)?.[0] === 'Needs help').length
   const chip = (on) => `chip${on ? ' on' : ''}`
+  // Phase 922: IST clock - next-day actions are made at 18:45, today's are ticked at 23:45
+  const hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
+  const beforeBuild = hm < '18:45'
+  const beforeCheck = day === today && hm < '23:45'
 
   return (
     <div className="v2" style={{ padding: '0 20px 24px', maxWidth: 1280, margin: '0 auto' }}>
@@ -219,7 +223,7 @@ export default function CoachTeamV2() {
                       r.score_kind === 'ontime'
                         ? ['month score', off?.score == null ? '–' : `${Math.round(off.score)}`, tone(off?.score == null ? null : Number(off.score), 85, 60)]
                         : [r.score_kind === 'uptime' ? (day === today ? 'uptime today' : 'uptime') : (day === today ? 'score today' : 'day score'), r.score_today == null ? '–' : `${r.score_today}%`, tone(r.score_today, 70, 40)],
-                      [day === today ? 'done today' : 'done that day', r.actions_today ? `${r.done_today}/${r.actions_today}` : '–', undefined],
+                      beforeCheck ? ['to do today', r.actions_today ? `${r.actions_today}` : '–', undefined] : [day === today ? 'done today' : 'done that day', r.actions_today ? `${r.done_today}/${r.actions_today}` : '–', undefined],
                       ['done in 14 days', r.done_rate_14d == null ? '–' : `${r.done_rate_14d}%`, tone(r.done_rate_14d, 70, 40)],
                     ].map(([label, val, color]) => (
                       <div key={label} className="mini"><b className="num" style={color ? { color } : undefined}>{val}</b><span>{label}</span></div>
@@ -234,22 +238,17 @@ export default function CoachTeamV2() {
 
                   {tips[r.id] && <p className="note" style={{ color: 'var(--ink-2)' }}>{lang === 'gu' ? 'સૂચન: ' : 'Tip: '}{tips[r.id][lang]}</p>}
 
+                  {/* Phase 922: today's actions (made last evening) + next working day's (made at 6:45 pm) */}
+                  {(r.today_actions || []).length > 0 && (
+                    <>
+                      <div className="lbl">{day === today ? 'Today' : `On ${fmtDateShort(day)}`}</div>
+                      <ActList list={r.today_actions} lang={lang} navigate={navigate} />
+                    </>
+                  )}
                   <div className="lbl">Next working day</div>
                   {(r.next_actions || []).length === 0 ? (
-                    <p className="note" style={{ marginTop: 0 }}>No actions (nothing pending, or not made yet today).</p>
-                  ) : (
-                    <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>
-                      {r.next_actions.map((a, i) => {
-                        const to = coachLink(a)
-                        const text = coachText(a.kind, a.detail)[lang]
-                        return (
-                          <li key={i} style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--ink-2)' }}>
-                            {to ? <button type="button" className="link" style={{ textAlign: 'left', fontWeight: 500 }} onClick={() => navigate(to)}>{text}</button> : text}
-                          </li>
-                        )
-                      })}
-                    </ol>
-                  )}
+                    <p className="note" style={{ marginTop: 0 }}>{day === today && beforeBuild ? 'Made at 6:45 pm.' : 'No actions (nothing pending).'}</p>
+                  ) : <ActList list={r.next_actions} lang={lang} navigate={navigate} />}
                 </div>
               )
             })}
@@ -257,6 +256,24 @@ export default function CoachTeamV2() {
         )}
       </div>
     </div>
+  )
+}
+
+// Phase 922: one action list; a ticked action (checked at 11:45 pm) shows Done / Not done
+function ActList({ list, lang, navigate }) {
+  return (
+    <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>
+      {list.map((a, i) => {
+        const to = coachLink(a)
+        const text = coachText(a.kind, a.detail)[lang]
+        return (
+          <li key={i} style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--ink-2)' }}>
+            {to ? <button type="button" className="link" style={{ textAlign: 'left', fontWeight: 500 }} onClick={() => navigate(to)}>{text}</button> : text}
+            {a.checked && <span className={`tag ${a.done ? 't-green' : 't-red'}`} style={{ marginLeft: 6 }}>{a.done ? 'Done' : 'Not done'}</span>}
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
