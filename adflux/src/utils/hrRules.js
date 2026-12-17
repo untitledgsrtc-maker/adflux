@@ -64,6 +64,8 @@ export function candidateStep(c, offer, calls, run, today) {
     }
   }
   if (c.stage === 'hired') return S('offer', 'Selected · fill the offer', 'green', 'offer', 'Fill offer', true)
+  // Interview on a later day: nothing to do yet, so not in Your turn; HR can still move the time.
+  if (c.stage === 'interview' && c.next_at && istDay(c.next_at) > today) return S('interview', `Interview · ${whenText(c.next_at, today)}`, 'violet', 'move', 'Change time', false)
   if (c.stage === 'interview') return S('interview', c.next_at ? `Interview · ${whenText(c.next_at, today)}` : 'Interview booked', 'violet', 'result', 'Interview result', true)
   if (c.stage === 'shortlisted') return S('interview', 'Shortlisted · fix the interview time', 'violet', 'fixint', 'Fix interview', true)
   // Future prospect: a call-back more than a week away waits in Later, not Your turn.
@@ -159,7 +161,8 @@ export function peopleReminders(p, { today }) {
 // HR never edits her own file or an owner's file (the DB refuses those too). Sales Head is for sales people only.
 export function canEditPerson(viewer, person) {
   const ok = !(person.id && person.id === viewer.id) && !['admin', 'co_owner'].includes(person.role)
-  return { travel: ok, salesHead: ok && person.role === 'sales', payRole: ok }
+  const here = person.is_active !== false // left: no travel or Sales Head switches
+  return { travel: ok && here, salesHead: ok && here && person.role === 'sales', payRole: ok }
 }
 
 // Phase 893 paid leave: from 1 Apr 2027, 6 free days each Apr-Mar, counted only after 12 months of work.

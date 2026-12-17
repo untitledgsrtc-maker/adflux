@@ -17,6 +17,9 @@ import { Chips, useSave, must, Footer } from './CandidateSheets'
 import { viewCard } from './OfferSheets'
 import { compressTo512 } from '../../components/profile/ProfilePicUploader'
 
+// Roles only the owner gives; HR never proposes them.
+const OWNER_ONLY = /proprietor|partner|^admin$/i
+
 export const dmy = (d) => d ? new Date(String(d).slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''
 export const rupees = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN')
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10)
@@ -117,7 +120,7 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
     <HrSheet open onClose={() => !s.busy && onClose()} title={p.name}
       footer={can.payRole ? <>
         <button type="button" className="btn o" onClick={() => onOpen('leaving')}>{p.left_on ? 'Change leaving' : 'Person is leaving'}</button>
-        <button type="button" className="btn o" style={{ flex: 1 }} onClick={() => onOpen('change')}>Change pay or role</button>
+        {p.is_active !== false && <button type="button" className="btn o" style={{ flex: 1 }} onClick={() => onOpen('change')}>Change pay or role</button>}
       </> : <button type="button" className="btn o" style={{ flex: 1 }} onClick={onClose}>Close</button>}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
         <UserAvatar className="av2" name={p.name} url={p.profile_image_url} userId={p.id} size={56} />
@@ -168,12 +171,14 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
         {sal > 0 && <div><span>Each leave day cuts</span><b>{rupees(sal / data.divisor)}</b></div>}
       </div>
 
+      {p.is_active !== false && <>
       <div className="lbl">Attendance · {monthName}</div>
       {!x ? <div className="skel" style={{ height: 44 }} /> : x.err ? <p className="err">Could not load attendance.</p> : <div className="tl">
         <div><span>Present</span><b>{x.att.present} days</b></div>
         <div><span>Late</span><b>{x.att.late} days</b></div><div><span>Absent</span><b>{x.att.absent} days</b></div>
       </div>}
       {x && !x.err && <p className="note" style={{ marginTop: 6 }}>Absent = a working day up to yesterday with no check-in and no approved full-day leave. {field ? 'Late by the app check-in rule.' : 'Late = first Work timer start after 10:15.'}</p>}
+      </>}
 
       <div className="lbl">Monday meeting</div>
       {x && <div className="tl">
@@ -229,7 +234,7 @@ export function ChangeSheet({ p, data, me, onClose, onSaved }) {
       <p style={{ color: 'var(--muted)', marginTop: 0 }}>Now: {p.designation || p.role} · {sal ? rupees(sal) + ' a month' : 'salary not set'} · reports to {data.names[p.manager_id] || 'no one'}</p>
       <label className="lbl" htmlFor="ch-role" style={{ display: 'block' }}>Role</label>
       <select id="ch-role" className="fld" value={role} onChange={e => setRole(e.target.value)}>
-        {[...new Set([p.designation, ...data.designations].filter(Boolean))].map(d => <option key={d}>{d}</option>)}
+        {[...new Set([p.designation, ...data.designations.filter(d => !OWNER_ONLY.test(d))].filter(Boolean))].map(d => <option key={d}>{d}</option>)}
       </select>
       <label className="lbl" htmlFor="ch-sal" style={{ display: 'block' }}>Salary each month</label>
       <input id="ch-sal" className="fld" inputMode="numeric" value={amount} onChange={e => { setAmount(e.target.value); s.setErr('') }} />

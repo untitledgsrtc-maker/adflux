@@ -204,3 +204,13 @@ test('sameName_finds_open_twin_with_other_number', () => {
   assert.deepEqual(sameName('Riya Shah', '9000000000', list), [])
   assert.deepEqual(sameName('  ', '1', list), [])
 })
+
+test('candidateStep_interview_on_a_later_day_is_not_your_turn', () => {
+  const s = candidateStep(cand({ stage: 'interview', next_at: '2026-12-19T09:30:00Z' }), null, [], null, T)
+  assert.equal(s.mine, false)
+  assert.equal(s.button.key, 'move')
+  assert.equal(candidateStep(cand({ stage: 'interview', next_at: '2026-12-14T09:30:00Z' }), null, [], null, T).mine, true)
+})
+test('canEditPerson_left_person_has_no_travel_or_sales_head', () => {
+  assert.deepEqual(canEditPerson({ role: 'hr' }, { role: 'sales', is_active: false }), { travel: false, salesHead: false, payRole: true })
+})

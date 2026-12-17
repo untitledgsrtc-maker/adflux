@@ -13,7 +13,7 @@ const OFFICE_JAN = 'From January 2027 pay: first check-in after 12:00 cuts half 
 const DECIDED = [['Probation', '6 months for everyone, as the offer letter says.', 'Already so'],
   ['Paid leave', '6 free leave days a year after 12 months of work, counted April to March. Extra days cut salary ÷ 26 (sales, telecallers) or ÷ 30 (others).', 'Starts 1 April 2027'],
   ['Sales Head', "1% of all the team's sales in the month, only when they are at least 3 × the team's salaries (the head's included).", 'On now'],
-  ['Training steps', 'Claude drafts steps for each role, Riya and the team heads edit them.', 'Drafts waiting for Riya and the team heads'],
+  ['Training steps', 'Each role has its list of steps. Riya and the team heads can change them.', 'Loaded 16 Dec 2026'],
   ['Office and operations', 'Late after 10:15 is shown only. Half day after 12:00, absent with no check-in all day.', 'Starts with January 2027 pay'],
   ['Telecaller pay', 'Answered calls only.', 'Already so']]
 const GROUPS = [ // [title, who, team_roles counted, rules(live) => rows]

@@ -38,7 +38,7 @@ const readDone = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]
 async function loadAll(today) {
   const month = today.slice(0, 7) + '-01'
   const [ur, pr, mr, tr, dr, jr, sr, hr, cr] = await Promise.all([
-    supabase.from('users').select('id, name, role').eq('is_active', true).neq('role', 'agency').order('name'),
+    supabase.from('users').select('id, name, role, is_active').order('name'),
     supabase.from('leaves').select('id, user_id, leave_date, leave_type, reason, status, is_half_day, is_paid_request, created_at').eq('status', 'pending').order('created_at').limit(500),
     supabase.from('leaves').select('id, user_id, leave_date, status, is_half_day, leave_type, reason, is_paid_request, created_at').gte('leave_date', addDays(today, -40)).lte('leave_date', addDays(today, 60)).limit(2000),
     supabase.from('work_time_entries').select('id, user_id, project_id, task_label, note, started_at, ended_at, created_at').eq('status', 'pending').order('created_at').limit(200),
@@ -53,7 +53,7 @@ async function loadAll(today) {
   const p = cr.data[0]
   const divisor = p?.unpaid_divisor_new && p.unpaid_divisor_from && today.slice(0, 7) >= p.unpaid_divisor_from ? p.unpaid_divisor_new : (p?.unpaid_divisor || 26)
   return {
-    users: ur.data, names: Object.fromEntries(ur.data.map(u => [u.id, u.name])), leaves: groupLeaves(pr.data), monthLeaves: mr.data,
+    users: ur.data.filter(u => u.is_active && u.role !== 'agency'), names: Object.fromEntries(ur.data.map(u => [u.id, u.name])), // names cover people who left, for Leave history leaves: groupLeaves(pr.data), monthLeaves: mr.data,
     times: tr.data, decided: dr.data, projects: Object.fromEntries(jr.data.map(x => [x.id, x.name])),
     salary: Object.fromEntries(sr.data.map(x => [x.user_id, Number(x.monthly_salary) || 0])), holidays: hr.data.map(x => x.holiday_date), divisor,
   }

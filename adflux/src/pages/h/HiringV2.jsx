@@ -1,7 +1,7 @@
 // HR Hiring (design hr_simple.html hire(), checklist H1-H12): one list, one status line, one button per person.
 // Every button opens a popup here: call / interview / add / not selected (CandidateSheets), offer / link / login / joining (OfferSheets).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Phone, Clock, Calendar, Send, UserPlus, Plus, List, User, MessageSquare, Briefcase, RotateCw, Copy, Check } from 'lucide-react'
+import { Phone, Clock, Calendar, Send, UserPlus, Plus, List, User, MessageSquare, Briefcase, RotateCw, Copy, Check, CalendarClock } from 'lucide-react'
 import UserAvatar from '../../components/common/UserAvatar'
 import { supabase } from '../../lib/supabase'
 import { loadHireJobs, hireKey, jobsDone } from '../../utils/hrHireJobs'
@@ -16,7 +16,7 @@ import { CandidateFile, CallSheet, InterviewSheet, RejectSheet, AddSheet, AddMan
 import TrainingStepsSheet from './TrainingStepsSheet'
 import { OfferSheet, OwnerSheet, LinkSheet, CancelOfferSheet, LoginSheet, JoiningSheet } from './OfferSheets'
 
-const IC = { call: Phone, fixint: Calendar, result: Calendar, offer: Send, fix: MessageSquare, send: Send, owner: User, link: Send, login: UserPlus, joining: List }
+const IC = { call: Phone, fixint: Calendar, result: Calendar, offer: Send, fix: MessageSquare, send: Send, owner: User, link: Send, login: UserPlus, joining: List, move: CalendarClock }
 const TONE = { blue: 'var(--blue-t)', amber: 'var(--amber-t)', violet: 'var(--violet-t)', rose: 'var(--rose-t)', green: 'var(--green-t)', muted: 'var(--muted)' }
 const OPEN = new Set(['call', 'again', 'later', 'interview', 'offer', 'owner', 'candidate', 'login'])
 const ist = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', ...o })
@@ -110,7 +110,7 @@ export default function HiringV2() {
       // shortcut: only joins from the last 30 days or later, so people from before training steps existed stay out
       if (uid && step.stage === 'done' && !data.hasRun.has(uid) && (!joinedOn || joinedOn >= addDays(today, -30)))
         step = { ...step, stage: 'joining', status: 'Joined · training not started', tone: 'amber', button: { key: 'joining', label: 'Start training' } }
-      const sub = offer && OPEN.has(step.stage) ? `${rupees(offer.fixed_salary_monthly)} a month${offer.joining_date ? ' · joins ' + shortDate(offer.joining_date) : ''}` : callLine(calls, c.created_at, today)
+      const sub = offer && OPEN.has(step.stage) ? `${rupees(offer.fixed_salary_monthly)} a month${offer.joining_date ? ' · joins ' + shortDate(offer.joining_date) : ''}` : step.stage === 'joining' || step.stage === 'done' ? '' : callLine(calls, c.created_at, today) // joined people: the call line is noise
       return { c, offer, calls, run, step, sub, since: offer?.created_at || c.created_at, joinedOn }
     })
     const mine = rows.filter(r => r.step.mine).sort((a, b) => (b.step.tone === 'rose') - (a.step.tone === 'rose') || Date.parse(a.since) - Date.parse(b.since)) // red (late / sent back) first
@@ -134,7 +134,7 @@ export default function HiringV2() {
   }, [data, today])
 
   const open1 = (r, kind = 'file') => setSheet({ kind, id: r.c.id })
-  const KIND = { call: 'call', fixint: 'int', result: 'int', offer: 'offer', fix: 'offer', owner: 'owner', send: 'link', link: 'link', login: 'login', joining: 'joining' }
+  const KIND = { call: 'call', fixint: 'int', result: 'int', offer: 'offer', fix: 'offer', owner: 'owner', send: 'link', link: 'link', login: 'login', joining: 'joining', move: 'move' }
   const act = (r) => { const k = KIND[r.step.button?.key]; if (k) open1(r, k) }
   const saved = () => { setSheet(null); load() }
   const btn = (r, cls = 'btn o sm bw') => {
