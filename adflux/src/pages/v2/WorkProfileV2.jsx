@@ -1,7 +1,7 @@
 // src/pages/v2/WorkProfileV2.jsx - Phase 365. A person's work profile: details, photo,
 // monthly check-in attendance calendar, hours + tasks this month. Own profile by default;
 // a head opens anyone's with ?user=<id>. Check-in = the first timer start of the IST day
-// (by 9:55 on time for office staff - 9:30 for sales / telecaller - to 11:30 late, after that half day).
+// (by 10:15 on time for the office pay team, 9:55 other office staff, 9:30 sales / telecaller - to 11:30 late, after that half day).
 // Attendance here does NOT change pay: leave deduction still comes from the leave requests.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -13,6 +13,7 @@ import { istTodayISO } from '../../utils/istDate'
 import ProfilePicUploader from '../../components/profile/ProfilePicUploader'
 import UserAvatar from '../../components/common/UserAvatar'
 import { fmtDur, fmtTimeIST, addDaysISO } from '../../utils/workUtils'
+import { loadOfficeScores, paidOnTime, FULL_AT, ZERO_BELOW } from '../../components/work/OnTimeScoreCard'
 
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const istParts = (iso) => {
@@ -39,6 +40,7 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
   const [parts, setParts] = useState([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
+  const [pay, setPay] = useState(undefined)   // Phase 920: office pay score row; undefined = loading, null = not available
 
   const load = useCallback(async () => {
     if (!targetId) return
@@ -63,6 +65,20 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
     setLoading(false)
   }, [targetId, ym])
   useEffect(() => { load() }, [load])
+  // Phase 920 - office team: the profile shows the SAME score as pay + the evening report (work_office_score:
+  // tasks given on time 20 + hours 50 + in by 10:15 30), 1st of the month up to yesterday (today is not over).
+  const office = paidOnTime(person?.role)
+  useEffect(() => {
+    if (!office || !targetId) return
+    const from = `${ym}-01`
+    const last = addDaysISO(shiftMonth(ym, 1) + '-01', -1)
+    const to = last < today ? last : addDaysISO(today, -1)
+    if (to < from) { setPay(null); return }
+    let off = false
+    setPay(undefined)
+    loadOfficeScores(from, to).then((rows) => { if (!off) setPay((rows || []).find((x) => x.user_id === targetId) || null) })
+    return () => { off = true }
+  }, [office, targetId, ym, today])
 
   // per day: first start (check-in), total seconds
   const days = useMemo(() => {
@@ -80,8 +96,9 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
   const holBy = useMemo(() => { const m = {}; holidays.forEach((h) => { m[h.holiday_date] = h }); return m }, [holidays])
 
   // owner 16 Oct 2026: office staff are on time by 9:55; sales + telecaller (field) stay at 9:30
-  const onTimeMins = ['sales', 'telecaller'].includes(person?.role) ? 9 * 60 + 30 : 9 * 60 + 55
-  const onTimeLabel = onTimeMins === 9 * 60 + 55 ? '09:55' : '09:30'
+  // Phase 920: office team (pay roles) on time by 10:15, the pay rule's "in by 10:15"
+  const onTimeMins = ['sales', 'telecaller'].includes(person?.role) ? 9 * 60 + 30 : paidOnTime(person?.role) ? 10 * 60 + 15 : 9 * 60 + 55
+  const onTimeLabel = onTimeMins === 10 * 60 + 15 ? '10:15' : onTimeMins === 9 * 60 + 55 ? '09:55' : '09:30'
   const cells = useMemo(() => {
     const first = new Date(`${ym}-01T00:00:00Z`)
     const dow = (first.getUTCDay() + 6) % 7                       // Monday first
@@ -208,6 +225,30 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
                 <button className="wk-btn o ic" aria-label="Next month" disabled={ym >= today.slice(0, 7)} onClick={() => setYm(shiftMonth(ym, 1))}><ChevronRight size={16} aria-hidden="true" /></button>
               </div>
             </div>
+            {office ? (() => {
+              const v = pay?.score == null ? null : Math.round(Number(pay.score))
+              const rows = pay ? [
+                ['Tasks given on time', pay.task_pts, 20, `${pay.given_on_time} of ${pay.given} on time`],
+                ['Hours', pay.hours_pts, 50, `${Math.round(Number(pay.hours))} h`],
+                ['In by 10:15', pay.punct_pts, 30, `${pay.on_time_days} of ${pay.full_days} days`],
+              ] : []
+              return (
+                <div className="wk-card" style={{ marginBottom: 16 }}>
+                  <div className="wk-row" style={{ alignItems: 'flex-end', marginBottom: 12 }}>
+                    <div><div className="wk-eyb">Month score</div><div className="wk-kpi-n" style={{ color: v == null ? undefined : v >= FULL_AT ? 'var(--success)' : v >= ZERO_BELOW ? 'var(--warning)' : 'var(--danger)' }}>{pay === undefined ? '…' : v == null ? '-' : v}<span className="wk-sm"> / 100</span></div></div>
+                    <div className="wk-sm" style={{ maxWidth: 260, textAlign: 'right' }}>Same score as pay and the evening report. 1st of the month up to yesterday.</div>
+                  </div>
+                  {pay === null && <div className="wk-sm">{targetId === uid || ['admin', 'co_owner', 'hr', 'accounts'].includes(profile?.role) ? 'No working day counted yet this month.' : 'Only admin, HR and accounts see another person\'s pay score.'}</div>}
+                  {rows.map(([label, pts, max, note]) => (
+                    <div key={label} style={{ marginBottom: 10 }}>
+                      <div className="wk-row" style={{ fontSize: 13, marginBottom: 4 }}><span>{label}</span><span className="wk-num">{Math.round(Number(pts) * 10) / 10} / {max}</span></div>
+                      <div className="wk-bar-h"><i style={{ width: `${Math.min(100, Number(pts) / max * 100)}%` }} /></div>
+                      <div className="wk-sm" style={{ marginTop: 2 }}>{note}</div>
+                    </div>
+                  ))}
+                </div>
+              )
+            })() : (
             <div className="wk-card" style={{ marginBottom: 16 }}>
               <div className="wk-row" style={{ alignItems: 'flex-end', marginBottom: 12 }}>
                 <div><div className="wk-eyb">Work score</div><div className="wk-kpi-n" style={{ color: score.total == null ? undefined : score.total >= 75 ? 'var(--success)' : score.total >= 50 ? 'var(--warning)' : 'var(--danger)' }}>{score.total == null ? '-' : score.total}<span className="wk-sm"> / 100</span></div></div>
@@ -221,6 +262,7 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
                 </div>
               ))}
             </div>
+            )}
             <div className="wk-kpis" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
               {kpi('Present days', present.length)}
               {kpi('On time', onTime, `By ${onTimeLabel}`, 'var(--success)')}
