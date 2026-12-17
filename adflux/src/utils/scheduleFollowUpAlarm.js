@@ -30,6 +30,37 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 // see two channels and have to toggle both.
 const CHANNEL_ID = 'untitled_default'
 
+// Phase 924 - Android refuses a 501st alarm per app with an exception thrown on
+// the plugin thread, which JS cannot catch: the app closes, and closes again on
+// every launch (Aarti, 17 Dec 2026: 1,640 open follow-ups, 500 alarms). Keep the
+// phone under this cap, nearest follow-ups first; FCM still covers the rest.
+const MAX_ALARMS = 300
+const FU_ID_MIN = 2_000_000_001
+const atMs = n => { const t = new Date(n?.schedule?.at).getTime(); return isNaN(t) ? Infinity : t }
+
+async function pendingFollowUpAlarms() {
+  const { notifications = [] } = await LocalNotifications.getPending()
+  return { all: notifications.length, fu: notifications.filter(n => n.id >= FU_ID_MIN) }
+}
+
+// Room for one more alarm at targetMs? Drops the furthest-out alarm when full
+// and the new one is nearer; false = skip (also on any error, never risk a crash).
+async function makeRoom(targetMs, id) {
+  try {
+    const { all, fu } = await pendingFollowUpAlarms()
+    if (fu.some(n => n.id === id)) return true // replaces itself
+    let over = all + 1 - MAX_ALARMS
+    if (over <= 0) return true
+    const far = fu.filter(n => atMs(n) > targetMs).sort((a, b) => atMs(b) - atMs(a)).slice(0, over)
+    if (far.length < over) return false
+    await LocalNotifications.cancel({ notifications: far.map(n => ({ id: n.id })) })
+    return true
+  } catch (e) {
+    console.warn('[localnotif] room check failed:', e?.message || e)
+    return false
+  }
+}
+
 // Stable id-from-uuid. LocalNotifications.schedule expects a 32-bit
 // signed int. We hash the follow-up uuid into a deterministic
 // positive int in the upper half of the range so we don't collide
@@ -64,7 +95,7 @@ function alarmIdFromUuid(uuid) {
  *   follow_up_date (YYYY-MM-DD). Optional: lead_name, follow_up_time
  *   (HH:MM or HH:MM:SS), note.
  */
-export async function scheduleFollowUpAlarm(fu) {
+export async function scheduleFollowUpAlarm(fu, { roomChecked = false } = {}) {
   if (!Capacitor.isNativePlatform()) return
   if (!fu || !fu.id || !fu.follow_up_date) return
 
@@ -89,6 +120,7 @@ export async function scheduleFollowUpAlarm(fu) {
   if (target.getTime() <= Date.now()) return  // past = no schedule
 
   const id = alarmIdFromUuid(fu.id)
+  if (!roomChecked && !(await makeRoom(target.getTime(), id))) return
   const leadName = fu.lead_name || fu.lead?.name || 'Lead'
   const noteBody = fu.note?.trim() || 'Follow-up due'
 
@@ -145,11 +177,23 @@ export async function cancelFollowUpAlarm(followUpId) {
 export async function scheduleManyFollowUpAlarms(followUps) {
   if (!Capacitor.isNativePlatform()) return
   if (!Array.isArray(followUps) || followUps.length === 0) return
-  for (const fu of followUps) {
-    // Sequential — LocalNotifications.schedule is cheap and parallel
-    // calls can race the cancel-then-schedule pattern.
+  // Phase 924 - first drop every follow-up alarm not in this (nearest-first) batch,
+  // so the phone never passes MAX_ALARMS. Later ones return when they are near.
+  const batch = followUps.slice(0, MAX_ALARMS - 50)
+  try {
+    const keep = new Set(batch.map(fu => alarmIdFromUuid(fu.id)))
+    const { all, fu } = await pendingFollowUpAlarms()
+    const drop = fu.filter(n => !keep.has(n.id)).map(n => ({ id: n.id }))
+    if (drop.length) await LocalNotifications.cancel({ notifications: drop })
+    if (all - fu.length + batch.length > MAX_ALARMS) return // other alarms + this batch
+  } catch (e) {
+    console.warn('[localnotif] backfill trim failed:', e?.message || e)
+    return
+  }
+  for (const fu of batch) {
+    // Sequential: parallel calls can race the cancel-then-schedule pattern.
     // eslint-disable-next-line no-await-in-loop
-    await scheduleFollowUpAlarm(fu)
+    await scheduleFollowUpAlarm(fu, { roomChecked: true })
   }
 }
 
