@@ -703,11 +703,27 @@ export function JoiningSheet({ r, onClose, onSaved }) {
         <div className="pg" style={{ marginBottom: 8 }}><i style={{ width: `${training.length ? nDone(training) / training.length * 100 : 0}%` }} /></div>
         {training.map(it => {
           const mine = it.owner !== 'hire', d = it.p.status === 'done'
-          const sub = it.has_test ? (it.p.test_score == null ? 'test not taken yet' : `test ${it.p.test_score}% · ${it.p.test_passed ? 'passed' : 'not passed, can try again'}`) : d ? 'done' : mine ? 'tap to tick' : `waiting for ${fn}`
+          const together = !mine && !it.has_test // hire step HR can tick after watching it with them
+          const sub = it.has_test ? (it.p.test_score == null ? 'test not taken yet' : `test ${it.p.test_score}% · ${it.p.test_passed ? 'passed' : 'not passed, can try again'}`) : d ? 'done' : mine ? 'tap to tick' : `waiting for ${fn} · tap to tick if done together`
           const body = <><span className="bx" style={d ? on : undefined} /><span style={{ flex: 1, fontSize: 14 }}>{it.title}<br /><small style={{ color: 'var(--muted)' }}>{sub}</small></span><span className={'tag t-' + who[it.owner]?.[1]}>{who[it.owner]?.[0] || 'HR'}</span></>
-          return mine
-            ? <button key={it.id} type="button" className="rr tall" aria-pressed={d} disabled={s.busy} onClick={() => tick(it)}>{body}</button>
-            : <div key={it.id} className="rr tall" style={{ cursor: 'default' }}>{body}</div>
+          const links = it.material_type === 'link' ? [['Hindi', it.material_url], ['Gujarati', it.material_url_gu]].filter(([, u]) => u) : []
+          return <div key={it.id}>
+            {mine || together
+              ? <button type="button" className="rr tall" aria-pressed={d} disabled={s.busy} onClick={() => tick(it)}>{body}</button>
+              : <div className="rr tall" style={{ cursor: 'default' }}>{body}</div>}
+            {links.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '0 0 10px 40px' }}>
+              {links.map(([lang, u]) => (
+                <button key={lang} type="button" className="btn o sm" onClick={() => { const id = youtubeId(u); if (id) setVid({ step: it.id, id }); else openExternalUrl(u) }}>
+                  <Play size={14} strokeWidth={1.6} />Play {lang}</button>))}
+            </div>}
+            {vid?.step === it.id && <div style={{ margin: '0 0 12px 40px' }}>
+              <div style={{ position: 'relative', paddingTop: '56.25%', borderRadius: 10, overflow: 'hidden', background: 'var(--bg)' }}>
+                <iframe title="Training video" src={`https://www.youtube-nocookie.com/embed/${vid.id}?autoplay=1&rel=0&playsinline=1`}
+                  allow="autoplay; encrypted-media; fullscreen" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+              </div>
+              <button type="button" className="btn o sm" style={{ marginTop: 8 }} onClick={() => setVid(null)}><X size={14} strokeWidth={1.6} />Close video</button>
+            </div>}
+          </div>
         })}
       </>}
         <div className="lbl">Joining jobs · {jobsDone(jobs)} of {jobs.length}</div>
@@ -725,7 +741,7 @@ export function JoiningSheet({ r, onClose, onSaved }) {
             : <div key={j.partId} className="rr" style={{ cursor: 'default' }}>{body}</div>
         })}
         {!jobs.length && <p className="note">No joining jobs for {fn}. They are made when the candidate is marked Selected.</p>}
-        <p className="note">Steps with {fn}'s name are done on {fn}'s own phone. A test passes at 70% and can be taken again. Joining jobs are the same tasks as on My Work: a tick here ticks them there too.</p>
+        <p className="note">Steps with {fn}'s name are done on {fn}'s own phone, or ticked here after you watch them together. A test passes at 70% and can be taken again. Joining jobs are the same tasks as on My Work: a tick here ticks them there too.</p>
       </>}
       <p className="err" role="alert">{s.err}</p>
     </HrSheet>
