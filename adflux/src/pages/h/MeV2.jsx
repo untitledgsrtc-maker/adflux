@@ -12,7 +12,7 @@ import { toastSuccess, toastError } from '../../components/v2/Toast'
 import { useAuthStore } from '../../store/authStore'
 import { istTodayISO } from '../../utils/istDate'
 import { openExternalUrl } from '../../utils/openExternal'
-import { loadOfficeScores } from '../../components/work/OnTimeScoreCard'
+import { loadOfficeScores, monthRange } from '../../components/work/OnTimeScoreCard'
 import { RequestLeaveModal } from '../../components/leads/RepDayTools'
 import { Chips, useSave, must } from './CandidateSheets'
 import { PersonSheet, dmy } from './PersonSheet'
@@ -25,7 +25,8 @@ async function loadMe(uid) {
   const today = istTodayISO(), month = today.slice(0, 8) + '01'
   const monday = addDays(today, -((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7))
   const [sc, calls, added, ints, offers, joined, weekOffers, notes, open, mine, rep, pc] = await Promise.all([
-    loadOfficeScores(month, today),
+    // Phase 920.2: 1st to yesterday, the same range as pay, the profile and the evening report (today is not over)
+    monthRange() ? loadOfficeScores(...monthRange()) : Promise.resolve([]),
     supabase.from('hr_candidate_calls').select('duration_seconds, outcome').eq('called_by', uid).gte('call_at', dayStart(today)).limit(2000),
     supabase.from('hr_candidates').select('id', { count: 'exact', head: true }).gte('created_at', dayStart(today)),
     supabase.from('hr_candidates').select('id', { count: 'exact', head: true }).eq('stage', 'interview').gte('next_at', dayStart(today)).lt('next_at', dayStart(addDays(today, 1))),
@@ -118,7 +119,7 @@ export default function MeV2() {
     <HrFrame title="Me" sub={sub}>
       <section className="hero solo"><span className="eb">Work score · {monthName}</span>
         <b className="hn num">{score ?? '-'} <small>of 100</small></b>
-        <span className="hc">{score == null ? (d.scoreFailed ? 'Could not load the score. Open this page again to retry.' : 'Shows after your first working day this month') : '85 or more = full variable pay · same number your pay uses'}</span></section>
+        <span className="hc">{score == null ? (d.scoreFailed ? 'Could not load the score. Open this page again to retry.' : 'Shows after your first working day this month') : '85 or more = full variable pay · same number your pay uses · up to yesterday'}</span></section>
       {/* Phase 901: pages that are not on the phone bar, one tap each (same idea as the telecaller Me list) */}
       <div className="lst phone-only" style={{ marginBottom: 16 }}>
         {(training > 0 ? [[GraduationCap, 'My training', 'Steps for your new job', '/my-onboarding']] : []).concat(MORE).map(([Icon, label, sub, to], i) => (
