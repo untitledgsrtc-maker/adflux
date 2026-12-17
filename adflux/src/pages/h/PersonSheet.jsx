@@ -49,7 +49,17 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
       supabase.from('work_sessions').select('work_date, check_in_at, check_in_status').eq('user_id', p.id).gte('work_date', month),
       supabase.from('thank_you_recipients').select('thank_you_id, thank_yous!inner(meeting_date)').eq('user_id', p.id).gte('thank_yous.meeting_date', month),
       supabase.from('one_on_ones').select('meeting_date, has_issue, issue, status').eq('user_id', p.id).order('meeting_date', { ascending: false }).limit(1),
-      p.role === 'hr' ? supabase.from('hr_day_reports').select('report_date, shared_at').eq('user_id', p.id).gte('report_date', addDays(today, -6)) : Promise.resolve({ data: null }),
+      // Phase 920.3: an HR evening report = the hiring report (Me page) OR the My Work day report, one per day, earliest time
+      p.role === 'hr' ? Promise.all([
+        supabase.from('hr_day_reports').select('report_date, shared_at').eq('user_id', p.id).gte('report_date', addDays(today, -6)),
+        supabase.from('work_report_shares').select('work_date, shared_at').eq('user_id', p.id).gte('work_date', addDays(today, -6)),
+      ]).then(([h, w]) => {
+        if (h.error && w.error) return { error: h.error }
+        const by = {}
+        for (const r of [...(h.data || []), ...(w.data || []).map((x) => ({ report_date: x.work_date, shared_at: x.shared_at }))])
+          if (!by[r.report_date] || Date.parse(r.shared_at) < Date.parse(by[r.report_date].shared_at)) by[r.report_date] = r
+        return { data: Object.values(by) }
+      }) : Promise.resolve({ data: null }),
       supabase.from('holidays').select('holiday_date').eq('is_active', true).gte('holiday_date', month).lte('holiday_date', today),
       supabase.from('leaves').select('leave_date').eq('user_id', p.id).eq('status', 'approved').eq('is_half_day', false).gte('leave_date', month).lte('leave_date', today),
       supabase.from('hr_change_requests').select('new_role, new_salary, from_date').eq('user_id', p.id).eq('status', 'approved').not('new_salary', 'is', null).order('from_date', { ascending: false }).limit(1),
