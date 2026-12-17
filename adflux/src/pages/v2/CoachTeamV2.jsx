@@ -18,6 +18,8 @@ import { addDaysISO, fmtDateShort } from '../../utils/workUtils'
 import { loadOfficeScores } from '../../components/work/OnTimeScoreCard'
 import DateField from '../../components/work/DateField'
 
+const SECTIONS = [['day', 'Sales and telecallers'], ['ontime', 'Office team'], ['uptime', 'Ops']]
+
 // Phase 687 - readable role tag (was the raw code, e.g. OPERATION_EXECUTIVE)
 const ROLE_LABEL = { operation_executive: 'Ops executive', operation_head: 'Ops head', office_admin: 'Office admin', staff: 'Work team', hr: 'HR' }
 
@@ -36,6 +38,7 @@ export default function CoachTeamV2() {
   const [lang, setLang] = useState('en')
   const [tips, setTips] = useState({})   // Phase 577: user_id -> latest AI tip
   const [phones, setPhones] = useState({})   // Phase 616: user_id -> whatsapp_number
+  const [open, setOpen] = useState({})   // Phase 923: user_id -> tip opened
   const [photos, setPhotos] = useState({})   // Phase 921: user_id -> profile photo
   const [group, setGroup] = useState('all')   // Phase 575/576: all | sales | office | ops
   // Phase 688: pick the day, one person, and see the movement over the last N days
@@ -124,6 +127,15 @@ export default function CoachTeamV2() {
     if (v == null) return null
     return v >= good ? ['Good', 't-green'] : v >= ok ? ['Okay', 't-amber'] : ['Needs help', 't-red']
   }
+  // Phase 923: Needs help first, then Okay, Good, no score; lowest score first inside each
+  const RANK = { 'Needs help': 0, Okay: 1, Good: 2 }
+  const byNeed = (a, b) => {
+    const ra = RANK[band(a)?.[0]] ?? 3, rb = RANK[band(b)?.[0]] ?? 3
+    if (ra !== rb) return ra - rb
+    const sa = mainScore(a).v, sb = mainScore(b).v
+    if (sa != null && sb != null && sa !== sb) return sa - sb
+    return String(a.name).localeCompare(String(b.name))
+  }
   const shown = rows.filter((r) => !person || r.id === person).filter((r) => group === 'all' || (group === 'office' ? r.score_kind === 'ontime' : group === 'ops' ? r.score_kind === 'uptime' : r.score_kind === 'day'))
   const rates = rows.map((r) => r.done_rate_14d).filter((v) => v != null)
   const avgRate = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null
@@ -196,8 +208,16 @@ export default function CoachTeamV2() {
         {!loading && !error && rows.length > 0 && shown.length === 0 && <div className="box"><p className="emp">No one to show for this filter.</p></div>}
 
         {!loading && !error && shown.length > 0 && (
+          SECTIONS.map(([kind, title]) => {
+            // Phase 923: one section per team (each number means one thing), worst first inside it
+            const list = shown.filter((r) => r.score_kind === kind).sort(byNeed)
+            if (!list.length) return null
+            const help = list.filter((r) => band(r)?.[0] === 'Needs help').length
+            return (
+          <section key={kind} style={{ marginBottom: 20 }}>
+          <div className="gh"><h2>{title}</h2><span className="c">{list.length}{help ? ` · ${help} need${help === 1 ? 's' : ''} help` : ''}</span></div>
           <div className="tp" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))' }}>
-            {shown.map((r, j) => {
+            {list.map((r, j) => {
               const b = band(r)
               const off = office[r.id]
               return (
@@ -236,7 +256,19 @@ export default function CoachTeamV2() {
                     </p>
                   )}
 
-                  {tips[r.id] && <p className="note" style={{ color: 'var(--ink-2)' }}>{lang === 'gu' ? 'સૂચન: ' : 'Tip: '}{tips[r.id][lang]}</p>}
+                  {tips[r.id] && (
+                    <div className="note" style={{ color: 'var(--ink-2)' }}>
+                      {/* Phase 923: tip folded to 2 lines with its date; tips are made weekly */}
+                      <p style={open[r.id] ? undefined : { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {lang === 'gu' ? 'સૂચન: ' : 'Tip: '}{tips[r.id][lang]}
+                      </p>
+                      <button type="button" className="link" style={{ fontSize: 12, minHeight: 32 }} aria-expanded={!!open[r.id]}
+                        onClick={() => setOpen((o) => ({ ...o, [r.id]: !o[r.id] }))}>
+                        {open[r.id] ? 'Less' : 'More'}
+                      </button>
+                      <span style={{ color: 'var(--subtle)' }}> · made {fmtDateShort(tips[r.id].tip_date)}</span>
+                    </div>
+                  )}
 
                   {/* Phase 922: today's actions (made last evening) + next working day's (made at 6:45 pm) */}
                   {(r.today_actions || []).length > 0 && (
@@ -253,6 +285,9 @@ export default function CoachTeamV2() {
               )
             })}
           </div>
+          </section>
+            )
+          })
         )}
       </div>
     </div>
