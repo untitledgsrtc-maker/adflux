@@ -104,7 +104,16 @@ export default function ApprovalsV2() {
       .map(x => ({ key: 'd' + x.id, name: name(x.user_id), what: 'Forgotten time', ok: x.status === 'approved' }))
     const approvedLv = data.monthLeaves.filter(l => l.status === 'approved' && l.leave_date.slice(0, 7) === monthStr).reduce((s, l) => s + (l.is_half_day ? 0.5 : 1), 0)
     const rejected = groupLeaves(data.monthLeaves.filter(l => l.status === 'rejected' && l.leave_date.slice(0, 7) === monthStr)).length + data.decided.filter(x => x.status === 'declined').length
-    return { all, leaveItems, timeItems, mineTime, month: { approvedLv, approvedTime: data.decided.filter(x => x.status === 'approved').length, rejected } }
+    // Decided leave of the last 40 days and the next 60 (what loadAll already reads), newest first
+    const histItems = groupLeaves(data.monthLeaves.filter(l => l.status !== 'pending')).map(g => {
+      const dates = [...g.dates].sort(), nd = dates.length * (g.is_half_day ? 0.5 : 1)
+      return {
+        key: 'h' + g.ids[0], hist: true, ok: g.status === 'approved', uid: g.user_id, name: name(g.user_id), first: dates[0],
+        label: g.status === 'approved' ? 'Approved' : 'Rejected',
+        line: `${daysText(dates)} · ${nd} ${nd === 1 ? 'day' : 'days'}${g.is_half_day ? ' (half)' : ''} · ${TYPE[g.leave_type] || g.leave_type} · ${g.is_paid_request ? 'paid' : 'unpaid'}${g.reason ? ` · "${g.reason}"` : ''}`,
+      }
+    }).sort((a, b) => b.first.localeCompare(a.first))
+    return { all, leaveItems, timeItems, histItems, mineTime, month: { approvedLv, approvedTime: data.decided.filter(x => x.status === 'approved').length, rejected } }
   }, [data, today, me?.id, me?.role])
 
   async function decide(item, ok, why) {
@@ -136,10 +145,12 @@ export default function ApprovalsV2() {
   if (error) return <HrFrame title="Approvals" action={action}><p className="err" role="alert">Could not load approvals. {error.message}</p><button type="button" className="btn o" onClick={load}><RotateCw size={16} strokeWidth={1.6} />Retry</button></HrFrame>
   if (!view) return <HrFrame title="Approvals" action={action}><div className="skel" style={{ height: 150, marginBottom: 20 }} /><div className="skel" style={{ height: 260 }} /></HrFrame>
 
-  const { all, leaveItems, timeItems, mineTime, month } = view
+  const { all, leaveItems, timeItems, histItems, mineTime, month } = view
   const first = all.find(x => !x.own)
-  const list = tab === 'lv' ? leaveItems : tab === 'wk' ? timeItems : all
-  const buttons = (x, big) => x.own
+  const list = tab === 'lv' ? leaveItems : tab === 'wk' ? timeItems : tab === 'hist' ? histItems : all
+  const buttons = (x, big) => x.hist
+    ? <span style={{ color: `var(--${x.ok ? 'green' : 'rose'}-t)`, fontWeight: 600 }}>{x.label}</span>
+    : x.own
     ? <span className="s2">The owner decides your own {x.kind === 'leave' ? 'leave' : 'time'}.</span>
     : <>
       <button type="button" className={big ? 'btn y' : 'btn o sm'} disabled={busy} onClick={() => decide(x, true)}><Check size={16} strokeWidth={1.6} />Approve</button>
@@ -165,7 +176,7 @@ export default function ApprovalsV2() {
       )}
 
       <div className="tbar"><div className="tabs">
-        {[['all', 'All', all.length], ['lv', 'Leave', leaveItems.length], ['wk', 'Forgotten time', timeItems.length]].map(([k, l, n]) => (
+        {[['all', 'All', all.length], ['lv', 'Leave', leaveItems.length], ['wk', 'Forgotten time', timeItems.length], ['hist', 'Leave history', 0]].map(([k, l, n]) => (
           <button key={k} type="button" className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}{n ? <span className="num">{n}</span> : null}</button>
         ))}
       </div></div>
@@ -177,16 +188,17 @@ export default function ApprovalsV2() {
             <div key={x.key} className="row td" style={{ '--i': i }}>
               <UserAvatar className="av2" name={x.name} userId={x.uid} />
               <div className="tx">
-                <b>{x.name}<small>{x.label}</small></b>
+                <b>{x.name}<small>{x.hist ? 'Leave' : x.label}</small></b>
                 <span className="s2">{x.line}</span>
                 {x.early && <span className="s2" style={{ color: 'var(--rose-t)', fontWeight: 600 }}><AlertTriangle size={14} strokeWidth={1.6} /> {x.early}</span>}
                 {x.warn && <span className="s2" style={{ color: 'var(--amber-t)', fontWeight: 600 }}><AlertTriangle size={14} strokeWidth={1.6} /> {x.warn}</span>}
                 {x.pay && <span className="s2">{x.pay}</span>}
-                <span className="s2">waiting {waitText(x.since)}</span>
+                {!x.hist && <span className="s2">waiting {waitText(x.since)}</span>}
               </div>
               {buttons(x)}
             </div>
           ))}
+          {tab === 'hist' && <p className="note">Approved and rejected leave from the last 40 days and the next 60. Each person's full year is in their file on People.</p>}
           {!list.length && <p className="emp">Nothing here.</p>}
         </div></div>
         <div className="md">
