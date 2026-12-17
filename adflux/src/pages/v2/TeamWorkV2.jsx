@@ -1,10 +1,9 @@
 // src/pages/v2/TeamWorkV2.jsx - Phase 365. The head / admin view of the Work module:
 // Overview, Tasks board, People (live timers + who is on the timeclock), Clients, Timeline,
 // Hours & cost (cost = admin + accounts only), Approvals (added-later time).
-import { OnTimeCell, paidOnTime } from '../../components/work/OnTimeScoreCard'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
-import { Plus, Loader2, Check, X, AlertTriangle, Clock, Users, Repeat, Moon, Pencil, GitMerge, Archive, ArchiveRestore, Building2, Calendar, Trash2 } from 'lucide-react'
+import { Navigate } from 'react-router-dom'
+import { Plus, Loader2, Check, X, AlertTriangle, Repeat, Pencil, GitMerge, Archive, ArchiveRestore, Building2, Calendar } from 'lucide-react'
 import '../../styles/work.css'
 import '../../styles/work-glass.css'
 import { supabase } from '../../lib/supabase'
@@ -14,7 +13,7 @@ import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { istTodayISO } from '../../utils/istDate'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
-import { fmtDur, fmtClock, dayStartISO, addDaysISO, fmtTimeIST, fmtDateShort, dueState, initialsOf, clientColor, istHour, istHourOf } from '../../utils/workUtils'
+import { fmtDur, dayStartISO, addDaysISO, fmtTimeIST, fmtDateShort, dueState, initialsOf, clientColor, istHourOf } from '../../utils/workUtils'
 import WorkCalendar from '../../components/work/WorkCalendar'
 import ActivityTab from '../../components/work/ActivityTab'
 import InsightsTab from '../../components/work/InsightsTab'
@@ -25,9 +24,11 @@ import PostponeModal from '../../components/work/PostponeModal'
 import TaskDetailModal from '../../components/work/TaskDetailModal'
 import DateField from '../../components/work/DateField'
 import RepeatingTasksCard from '../../components/work/RepeatingTasksCard'
+import { TeamTop, TeamPeople } from '../../components/work/TeamNewLook'
 
-const TABS = [['overview', 'Overview'], ['tasks', 'Tasks'], ['people', 'People'], ['clients', 'Clients'],
-  ['timeline', 'Timeline'], ['calendar', 'Calendar'], ['hours', 'Hours & cost'], ['activity', 'Activity'], ['insights', 'Insights'], ['approvals', 'Approvals']]
+// Phase 919 - new office design: People first; Clients + repeating duties live under Setup; Overview folded into the new top
+const TABS = [['people', 'People'], ['timeline', 'Timeline'], ['hours', 'Hours and cost'], ['tasks', 'Tasks'], ['calendar', 'Calendar'],
+  ['approvals', 'Approvals'], ['activity', 'Activity'], ['insights', 'Insights'], ['setup', 'Setup']]
 const RANGES = [['today', 'Today'], ['yesterday', 'Yesterday'], ['7', 'Past 7 days'], ['30', 'Past 30 days'], ['custom', 'Pick a date']]
 
 export default function TeamWorkV2() {
@@ -41,7 +42,7 @@ export default function TeamWorkV2() {
   const viewOnly = role === 'hr'
   const today = istTodayISO()
 
-  const [tab, setTab] = useState('overview')
+  const [tab, setTab] = useState('people')
   const [range, setRange] = useState('today')
   const [custom, setCustom] = useState(today)
   const [loading, setLoading] = useState(true)
@@ -206,38 +207,18 @@ export default function TeamWorkV2() {
     if (p.task_id && p.task?.project_id) taskClient[p.task_id] = projName(p.task.project_id)
     if (p.task_id && p.assignee_id) { const a = (taskPeople[p.task_id] = taskPeople[p.task_id] || []); if (!a.includes(p.assignee_id)) a.push(p.assignee_id) }
   })
-  const openCount = parts.filter((p) => p.status !== 'finished' && p.status !== 'postponed').length
   const lateOnBoard = items.filter((i) => i.status !== 'finished' && i.status !== 'postponed' && dueState(i.due, i.status).cls === 'bad').length   // Phase 521: same filtered list the board shows
-  const lateParts = parts.filter((p) => p.status !== 'finished' && p.status !== 'postponed' && dueState(p.due_date || p.task?.due_date, p.status).cls === 'bad')
-  // Phase 485: the Finished tile and the ring follow the date filter (they were always "since 00:00 today", so Today and Yesterday showed the same 43%)
   const isTodayRange = from === today && to === today
-  const rangeLabelHero = from === to ? fmtDateShort(from) : `${fmtDateShort(from)} to ${fmtDateShort(to)}`
-  const fr0 = Date.parse(dayStartISO(from)), fr1 = Date.parse(dayStartISO(addDaysISO(to, 1)))
-  const finishedToday = parts.filter((p) => { if (p.status !== 'finished' || !p.finished_at) return false; const t = Date.parse(p.finished_at); return t >= fr0 && t < fr1 }).length
-  // still open and due on/before the end of the range (or no due date): what was left to do for that range. Today keeps the old "all open now".
-  const openForRing = isTodayRange ? openCount : parts.filter((p) => p.status !== 'finished' && p.status !== 'postponed' && (!(p.due_date || p.task?.due_date) || (p.due_date || p.task?.due_date) <= to)).length
-  const teamSecs = (report?.by_person || []).reduce((s, p) => s + Number(p.seconds || 0), 0)
   const memberIds = members.map((m) => m.user_id)
-  const sharedSet = new Set(shares.map((s) => s.user_id))
-  const needs = [
-    pending.length > 0 && { key: 'pend', icon: Clock, tone: 'warn', pill: 'Waiting', action: 'Review', text: `${pending.length} forgotten-time request${pending.length > 1 ? 's' : ''}`, sub: [...new Set(pending.map((e) => nameOf(e.user_id).split(' ')[0]))].join(', '), go: () => setTab('approvals') },
-    lateParts.length > 0 && { key: 'late', icon: AlertTriangle, tone: 'bad', pill: 'Overdue', action: 'Open', text: `${lateParts.length} task${lateParts.length > 1 ? 's' : ''} past due date`, sub: [...new Set(lateParts.map((p) => p.task?.title).filter(Boolean))].slice(0, 2).join(' · '), go: () => setTab('tasks') },
-  ].filter(Boolean)
   const firedToday = parts.filter((p) => p.task?.template_id && p.task?.created_at >= dayStartISO(today))
 
   return (
     <div className="wk wk-glass" ref={pageRef}>
-      <div className="wk-head">
-        <div>
-          <div className="wk-eyebrow">{new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}</div>
-          <h1 className="wk-title">Team work</h1>
-        </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <Link to="/my-work" className="wk-btn o">My work</Link>
-          {!viewOnly && <button className="wk-btn y" onClick={() => setNewTask(true)}><Plus size={16} aria-hidden="true" /> New task</button>}
-        </div>
-      </div>
-
+      {isHead && !loading && <div className="ofn" style={{ background: 'transparent' }}>
+        <TeamTop teamSecs={(report?.by_person || []).reduce((t, x) => t + Number(x.seconds || 0), 0)} members={members} running={running} parts={parts} users={users} uid={uid} pending={pending} shares={shares}
+          viewOnly={viewOnly} canSend={['admin', 'co_owner', 'hr'].includes(role)} busy={busy} setBusy={setBusy} latch={latch}
+          onApprove={() => setTab('approvals')} onNewTask={() => setNewTask(true)} />
+      </div>}
       {tab !== 'insights' && (
         <div className="wk-row" style={{ justifyContent: 'flex-start', flexWrap: 'wrap', marginBottom: 14 }}>
           <span className="wk-eyb">Filters</span>
@@ -250,7 +231,7 @@ export default function TeamWorkV2() {
       )}
 
       <div className="wk-tabs" role="tablist" style={{ width: '100%', display: 'flex', overflowX: 'auto' }}>
-        {TABS.filter(([k]) => (k !== 'insights' || isAdmin) && !(viewOnly && ['clients', 'activity'].includes(k))   /* Phase 673: HR approves forgotten time again */).map(([k, l]) => (
+        {TABS.filter(([k]) => (k !== 'insights' || isAdmin) && !(viewOnly && k === 'activity')   /* Phase 673: HR approves forgotten time again */).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={`wk-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>
             {l}{k === 'approvals' && pending.length > 0 && <span className="wk-cnt">{pending.length}</span>}
           </button>
@@ -260,118 +241,31 @@ export default function TeamWorkV2() {
       {err && <div className="wk-err" role="alert"><span>{err}</span><button className="wk-btn g sm" onClick={load}>Retry</button></div>}
       {loading && !err && <div className="wk-empty"><Loader2 className="spin" size={26} aria-hidden="true" /></div>}
 
-      {!loading && !err && tab === 'overview' && (
-        <>
-          <HeroSegs live ring={{ pct: (openForRing + finishedToday) > 0 ? Math.round((finishedToday / (openForRing + finishedToday)) * 100) : 0, label: isTodayRange ? 'done today' : 'done in range' }} action={<button className="wk-btn sm" style={{ background: '#fff', color: '#0f172a' }} onClick={() => setTab('timeline')}>Open timeline</button>} eyebrow={`Team · ${rangeLabel}`} segs={[
-            ['Team hours', fmtDur(teamSecs), `${Object.keys(byPerson).length} ${Object.keys(byPerson).length === 1 ? 'person' : 'people'} tracked`],
-            ['Working now', `${running.length} of ${memberIds.length}`, 'Live timers'],
-            ['Open tasks', String(openCount), 'Assigned and in process'],
-            [isTodayRange ? 'Finished today' : 'Finished', String(finishedToday), isTodayRange ? 'Since 00:00' : rangeLabelHero],
-          ]} />
-          <div className="wk-grid" style={{ gap: 24 }}>
-            <div className="wk-c8" style={{ display: 'grid', gap: 24, alignContent: 'start', gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
-            <div>
-              <div className="wk-card flush">
-                <div className="wk-ch"><h3><span className="wk-tile" style={{ background: 'rgba(239,68,68,.14)', color: 'var(--danger)' }}><AlertTriangle size={16} aria-hidden="true" /></span>Needs you</h3></div>
-                {needs.length === 0 ? (
-                  <div className="wk-empty"><b>Nothing needs you</b>No approvals waiting, nothing overdue.</div>
-                ) : (
-                  <div className="wk-list">
-                    {needs.map((r) => (
-                      <div key={r.key} className="wk-row wk-hov wk-need" style={{ padding: '16px 20px', gap: 16 }} onClick={r.go}>
-                        <span className="wk-tile" style={{ background: r.tone === 'bad' ? 'rgba(239,68,68,.14)' : 'rgba(245,158,11,.14)', color: r.tone === 'bad' ? 'var(--danger)' : 'var(--warning)' }}><r.icon size={16} aria-hidden="true" /></span>
-                        <div className="wk-need-txt" style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 500 }}>{r.text}</div>
-                          <div className="wk-sm" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.sub}</div>
-                        </div>
-                        <span className={`wk-pill ${r.tone}`}>{r.pill}</span>
-                        <button className="wk-btn o sm" onClick={r.go}>{r.action} →</button>
-                      </div>
-                    ))}
+      {!loading && !err && tab === 'setup' && (
+        <div style={{ display: 'grid', gap: 24 }}>
+          {!viewOnly && (
+            <ClientsTab projects={projects} report={report} cost={cost} canCost={canCost} parts={parts} nameOf={nameOf}
+              onAdd={async (n) => { try { await addProject(n); toastSuccess('Client added.') } catch (e) { toastError(e, 'Could not add.') } }}
+              onUpdate={(id, name, active, merge) => rpc('work_update_project', { p_id: id, p_name: name, p_active: active, p_merge_into: merge || null })} />
+          )}
+          <RepeatingTasksCard templates={templates} users={users} today={today} nameOf={nameOf} photoOf={photoOf} projName={projName} viewOnly={viewOnly} onChanged={load} />
+          <div className="wk-card flush">
+            <div className="wk-ch"><div><h3><span className="wk-tile"><Repeat size={16} aria-hidden="true" /></span>Fired this morning</h3><div className="wk-csub">Repeating tasks</div></div></div>
+            {firedToday.length === 0 ? (
+              <div className="wk-empty"><b>No repeating tasks today</b>None set, or a Sunday / holiday.</div>
+            ) : (
+              <div className="wk-list">
+                {firedToday.map((p) => (
+                  <div key={p.id} className="wk-row" style={{ padding: '14px 20px' }}>
+                    <div><div style={{ fontWeight: 500 }}>{p.task?.title}</div><div className="wk-sm">{projName(p.task?.project_id) || 'No client'}</div></div>
+                    <UserAvatar className="wk-av" name={nameOf(p.assignee_id)} url={photoOf(p.assignee_id)} />
                   </div>
-                )}
+                ))}
               </div>
-            </div>
-            <div>
-              <div className="wk-card flush">
-                <div className="wk-ch"><div><h3><span className="wk-tile"><Repeat size={16} aria-hidden="true" /></span>Fired this morning</h3><div className="wk-csub">Repeating tasks</div></div></div>
-                {firedToday.length === 0 ? (
-                  <div className="wk-empty"><b>No repeating tasks today</b>None set, or a Sunday / holiday.</div>
-                ) : (
-                  <div className="wk-list">
-                    {firedToday.map((p) => (
-                      <div key={p.id} className="wk-row" style={{ padding: '14px 20px' }}>
-                        <div><div style={{ fontWeight: 500 }}>{p.task?.title}</div><div className="wk-sm">{projName(p.task?.project_id) || 'No client'}</div></div>
-                        <UserAvatar className="wk-av" name={nameOf(p.assignee_id)} url={photoOf(p.assignee_id)} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-            <div>
-              <RepeatingTasksCard templates={templates} users={users} today={today} nameOf={nameOf} photoOf={photoOf} projName={projName} viewOnly={viewOnly} onChanged={load} />
-            </div>
-            </div>
-            <div className="wk-c4" style={{ display: 'grid', gap: 24, alignContent: 'start', gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
-            <div>
-              <div className="wk-card flush">
-                <div className="wk-ch"><h3><span className="wk-tile" style={{ background: 'rgba(59,130,246,.14)', color: 'var(--info, #60a5fa)' }}><Users size={16} aria-hidden="true" /></span>Who is working</h3></div>
-                {running.length === 0 ? (
-                  <div className="wk-empty"><b>No one is working right now</b>Running timers appear here live.</div>
-                ) : (
-                  <div className="wk-list">
-                    {running.map((r) => (
-                      <div key={r.id} className="wk-row" style={{ padding: '12px 20px' }}>
-                        <span className="wk-grp" style={{ flexWrap: 'nowrap', minWidth: 0 }}>
-                          <UserAvatar className="wk-av" name={nameOf(r.user_id)} url={photoOf(r.user_id)} size={36} />
-                          <span style={{ minWidth: 0 }}>
-                            <Link to={`/work-profile?user=${r.user_id}`} style={{ color: 'inherit', fontWeight: 500 }}>{nameOf(r.user_id)}</Link>
-                            <div className="wk-sm" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              <span className="wk-dot" style={{ background: clientColor(projName(r.project_id)), width: 8, height: 8, marginRight: 6 }} />{projName(r.project_id) || 'No client'} · {r.task_label}
-                            </div>
-                          </span>
-                        </span>
-                        <span className="wk-grp" style={{ flexWrap: 'nowrap', gap: 10 }}>
-                          <span style={{ textAlign: 'right' }}>
-                            <span className="wk-num">{fmtClock((now - new Date(r.started_at)) / 1000)}</span>
-                            <div className="wk-sm">since {fmtTimeIST(r.started_at)}</div>
-                          </span>
-                          {!viewOnly && <button type="button" className="wk-btn g sm" disabled={busy} title="Stop this timer (for example a forgotten timer)"
-                            onClick={async () => { if (await confirmDialog({ title: 'Stop this timer?', message: nameOf(r.user_id).split(' ')[0] + "'s running timer will stop now. They get a notice and can start it again.", confirmLabel: 'Stop timer', danger: true })) rpc('work_stop_person_timer', { p_user: r.user_id }, 'Timer stopped.') }}>Stop</button>}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {memberIds.filter((id) => !runBy[id]).length > 0 && (
-                  <div className="wk-sm" style={{ padding: '12px 20px', borderTop: '1px solid var(--border)' }}>
-                    Not running: {memberIds.filter((id) => !runBy[id]).map((id) => nameOf(id).split(' ')[0]).join(', ')}
-                  </div>
-                )}
-              </div>
-            </div>
-            <div>
-              <div className="wk-card flush">
-                <div className="wk-ch"><div><h3><span className="wk-tile"><Moon size={16} aria-hidden="true" /></span>Evening report</h3><div className="wk-csub">{istHour() >= 19 ? 'After 7 PM' : 'Opens at 7 PM'}</div></div></div>
-                <div style={{ padding: 18, display: 'grid', gap: 16 }}>
-                  {[['Shared', 'ok', memberIds.filter((id) => sharedSet.has(id))], ['Not yet', 'warn', memberIds.filter((id) => !sharedSet.has(id))]].map(([lbl, tone, ids]) => (
-                    <div key={lbl}>
-                      <span className={`wk-pill ${tone}`}>{lbl}</span>
-                      <div className="wk-grp" style={{ marginTop: 8 }}>
-                        {ids.length === 0 && <span className="wk-sm">No one</span>}
-                        {ids.map((id) => <span key={id} className="wk-chip"><UserAvatar className="wk-av" name={nameOf(id)} url={photoOf(id)} size={22} />{nameOf(id).split(' ')[0]}</span>)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              </div>
+            )}
           </div>
-          </div>
-        </>
+        </div>
       )}
-
       {!loading && !err && tab === 'calendar' && <WorkCalendar uid={uid} isHead defaultScope="all" nameOf={nameOf} onOpen={setOpenTask} />}
 
       {!loading && !err && tab === 'tasks' && (
@@ -406,14 +300,11 @@ export default function TeamWorkV2() {
       )}
 
       {!loading && !err && tab === 'people' && (
-        <PeopleTab parts={parts} members={members} users={users} nameOf={nameOf} runBy={runBy} byPerson={byPerson} projName={projName}
-          now={now} isAdmin={isAdmin} busy={busy} onSet={(u, m, h) => rpc('work_set_member', { p_user: u, p_member: m, p_head: h })} />
-      )}
-
-      {!loading && !err && tab === 'clients' && (
-        <ClientsTab projects={projects} report={report} cost={cost} canCost={canCost} parts={parts} nameOf={nameOf}
-          onAdd={async (n) => { try { await addProject(n); toastSuccess('Client added.') } catch (e) { toastError(e, 'Could not add.') } }}
-          onUpdate={(id, name, active, merge) => rpc('work_update_project', { p_id: id, p_name: name, p_active: active, p_merge_into: merge || null })} />
+        <div className="ofn" style={{ background: 'transparent' }}>
+          <TeamPeople members={members} users={users} parts={parts} runBy={runBy} byPerson={byPerson} hoursNote={isTodayRange ? '' : rangeLabel}
+            projName={projName} nameOf={nameOf} today={today} now={now} uid={uid} isAdmin={isAdmin} viewOnly={viewOnly} busy={busy} rpc={rpc}
+            onSet={(u, m, h) => rpc('work_set_member', { p_user: u, p_member: m, p_head: h })} onOpenTask={setOpenTask} recentPartIds={recentPartIds} shares={shares} />
+        </div>
       )}
 
       {!loading && !err && tab === 'timeline' && (
@@ -541,93 +432,6 @@ function HeroSegs({ eyebrow, segs, live, action, ring }) {
           </div>
         </div>
       ) : body}
-    </div>
-  )
-}
-
-function PeopleTab({ members, users, nameOf, runBy, byPerson, projName, now, isAdmin, busy, onSet, parts }) {
-  const [pf, setPf] = useState('all')
-  const [add, setAdd] = useState('')
-  const [adding, setAdding] = useState(false)
-  const ids = new Set(members.map((m) => m.user_id))
-  const candidates = users.filter((u) => u.is_active && !ids.has(u.id) && u.role !== 'agency')
-  const userOf = (id) => users.find((u) => u.id === id) || {}
-  const heads = members.filter((m) => m.is_head).length
-  return (
-    <div>
-      <HeroSegs eyebrow="Work team" segs={[['People', `${members.length} ${members.length === 1 ? 'person' : 'people'}`, `${heads} head`], ['Working now', String(Object.keys(runBy).length), 'Live timers']]} />
-      <div className="wk-card flush">
-        <div className="wk-ch">
-          <h3><span className="wk-tile" style={{ background: 'rgba(59,130,246,.14)', color: 'var(--info, #60a5fa)' }}><Users size={16} aria-hidden="true" /></span>Work team</h3>
-          {isAdmin && <button className="wk-btn o sm" onClick={() => setAdding((v) => !v)}><Plus size={14} aria-hidden="true" /> Add person</button>}
-        </div>
-        {isAdmin && adding && (
-          <div className="wk-row" style={{ padding: '12px 20px', justifyContent: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
-            <select className="wk-input" style={{ flex: 1, minWidth: 220 }} value={add} onChange={(e) => setAdd(e.target.value)} aria-label="Person">
-              <option value="">Pick a person</option>
-              {candidates.map((u) => <option key={u.id} value={u.id}>{u.name}{u.designation ? ` - ${u.designation}` : ''}</option>)}
-            </select>
-            <button className="wk-btn y sm" disabled={!add || busy} onClick={async () => { if (await onSet(add, true, false)) { setAdd(''); setAdding(false) } }}>Add</button>
-          </div>
-        )}
-        <div className="wk-pf" role="group" aria-label="Filter people">
-          {[['all', `All ${members.length}`], ['run', `Working now ${members.filter((m) => runBy[m.user_id]).length}`], ['off', `Not clocked in ${members.filter((m) => !runBy[m.user_id]).length}`]].map(([k, l]) => (
-            <button key={k} className={pf === k ? 'on' : ''} onClick={() => setPf(k)}>{l}</button>
-          ))}
-        </div>
-        <div className="wk-ppl">
-          {members.filter((m) => pf === 'all' || (pf === 'run') === !!runBy[m.user_id]).map((m) => {
-            const r = runBy[m.user_id]
-            const u = userOf(m.user_id)
-            const nm = nameOf(m.user_id)
-            const pretty = nm === nm.toUpperCase() ? nm.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : nm
-            const secs = byPerson[m.user_id]?.seconds || 0
-            const maxS = Math.max(1, ...members.map((x) => byPerson[x.user_id]?.seconds || 0))
-            const open = new Set((parts || []).filter((p) => p.assignee_id === m.user_id && p.status !== 'finished' && p.status !== 'postponed').map((p) => p.task_id)).size
-            return (
-              <div key={m.user_id} className="wk-pp">
-                <div className="wk-pp-top">
-                  <span className="wk-pp-av">
-                    <UserAvatar className="wk-av" name={nm} url={u.profile_image_url} size={56} userId={m.user_id} />
-                    <i className={r ? 'on' : ''} aria-hidden="true" />
-                  </span>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <Link to={`/work-profile?user=${m.user_id}`} className="wk-pp-name" title={pretty}>{pretty}</Link>
-                    <div className="wk-sm" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.designation || u.role || ''}</div>
-                    <span className="wk-pp-tag">{u.role === 'staff' ? 'Work team' : (u.role || '').replace(/_/g, ' ')}</span>
-                  </div>
-                </div>
-                <div className="wk-pp-st">
-                  <span className={`wk-pp-dot${r ? ' on' : ''}`} aria-hidden="true" />
-                  <span style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r ? `${projName(r.project_id) || 'No client'} - ${r.task_label || 'working'}` : 'Not clocked in'}</span>
-                  {r && <b className="wk-num">{fmtClock((now - new Date(r.started_at)) / 1000)}</b>}
-                </div>
-                <div className="wk-pp-box">
-                  <div className="wk-row"><span className="wk-sm">Hours, selected dates</span><b className="wk-num">{fmtDur(secs)}</b></div>
-                  <div className="wk-bar"><i style={{ width: `${Math.round(secs / maxS * 100)}%`, background: 'var(--success)' }} /></div>
-                </div>
-                <div className="wk-pp-foot">
-                  <span className="wk-sm">{open} open {open === 1 ? 'task' : 'tasks'}</span>
-                  {isAdmin && paidOnTime(u.role) && <OnTimeCell userId={m.user_id} />}
-                  {/* Phase 684 - controls on their own line, same spot on every card; remove sits apart and asks first */}
-                  <div className="wk-pp-ctl">
-                    {isAdmin && (
-                      <button type="button" role="switch" aria-checked={m.is_head} aria-label={`Head: ${nm}`} title={m.is_head ? 'Head' : 'Not a head'} disabled={busy}
-                        className="wk-btn g sm wk-headsw" onClick={() => onSet(m.user_id, true, !m.is_head)}>
-                        <span className={`wk-sw${m.is_head ? ' on' : ''}`} aria-hidden="true"><i /></span>Head
-                      </button>
-                    )}
-                    <Link to={`/work-profile?user=${m.user_id}`} className="wk-btn o sm">Profile</Link>
-                    {isAdmin && <button className="wk-btn g sm wk-rm" aria-label={`Remove ${nm}`} title="Remove from timeclock" disabled={busy}
-                      onClick={async () => { if (await confirmDialog({ title: `Remove ${pretty} from Team Work?`, message: 'They stop showing on the timeclock and in Team Work. Their past hours stay. You can add them back with Add person.', confirmLabel: 'Remove', danger: true })) onSet(m.user_id, false, false) }}><Trash2 size={15} aria-hidden="true" /></button>}
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-          {members.length === 0 && <div className="wk-empty" style={{ gridColumn: '1 / -1' }}>No one yet. People get on the timeclock when they are given a task, or add them above.</div>}
-        </div>
-      </div>
     </div>
   )
 }
