@@ -279,6 +279,7 @@ export default function HiringV2() {
         if (!r) return null
         if (sheet.kind === 'call') return <CallSheet key={r.c.id} {...p} />
         if (sheet.kind === 'int') return <InterviewSheet key={r.c.id} {...p} />
+        if (sheet.kind === 'move') return <InterviewSheet key={r.c.id} {...p} move />
         if (sheet.kind === 'reject') return <RejectSheet key={r.c.id} {...p} />
         if (sheet.kind === 'offer') return <OfferSheet key={r.c.id} {...p} />
         if (r.offer && sheet.kind === 'owner') return <OwnerSheet key={r.c.id} {...p} />

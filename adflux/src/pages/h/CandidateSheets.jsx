@@ -1,7 +1,7 @@
 // HR Hiring popups (design hr_simple.html openC / act / addC / addMany / rejC, checklist HS1-HS6, HS14).
 // Every sheet keeps what was typed when a save fails and shows the red line; Save again retries once.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Phone, Check, List, FileText, User, X, Upload } from 'lucide-react'
+import { Phone, Check, List, FileText, User, X, Upload, CalendarClock } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import HrSheet from '../../components/hr/HrSheet'
 import { toastSuccess } from '../../components/v2/Toast'
@@ -136,8 +136,8 @@ export function CallSheet({ r, onClose, onSaved }) {
 }
 
 // HS3 Interview result, or "Fix interview" for a shortlisted person (time only).
-export function InterviewSheet({ r, onClose, onSaved }) {
-  const fixing = r.c.stage === 'shortlisted'
+export function InterviewSheet({ r, onClose, onSaved, move }) {
+  const fixing = r.c.stage === 'shortlisted' || move // move = HR changes a booked time
   const [o, setO] = useState(fixing ? 'Book' : '')
   const [when, setWhen] = useState(null)
   const [why, setWhy] = useState('')
@@ -155,7 +155,7 @@ export function InterviewSheet({ r, onClose, onSaved }) {
     onSaved()
   })
   return (
-    <HrSheet open onClose={() => !s.busy && onClose()} title={(fixing ? 'Fix interview · ' : 'Interview · ') + r.c.name} footer={<Footer busy={s.busy} onCancel={onClose} onSave={save} />}>
+    <HrSheet open onClose={() => !s.busy && onClose()} title={(move ? 'Change interview time · ' : fixing ? 'Fix interview · ' : 'Interview · ') + r.c.name} footer={<Footer busy={s.busy} onCancel={onClose} onSave={save} />}>
       <p className="gd">{r.c.role_applied || 'No role'} · {r.step.status}</p>
       {!fixing && <><div className="lbl">How did it go?</div><Chips label="How did it go" options={['Selected', 'Not selected', 'Did not come']} value={o} onPick={v => { setO(v); s.setErr('') }} /></>}
       {(o === 'Book' || o === 'Did not come') && <>{o === 'Did not come' && <p className="note">Book a new time, or pick Not selected.</p>}<WhenPick onChange={setWhen} /></>}
@@ -262,6 +262,7 @@ export function CandidateFile({ r, roles, twins = [], onClose, onSaved, onOpen, 
           {r.c.resume_path
             ? <button type="button" className="chip" onClick={openResume}><FileText size={18} strokeWidth={1.6} />Resume</button>
             : <button type="button" className="chip" onClick={() => fileRef.current?.click()}><Upload size={18} strokeWidth={1.6} />Upload resume</button>}
+          {r.c.stage === 'interview' && !r.offer && <button type="button" className="chip" onClick={() => onOpen(r, 'move')}><CalendarClock size={18} strokeWidth={1.6} />Change interview time</button>}
           <button type="button" className="chip" onClick={() => setEdit({ name: r.c.name, phone: r.c.phone || '', role: r.c.role_applied || '' })}><User size={18} strokeWidth={1.6} />Edit details</button>
           {hasLetter && <button type="button" className="chip" disabled={!letterUrl} onClick={() => openExternalUrl(letterUrl)}><FileText size={18} strokeWidth={1.6} />Offer letter</button>}
           {['draft', 'pending_approval', 'approved', 'sent', 'filled'].includes(os) && <button type="button" className="chip" onClick={() => onOpen(r, 'cancel')}><X size={18} strokeWidth={1.6} />Cancel offer</button>}
