@@ -71,7 +71,7 @@ export default function TeamWorkHrV2() {
   const taskRow = (t, i, who) => (
     <div key={t.id} className="row td" style={{ '--i': i }}>
       {who && <UserAvatar className="av2" name={data.names[t.uid]} url={sorted.find(p => p.id === t.uid)?.profile_image_url} userId={t.uid} />}
-      <div className="tx"><b>{t.title}{t.label ? <small>{t.label}</small> : null}</b>
+      <div className="tx"><b style={{ whiteSpace: 'normal' }}>{t.title}{t.label ? <small>{t.label}</small> : null}</b>
         <span className="s2">{[who && data.names[t.uid], t.client || 'No client', STATUS_LABEL[t.status] || t.status].filter(Boolean).join(' · ')}</span>
         <span className="s2" style={t.late ? { color: 'var(--rose-t)', fontWeight: 600 } : undefined}>{t.late ? `${t.dueText} · due ${t.due}` : t.status === 'postponed' ? 'Waiting · postponed' : t.due ? `Due ${t.dueText}` : 'No due date'}</span>
       </div>
@@ -132,7 +132,7 @@ export default function TeamWorkHrV2() {
       {person && <HrSheet open onClose={() => setOpen(null)} title={`${person.name} · tasks`}>
         <p className="gd">{fmtDur(person.secs)} today{person.run ? ' · ' + runText(person) : ''}</p>
         {[...person.open, ...data.tasks.filter(t => t.uid === person.id && t.status === 'postponed')]
-          .sort((a, b) => (b.late - a.late) || (a.due || '9').localeCompare(b.due || '9')).map((t, i) => taskRow(t, i, false))}
+          .sort((a, b) => ((a.status === 'postponed') - (b.status === 'postponed')) || (b.late - a.late) || (a.due || '9').localeCompare(b.due || '9')) /* postponed last */.map((t, i) => taskRow(t, i, false))}
         {!person.open.length && <p className="emp">No open tasks.</p>}
         <p className="note">Open and postponed tasks. Finished tasks are not listed.</p>
       </HrSheet>}
