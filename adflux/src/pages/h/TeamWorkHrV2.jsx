@@ -73,7 +73,7 @@ export default function TeamWorkHrV2() {
       {who && <UserAvatar className="av2" name={data.names[t.uid]} url={sorted.find(p => p.id === t.uid)?.profile_image_url} userId={t.uid} />}
       <div className="tx"><b>{t.title}{t.label ? <small>{t.label}</small> : null}</b>
         <span className="s2">{[who && data.names[t.uid], t.client || 'No client', STATUS_LABEL[t.status] || t.status].filter(Boolean).join(' · ')}</span>
-        <span className="s2" style={t.late ? { color: 'var(--rose-t)', fontWeight: 600 } : undefined}>{t.late ? `${t.dueText} late · due ${t.due}` : t.due ? `Due ${t.dueText}` : 'No due date'}</span>
+        <span className="s2" style={t.late ? { color: 'var(--rose-t)', fontWeight: 600 } : undefined}>{t.late ? `${t.dueText} · due ${t.due}` : t.status === 'postponed' ? 'Waiting · postponed' : t.due ? `Due ${t.dueText}` : 'No due date'}</span>
       </div>
     </div>
   )
@@ -89,7 +89,7 @@ export default function TeamWorkHrV2() {
       <div className="st2">
         {[['Working now', working.length, 'green', Users], ['No time today', notIn.length, 'rose', Clock, notIn.map(p => p.name.split(' ')[0]).join(', ')],
           ['Hours today', fmtDur(total), 'blue', Clock, 'whole team'], ['Late tasks', late.length, 'amber', AlertTriangle],
-          ['Forgotten time waiting', data.pendingTime, 'violet', CheckSquare, data.pendingTime ? 'tap to open Approvals' : 'none', () => navigate('/h/approvals')]].map(([l, v, c, I, s, go], i) => (
+          ['Forgotten time', data.pendingTime, 'violet', CheckSquare, data.pendingTime ? 'waiting · tap to open' : 'none waiting', () => navigate('/h/approvals')]].map(([l, v, c, I, s, go], i) => (
           <div key={l} className="sti" style={{ '--i': i, '--tc': `var(--${c})`, '--tt': `var(--${c}-t)`, cursor: go ? 'pointer' : undefined }}
             {...(go ? { role: 'button', tabIndex: 0, onClick: go, onKeyDown: e => e.key === 'Enter' && go() } : {})}>
             <span className="it"><I size={18} strokeWidth={1.6} /></span>
