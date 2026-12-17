@@ -53,7 +53,7 @@ async function loadAll(today) {
   const p = cr.data[0]
   const divisor = p?.unpaid_divisor_new && p.unpaid_divisor_from && today.slice(0, 7) >= p.unpaid_divisor_from ? p.unpaid_divisor_new : (p?.unpaid_divisor || 26)
   return {
-    users: ur.data.filter(u => u.is_active && u.role !== 'agency'), names: Object.fromEntries(ur.data.map(u => [u.id, u.name])), // names cover people who left, for Leave history leaves: groupLeaves(pr.data), monthLeaves: mr.data,
+    users: ur.data.filter(u => u.is_active && u.role !== 'agency'), names: Object.fromEntries(ur.data.map(u => [u.id, u.name])), /* names include people who left, for Leave history */ leaves: groupLeaves(pr.data), monthLeaves: mr.data,
     times: tr.data, decided: dr.data, projects: Object.fromEntries(jr.data.map(x => [x.id, x.name])),
     salary: Object.fromEntries(sr.data.map(x => [x.user_id, Number(x.monthly_salary) || 0])), holidays: hr.data.map(x => x.holiday_date), divisor,
   }
