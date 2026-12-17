@@ -228,9 +228,9 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
             {office ? (() => {
               const v = pay?.score == null ? null : Math.round(Number(pay.score))
               const rows = pay ? [
-                ['Tasks given on time', pay.task_pts, 20, `${pay.given_on_time} of ${pay.given} on time`],
+                ['Tasks given on time', pay.task_pts, 20, `${pay.given_on_time} of ${pay.given} on time · tasks given by others, due by yesterday`],
                 ['Hours', pay.hours_pts, 50, `${Math.round(Number(pay.hours))} h`],
-                ['In by 10:15', pay.punct_pts, 30, `${pay.on_time_days} of ${pay.full_days} days`],
+                ['In by 10:15', pay.punct_pts, 30, `${pay.on_time_days} of ${pay.full_days} full working days (half-day leave days not counted)`],
               ] : []
               return (
                 <div className="wk-card" style={{ marginBottom: 16 }}>
@@ -264,13 +264,20 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
             </div>
             )}
             <div className="wk-kpis" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-              {kpi('Present days', present.length)}
-              {kpi('On time', onTime, `By ${onTimeLabel}`, 'var(--success)')}
+              {kpi('Present days', present.length, office ? 'Incl. today' : null)}
+              {kpi('On time', onTime, `By ${onTimeLabel}${office ? ', incl. today' : ''}`, 'var(--success)')}
               {kpi('Late', late, 'Incl. half days', 'var(--warning)')}
               {kpi('Average check-in', avgIn == null ? '-' : `${String(Math.floor(avgIn / 60)).padStart(2, '0')}:${String(avgIn % 60).padStart(2, '0')}`)}
+              {/* Phase 920.1: office team task boxes use the pay counting (tasks given by others), so they never contradict the score */}
+              {office ? <>
+                {kpi('Tasks given', pay ? pay.given : '-', 'By others, due by yesterday')}
+                {kpi('Done on time', pay ? pay.given_on_time : '-', null, 'var(--success)')}
+                {kpi('Not on time', pay ? pay.given - pay.given_on_time : '-', 'Finished late or still open', pay && pay.given - pay.given_on_time ? 'var(--warning)' : undefined)}
+              </> : <>
               {kpi('Tasks this month', taskTotal, `${tasksFinished} finished`)}
               {kpi('Done on time', taskOnTime, null, 'var(--success)')}
               {kpi('Overdue', taskOverdue, taskOverdue ? 'Needs attention' : null, taskOverdue ? 'var(--danger)' : undefined)}
+              </>}
             </div>
           </div>
 
