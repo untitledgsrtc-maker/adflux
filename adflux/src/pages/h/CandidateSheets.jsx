@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Phone, Check, List, FileText, User, X, Upload, CalendarClock } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import HrSheet from '../../components/hr/HrSheet'
-import { toastSuccess } from '../../components/v2/Toast'
+import { toastSuccess, toastError } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { useAuthStore } from '../../store/authStore'
 import { openExternalUrl } from '../../utils/openExternal'
 import { useOffers, buildOfferUrl } from '../../hooks/useOffers'
-import { parseCandidates, findDuplicate, sameName, dupKey, cleanMobile, whenText } from '../../utils/hrRules'
+import { parseCandidates, findDuplicate, sameName, dupKey, cleanMobile, whenText, eventText } from '../../utils/hrRules'
 import { istTodayISO } from '../../utils/istDate'
 
 export const WHY = ['Salary expectation too high', 'Not reachable', 'Did not come for interview', 'Not suitable for the role', 'Took another job', 'Added twice']
@@ -83,6 +83,11 @@ async function saveCandidate(id, patch) { must(await supabase.from('hr_candidate
 async function logCall(candidateId, outcome, notes) {
   must(await supabase.from('hr_candidate_calls').insert({ candidate_id: candidateId, called_by: useAuthStore.getState().profile?.id ?? null, call_at: new Date().toISOString(), outcome, notes: notes || null }))
 }
+// Story line for an interview step. Written after the candidate save; a failure here never undoes that save.
+async function logEvent(candidateId, kind, atTime = null) {
+  const { error } = await supabase.from('hr_candidate_events').insert({ candidate_id: candidateId, kind, at_time: atTime, created_by: useAuthStore.getState().profile?.id ?? null })
+  if (error) toastError(null, 'Saved, but the story line was not added.') // plain words: raw DB text would read as a failed save
+}
 export const rejectPatch = (why, more) => ({ stage: 'rejected', reject_reason: more?.trim() ? `${why}: ${more.trim()}` : why, next_at: null })
 
 // HS2 Call result. Candidate row is saved first, then the call: a retry after a failed call insert never doubles the call.
@@ -112,6 +117,7 @@ export function CallSheet({ r, onClose, onSaved }) {
     } else { patch = rejectPatch(why); outcome = 'rejected' }
     await saveCandidate(r.c.id, { ...patch, notes: notes || null })
     await logCall(r.c.id, outcome, notes !== (r.c.notes || '').trim() ? notes : null) // only what was added on this call
+    if (patch.stage === 'interview') await logEvent(r.c.id, 'booked', when.iso)
     toastSuccess(o === 'Coming for interview' || phoneInt ? `${phoneInt ? 'Phone interview' : 'Interview'} booked · ${whenText(when.iso, today)}` : o === 'Not selected' || o === 'Not interested' ? 'Moved to Not selected' : o === 'Future prospect' ? `Call back · ${whenText(patch.next_at, today)}` : 'Call saved')
     onSaved()
   })
@@ -147,18 +153,22 @@ export function InterviewSheet({ r, onClose, onSaved, move }) {
   const save = () => s.run(async () => {
     if (!o) throw 'Pick how it went.'
     if (o === 'Not selected' && !why) throw 'Pick a reason.'
-    const notes = note.trim() || null
-    if (o === 'Selected') await saveCandidate(r.c.id, { stage: 'hired', next_at: null, notes })
-    else if (o === 'Not selected') await saveCandidate(r.c.id, { ...rejectPatch(why), notes })
-    else { notPast(when.iso); await saveCandidate(r.c.id, { stage: 'interview', next_at: when.iso, notes }) }
-    toastSuccess(o === 'Selected' ? 'Selected · fill the offer next' : o === 'Not selected' ? 'Moved to Not selected' : `Interview · ${whenText(when.iso, today)}`)
+    const second = o === 'Second round'
+    const notes = (second && !/second round/i.test(note) ? ['Second round', note.trim()].filter(Boolean).join('\n') : note.trim()) || null
+    if (o === 'Selected') { await saveCandidate(r.c.id, { stage: 'hired', next_at: null, notes }); await logEvent(r.c.id, 'selected') }
+    else if (o === 'Not selected') await saveCandidate(r.c.id, { ...rejectPatch(why), notes }) // story shows it from rejected_at
+    else {
+      notPast(when.iso); await saveCandidate(r.c.id, { stage: 'interview', next_at: when.iso, notes })
+      await logEvent(r.c.id, second ? 'second_round' : o === 'Did not come' ? 'no_show' : move ? 'moved' : 'booked', when.iso)
+    }
+    toastSuccess(o === 'Selected' ? 'Selected · fill the offer next' : o === 'Not selected' ? 'Moved to Not selected' : `${second ? 'Second round' : 'Interview'} · ${whenText(when.iso, today)}`)
     onSaved()
   })
   return (
     <HrSheet open onClose={() => !s.busy && onClose()} title={(move ? 'Change interview time · ' : fixing ? 'Fix interview · ' : 'Interview · ') + r.c.name} footer={<Footer busy={s.busy} onCancel={onClose} onSave={save} />}>
       <p className="gd">{r.c.role_applied || 'No role'} · {r.step.status}</p>
-      {!fixing && <><div className="lbl">How did it go?</div><Chips label="How did it go" options={['Selected', 'Not selected', 'Did not come']} value={o} onPick={v => { setO(v); s.setErr('') }} /></>}
-      {(o === 'Book' || o === 'Did not come') && <>{o === 'Did not come' && <p className="note">Book a new time, or pick Not selected.</p>}<WhenPick onChange={setWhen} /></>}
+      {!fixing && <><div className="lbl">How did it go?</div><Chips label="How did it go" options={['Selected', 'Second round', 'Not selected', 'Did not come']} value={o} onPick={v => { setO(v); s.setErr('') }} /></>}
+      {(o === 'Book' || o === 'Did not come' || o === 'Second round') && <>{o === 'Did not come' && <p className="note">Book a new time, or pick Not selected.</p>}<WhenPick onChange={setWhen} /></>}
       {o === 'Selected' && <div className="rule"><FileText size={18} strokeWidth={1.6} /><div>Next you fill the offer: role, salary, joining date.</div></div>}
       {o === 'Not selected' && <><div className="lbl">Why?</div><Chips label="Why" options={WHY} value={why} onPick={setWhy} /></>}
       <label className="lbl" htmlFor="is-note" style={{ display: 'block' }}>Your notes</label>
@@ -201,6 +211,7 @@ export function CandidateFile({ r, roles, twins = [], onClose, onSaved, onOpen, 
   const story = [
     [r.c.created_at, `Added from ${r.c.source || 'the list'}${r.c.referred_by ? ' · sent by ' + r.c.referred_by : ''}`],
     ...r.calls.map(k => [k.call_at, `Call · ${OUTCOME_TEXT[k.outcome] || 'saved'}${k.duration_seconds ? ' · ' + Math.max(1, Math.round(k.duration_seconds / 60)) + ' min' : ''}`]),
+    ...(r.events || []).map(e => [e.created_at, eventText(e)]),
     ...(r.offer ? [[r.offer.created_at, 'Offer made']] : []),
     ...(r.c.rejected_at ? [[r.c.rejected_at, `Not selected · ${r.c.reject_reason || ''}`]] : []),
   ].sort((a, b) => Date.parse(a[0]) - Date.parse(b[0]))

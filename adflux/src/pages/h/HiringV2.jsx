@@ -29,7 +29,7 @@ const sameRole = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().t
 
 async function loadAll() {
   const me = useAuthStore.getState().profile?.id
-  const [cr, or, kr, jr, dr, ur, pc] = await Promise.all([
+  const [cr, or, kr, jr, dr, ur, pc, er] = await Promise.all([
     supabase.from('hr_candidates').select('id, name, phone, role_applied, stage, source, created_at, converted_user_id, reject_reason, rejected_at, next_at, notes, resume_path, referred_by').order('created_at', { ascending: false }).limit(2000),
     supabase.from('hr_offers').select('id, candidate_id, status, approval_note, joining_date, fixed_salary_monthly, converted_user_id, created_at').not('candidate_id', 'is', null).order('created_at', { ascending: false }).limit(2000),
     supabase.from('hr_candidate_calls').select('candidate_id, call_at, duration_seconds, outcome').order('call_at', { ascending: false }).limit(5000),
@@ -38,14 +38,17 @@ async function loadAll() {
     supabase.from('users').select('name').eq('is_active', true).order('name').limit(500),
     // Her phone's own call log (APK), so calls made outside the app's Call popup count too.
     supabase.from('call_logs').select('duration_seconds').eq('user_id', me).eq('direction', 'outgoing').gte('call_at', istTodayISO() + 'T00:00:00+05:30').limit(2000),
+    supabase.from('hr_candidate_events').select('candidate_id, kind, at_time, created_at').order('created_at', { ascending: false }).limit(5000),
   ])
-  const err = cr.error || or.error || kr.error || jr.error || dr.error || ur.error || pc.error
+  const err = cr.error || or.error || kr.error || jr.error || dr.error || ur.error || pc.error // events: story lines only, never blank the page
   if (err) throw err
   cr.data.reverse(); jr.data.reverse()
   const offerBy = {}
   for (const o of or.data) if (o.status !== 'cancelled' && !offerBy[o.candidate_id]) offerBy[o.candidate_id] = o // newest first: latest wins
   const callsBy = {}
   for (const k of kr.data) (callsBy[k.candidate_id] ||= []).push(k)
+  const eventsBy = {}
+  for (const e of er.data || []) (eventsBy[e.candidate_id] ||= []).push(e)
   const userIds = [...new Set(cr.data.map(c => c.converted_user_id || offerBy[c.id]?.converted_user_id).filter(Boolean))]
   const runBy = {}, joinedBy = {}, hasRun = new Set()
   if (userIds.length) {
@@ -79,7 +82,7 @@ async function loadAll() {
     }
   }
   const roles = dr.data.filter(d => !['admin', 'co_owner'].includes(d.auth_role)).map(d => d.name)
-  return { cands: cr.data, offerBy, callsBy, runBy, joinedBy, hasRun, jobs: jr.data, phoneCalls: pc.data, roles, team: ur.data.map(u => u.name).filter(Boolean) }
+  return { cands: cr.data, offerBy, callsBy, eventsBy, runBy, joinedBy, hasRun, jobs: jr.data, phoneCalls: pc.data, roles, team: ur.data.map(u => u.name).filter(Boolean) }
 }
 
 export default function HiringV2() {
@@ -111,7 +114,7 @@ export default function HiringV2() {
       if (uid && step.stage === 'done' && !data.hasRun.has(uid) && (!joinedOn || joinedOn >= addDays(today, -30)))
         step = { ...step, stage: 'joining', status: 'Joined · training not started', tone: 'amber', button: { key: 'joining', label: 'Start training' } }
       const sub = offer && OPEN.has(step.stage) ? `${rupees(offer.fixed_salary_monthly)} a month${offer.joining_date ? ' · joins ' + shortDate(offer.joining_date) : ''}` : step.stage === 'joining' || step.stage === 'done' ? '' : callLine(calls, c.created_at, today) // joined people: the call line is noise
-      return { c, offer, calls, run, step, sub, since: offer?.created_at || c.created_at, joinedOn }
+      return { c, offer, calls, events: data.eventsBy[c.id] || [], run, step, sub, since: offer?.created_at || c.created_at, joinedOn }
     })
     const mine = rows.filter(r => r.step.mine).sort((a, b) => (b.step.tone === 'rose') - (a.step.tone === 'rose') || Date.parse(a.since) - Date.parse(b.since)) // red (late / sent back) first
     const callsToday = Object.values(data.callsBy).flat().filter(k => istDay(k.call_at) === today)

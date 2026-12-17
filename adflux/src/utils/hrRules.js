@@ -80,6 +80,17 @@ export function whenText(ts, today) {
   return n === 0 ? `Today ${time}` : n === 1 ? `Tomorrow ${time}` : fmtCall(ts)
 }
 
+// Story line for one interview step. Full date, never "Today": the story is read later.
+export function eventText(e) {
+  const t = e.at_time ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(e.at_time)).replace(',', '') + ', ' +
+    new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }).format(new Date(e.at_time)) : ''
+  if (e.kind === 'booked') return `Interview booked · ${t}`
+  if (e.kind === 'moved') return `Interview moved to ${t}`
+  if (e.kind === 'second_round') return `Second round · ${t}`
+  if (e.kind === 'no_show') return t ? `Did not come · new time ${t}` : 'Did not come'
+  return 'Selected'
+}
+
 // Paste box (design HS5): one person per line, "name number role" or with commas.
 export function parseCandidates(text) {
   const seen = new Set()

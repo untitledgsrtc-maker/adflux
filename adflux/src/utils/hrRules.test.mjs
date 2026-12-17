@@ -214,3 +214,13 @@ test('candidateStep_interview_on_a_later_day_is_not_your_turn', () => {
 test('canEditPerson_left_person_has_no_travel_or_sales_head', () => {
   assert.deepEqual(canEditPerson({ role: 'hr' }, { role: 'sales', is_active: false }), { travel: false, salesHead: false, payRole: true })
 })
+
+import { eventText } from './hrRules.js'
+test('eventText_lines', () => {
+  assert.equal(eventText({ kind: 'booked', at_time: '2026-12-19T09:30:00Z' }), 'Interview booked · Sat 19 Dec, 3:00 PM')
+  assert.equal(eventText({ kind: 'moved', at_time: '2026-12-21T05:30:00Z' }), 'Interview moved to Mon 21 Dec, 11:00 AM')
+  assert.equal(eventText({ kind: 'second_round', at_time: '2026-12-21T05:30:00Z' }), 'Second round · Mon 21 Dec, 11:00 AM')
+  assert.equal(eventText({ kind: 'no_show', at_time: '2026-12-21T05:30:00Z' }), 'Did not come · new time Mon 21 Dec, 11:00 AM')
+  assert.equal(eventText({ kind: 'no_show' }), 'Did not come')
+  assert.equal(eventText({ kind: 'selected' }), 'Selected')
+})
