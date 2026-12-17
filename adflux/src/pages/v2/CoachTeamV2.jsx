@@ -290,7 +290,7 @@ function MoveChart({ data }) {
       {!has ? (
         <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--v2-ink-2, #94a3b8)' }}>No scores or actions in these days yet.</div>
       ) : (
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Day score and actions done over ${data.length} days`}>
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label={`Day score and actions done over ${data.length} days`}>
           {[0, 50, 100].map((v) => (
             <g key={v}>
               <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--v2-line, #334155)" strokeWidth="1" />
