@@ -134,6 +134,8 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
   // Phase 674 - hide controls the database refuses for this role (they looked like they worked)
   const canTuneTa      = ['admin', 'co_owner'].includes(profile?.role)
   const canRecomputeTa = ['admin', 'co_owner', 'accounts'].includes(profile?.role)
+  // Phase 918 - owner 17 Dec 2026: travel claims are decided by Accounts (Diya) only; HR sees them, cannot act
+  const hrViewOnly = profile?.role === 'hr'
 
   useEffect(() => {
     if (profile && !canApprove) navigate('/work')
@@ -540,6 +542,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
               Bike TA is worked out from each rep's GPS (₹3/km, max 200 km a day). DA and
               hotel are added only when a rep sends a claim and you approve it (capped at the
               city's limit). Approve before finance pays out.
+              {hrViewOnly && <> <b>View only for HR: Accounts (Diya) approves and pays travel claims.</b></>}
             </div>
           </div>
         </div>
@@ -671,7 +674,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
                         </span>
                       </td>
                       <td data-label="Action" style={{ ...tdStyle, textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'flex-end' }}>
+                        {hrViewOnly ? <span style={{ color: 'var(--v2-ink-2)', fontSize: 12 }}>Accounts decides</span> : <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'flex-end' }}>
                           <button
                             onClick={() => handleApproveRequest(req)}
                             disabled={busy}
@@ -690,7 +693,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
                           >
                             <X size={14} strokeWidth={1.6} /> Reject
                           </button>
-                        </div>
+                        </div>}
                       </td>
                     </tr>
                   )
@@ -911,7 +914,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
               : `Show ${hiddenZeroCount} empty day${hiddenZeroCount === 1 ? '' : 's'}`}
           </button>
         )}
-        <button
+        {!hrViewOnly && <button
           type="button"
           onClick={bulkApprovePending}
           disabled={bulkBusy || statusCounts.pending === 0}
@@ -919,7 +922,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
           title="Approve every pending row in the current rep + month view"
         >
           <Check size={14} /> {bulkBusy ? 'Approving…' : `Approve all pending (${visibleRows.filter(r => r.status === 'pending').length})`}
-        </button>
+        </button>}
       </div>
 
       {/* ─── Totals strip ─────────────────────────────── */}
@@ -1023,7 +1026,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
                       {fmtINR(r.bike_amount)}
                     </td>
                     <td data-label="Hotel" style={{ ...tdStyle, textAlign: 'right' }}>
-                      {r.status === 'pending' && !viaRpc ? (
+                      {r.status === 'pending' && !viaRpc && !hrViewOnly ? (
                         <label onClick={e => e.stopPropagation()} title="Hotel for this day (when the rep stayed overnight)"
                           style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 8px',
                                    borderRadius: 'var(--v2-r-sm, 10px)', border: '1px dashed var(--v2-ink-2)',
@@ -1053,7 +1056,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
                       <span style={statusChipStyle(r.status)}>{r.status}</span>
                     </td>
                     <td data-label="Actions" style={{ ...tdStyle, textAlign: 'right' }}>
-                      <div onClick={e => e.stopPropagation()} style={{ display: 'inline-flex', gap: 4 }}>
+                      {!hrViewOnly && <div onClick={e => e.stopPropagation()} style={{ display: 'inline-flex', gap: 4 }}>
                         {r.status === 'pending' && (
                           <>
                             <button
@@ -1085,7 +1088,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
                             style={{ fontSize: 12 }}
                           >Re-open</button>
                         )}
-                      </div>
+                      </div>}
                     </td>
                   </tr>
                 ))}
