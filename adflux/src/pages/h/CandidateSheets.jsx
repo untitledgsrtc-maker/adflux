@@ -11,6 +11,7 @@ import { openExternalUrl } from '../../utils/openExternal'
 import { useOffers, buildOfferUrl } from '../../hooks/useOffers'
 import { parseCandidates, findDuplicate, sameName, dupKey, cleanMobile, whenText, eventText } from '../../utils/hrRules'
 import { istTodayISO } from '../../utils/istDate'
+import DateField from '../../components/work/DateField'
 
 export const WHY = ['Salary expectation too high', 'Not reachable', 'Did not come for interview', 'Not suitable for the role', 'Took another job', 'Added twice']
 const SOURCES = ['Work India', 'Naukri', 'Referral', 'Walk-in', 'Instagram']
@@ -41,18 +42,24 @@ export function Chips({ options, value, onPick, label }) {
 }
 
 // Day + time picker (design whenQ). Returns an ISO time or null.
+// Phase 926: quick day / time chips, plus "Pick a date" and "Other time" for anything else.
 function WhenPick({ value, onChange }) {
   const today = istTodayISO()
   const days = dayChoices(today)
   const [d, setD] = useState(value?.d || days[1].label)
   const [t, setT] = useState(value?.t || '11 AM')
+  const [date, setDate] = useState('') // custom day, yyyy-mm-dd
+  const [time, setTime] = useState('') // custom time, HH:MM (24 h)
   useEffect(() => {
-    const day = days.find(x => x.label === d), hour = TIMES.find(x => x[0] === t)?.[1]
-    onChange(day && hour ? { d, t, iso: at(day.date, hour) } : null)
-  }, [d, t]) // eslint-disable-line react-hooks/exhaustive-deps
+    const day = d === 'Pick a date' ? (date || null) : days.find(x => x.label === d)?.date
+    const hm = t === 'Other time' ? (time || null) : `${String(TIMES.find(x => x[0] === t)?.[1]).padStart(2, '0')}:00`
+    onChange(day && hm && !hm.startsWith('undefined') ? { d, t, iso: new Date(`${day}T${hm}:00+05:30`).toISOString() } : null)
+  }, [d, t, date, time]) // eslint-disable-line react-hooks/exhaustive-deps
   return <>
-    <div className="lbl">Day</div><Chips label="Day" options={days.map(x => x.label)} value={d} onPick={setD} />
-    <div className="lbl">Time</div><Chips label="Time" options={TIMES.map(x => x[0])} value={t} onPick={setT} />
+    <div className="lbl">Day</div><Chips label="Day" options={[...days.map(x => x.label), 'Pick a date']} value={d} onPick={setD} />
+    {d === 'Pick a date' && <DateField value={date} min={today} onChange={e => setDate(e.target.value)} aria-label="Interview date" className="fld" style={{ marginTop: 8 }} />}
+    <div className="lbl">Time</div><Chips label="Time" options={[...TIMES.map(x => x[0]), 'Other time']} value={t} onPick={setT} />
+    {t === 'Other time' && <input type="time" className="fld" style={{ marginTop: 8 }} value={time} onChange={e => setTime(e.target.value)} aria-label="Interview time" />}
   </>
 }
 
