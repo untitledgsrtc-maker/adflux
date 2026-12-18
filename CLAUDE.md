@@ -342,3 +342,7 @@ Owner: "training steps and their check marks not wired". The 14 HR joining jobs 
 ## 922 · Team Evening new look + today's actions (17-12-2026)
 
 Phase 921/921.1: CoachTeamV2 (/coach) restyled in place to the office design (.ofn); chart svg needs inline width/height inside .ofn (an app-wide icon rule shrank it to 16 px). Phase 922: coach_team_view returned only next-day actions (made 18:45), so all day every card said "No actions" and "0/3 done" (ticked 23:45). `supabase_phase922_coach_today_actions.sql` APPLIED live (owner yes): adds `today_actions` (with done/checked); rest byte-for-byte. Page: "Today" list with Done / Not done once ticked, "N to do today" before 23:45, "Made at 6:45 pm" before 18:45. Checked live as Riya: 13 people show 1-3 actions today, matching coach_actions.
+
+## 924 · New role "Tele Sales Executive" (18-12-2026)
+
+Owner: new role, works like Telecaller. `adflux/supabase_phase924_tele_sales_role.sql` APPLIED live: one designations row copied from Telecaller (auth_role + team_role telecaller, incentive 30%, 50 calls, travel off; salary per person on the offer). Shows in HR role buttons (Add candidate / Edit details) and Send offer. A person given this role gets every telecaller page, score and pay rule (all key off role/team_role, not the title). No code change.
