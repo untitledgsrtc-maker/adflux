@@ -181,7 +181,7 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
       {chance
         ? <span className="bc-ring sm" style={{ '--p': chance.score, '--c': BAND_COLOR[chance.band] }} aria-label={`Buying chance ${chance.score}`}><b className="num">{chance.score}</b></span>
         : <div className="ini t-cb" style={{ width: 48, height: 48, fontSize: 16 }}>{initials(lead.name || lead.company)}</div>}
-      <div><b>{lead.name || lead.company || 'Lead'}</b><span>{lead.phone || ''} · {talkText(talkSec)}</span></div>
+      <div><b>{lead.name || lead.company || 'Lead'}</b><span>{lead.phone || ''} · <span style={talkSec > 0 ? { color: 'var(--v2-green)', fontWeight: 600 } : undefined}>{talkText(talkSec)}</span></span></div>
     </div>
   )
   const back = to => <button type="button" className="back" onClick={() => setView(to)} disabled={saving}><ChevronLeft size={16} strokeWidth={1.6} />Back</button>

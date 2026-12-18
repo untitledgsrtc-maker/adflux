@@ -122,6 +122,23 @@ export default function TcLeadV2() {
   const [logNow, setLogNow] = useState(false)
   const [lostWhy, setLostWhy] = useState(null)   // null = Mark as lost sheet closed, '' = open, nothing picked
 
+  // This lead's WhatsApp chat (if any): shown on the page with a link to open it.
+  const [wa, setWa] = useState(null)
+  useEffect(() => {
+    if (!id) return
+    let off = false
+    setWa(null)
+    ;(async () => {
+      const { data: c } = await supabase.from('whatsapp_conversations').select('id, last_message_at, last_message_direction')
+        .eq('lead_id', id).order('last_message_at', { ascending: false, nullsFirst: false }).limit(1).maybeSingle()
+      if (off || !c) return
+      const { data: m } = await supabase.from('whatsapp_messages').select('body, type, direction')
+        .eq('conversation_id', c.id).order('at', { ascending: false }).limit(1).maybeSingle()
+      if (!off) setWa({ ...c, text: m ? `${m.direction === 'in' ? 'Client' : 'You'}: ${m.body || `[${m.type || 'media'}]`}` : '' })
+    })()
+    return () => { off = true }
+  }, [id])
+
   const runRef = useRef(0)
   async function load() {
     const run = ++runRef.current   // a slower older run must not overwrite a newer one
@@ -452,6 +469,14 @@ export default function TcLeadV2() {
               <div><b>Call back {dueLabel(fu.follow_up_date, fu.follow_up_time?.slice(0, 5))}</b>{fu.note && <span>{fu.note}</span>}</div>
             </div>
           ))}
+          {wa && (
+            <button type="button" className="nextfu" onClick={() => navigate(`/tc/whatsapp?c=${wa.id}`)}
+              style={{ width: '100%', textAlign: 'left', cursor: 'pointer', background: 'var(--tint-success)', borderColor: 'var(--tint-success-bd, var(--v2-green))', color: 'inherit', font: 'inherit' }}>
+              <MessageCircle size={18} strokeWidth={1.6} style={{ color: 'var(--v2-green)' }} />
+              <div style={{ flex: 1 }}><b>WhatsApp chat{wa.last_message_at ? ` · ${new Date(wa.last_message_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}</b>{wa.text && <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{wa.text}</span>}</div>
+              <ChevronRight size={18} strokeWidth={1.6} />
+            </button>
+          )}
           {chance && (
             <div className="bc">
               <button type="button" className="bc-head" aria-expanded={whyOpen} onClick={() => setWhyOpen(o => !o)}>

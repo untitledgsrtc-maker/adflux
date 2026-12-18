@@ -81,7 +81,7 @@ export default function TcWhatsAppV2() {
         if (error) console.error('TC WhatsApp: lead sources', error)
         if (off || !data) return
         const m = {}; for (const l of data) m[l.id] = l.source || ''
-        setSrcOf(m)
+        setSrcOf(x => ({ ...x, ...m }))
       })
       const by = {}
       const add = list => { for (const m of list || []) (by[m.conversation_id] ||= []).push(m) }
@@ -101,16 +101,48 @@ export default function TcWhatsAppV2() {
         const firstOut = list.findIndex(m => m.direction === 'out')
         map[id] = { text: list[0].body || `[${list[0].type || 'media'}]`, unread: firstOut === -1 ? list.length : firstOut }
       }
-      setPreviews(map)
+      setPreviews(x => ({ ...x, ...map }))
     })()
     return () => { off = true }
   }, [profile?.id, tick, convId])
+
+  // Search reaches all her chats, not only the 50 newest loaded above (number or name, on the server).
+  const [found, setFound] = useState([])
+  useEffect(() => {
+    const sq = q.trim(), dig = sq.replace(/\D/g, '')
+    const byPhone = dig.length >= 3 && dig.length === sq.replace(/[\s+()-]/g, '').length
+    const name = sq.replace(/[%,()*\\]/g, '')
+    if (!profile?.id || convId || (!byPhone && name.length < 2)) { setFound([]); return }
+    let off = false
+    const t = setTimeout(async () => {
+      let qq = supabase.from('whatsapp_conversations').select('*').eq('assigned_to', profile.id)
+      qq = byPhone ? qq.ilike('customer_wa_id', `%${dig}%`) : qq.ilike('customer_name', `%${name}%`)
+      const { data, error } = await qq.order('last_message_at', { ascending: false, nullsFirst: false }).limit(30)
+      if (off) return
+      if (error) { console.error('TC WhatsApp: search', error); return }
+      setFound(data || [])
+      const ids = (data || []).map(c => c.id)
+      const leadIds = [...new Set((data || []).map(c => c.lead_id).filter(Boolean))]
+      const [pm, ls] = await Promise.all([
+        ids.length ? supabase.from('whatsapp_messages').select('conversation_id, body, type, at, direction').in('conversation_id', ids).order('at', { ascending: false }).limit(300) : { data: [] },
+        leadIds.length ? supabase.from('leads').select('id, source').in('id', leadIds) : { data: [] },
+      ])
+      if (off) return
+      const p = {}
+      for (const m of pm.data || []) if (!p[m.conversation_id]) p[m.conversation_id] = { text: m.body || `[${m.type || 'media'}]`, unread: m.direction === 'in' ? 1 : 0 }
+      setPreviews(x => ({ ...p, ...x }))
+      const m = {}; for (const l of ls.data || []) m[l.id] = l.source || ''
+      setSrcOf(x => ({ ...m, ...x }))
+    }, 300)
+    return () => { off = true; clearTimeout(t) }
+  }, [q, profile?.id, convId])
 
   const srcFor = c => !c.lead_id ? NO_SRC : (srcOf[c.lead_id] || UNKNOWN_SRC)
   const sources = useMemo(() => [...new Set((chats || []).map(srcFor))].sort(), [chats, srcOf])  // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(() => {
     const sq = q.trim().toLowerCase(), dig = sq.replace(/\D/g, '')
-    return (chats || []).filter(c => {
+    const all = [...(chats || []), ...found.filter(f => !(chats || []).some(c => c.id === f.id))]
+    return all.filter(c => {
       const isOpen = windowOpen(c.window_expires_at)
       if (filt === 'open' && !isOpen) return false
       if (filt === 'needs' && isOpen) return false
@@ -121,7 +153,7 @@ export default function TcWhatsAppV2() {
       if (String(previews[c.id]?.text || '').toLowerCase().includes(sq)) return true
       return dig.length >= 3 && String(c.customer_wa_id || '').replace(/\D/g, '').includes(dig)
     })
-  }, [chats, previews, q, filt, src, srcOf])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chats, found, previews, q, filt, src, srcOf])  // eslint-disable-line react-hooks/exhaustive-deps
 
   // An open chat shows in the /tc look on this same page (was: the admin inbox).
   if (convId) return <div className="tcn pg"><TcChat key={convId} convId={convId} /></div>
