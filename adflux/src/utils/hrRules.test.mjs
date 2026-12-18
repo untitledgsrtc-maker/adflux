@@ -223,4 +223,6 @@ test('eventText_lines', () => {
   assert.equal(eventText({ kind: 'no_show', at_time: '2026-12-21T05:30:00Z' }), 'Did not come · new time Mon 21 Dec, 11:00 AM')
   assert.equal(eventText({ kind: 'no_show' }), 'Did not come')
   assert.equal(eventText({ kind: 'selected' }), 'Selected')
+  assert.equal(eventText({ kind: 'step', note: 'To call' }), 'Moved to To call')
+  assert.equal(eventText({ kind: 'step', note: 'Interview', at_time: '2026-12-21T05:30:00Z' }), 'Moved to Interview · Mon 21 Dec, 11:00 AM')
 })

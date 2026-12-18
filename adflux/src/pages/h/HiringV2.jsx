@@ -38,7 +38,7 @@ async function loadAll() {
     supabase.from('users').select('name').eq('is_active', true).order('name').limit(500),
     // Her phone's own call log (APK), so calls made outside the app's Call popup count too.
     supabase.from('call_logs').select('duration_seconds').eq('user_id', me).eq('direction', 'outgoing').gte('call_at', istTodayISO() + 'T00:00:00+05:30').limit(2000),
-    supabase.from('hr_candidate_events').select('candidate_id, kind, at_time, created_at').order('created_at', { ascending: false }).limit(5000),
+    supabase.from('hr_candidate_events').select('candidate_id, kind, at_time, note, created_at').order('created_at', { ascending: false }).limit(5000),
   ])
   const err = cr.error || or.error || kr.error || jr.error || dr.error || ur.error || pc.error // events: story lines only, never blank the page
   if (err) throw err

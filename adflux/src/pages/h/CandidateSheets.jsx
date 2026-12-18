@@ -84,10 +84,12 @@ async function logCall(candidateId, outcome, notes) {
   must(await supabase.from('hr_candidate_calls').insert({ candidate_id: candidateId, called_by: useAuthStore.getState().profile?.id ?? null, call_at: new Date().toISOString(), outcome, notes: notes || null }))
 }
 // Story line for an interview step. Written after the candidate save; a failure here never undoes that save.
-async function logEvent(candidateId, kind, atTime = null) {
-  const { error } = await supabase.from('hr_candidate_events').insert({ candidate_id: candidateId, kind, at_time: atTime, created_by: useAuthStore.getState().profile?.id ?? null })
+async function logEvent(candidateId, kind, atTime = null, note = null) {
+  const { error } = await supabase.from('hr_candidate_events').insert({ candidate_id: candidateId, kind, at_time: atTime, note, created_by: useAuthStore.getState().profile?.id ?? null })
   if (error) toastError(null, 'Saved, but the story line was not added.') // plain words: raw DB text would read as a failed save
 }
+// Phase 925: steps HR can move a candidate to by hand. [label, hr_candidates.stage]
+const STEPS = [['To call', 'applied'], ['Shortlisted', 'shortlisted'], ['Interview', 'interview'], ['Selected', 'hired']]
 export const rejectPatch = (why, more) => ({ stage: 'rejected', reject_reason: more?.trim() ? `${why}: ${more.trim()}` : why, next_at: null })
 
 // HS2 Call result. Candidate row is saved first, then the call: a retry after a failed call insert never doubles the call.
@@ -203,6 +205,7 @@ export function RejectSheet({ r, onClose, onSaved }) {
 export function CandidateFile({ r, roles, twins = [], onClose, onSaved, onOpen, onOpenId }) {
   const [note, setNote] = useState(r.c.notes || '')
   const [edit, setEdit] = useState(null)
+  const [step, setStep] = useState(null) // Phase 925: Change step { to, when }
   const s = useSave()
   const { fetchOfferById } = useOffers()
   const fileRef = useRef(null)
@@ -223,6 +226,17 @@ export function CandidateFile({ r, roles, twins = [], onClose, onSaved, onOpen, 
     if (!phone) throw 'Phone needs a 10 digit mobile number.'
     await saveCandidate(r.c.id, { name: edit.name.trim(), phone, role_applied: edit.role || null })
     toastSuccess('Details saved'); onSaved()
+  })
+  // Phase 925: move a candidate to any step by hand (before an offer exists). Not selected uses its own sheet (reason).
+  const saveStep = () => s.run(async () => {
+    const to = STEPS.find(x => x[0] === step?.to)
+    if (!to) throw 'Pick a step.'
+    if (to[1] === r.c.stage && to[1] !== 'interview') throw 'Already on this step.'
+    const patch = { stage: to[1], next_at: null, reject_reason: null, rejected_at: null, rejected_by: null }
+    if (to[1] === 'interview') { if (!step.when) throw 'Pick the interview day and time.'; notPast(step.when.iso); patch.next_at = step.when.iso }
+    await saveCandidate(r.c.id, patch)
+    await logEvent(r.c.id, 'step', patch.next_at, to[0])
+    toastSuccess(`Moved to ${to[0]}`); onSaved()
   })
   const openResume = () => s.run(async () => {
     const { data, error } = await supabase.storage.from('candidate-resumes').createSignedUrl(r.c.resume_path, 600)
@@ -251,10 +265,18 @@ export function CandidateFile({ r, roles, twins = [], onClose, onSaved, onOpen, 
   }, [hasLetter, r.offer?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <HrSheet open onClose={() => !s.busy && onClose()} title={r.c.name}
-      footer={edit
+      footer={step
+        ? <><button type="button" className="btn o" disabled={s.busy} onClick={() => setStep(null)}>Back</button><button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={saveStep}><Check size={16} strokeWidth={1.6} />{s.busy ? 'Saving…' : 'Save step'}</button></>
+        : edit
         ? <><button type="button" className="btn o" disabled={s.busy} onClick={() => setEdit(null)}>Back</button><button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={saveEdit}><Check size={16} strokeWidth={1.6} />Save details</button></>
         : <><button type="button" className="btn o" disabled={s.busy} onClick={saveNotes}>Save notes</button>{r.step.button && <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={() => onOpen(r)}>{r.step.button.label}</button>}</>}>
-      {edit ? <>
+      {step ? <>
+        <p className="gd">Now: {r.step.status}</p>
+        <div className="lbl">Move to</div>
+        <Chips label="Move to" options={[...STEPS.map(x => x[0]), 'Not selected']} value={step.to} onPick={v => { if (v === 'Not selected') { setStep(null); onOpen(r, 'reject') } else setStep({ ...step, to: v }); s.setErr('') }} />
+        {step.to === 'Interview' && <WhenPick onChange={w => setStep(x => ({ ...x, when: w }))} />}
+        {step.to === 'Selected' && <div className="rule"><FileText size={18} strokeWidth={1.6} /><div>Next you fill the offer: role, salary, joining date.</div></div>}
+      </> : edit ? <>
         <label className="lbl" htmlFor="cf-name" style={{ display: 'block' }}>Name</label><input id="cf-name" className="fld" value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} />
         <label className="lbl" htmlFor="cf-phone" style={{ display: 'block' }}>Phone</label><input id="cf-phone" className="fld" inputMode="tel" value={edit.phone} onChange={e => setEdit({ ...edit, phone: e.target.value })} />
         <div className="lbl">Role</div><Chips label="Role" options={roles} value={edit.role} onPick={v => setEdit({ ...edit, role: v })} />
@@ -274,6 +296,7 @@ export function CandidateFile({ r, roles, twins = [], onClose, onSaved, onOpen, 
             ? <button type="button" className="chip" onClick={openResume}><FileText size={18} strokeWidth={1.6} />Resume</button>
             : <button type="button" className="chip" onClick={() => fileRef.current?.click()}><Upload size={18} strokeWidth={1.6} />Upload resume</button>}
           {r.c.stage === 'interview' && !r.offer && <button type="button" className="chip" onClick={() => onOpen(r, 'move')}><CalendarClock size={18} strokeWidth={1.6} />Change interview time</button>}
+          {!r.offer && !r.c.converted_user_id && <button type="button" className="chip" onClick={() => setStep({ to: null })}><List size={18} strokeWidth={1.6} />Change step</button>}
           <button type="button" className="chip" onClick={() => setEdit({ name: r.c.name, phone: r.c.phone || '', role: r.c.role_applied || '' })}><User size={18} strokeWidth={1.6} />Edit details</button>
           {hasLetter && <button type="button" className="chip" disabled={!letterUrl} onClick={() => openExternalUrl(letterUrl)}><FileText size={18} strokeWidth={1.6} />Offer letter</button>}
           {['draft', 'pending_approval', 'approved', 'sent', 'filled'].includes(os) && <button type="button" className="chip" onClick={() => onOpen(r, 'cancel')}><X size={18} strokeWidth={1.6} />Cancel offer</button>}

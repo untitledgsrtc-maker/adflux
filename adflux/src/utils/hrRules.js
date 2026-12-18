@@ -88,6 +88,7 @@ export function eventText(e) {
   if (e.kind === 'moved') return `Interview moved to ${t}`
   if (e.kind === 'second_round') return `Second round · ${t}`
   if (e.kind === 'no_show') return t ? `Did not come · new time ${t}` : 'Did not come'
+  if (e.kind === 'step') return `Moved to ${e.note || 'another step'}${t ? ' · ' + t : ''}`
   return 'Selected'
 }
 
