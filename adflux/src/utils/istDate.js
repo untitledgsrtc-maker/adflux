@@ -26,6 +26,16 @@ export function istTodayISO() {
   return `${m.year}-${m.month}-${m.day}`
 }
 
+/** Last TA day that is over (Phase 925): today from 8:15 PM IST, else yesterday.
+ *  The database refuses approving a later day (trg_daily_ta_approve_after_day_end). */
+export function taLastClosedDate() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date())
+  const m = Object.fromEntries(parts.map(p => [p.type, p.value]))
+  return Number(m.hour) * 60 + Number(m.minute) >= 20 * 60 + 15 ? istTodayISO() : istTodayPlusDays(-1)
+}
+
 /** IST current month as YYYY-MM (for month_year text columns). */
 export function istCurrentMonthYM() {
   return istTodayISO().slice(0, 7)

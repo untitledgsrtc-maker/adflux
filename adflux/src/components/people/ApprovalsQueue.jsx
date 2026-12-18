@@ -15,7 +15,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import UserAvatar from '../common/UserAvatar'
 import { toastError, toastSuccess } from '../v2/Toast'
-import { istCurrentMonthYM } from '../../utils/istDate'
+import { istCurrentMonthYM, taLastClosedDate } from '../../utils/istDate'
 import { prevMonthStart, groupLeaves } from '../../utils/peopleWaiting'
 
 const SCORED = ['sales', 'telecaller']
@@ -62,7 +62,7 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
       (waiting ? tq.eq('status', 'pending') : tq.in('status', ['approved', 'rejected']).gte('decided_at', `${mStart}T00:00:00+05:30`))
         .order('created_at', { ascending: true }).limit(200),
       supabase.from('salary_policy').select('unpaid_divisor, unpaid_divisor_new, unpaid_divisor_from').order('effective_from', { ascending: false }).limit(1),
-      (waiting ? dq.eq('status', 'pending').gte('ta_date', prevMonthStart()) : dq.eq('status', 'approved').gte('approved_at', `${mStart}T00:00:00+05:30`))
+      (waiting ? dq.eq('status', 'pending').gte('ta_date', prevMonthStart()).lte('ta_date', taLastClosedDate()) : dq.eq('status', 'approved').gte('approved_at', `${mStart}T00:00:00+05:30`))
         .gt('total_amount', 0).order('ta_date', { ascending: true }).limit(1000),
     ])
     if (lr.error || tr.error || dr.error) { setErr('Could not load approvals. ' + (lr.error || tr.error || dr.error).message); setRows([]); return }

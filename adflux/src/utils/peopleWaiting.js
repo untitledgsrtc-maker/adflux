@@ -6,7 +6,7 @@
 // person's pending travel days. Before this the hero counted single days (15), the
 // list counted requests (8) and the sidebar counted leave rows + claims only (3).
 
-import { istCurrentMonthYM } from './istDate'
+import { istCurrentMonthYM, taLastClosedDate } from './istDate'
 
 // Travel days older than last month are already paid; only this month and last month wait for a check.
 export function prevMonthStart() {
@@ -31,7 +31,7 @@ export async function countPeopleWaiting(supabase) {
   const [lr, tr, dr] = await Promise.all([
     supabase.from('leaves').select('id, user_id, leave_date, leave_type, reason, status, is_half_day, is_paid_request, created_at').eq('status', 'pending').limit(500),
     supabase.from('ta_da_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-    supabase.from('daily_ta').select('user_id').eq('status', 'pending').gt('total_amount', 0).gte('ta_date', prevMonthStart()).limit(1000),
+    supabase.from('daily_ta').select('user_id').eq('status', 'pending').gt('total_amount', 0).gte('ta_date', prevMonthStart()).lte('ta_date', taLastClosedDate()).limit(1000),
   ])
   if (lr.error || tr.error || dr.error) return null
   const leave = groupLeaves(lr.data || []).length

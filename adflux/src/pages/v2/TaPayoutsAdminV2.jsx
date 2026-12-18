@@ -34,6 +34,7 @@ import V2Hero from '../../components/v2/V2Hero'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { RingMilestoneRow } from '../../components/v2/RingMilestone'
+import { taLastClosedDate } from '../../utils/istDate'
 
 function fmtINR(n) {
   return '₹' + new Intl.NumberFormat('en-IN').format(Math.round(Number(n) || 0))
@@ -324,7 +325,8 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
 
   // Bulk approve every visible pending row. Confirmation required.
   async function bulkApprovePending() {
-    const targets = visibleRows.filter(r => r.status === 'pending')
+    // Phase 925: a day can be approved only once it is over (8:15 PM IST); the DB refuses earlier ones.
+    const targets = visibleRows.filter(r => r.status === 'pending' && r.ta_date <= taLastClosedDate())
     if (targets.length === 0) {
       toastError(new Error('No pending rows'), 'No pending rows in the current filter.')
       return
@@ -432,6 +434,10 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
 
   // Inline status flip — admin tags a row approved / rejected / paid.
   async function setStatus(row, nextStatus) {
+    if ((nextStatus === 'approved' || nextStatus === 'paid') && row.ta_date > taLastClosedDate()) {
+      toastError(new Error('TA_DAY_NOT_OVER'), 'This day is not over yet. Travel can be approved after 8:15 PM.')
+      return
+    }
     if (viaRpc) {   // Phase 644 - approve / reject only
       const fn = nextStatus === 'approved' ? 'sales_head_approve_ta_rows'
                : nextStatus === 'rejected' ? 'sales_head_reject_ta_rows' : null
