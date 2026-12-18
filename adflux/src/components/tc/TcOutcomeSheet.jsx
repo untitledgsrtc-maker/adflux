@@ -16,6 +16,7 @@ import { snoozeDate } from '../../utils/tcFollowUpActions'
 import { currentTry, MAX_TRIES, REST_DAYS, REST_MARK, REST_NOTE_PREFIX } from '../../utils/tcTries'
 import { istTodayISO, istNowPlusHoursDateTime, istDayOf, istTodayPlusDays } from '../../utils/istDate'
 import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
+import { findOutgoingCallSeconds } from '../../utils/callLogReader'
 import '../../styles/tc-new.css'
 
 export function time12(t) {
@@ -40,6 +41,13 @@ export function timeOptions() {
   out.push({ k: 'next', label: nextDay === istNowPlusHoursDateTime(24).date ? 'Tomorrow' : weekday(nextDay), date: nextDay, time: '11:00' })
   if (mon !== nextDay) out.push({ k: 'mon', label: 'Monday', date: mon, time: '11:00' })
   return out.sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))   // clock order
+}
+// Call length for the header: '45 sec', '2 min 15 sec'.
+export function talkText(sec) {
+  if (sec == null) return 'call ended'
+  if (sec <= 0) return 'not connected'
+  const m = Math.floor(sec / 60), r = sec % 60
+  return 'talked ' + (m ? `${m} min${r ? ` ${r} sec` : ''}` : `${r} sec`)
 }
 const initials = n => String(n || '').replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
 
@@ -82,6 +90,26 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
     fetchLeadChances([{ id: lead.id, stage: lead.stage }]).then(m => { if (!off) setChance(m[lead.id] || null) }).catch(() => {})
     return () => { off = true }
   }, [open, lead?.id, lead?.stage])
+
+  // Call length from the phone's call list (APK only). The box opens while the call is still on, so
+  // check every 3 s until this call's row appears (written when the call ends). Display only.
+  const [talkSec, setTalkSec] = useState(null)
+  useEffect(() => {
+    if (!open || !lead?.phone) return
+    setTalkSec(null)
+    const openedAt = Date.now()
+    let off = false, timer = null
+    const tick = async () => {
+      // read only once she is back in the app (call over); 15 s window so an earlier redial can't match
+      const sec = document.visibilityState === 'visible'
+        ? await findOutgoingCallSeconds(lead.phone, openedAt, 15_000).catch(() => null) : null
+      if (off) return
+      if (sec != null) { setTalkSec(sec); return }
+      if (Date.now() - openedAt < 10 * 60_000) timer = setTimeout(tick, 3000)
+    }
+    tick()
+    return () => { off = true; clearTimeout(timer) }
+  }, [open, lead?.phone])
 
   // Bottom panel (design): Esc closes, page behind does not scroll. Tapping outside does nothing,
   // so a stray tap can't lose the outcome (the old box had closeOnBackdrop off too).
@@ -153,7 +181,7 @@ export default function TcOutcomeSheet({ open, lead, pendingActivityId, onClose,
       {chance
         ? <span className="bc-ring sm" style={{ '--p': chance.score, '--c': BAND_COLOR[chance.band] }} aria-label={`Buying chance ${chance.score}`}><b className="num">{chance.score}</b></span>
         : <div className="ini t-cb" style={{ width: 48, height: 48, fontSize: 16 }}>{initials(lead.name || lead.company)}</div>}
-      <div><b>{lead.name || lead.company || 'Lead'}</b><span>{lead.phone || ''} · call ended</span></div>
+      <div><b>{lead.name || lead.company || 'Lead'}</b><span>{lead.phone || ''} · {talkText(talkSec)}</span></div>
     </div>
   )
   const back = to => <button type="button" className="back" onClick={() => setView(to)} disabled={saving}><ChevronLeft size={16} strokeWidth={1.6} />Back</button>
