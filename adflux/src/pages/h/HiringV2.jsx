@@ -1,6 +1,7 @@
 // HR Hiring (design hr_simple.html hire(), checklist H1-H12): one list, one status line, one button per person.
 // Every button opens a popup here: call / interview / add / not selected (CandidateSheets), offer / link / login / joining (OfferSheets).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import DateField from '../../components/work/DateField'
 import { Phone, Clock, Calendar, Send, UserPlus, Plus, List, User, MessageSquare, Briefcase, RotateCw, Copy, Check, CalendarClock } from 'lucide-react'
 import UserAvatar from '../../components/common/UserAvatar'
 import { supabase } from '../../lib/supabase'
@@ -347,7 +348,7 @@ function JobSheet({ job, onClose, onSaved }) {
       <label className="lbl" htmlFor="job-city" style={{ display: 'block' }}>City</label><input id="job-city" className="fld" value={f.city || ''} onChange={set('city')} placeholder="Vadodara" />
       <label className="lbl" htmlFor="job-need" style={{ display: 'block' }}>How many people</label><input id="job-need" className="fld" inputMode="numeric" value={f.need ?? ''} onChange={set('need')} />
       <label className="lbl" htmlFor="job-site" style={{ display: 'block' }}>Posted on (site)</label><input id="job-site" className="fld" value={f.site || ''} onChange={set('site')} placeholder="Work India" />
-      <label className="lbl" htmlFor="job-posted_on" style={{ display: 'block' }}>Posted date</label><input id="job-posted_on" className="fld" type="date" value={f.posted_on || ''} onChange={set('posted_on')} />
+      <label className="lbl" htmlFor="job-posted_on" style={{ display: 'block' }}>Posted date</label><DateField id="job-posted_on" className="fld" value={f.posted_on || ''} onChange={set('posted_on')} />
     </HrSheet>
   )
 }

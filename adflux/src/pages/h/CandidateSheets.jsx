@@ -14,7 +14,10 @@ import { istTodayISO } from '../../utils/istDate'
 import DateField from '../../components/work/DateField'
 
 export const WHY = ['Salary expectation too high', 'Not reachable', 'Did not come for interview', 'Not suitable for the role', 'Took another job', 'Added twice']
-const SOURCES = ['Work India', 'Naukri', 'Referral', 'Walk-in', 'Instagram']
+const SOURCES = ['Work India', 'Naukri', 'Referral', 'Walk-in', 'Instagram', 'Other']
+// Phase 927: a source typed under Other is saved as typed.
+const srcOf = (pick, other) => pick === 'Other' ? other.trim() : pick
+const splitSrc = (v) => !v || SOURCES.includes(v) ? [v || 'Work India', ''] : ['Other', v]
 const TIMES = [['11 AM', 11], ['1 PM', 13], ['3 PM', 15], ['5 PM', 17]]
 const OUTCOME_TEXT = { connected: 'picked up', no_answer: 'not picked up', callback: 'call again', not_interested: 'not interested', shortlisted: 'coming for interview', rejected: 'not selected' }
 
@@ -104,6 +107,7 @@ export function CallSheet({ r, onClose, onSaved }) {
   const [o, setO] = useState('')
   const [when, setWhen] = useState(null)
   const [again, setAgain] = useState('Tomorrow 11 AM')
+  const [againWhen, setAgainWhen] = useState(null) // Phase 927: Pick day and time
   const [why, setWhy] = useState('')
   const [note, setNote] = useState(r.c.notes || '')
   const s = useSave()
@@ -116,7 +120,8 @@ export function CallSheet({ r, onClose, onSaved }) {
     let patch, outcome
     if (o === 'Coming for interview' || phoneInt) { notPast(when.iso); patch = { stage: 'interview', next_at: when.iso }; outcome = 'shortlisted' }
     else if (o === 'Call again later') {
-      patch = { next_at: again === 'Today 4 PM' ? at(today, 16) : again === 'In 3 days' ? at(dayChoices(today)[3].date, 11) : at(nextWorkday(today), 11) }; outcome = 'callback'
+      if (again === 'Pick day and time' && !againWhen) throw 'Pick the day and time to call again.'
+      patch = { next_at: again === 'Pick day and time' ? againWhen.iso : again === 'Today 4 PM' ? at(today, 16) : again === 'In 3 days' ? at(dayChoices(today)[3].date, 11) : at(nextWorkday(today), 11) }; outcome = 'callback'
       notPast(patch.next_at)
     } else if (o === 'Did not pick up') { patch = { next_at: at(nextWorkday(today), 11) }; outcome = 'no_answer' }
     else if (o === 'Not interested') { patch = rejectPatch('Not interested'); outcome = 'not_interested' }
@@ -138,7 +143,7 @@ export function CallSheet({ r, onClose, onSaved }) {
       <div className="lbl">What happened?</div>
       <Chips label="What happened" options={['Telephonic interview', 'Coming for interview', 'Call again later', 'Did not pick up', 'Not interested', 'Future prospect', 'Not selected']} value={o} onPick={v => { setO(v); s.setErr('') }} />
       {(o === 'Coming for interview' || o === 'Telephonic interview') && <WhenPick onChange={setWhen} />}
-      {o === 'Call again later' && <><div className="lbl">When?</div><Chips label="When" options={['Today 4 PM', 'Tomorrow 11 AM', 'In 3 days']} value={again} onPick={setAgain} /></>}
+      {o === 'Call again later' && <><div className="lbl">When?</div><Chips label="When" options={['Today 4 PM', 'Tomorrow 11 AM', 'In 3 days', 'Pick day and time']} value={again} onPick={setAgain} />{again === 'Pick day and time' && <WhenPick onChange={setAgainWhen} />}</>}
       {o === 'Did not pick up' && <p className="note">Stays in Your turn. Next try: {whenText(at(nextWorkday(today), 11), today).toLowerCase()}.</p>}
       {o === 'Not interested' && <p className="note">Moves to Not selected. Bring back any time from that tab.</p>}
       {o === 'Future prospect' && <p className="note">Waits in Later. Comes back to call in 3 months.</p>}
@@ -231,7 +236,8 @@ export function CandidateFile({ r, roles, twins = [], onClose, onSaved, onOpen, 
     const phone = cleanMobile(edit.phone)
     if (!edit.name.trim()) throw 'Write the name.'
     if (!phone) throw 'Phone needs a 10 digit mobile number.'
-    await saveCandidate(r.c.id, { name: edit.name.trim(), phone, role_applied: edit.role || null })
+    if (edit.source === 'Other' && !edit.other.trim()) throw 'Write where this person came from.'
+    await saveCandidate(r.c.id, { name: edit.name.trim(), phone, role_applied: edit.role || null, source: srcOf(edit.source, edit.other) })
     toastSuccess('Details saved'); onSaved()
   })
   // Phase 925: move a candidate to any step by hand (before an offer exists). Not selected uses its own sheet (reason).
@@ -287,6 +293,8 @@ export function CandidateFile({ r, roles, twins = [], onClose, onSaved, onOpen, 
         <label className="lbl" htmlFor="cf-name" style={{ display: 'block' }}>Name</label><input id="cf-name" className="fld" value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} />
         <label className="lbl" htmlFor="cf-phone" style={{ display: 'block' }}>Phone</label><input id="cf-phone" className="fld" inputMode="tel" value={edit.phone} onChange={e => setEdit({ ...edit, phone: e.target.value })} />
         <div className="lbl">Role</div><Chips label="Role" options={roles} value={edit.role} onPick={v => setEdit({ ...edit, role: v })} />
+        <div className="lbl">Came from</div><Chips label="Came from" options={SOURCES.filter(x => x !== 'Referral' || edit.source === 'Referral')} value={edit.source} onPick={v => setEdit({ ...edit, source: v })} />
+        {edit.source === 'Other' && <input className="fld" aria-label="Came from, other" value={edit.other} onChange={e => setEdit({ ...edit, other: e.target.value })} placeholder="Example: Justdial, Facebook, newspaper" />}
       </> : <>
         <p className="gd">{r.c.role_applied || 'No role'} · {r.c.phone || 'no number'} · came from {r.c.source || 'not known'}</p>
         <p style={{ fontWeight: 600, marginTop: 6, color: `var(--${r.step.tone === 'muted' ? 'muted' : r.step.tone + '-t'})` }}>{r.step.status}</p>
@@ -304,7 +312,7 @@ export function CandidateFile({ r, roles, twins = [], onClose, onSaved, onOpen, 
             : <button type="button" className="chip" onClick={() => fileRef.current?.click()}><Upload size={18} strokeWidth={1.6} />Upload resume</button>}
           {r.c.stage === 'interview' && !r.offer && <button type="button" className="chip" onClick={() => onOpen(r, 'move')}><CalendarClock size={18} strokeWidth={1.6} />Change interview time</button>}
           {!r.offer && !r.c.converted_user_id && <button type="button" className="chip" onClick={() => setStep({ to: null })}><List size={18} strokeWidth={1.6} />Change step</button>}
-          <button type="button" className="chip" onClick={() => setEdit({ name: r.c.name, phone: r.c.phone || '', role: r.c.role_applied || '' })}><User size={18} strokeWidth={1.6} />Edit details</button>
+          <button type="button" className="chip" onClick={() => { const [source, other] = splitSrc(r.c.source); setEdit({ name: r.c.name, phone: r.c.phone || '', role: r.c.role_applied || '', source, other }) }}><User size={18} strokeWidth={1.6} />Edit details</button>
           {hasLetter && <button type="button" className="chip" disabled={!letterUrl} onClick={() => openExternalUrl(letterUrl)}><FileText size={18} strokeWidth={1.6} />Offer letter</button>}
           {['draft', 'pending_approval', 'approved', 'sent', 'filled'].includes(os) && <button type="button" className="chip" onClick={() => onOpen(r, 'cancel')}><X size={18} strokeWidth={1.6} />Cancel offer</button>}
           {['approved', 'sent', 'filled'].includes(os) && <button type="button" className="chip" onClick={() => offerOut('declined')}><X size={18} strokeWidth={1.6} />Does not want the job</button>}
@@ -364,11 +372,12 @@ export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenI
       if (d2) throw `${d2.name} has this number, ${DUP_WORD[d2.kind]}.`
     }
     if (f.source === 'Referral' && !f.ref) throw 'Pick who sent this person.'
+    if (f.source === 'Other' && !f.other?.trim()) throw 'Write where this person came from.'
     if (!savedId.current) {
       const phoneInt = f.now === 'Telephonic interview' // interview over the phone: same Interview result step, marked in notes
       const spoke = f.now === 'Coming for interview' || phoneInt
       const { data, error } = await supabase.from('hr_candidates').insert({
-        name: f.name.trim(), phone, role_applied: f.role || null, source: f.source, referred_by: f.source === 'Referral' ? f.ref : null,
+        name: f.name.trim(), phone, role_applied: f.role || null, source: srcOf(f.source, f.other || ''), referred_by: f.source === 'Referral' ? f.ref : null,
         stage: f.now === 'Already selected' ? 'hired' : spoke ? 'interview' : 'applied', next_at: spoke ? when?.iso ?? null : null, notes: phoneInt ? 'Telephonic interview' : undefined, created_by: useAuthStore.getState().profile?.id ?? null,
         // shortcut: a lost reply after a saved insert would add twice on retry; rare, HR sees the duplicate box next time
       }).select('id').single()
@@ -391,6 +400,7 @@ export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenI
       {twin && <div className="rule" style={{ borderColor: 'var(--amber)' }}><User size={18} strokeWidth={1.6} /><div><b>{twin.name}</b> is already in your list with another number ({twin.phone || 'none'}). Same person? <button type="button" className="chip" onClick={() => onOpenId(twin.id)}>Open</button></div></div>}
       <div className="lbl">Role</div><Chips label="Role" options={roles} value={f.role} onPick={set('role')} />
       <div className="lbl">Came from</div><Chips label="Came from" options={SOURCES} value={f.source} onPick={set('source')} />
+      {f.source === 'Other' && <input className="fld" aria-label="Came from, other" value={f.other || ''} onChange={set('other')} placeholder="Example: Justdial, Facebook, newspaper" />}
       {f.source === 'Referral' && <>
         <label className="lbl" htmlFor="ad-ref" style={{ display: 'block' }}>Referred by</label>
         <select id="ad-ref" className="fld" value={f.ref} onChange={set('ref')}>
@@ -412,6 +422,7 @@ export function AddManySheet({ cands, roles, onClose, onSaved }) {
   const [text, setText] = useState('')
   const [role, setRole] = useState(roles[0] || '')
   const [source, setSource] = useState('Work India')
+  const [other, setOther] = useState('')
   const [now, setNow] = useState('Not called yet')
   const s = useSave()
   const dupData = useDupData(cands)
@@ -435,11 +446,12 @@ export function AddManySheet({ cands, roles, onClose, onSaved }) {
   })
   const save = () => s.run(async () => {
     if (!ok.length) throw 'Paste the list or upload a file first. Each line needs a name and a 10 digit number.'
+    if (source === 'Other' && !other.trim()) throw 'Write where these people came from.'
     if (!dupData.ready) { await dupData.load(); throw 'Checked the team list. Look at the list again, then tap Add.' }
     const me = useAuthStore.getState().profile?.id ?? null, sl = now !== 'Not called yet'
     must(await supabase.from('hr_candidates').insert(ok.map(x => ({
       name: x.name, phone: x.phone, role_applied: roles.find(k => k.toLowerCase() === (x.role || '').toLowerCase()) || x.role || role || null,
-      source, stage: sl ? 'shortlisted' : 'applied', created_by: me,
+      source: srcOf(source, other), stage: sl ? 'shortlisted' : 'applied', created_by: me,
     }))))
     toastSuccess(`${ok.length} people added${bad.length ? ` · ${bad.length} left out` : ''}`); onSaved()
   })
@@ -457,6 +469,7 @@ export function AddManySheet({ cands, roles, onClose, onSaved }) {
       </p>}
       <div className="lbl">Role, when the line has none</div><Chips label="Role" options={roles} value={role} onPick={setRole} />
       <div className="lbl">Came from</div><Chips label="Came from" options={SOURCES} value={source} onPick={setSource} />
+      {source === 'Other' && <input className="fld" aria-label="Came from, other" value={other} onChange={e => setOther(e.target.value)} placeholder="Example: Justdial, Facebook, newspaper" />}
       <div className="lbl">Where are they now?</div><Chips label="Where now" options={['Not called yet', 'Already shortlisted']} value={now} onPick={setNow} />
       <p className="note">Already shortlisted: they skip the first call. Each one shows "Fix the interview time".</p>
       <p className="err" role="alert">{s.err}</p>

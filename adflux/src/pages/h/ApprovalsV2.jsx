@@ -2,6 +2,7 @@
 // Leave saves copy LeavesAdminV2 (status flip / insert one row per day); forgotten time copies TeamWorkV2 (work_decide_time).
 // Score re-count needs no client call: trg_leaves_recompute_score does it on every status change.
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import DateField from '../../components/work/DateField'
 import { Check, X, Plus, AlertTriangle, RotateCw, Users } from 'lucide-react'
 import UserAvatar from '../../components/common/UserAvatar'
 import { supabase } from '../../lib/supabase'
@@ -302,8 +303,8 @@ export function AddLeaveSheet({ data, me, onClose, onSaved, who: whoFirst }) { /
       {sal > 0 && <p className="note">Each leave day cuts {rupees(sal / data.divisor)} from {name(who[0])}'s pay.</p>}
       <div className="lbl">Which day</div><Chips label="Which day" options={['Yesterday', 'Today', 'Tomorrow', 'Pick dates']} value={when} onPick={setWhen} />
       {when === 'Pick dates' && <div style={{ display: 'flex', gap: 8 }}>
-        <input className="fld" type="date" aria-label="From" value={from} min={addDays(today, -40)} max={addDays(today, 60)} onChange={e => setFrom(e.target.value)} />
-        <input className="fld" type="date" aria-label="To (optional)" value={to} min={from} max={from ? addDays(from, 30) : undefined} onChange={e => setTo(e.target.value)} />
+        <DateField className="fld" aria-label="From" value={from} min={addDays(today, -40)} max={addDays(today, 60)} onChange={e => setFrom(e.target.value)} />
+        <DateField className="fld" aria-label="To (optional)" value={to} min={from} max={from ? addDays(from, 30) : undefined} onChange={e => setTo(e.target.value)} />
       </div>}
       {!range && <><div className="lbl">How long</div><Chips label="How long" options={['Full day', 'Half day']} value={len} onPick={setLen} /></>}
       <div className="lbl">Type</div><Chips label="Type" options={Object.keys(TYPE_KEY)} value={type} onPick={setType} />

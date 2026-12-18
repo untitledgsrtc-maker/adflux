@@ -3,6 +3,7 @@
 // (insert, recipients rolled back on error, delete), one_on_ones upsert on (user_id, meeting_date), resolve update.
 // Phase 803.2 rules kept: latest Monday, admin/co_owner/agency left out, no one-on-one with HR herself, nothing pre-picked.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import DateField from '../../components/work/DateField'
 import { useSearchParams } from 'react-router-dom'
 import { Heart, Check, MessageSquare, Plus, X, RotateCw } from 'lucide-react'
 import UserAvatar from '../../components/common/UserAvatar'
@@ -78,7 +79,7 @@ export default function MondayV2() {
         ))}
       </div>
         <label className="gd" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Meeting
-          <input type="date" className="fld" style={{ margin: 0, width: 'auto' }} aria-label="Meeting date" value={date} max={latest} onChange={e => setDate(e.target.value)} />
+          <DateField className="fld" style={{ margin: 0, width: 'auto' }} aria-label="Meeting date" value={date} max={latest} onChange={e => setDate(e.target.value)} />
         </label>
         {date !== latest && <button type="button" className="btn o" onClick={() => setDate(null)}>Back to this week</button>}
       </div>

@@ -1,6 +1,7 @@
 // HR person file + its popups (design hr_simple.html openP / chg / headP / noteP / prob / leaveP; checklist PS1-PS6).
 // Saves: set_user_ta_da + set_sales_head (same RPCs as RepProfileV2), person_notes, hr_change_requests, hr_people (Phase 880).
 import { useEffect, useRef, useState } from 'react'
+import DateField from '../../components/work/DateField'
 import { useNavigate } from 'react-router-dom'
 import { Check, Plus, Send, FileText, Clock, AlertTriangle, User, Power } from 'lucide-react'
 import UserAvatar from '../../components/common/UserAvatar'
@@ -223,6 +224,7 @@ export function ChangeSheet({ p, data, me, onClose, onSaved }) {
   const [amount, setAmount] = useState(sal ? String(Math.round(sal)) : '')
   const [mgr, setMgr] = useState(data.names[p.manager_id] || '')
   const [from, setFrom] = useState('1st of next month')
+  const [fromDate, setFromDate] = useState('') // Phase 927: Pick a date
   const [why, setWhy] = useState('')
   const s = useSave()
   const save = () => s.run(async () => {
@@ -231,9 +233,10 @@ export function ChangeSheet({ p, data, me, onClose, onSaved }) {
     const mgrId = heads.find(u => u.name === mgr)?.id || null
     if (role === (p.designation || '') && n === Math.round(sal) && mgrId === (p.manager_id || null)) throw 'Nothing is changed yet.'
     const t = istTodayISO()
+    if (from === 'Pick a date' && !fromDate) throw 'Pick the date the change starts.'
     must(await supabase.from('hr_change_requests').insert({
       user_id: p.id, new_role: role || null, new_salary: n, new_manager_id: mgrId,
-      from_date: from === 'Today' ? t : addMonths(t.slice(0, 8) + '01', 1), note: why.trim() || null, status: 'pending', asked_by: me.id,
+      from_date: from === 'Pick a date' ? fromDate : from === 'Today' ? t : addMonths(t.slice(0, 8) + '01', 1), note: why.trim() || null, status: 'pending', asked_by: me.id,
     }))
     toastSuccess('Sent to the owner'); onSaved()
   })
@@ -249,7 +252,8 @@ export function ChangeSheet({ p, data, me, onClose, onSaved }) {
       <label className="lbl" htmlFor="ch-sal" style={{ display: 'block' }}>Salary each month</label>
       <input id="ch-sal" className="fld" inputMode="numeric" value={amount} onChange={e => { setAmount(e.target.value); s.setErr('') }} />
       <div className="lbl">Reports to</div><Chips label="Reports to" options={heads.map(u => u.name)} value={mgr} onPick={setMgr} />
-      <div className="lbl">From</div><Chips label="From" options={['1st of next month', 'Today']} value={from} onPick={setFrom} />
+      <div className="lbl">From</div><Chips label="From" options={['1st of next month', 'Today', 'Pick a date']} value={from} onPick={setFrom} />
+      {from === 'Pick a date' && <DateField className="fld" aria-label="Change starts on" value={fromDate} min={istTodayISO()} onChange={e => { setFromDate(e.target.value); s.setErr('') }} />}
       <label className="lbl" htmlFor="ch-why" style={{ display: 'block' }}>Why (optional)</label>
       <input id="ch-why" className="fld" value={why} onChange={e => setWhy(e.target.value)} placeholder="One line for the owner" />
       <p className="err" role="alert">{s.err}</p>
@@ -374,7 +378,7 @@ export function ProbationSheet({ p, me, onClose, onSaved, onLetGo }) {
         <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={save}><Check size={16} strokeWidth={1.6} />{s.busy ? 'Saving…' : 'Save'}</button></>}>
       <p style={{ color: 'var(--muted)', marginTop: 0 }}>{p.designation || p.role}{p.joined ? ' · joined ' + dmy(p.joined) : ''}</p>
       <label className="lbl" htmlFor="pr-until" style={{ display: 'block' }}>Probation ends on</label>
-      <input id="pr-until" type="date" className="fld" value={until} onChange={e => { setUntil(e.target.value); s.setErr('') }} />
+      <DateField id="pr-until" className="fld" value={until} onChange={e => { setUntil(e.target.value); s.setErr('') }} />
       {p.probation_until && <><div className="lbl">Decision</div><Chips label="Decision" options={['Confirm as permanent', 'Extend 1 month', 'End here']} value={d} onPick={setD} /></>}
       <p className="err" role="alert">{s.err}</p>
       <p className="note">The owner sees your decision.</p>
@@ -397,7 +401,7 @@ export function JoinedSheet({ p, me, onClose, onSaved }) {
       footer={<><button type="button" className="btn o" disabled={s.busy} onClick={onClose}>Cancel</button>
         <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={save}><Check size={16} strokeWidth={1.6} />{s.busy ? 'Saving…' : 'Save'}</button></>}>
       <label className="lbl" htmlFor="jn-on" style={{ display: 'block' }}>First working day</label>
-      <input id="jn-on" type="date" className="fld" value={on} onChange={e => { setOn(e.target.value); s.setErr('') }} />
+      <DateField id="jn-on" className="fld" value={on} onChange={e => { setOn(e.target.value); s.setErr('') }} />
       <p className="err" role="alert">{s.err}</p>
       <p className="note">Use the real first day at work. Paid leave from April 2027 counts from this date.</p>
     </HrSheet>
@@ -442,19 +446,24 @@ export function DetailsSheet({ p, me, onClose, onSaved }) {
 }
 
 // PS6. Records the last day and why (hr_people). Switching the login off stays with the owner for now.
+const LEAVE_WHY = ['Took another job', 'Personal reason', 'Asked to leave', 'Did not pass probation', 'Other']
 export function LeavingSheet({ p, me, why: whyFirst, onClose, onSaved }) {
   const t = istTodayISO()
   const endWeek = addDays(t, (6 - new Date(t + 'T00:00:00Z').getUTCDay() + 7) % 7)
   const endMonth = addDays(addMonths(t.slice(0, 8) + '01', 1), -1)
   const [last, setLast] = useState(p.left_on ? 'Pick a date' : 'End of this month')
   const [date, setDate] = useState(p.left_on || '')
-  const [why, setWhy] = useState(whyFirst || p.left_reason || '')
+  const firstWhy = whyFirst || p.left_reason || ''
+  const known = !firstWhy || LEAVE_WHY.includes(firstWhy)
+  const [why, setWhy] = useState(known ? firstWhy : 'Other') // Phase 927: Other + typed reason
+  const [whyText, setWhyText] = useState(known ? '' : firstWhy)
   const s = useSave()
   const day = { Today: t, 'End of this week': endWeek, 'End of this month': endMonth }[last] || date
   const save = () => s.run(async () => {
     if (!day) throw 'Pick the last working day.'
     if (!why) throw 'Pick why.'
-    const row = { user_id: p.id, left_on: day, left_reason: why, updated_by: me.id, updated_at: new Date().toISOString() }
+    if (why === 'Other' && !whyText.trim()) throw 'Write why they are leaving.'
+    const row = { user_id: p.id, left_on: day, left_reason: why === 'Other' ? whyText.trim() : why, updated_by: me.id, updated_at: new Date().toISOString() }
     if (why === 'Did not pass probation') row.probation_decision = 'let_go'
     else if (p.probation_decision === 'let_go') row.probation_decision = null
     must(await supabase.from('hr_people').upsert(row, { onConflict: 'user_id' }))
@@ -466,9 +475,10 @@ export function LeavingSheet({ p, me, why: whyFirst, onClose, onSaved }) {
         <button type="button" className="btn r" style={{ flex: 1 }} disabled={s.busy} onClick={save}>{s.busy ? 'Saving…' : 'Mark as leaving'}</button></>}>
       <div className="lbl" style={{ marginTop: 0 }}>Last working day</div>
       <Chips label="Last working day" options={['Today', 'End of this week', 'End of this month', 'Pick a date']} value={last} onPick={setLast} />
-      {last === 'Pick a date' && <input type="date" className="fld" aria-label="Last working day" value={date} min={addDays(t, -60)} onChange={e => setDate(e.target.value)} />}
+      {last === 'Pick a date' && <DateField className="fld" aria-label="Last working day" value={date} min={addDays(t, -60)} onChange={e => setDate(e.target.value)} />}
       <div className="lbl">Why</div>
-      <Chips label="Why" options={['Took another job', 'Personal reason', 'Asked to leave', 'Did not pass probation']} value={why} onPick={setWhy} />
+      <Chips label="Why" options={LEAVE_WHY} value={why} onPick={setWhy} />
+      {why === 'Other' && <input className="fld" aria-label="Why, other" value={whyText} onChange={e => { setWhyText(e.target.value); s.setErr('') }} placeholder="One line" />}
       <div className="rule"><AlertTriangle size={18} strokeWidth={1.6} style={{ color: 'var(--rose-t)' }} /><div>On the last day, switch the login off from the leaving list in this file. The owner moves their open leads to someone else.</div></div>
       <div className="rule"><FileText size={18} strokeWidth={1.6} /><div>The last salary shows the days worked. The owner pays it.</div></div>
       <p className="err" role="alert">{s.err}</p>

@@ -1,6 +1,7 @@
 // HR Hiring offer popups (design hr_simple.html offer / ownerV / act send+cand / cancelO / login / join, checklist HS7-HS12).
 // Saves are the same as the old HR pages (SendOfferModal, OfferDetailModal): keep them identical until switch day.
 import { useEffect, useState } from 'react'
+import DateField from '../../components/work/DateField'
 import { useNavigate } from 'react-router-dom'
 import { Send, Check, FileText, User, X, Play, Copy, Mail, Clock, AlertTriangle, UserPlus, Bell, History, ChevronLeft } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -170,7 +171,7 @@ export function OfferSheet({ r, onClose, onSaved, onCancelOffer }) {
         <div className="chips" role="group" aria-label="Joining date">
           {joinChoices(today, f.join).map(x => <button key={x} type="button" className={'chip' + (f.join === x ? ' on' : '')} aria-pressed={f.join === x} onClick={() => set('join', x)}>{dmy(x)}</button>)}
         </div>
-        <input className="fld" type="date" aria-label="Other joining date" min={today} value={f.join} onChange={e => set('join', e.target.value)} />
+        <DateField className="fld" aria-label="Other joining date" min={today} value={f.join} onChange={e => set('join', e.target.value)} />
         <label className="lbl" htmlFor="of-mail" style={{ display: 'block' }}>Email for the offer letter</label>
         <input id="of-mail" className="fld" inputMode="email" placeholder="name@gmail.com" value={f.email} onChange={e => set('email', e.target.value)} />
         <details className="dt">
