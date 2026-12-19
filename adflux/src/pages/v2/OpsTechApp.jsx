@@ -245,11 +245,11 @@ export default function OpsTechApp() {
         return <>
           <Seg full value={vpe} onChange={setVp} opts={[['off', <Bi g="સ્ક્રીન બંધ" e={<><span className="num">{offPlan.length}</span> Screen offline</>} />], ['cam', <Bi g="કૅમેરા બંધ" e={<><span className="num">{camPlan.length}</span> Camera off</>} />]]} />
           {shown.length === 0 && <div className="okrow"><Ic n="checkc" /><Bi g={vpe === 'cam' ? 'બધા કૅમેરા ચાલુ છે' : 'બધા સ્ક્રીન ચાલુ છે'} e={vpe === 'cam' ? 'All cameras are working' : 'All screens are working'} /></div>}
-          {shown.map((f, i) => <VisitCard key={f.id} f={f} i={i} st={stById[f.st]} onOpen={() => setOpenId(f.id)} />)}
+          {shown.map((f, i) => <VisitCard nw={nw} key={f.id} f={f} i={i} st={stById[f.st]} onOpen={() => setOpenId(f.id)} />)}
         </>
       })()}
       {jobs.length > 0 && <span className="lbl" style={{ marginTop: 4 }}><G t="બીજું કામ · Other jobs" /></span>}
-      {jobs.map(f => <VisitCard key={f.id} f={f} st={stById[f.st]} onOpen={() => setOpenId(f.id)} />)}
+      {jobs.map(f => <VisitCard nw={nw} key={f.id} f={f} st={stById[f.st]} onOpen={() => setOpenId(f.id)} />)}
       <OpsEveningCard lang={(typeof localStorage !== 'undefined' && localStorage.getItem('ops2_lang')) || 'en'} />
       {/* Phase 576 — evening coach: 3 named actions for the next working day (after 7 PM) */}
       <CoachEvening />
@@ -266,7 +266,7 @@ export default function OpsTechApp() {
       {nw && tab === 'faults' && <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>{[['all', 'grid', 'બધા', 'All'], ['scr', 'monoff', 'સ્ક્રીન', 'Screen off'], ['photo', 'camera', 'ફોટો', 'Live photo']].map(([k, i, g, e]) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} aria-pressed={kind === k} onClick={() => setKind(k)}><Ic n={i} s={16} /><G t={`${g} · ${e}`} /> <span className="num">{faults.filter(f => f.src !== 'cam' && f.status !== 'fixed' && (!qq || String(stById[f.st]?.name || '').toLowerCase().includes(qq)) && (k === 'all' || (k === 'photo') === (f.src === 'photo'))).length}</span></button>)}</div>}
       <Seg full value={ft} onChange={setFt} opts={['open', 'work', 'fixed'].map(k => [k, <Bi g={STAT[k][0]} e={<><span className="num">{cnt(k)}</span> {STAT[k][1]}</>} />])} />
       {list.length === 0 && <div className="card" style={{ padding: 18 }}>{qq ? <Bi g="આ શહેરમાં કંઈ નથી" e={`Nothing for "${cityQ.trim()}"`} /> : <Bi g="અહીં કંઈ નથી" e="Nothing here" />}</div>}
-      {list.map(f => <VisitCard key={f.id} f={f} st={stById[f.st]} onOpen={() => setOpenId(f.id)} />)}
+      {list.map(f => <VisitCard nw={nw} key={f.id} f={f} st={stById[f.st]} onOpen={() => setOpenId(f.id)} />)}
       <Btn lg full icon="plus" onClick={() => setSheet({ k: 'log' })}><G t="ચાલુ સ્ક્રીનમાં સમસ્યા · Problem on a working screen" /></Btn>
     </div>
   } else {
@@ -285,7 +285,7 @@ export default function OpsTechApp() {
       {bell && <Sheet title={<Bi g="એલર્ટ" e="Alerts" />} onClose={() => setBell(false)}>
         <div style={{ display: 'grid', gap: 10 }}>
           {alerts.length === 0 && <div className="okrow"><Ic n="checkc" /><Bi g="કોઈ નવો એલર્ટ નથી" e="Nothing needs you right now" /></div>}
-          {alerts.slice(0, 20).map(f => <VisitCard key={f.id} f={f} i={null} st={stById[f.st]} onOpen={() => { setBell(false); setOpenId(f.id) }} />)}
+          {alerts.slice(0, 20).map(f => <VisitCard nw={nw} key={f.id} f={f} i={null} st={stById[f.st]} onOpen={() => { setBell(false); setOpenId(f.id) }} />)}
         </div>
       </Sheet>}
       <Toast m={toast} />
@@ -293,17 +293,21 @@ export default function OpsTechApp() {
   )
 }
 
-function VisitCard({ f, i, st, onOpen }) {
+function VisitCard({ nw, f, i, st, onOpen }) {
   if (!st) return null
   const job = f.src === 'photo'
   // in-process ticket: count only screens still offline (the rest came back)
   const nBad = f.status === 'work' ? f.scrIds.filter(id => st.scr.find(x => x.id === id)?.status !== 'online').length : f.scr.length
-  const tone = f.status === 'cant' ? 'wa' : job ? 'in' : nBad >= 3 ? 'da' : 'wa'
+  const tone = f.status === 'cant' ? 'wa' : job ? 'in' : nw && f.src === 'cam' ? 'wa' : nBad >= 3 ? 'da' : 'wa'
+  // new look: mark the real screen positions and print their numbers (two cards for one station were looking like a repeat)
+  const badScr = st.scr.filter(x => f.scrIds?.includes(x.id) && (f.status !== 'work' || x.status !== 'online'))
+  const badN = new Set(badScr.map(x => x.n)); const badLbl = badScr.map(x => x.lbl)
   return <button className={'card vcard v-' + tone} onClick={onOpen}>
     {i != null ? <span className="vnum num">{i + 1}</span> : <Tile n={SRC[f.src][2]} tone={tone} s={40} />}
     <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 6 }}>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}><span style={{ display: 'grid', gap: 2, minWidth: 0 }}><span className="h" style={{ fontSize: 15, fontWeight: 600 }}>{st.name}</span><span className="mu sm"><Bi g={SRC[f.src][0]} e={SRC[f.src][1]} /></span></span>{!job && nBad > 0 && <Pill tone={tone} icon={f.src === 'cam' ? 'camoff' : 'monoff'}><span className="num">{nBad}</span>/<span className="num">{st.n}</span></Pill>}</div>
-      {!job && st.n > 0 && <div className="vboxes" aria-hidden="true">{Array.from({ length: st.n }, (_, k) => <i key={k} className={k < nBad ? (f.src === 'cam' ? 'cam' : 'off') : ''} />)}</div>}
+      {!job && st.n > 0 && <div className="vboxes" aria-hidden="true">{Array.from({ length: st.n }, (_, k) => <i key={k} className={(nw ? badN.has(k + 1) : k < nBad) ? (f.src === 'cam' ? 'cam' : 'off') : ''} />)}</div>}
+      {nw && !job && badLbl.length > 0 && <span className="sm" style={{ fontWeight: 600 }}><G t={`સ્ક્રીન ${badLbl.join(', ')} · Screen ${badLbl.join(', ')}`} /></span>}
       {job && <div style={{ fontSize: 14 }}><Bi g={SRC.photo[0]} e={SRC.photo[1]} /> <span className="mu">· {f.note}</span></div>}
       <div className="row mu" style={{ gap: 10, flexWrap: 'wrap', fontSize: 13 }}>{f.age > 0 && <span className="row" style={{ gap: 4 }}><Ic n="clock" s={14} /><span className="num">{age(f.age)}</span></span>}<Pill tone={STAT[f.status][2]} icon={STAT[f.status][3]}><Bi g={STAT[f.status][0]} e={STAT[f.status][1]} /></Pill></div>
     </div></button>
@@ -315,8 +319,16 @@ function Stepper({ f, called }) {
   return <div className="stepper">{L.map(([g, e], k) => <div key={k} className={'stp' + (k < i ? ' done' : k === i ? (f.status === 'cant' ? ' cant' : ' cur') : '')}><span className="sc">{k < i ? <Ic n="check" s={14} /> : k === i && f.status === 'cant' ? <Ic n="flag" s={14} /> : k + 1}</span><Bi g={g} e={e} /></div>)}</div>
 }
 
-function ReasonGrid({ issues, value, onPick }) {
-  return <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{issues.map(it => <button key={it.id} className={'rbtn' + (value === it.id ? ' on' : '')} aria-pressed={value === it.id} onClick={() => onPick(it.id)}><Tile n={iconOf(it.issue_en)} tone={value === it.id ? 'y' : 'n'} s={36} /><Bi g={it.issue_gu || it.issue_en} e={it.issue_en} /></button>)}</div>
+function ReasonGrid({ issues, value, onPick, short }) {
+  const [all, setAll] = useState(false)
+  const SHOW = 6
+  const cut = short && !all && issues.length > SHOW + 1
+  // keep a picked reason visible even when it sits past the first 6
+  const list = cut ? [...issues.slice(0, SHOW), ...issues.slice(SHOW).filter(it => it.id === value)] : issues
+  const grid = <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{list.map(it => <button key={it.id} className={'rbtn' + (value === it.id ? ' on' : '')} aria-pressed={value === it.id} onClick={() => onPick(it.id)}><Tile n={iconOf(it.issue_en)} tone={value === it.id ? 'y' : 'n'} s={36} /><Bi g={it.issue_gu || it.issue_en} e={it.issue_en} /></button>)}</div>
+  if (!short) return grid
+  return <div style={{ display: 'grid', gap: 8 }}>{grid}
+    {cut && <Btn full icon="cd" onClick={() => setAll(true)}><G t={`બધી ખરાબી બતાવો (${issues.length}) · Show all problems (${issues.length})`} /></Btn>}</div>
 }
 
 function CallBtn({ c, onCall, best }) {
@@ -420,8 +432,8 @@ function FaultPage({ nw, f, st, d, uid, onHours, back, reload, show, setTabFixed
   if (f.status === 'fixed') story.push([tm(f.tickets[0]?.resolved_at), 'checkc', 'ઠીક થયું', 'Fixed'])
 
   const screensPick = <section style={{ display: 'grid', gap: 10 }}><span className="lbl"><G t="કઈ સ્ક્રીન? · Which screens" /></span>
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 8 }}>{st.scr.map(s => { const faulty = f.scrIds.includes(s.id); return <ScrTile key={s.id} n={s.lbl} st={!onHours && f.src === 'timer' ? (faulty ? 'tm' : 'rest') : faulty && !(f.status === 'work' && s.status === 'online') ? 'off' : s.status === 'online' ? 'on' : 'off'} sel={faulty && sel.includes(s.id)} onClick={faulty && f.status === 'open' ? () => setSel(sel.includes(s.id) ? sel.filter(x => x !== s.id) : [...sel, s.id]) : null} /> })}</div>
-    <div className="row mu sm" style={{ gap: 14 }}><span className="row" style={{ gap: 6 }}><i className="lg t-da"></i><G t="બંધ · Off" /></span><span className="row" style={{ gap: 6 }}><i className="lg t-ok"></i><G t="ચાલુ · On" /></span></div></section>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 8 }}>{st.scr.map(s => { const faulty = f.scrIds.includes(s.id); return <ScrTile key={s.id} n={s.lbl} st={!onHours && f.src === 'timer' ? (faulty ? 'tm' : 'rest') : faulty && nw && f.src === 'cam' && s.status === 'online' ? 'cam' : faulty && !(f.status === 'work' && s.status === 'online') ? 'off' : s.status === 'online' ? 'on' : 'off'} sel={faulty && sel.includes(s.id)} onClick={faulty && f.status === 'open' ? () => setSel(sel.includes(s.id) ? sel.filter(x => x !== s.id) : [...sel, s.id]) : null} /> })}</div>
+    <div className="row mu sm" style={{ gap: 14 }}><span className="row" style={{ gap: 6 }}><i className="lg t-da"></i><G t="બંધ · Off" /></span><span className="row" style={{ gap: 6 }}><i className="lg t-ok"></i><G t="ચાલુ · On" /></span>{nw && f.src === 'cam' && <span className="row" style={{ gap: 6 }}><i className="lg t-wa"></i><G t="કૅમેરા બંધ · Camera off" /></span>}</div></section>
 
   return <div className="push">
     <div className="row" style={{ padding: '8px 12px', gap: 8, borderBottom: '1px solid var(--bd)' }}><Btn kind="gh" icon="cl" title="Back" onClick={back} /><div style={{ flex: 1, minWidth: 0 }}>{nw ? <div style={{ display: 'grid', lineHeight: 1.25 }}><b className="h" style={{ fontSize: 18, fontWeight: 600 }}>{st.name}</b><span className="mu sm">{st.n} <G t={`સ્ક્રીન · screens · ${SRC[f.src][1]}`} /></span></div> : <Bi g={st.name} e={`${st.n} screens`} big />}</div></div>
@@ -438,7 +450,7 @@ function FaultPage({ nw, f, st, d, uid, onHours, back, reload, show, setTabFixed
         {addNum && <DepotContactsModal depot={{ id: st.id, name: st.name }} lang={(typeof localStorage !== 'undefined' && localStorage.getItem('ops2_lang')) || 'en'} meId={uid} onClose={() => setAddNum(false)} onChanged={() => reload()} />}</> : <>
         <Stepper f={f} called={called} />
         {screensPick}
-        {f.status === 'open' && <section style={{ display: 'grid', gap: 10 }}><span className="lbl"><G t="શું ખરાબી છે? · What is wrong" /></span><ReasonGrid issues={d.issues} value={reason} onPick={setReason} /></section>}
+        {f.status === 'open' && <section style={{ display: 'grid', gap: 10 }}><span className="lbl"><G t="શું ખરાબી છે? · What is wrong" /></span><ReasonGrid issues={d.issues} value={reason} onPick={setReason} short={nw} /></section>}
         {issue && f.status === 'open' && issue.solution_en && <div className="okrow"><Ic n="check" /><Bi g={issue.solution_gu || issue.solution_en} e={issue.solution_en} /></div>}
         {f.status === 'open' && <section style={{ display: 'grid', gap: 10 }}><span className="row" style={{ justifyContent: 'space-between' }}><span className="lbl"><G t={nw ? 'કોને કૉલ કરવો · Who to call' : '3 · કોને કૉલ કરવો · Who to call'} /></span><Btn sm icon="plus" onClick={() => setAddNum(true)}><G t="નવો નંબર · Add number" /></Btn></span>{callAll.length ? callAll.map(c => <CallBtn key={c.id} c={c} onCall={doCall} best={nw && callList.some(x => x.id === c.id)} />) : <div className="warnrow"><Ic n="alert" /><Bi g="આ સ્ટેશનનો કોઈ નંબર નથી" e="No number saved for this station. Add one." /></div>}</section>}
         {addNum && <DepotContactsModal depot={{ id: st.id, name: st.name }} lang={(typeof localStorage !== 'undefined' && localStorage.getItem('ops2_lang')) || 'en'} meId={uid} onClose={() => setAddNum(false)} onChanged={() => reload()} />}
@@ -598,12 +610,12 @@ function NewToday({ faults, stById, d, onHours, offN, totalScr, fixedN, avgFixM,
       <button className="mini" onClick={() => go('faults', 'fixed')}><b className="num">{fixedN}</b><span><G t="આજે ઠીક · Fixed today" /></span></button>
       <div className="mini"><b className="num">{avgFixM ? age(avgFixM) : '—'}</b><span><G t="સરેરાશ સમય · Avg fix time" /></span></div>
     </div>
-    {work.length > 0 && <><Sh g="કામ ચાલુ" e="Working on" n={work.length} />{work.map(f => <VisitCard key={f.id} f={f} st={stById[f.st]} onOpen={() => open(f.id)} />)}</>}
+    {work.length > 0 && <><Sh g="કામ ચાલુ" e="Working on" n={work.length} />{work.map(f => <VisitCard nw key={f.id} f={f} st={stById[f.st]} onOpen={() => open(f.id)} />)}</>}
     {onHours ? <Sh g="હવે અહીં જાઓ" e="Go here next" n={todo.length} /> : <Sh g="રાત્રે ચાલુ" e="Still on after 9 PM" n={todo.length} />}
-    {todo.length ? todo.map((f, i) => <VisitCard key={f.id} f={f} i={i} st={stById[f.st]} onOpen={() => open(f.id)} />)
+    {todo.length ? todo.map((f, i) => <VisitCard nw key={f.id} f={f} i={i} st={stById[f.st]} onOpen={() => open(f.id)} />)
       : <div className="okrow"><Ic n="checkc" />{onHours ? <G t="બધા સ્ક્રીન ચાલુ છે · All your screens are working." /> : <G t="બધા ટાઈમર બરાબર · Every timer worked. Nothing to do tonight." />}</div>}
     {camN > 0 && <More icon="camoff" tone="wa" onClick={() => go('cams', 'open')}><G t="કેમેરા બંધ · Camera off" /> · <b className="num">{camN}</b> <G t={camN > 1 ? 'સ્ટેશન · stations' : 'સ્ટેશન · station'} /></More>}
-    {jobs.length > 0 && <><Sh g="ફોટો કામ" e="Photo jobs" n={jobs.length} />{jobs.map(f => <VisitCard key={f.id} f={f} st={stById[f.st]} onOpen={() => open(f.id)} />)}</>}
+    {jobs.length > 0 && <><Sh g="ફોટો કામ" e="Photo jobs" n={jobs.length} />{jobs.map(f => <VisitCard nw key={f.id} f={f} st={stById[f.st]} onOpen={() => open(f.id)} />)}</>}
     {fixed.length > 0 && fixedN > 0 && <More icon="checkc" tone="ok" onClick={() => go('faults', 'fixed')}><G t="આજે ઠીક · Fixed today" /> · <b className="num">{fixedN}</b></More>}
     <More icon="plus" tone="y" onClick={log}><G t="ચાલુ સ્ક્રીનમાં સમસ્યા · Problem on a working screen" /></More>
     <OpsEveningCard lang={(typeof localStorage !== 'undefined' && localStorage.getItem('ops2_lang')) || 'en'} />

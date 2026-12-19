@@ -122,9 +122,9 @@ export function Bar({ v, tone = 'y', h = 10, marks }) {
   return <div style={{ position: 'relative' }}><div style={{ height: h, borderRadius: 999, background: 'var(--raised)', overflow: 'hidden' }}><div style={{ height: '100%', width: `${Math.max(0, Math.min(100, v))}%`, background: `var(--${tone})`, borderRadius: 999 }} /></div>{marks && marks.map(m => <span key={m} style={{ position: 'absolute', left: `${m}%`, top: -4, height: h + 8, width: 2, background: 'var(--tx)', borderRadius: 2 }} />)}</div>
 }
 export function ScrTile({ n, st, sel, onClick, small }) {
-  const m = { on: 'ok', off: 'da', rest: 'n', tm: 'wa' }[st]
+  const m = { on: 'ok', off: 'da', rest: 'n', tm: 'wa', cam: 'wa' }[st]
   return <button className={'stile t-' + m + (sel ? ' sel' : '') + (small ? ' sm' : '')} disabled={!onClick} onClick={onClick} aria-pressed={sel} aria-label={`Screen ${n}, ${st}`}>
-    <span className="num">{n}</span>{!small && <Ic n={st === 'on' ? 'mon' : st === 'rest' ? 'moon' : st === 'tm' ? 'clock' : 'monoff'} s={14} />}</button>
+    <span className="num">{n}</span>{!small && <Ic n={st === 'on' ? 'mon' : st === 'rest' ? 'moon' : st === 'tm' ? 'clock' : st === 'cam' ? 'camoff' : 'monoff'} s={14} />}</button>
 }
 export function Av({ name, userId, s = 36 }) {
   return <UserAvatar name={name} userId={userId} size={s} style={{ background: 'var(--y)', color: '#0f172a', fontFamily: "'Space Grotesk',sans-serif", fontWeight: 600 }} />

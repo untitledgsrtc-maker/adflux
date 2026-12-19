@@ -276,3 +276,6 @@ body:has(.ox .push) .tour-launch,body:has(.ox .scrim) .tour-launch{display:none!
 .ox .tech.nw .hv{color:#fff;font-weight:700}
 .ox .tech.nw .hu{color:rgba(255,255,255,.88)}
 .ox .tech.nw .hs{color:rgba(255,255,255,.88);font-size:13px}
+/* Phase 936: step circles - an app-wide .sc card style (legacy-compat.css) added padding + grey fill */
+.ox .tech.nw .stp .sc{padding:0;box-shadow:none;gap:0;flex-direction:row}
+.ox .tech.nw .stp:not(.done):not(.cur):not(.cant) .sc{background:none}

@@ -21,6 +21,7 @@
 // §29 FilterDrawer tier) so the app's own modals (9000) still win.
 
 import { useState, useEffect, useCallback } from 'react'
+import { isOpsNew } from '../../utils/opsTrial'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Check, X, GraduationCap } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -249,6 +250,8 @@ export default function TrainingOverlay() {
       (k) => TRACKS[k].role === role && TRACKS[k].home === location.pathname
     )
     if (!pillTrack) return null
+    // Phase 936: the ops tour steps point at old pages; the new look hides the pill (owner 19 Dec 2026)
+    if (pillTrack === 'ops' && isOpsNew(profile)) return null
     const doneLS = safeGet('localStorage', lsDone(pillTrack)) === '1'
     const dismissed = safeGet('sessionStorage', ssDismissed(pillTrack)) === '1'
     if (doneLS || dismissed) return null
