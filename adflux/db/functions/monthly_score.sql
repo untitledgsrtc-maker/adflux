@@ -70,6 +70,8 @@ DECLARE
   v_join   date;          -- Phase 585: joining date (staff_incentive_profiles.join_date)
   v_factor numeric := 1;  -- Phase 585: share of the month after joining
   v_wd     numeric;       -- Phase 690: office working days counted
+  v_up     numeric;       -- Phase 938.1: ops month uptime (same as ops_my_uptime_pay)
+  v_ud     int;           -- Phase 938.1: ops days with screens counted
 BEGIN
   PERFORM public._assert_self_or_admin(p_user_id);
 
@@ -135,13 +137,20 @@ BEGIN
     END IF;
   ELSIF v_role IN ('operation_executive', 'operation_head') AND p_month_start >= DATE '2026-12-01' THEN
     -- Phase 938 (owner 19 Dec 2026, ops batch 6): the operations variable grows evenly with uptime: nothing at
-    -- 85%, half at 90%, full at 95%. The daily score is uptime mapped (uptime-75)/20 x 100 by the p4 trigger,
-    -- so 85% = score 50 and 95% = score 100. No measured day -> full cap (as before). Months before Dec 2026 keep
-    -- the band below. Keep src/utils/opsPay.js estVariable in step.
-    IF v_days = 0 THEN
+    -- 85%, half at 90%, full at 95%. Phase 938.1 (owner): paid on the MONTH's uptime = average of ops_uptime_daily
+    -- days with screens, rounded to 0.1, exactly what ops_my_uptime_pay shows on the phone card (was the average of
+    -- daily scores, which capped good days and paid less). No uptime day -> full cap (as before). avg_score_pct /
+    -- working_days report that uptime % / days. Months before Dec 2026 keep the band below. Keep src/utils/opsPay.js
+    -- estVariable in step.
+    SELECT round(avg(o.uptime_pct), 1), count(*) INTO v_up, v_ud
+      FROM public.ops_uptime_daily o
+     WHERE o.user_id = p_user_id AND o.screens_total > 0
+       AND o.work_date >= p_month_start AND o.work_date < (p_month_start + INTERVAL '1 month');
+    IF v_up IS NULL THEN
       v_avg := 100; v_var_earned := v_var_cap;
     ELSE
-      v_var_earned := v_var_cap * LEAST(1, GREATEST(0, (v_avg - 50) / 50.0));
+      v_avg := v_up; v_days := v_ud;
+      v_var_earned := v_var_cap * LEAST(1, GREATEST(0, (v_up - 85) / 10.0));
     END IF;
   ELSIF v_role = 'staff' THEN
     -- Phase 414 (owner 2026-10-19): the WORK TEAM's variable = tasks finished ON TIME (work_ontime_stats).
