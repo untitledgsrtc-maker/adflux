@@ -35,7 +35,8 @@ const STAT = { open: ['Open', 'da', 'circle'], work: ['In process', 'in', 'loade
 const StatPill = ({ s }) => <Pill tone={STAT[s][1]} icon={STAT[s][2]}>{STAT[s][0]}</Pill>
 const SrcTag = ({ s }) => <span className="row mu sm" style={{ gap: 6 }}><Ic n={SRC[s][1]} s={16} />{SRC[s][0]}</span>
 
-export default function OpsHeadApp() {
+// nw = the new head desk at /ops-desk (batch 4): Today / Faults / Stations / Team / Reports. /ops-command passes nothing and is unchanged.
+export default function OpsHeadApp({ nw = false }) {
   const { profile } = useAuth()
   const uid = profile?.id
   const owner = profile?.role === 'admin' || profile?.role === 'co_owner'
@@ -44,8 +45,8 @@ export default function OpsHeadApp() {
   const [toast, show] = useToast()
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
-  const [d, setD] = useState({ depots: [], screens: [], tickets: [], names: {}, phones: {}, cockpit: {}, fr: null, appr: { leaves: [], ta: [] }, issues: {} })
-  const [tab, setTab] = useState('network')
+  const [d, setD] = useState({ techs: [], depots: [], screens: [], tickets: [], names: {}, phones: {}, cockpit: {}, fr: null, appr: { leaves: [], ta: [] }, issues: {} })
+  const [tab, setTab] = useState(nw ? 'today' : 'network')
   const [panel, setPanel] = useState(null)
   const onHours = isOnHours()
 
@@ -69,10 +70,12 @@ export default function OpsHeadApp() {
       const depots = dRes.data || []
       const ids = [...new Set(depots.map(x => x.assigned_to).filter(Boolean))]
       const uRes = ids.length ? await supabase.from('users').select('id, name, whatsapp_number').in('id', ids) : { data: [] }
+      // new desk only: every active technician, so a station can be given to someone who has none yet
+      const tRes2 = nw ? await supabase.from('users').select('id, name').eq('role', 'operation_executive').eq('is_active', true).order('name') : { data: [] }
       const names = {}, phones = {}
       ;(uRes.data || []).forEach(u => { names[u.id] = u.name; phones[u.id] = u.whatsapp_number })
       setD({
-        depots, screens: sRes.data || [], tickets: tRes.data || [], names, phones,
+        techs: tRes2.data || [], depots, screens: sRes.data || [], tickets: tRes.data || [], names, phones,
         cockpit: cRes.error ? {} : (cRes.data || {}),
         fr: frRes.error || !frRes.data?.ok ? null : frRes.data,
         appr: apRes.error ? { leaves: [], ta: [] } : { leaves: apRes.data?.leaves || [], ta: apRes.data?.ta || [] },
@@ -81,7 +84,7 @@ export default function OpsHeadApp() {
       setErr('')
       void dayStart
     } catch (e) { setErr(e?.message || 'load failed') } finally { setLoading(false) }
-  }, [uid])
+  }, [uid, nw])
   useEffect(() => { load() }, [load])
   useAutoRefresh(load, { userId: uid, enabled: !!uid, pollSeconds: 60 })
 
@@ -149,7 +152,8 @@ export default function OpsHeadApp() {
 
   if (loading) return <div className="ox ox-head"><div className="head"><div className="mu" style={{ padding: 48, textAlign: 'center' }}>Loading...</div></div></div>
 
-  const T = [['network', 'Network', 'gauge'], ['faults', 'Faults', 'list'], ['team', 'Team', 'users'], ['reports', 'Reports', 'chart']]
+  const T = nw ? [['today', 'Today', 'gauge'], ['faults', 'Faults', 'list'], ['stations', 'Stations', 'pin'], ['team', 'Team', 'users'], ['reports', 'Reports', 'chart']]
+    : [['network', 'Network', 'gauge'], ['faults', 'Faults', 'list'], ['team', 'Team', 'users'], ['reports', 'Reports', 'chart']]
   const now = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
   return (
@@ -167,6 +171,8 @@ export default function OpsHeadApp() {
         <main style={{ padding: 28 }}>
           {err && <div className="errrow" style={{ marginBottom: 16 }}><Ic n="alert" /><span style={{ flex: 1 }}>{err}</span><Btn sm onClick={load}>Retry</Btn></div>}
           {tab === 'network' && <Network {...{ faults, live, needs, stations, openF, openS, go: setTab, onHours, offN, totalScr, cp, sc, d, apprN, techName }} />}
+          {tab === 'today' && <Network nw {...{ faults, live, needs, stations, openF, openS, go: setTab, onHours, offN, totalScr, cp, sc, d, apprN, techName }} />}
+          {tab === 'stations' && <Stations {...{ stations, d, techName, onHours, show, reload: load }} />}
           {tab === 'faults' && <Faults {...{ faults, openF, techList, techName }} />}
           {tab === 'team' && <Team {...{ cp, d, stations, live, isAdmin, show, load }} />}
           {tab === 'reports' && <Reports {...{ d, cp, stations, isAdmin, onHours, totalScr, offN, show }} />}
@@ -181,14 +187,17 @@ export default function OpsHeadApp() {
   )
 }
 
-function Network({ faults, live, needs, stations, openF, openS, go, onHours, offN, totalScr, cp, sc, d, apprN, techName }) {
+function Network({ nw, faults, live, needs, stations, openF, openS, go, onHours, offN, totalScr, cp, sc, d, apprN, techName }) {
   const upToday = sc.total ? Math.round(((sc.online || 0) / Math.max(1, (sc.online || 0) + (sc.offline || 0))) * 1000) / 10 : 0
   const upMonth = Number(cp.uptime_month || 0)
   const fixedN = faults.filter(f => f.status === 'fixed').length
   const stOff = stations.filter(s => s.off.length).length
   const list = [...stations].sort((a, b) => b.off.length - a.off.length || (a.name || '').localeCompare(b.name || ''))
+  // new desk: a station with no technician sits on top of Needs you (owner 19 Dec 2026), and its own "no technician" fault row is folded into it
+  const noTech = nw ? stations.filter(s => !s.assigned_to) : []
   const rows = [
-    ...needs.map(f => [f.escT || 'da', f.status === 'cant' ? 'flag' : f.src === 'timer' ? 'moon' : 'clock', f.status === 'cant' ? "Can't fix" : f.src === 'timer' ? 'Timer fault' : 'Not started', `${f.stName || (stations.find(s => s.id === f.st)?.name || 'Station')} · ${f.scr.length} screen${f.scr.length === 1 ? '' : 's'}`, f.esc, f, null]),
+    ...noTech.map(s => ['da', 'user', 'No technician', s.name, `${s.n} screen${s.n === 1 ? '' : 's'}${s.off.length ? ` · ${s.off.length} off now` : ''} · give it to someone`, null, 'stations']),
+    ...needs.filter(f => !(nw && !f.tech && f.src === 'auto' && f.status === 'open')).map(f => [f.escT || 'da', f.status === 'cant' ? 'flag' : f.src === 'timer' ? 'moon' : 'clock', f.status === 'cant' ? "Can't fix" : f.src === 'timer' ? 'Timer fault' : 'Not started', `${f.stName || (stations.find(s => s.id === f.st)?.name || 'Station')} · ${f.scr.length} screen${f.scr.length === 1 ? '' : 's'}`, f.esc, f, null]),
   ]
   if (d.appr.leaves.length) rows.push(['in', 'cal', 'Leave', `${d.appr.leaves.length} leave request${d.appr.leaves.length > 1 ? 's' : ''} waiting`, d.appr.leaves.map(l => l.name).slice(0, 3).join(', '), null, 'team'])
   if (d.appr.ta.length) rows.push(['in', 'route', 'TA claim', `${d.appr.ta.length} TA claim${d.appr.ta.length > 1 ? 's' : ''} waiting`, d.appr.ta.map(l => l.name).slice(0, 3).join(', '), null, 'team'])
@@ -196,7 +205,7 @@ function Network({ faults, live, needs, stations, openF, openS, go, onHours, off
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       {onHours
-        ? <Hero icon="monoff" eyebrow="Screens off now" value={offN} unit={`of ${totalScr}`} sub={`In ${stOff} station${stOff === 1 ? '' : 's'} · ${needs.length} need you`} right={<Ring v={upToday} s={96} lab="uptime today" />} />
+        ? <Hero icon="monoff" eyebrow="Screens off now" value={offN} unit={`of ${totalScr}`} sub={`In ${stOff} station${stOff === 1 ? '' : 's'} · ${nw ? rows.length : needs.length} need you`} right={<Ring v={upToday} s={96} lab="uptime today" />} />
         : <Hero icon="moon" eyebrow="Network uptime this month" value={`${upMonth}%`} sub="Counted 7 AM to 9 PM · screens rest until 7 AM" />}
       <div className="hgrid">
         <div style={sp(3)}><StatTile icon="loader" tone="in" label="In process" value={faults.filter(f => f.status === 'work').length} sub="Technician started work" /></div>
@@ -460,5 +469,45 @@ function GiveWork({ onClose, show, reload }) {
         <div style={{ display: 'grid', gap: 8 }}><span className="lbl">{k === 'office' ? 'What to do' : 'Note (optional)'}</span><input className="inp" value={note} onChange={e => setNote(e.target.value)} placeholder="Write it simply" /></div>
       </>}
     </Sheet>
+  )
+}
+
+// ───────── Stations (new desk only, batch 4): who looks after each station. Writes ops_depots.assigned_to
+// (head / admin / co_owner may, RLS ops_depots_manage); trg_ops_depot_owner_move_tickets moves its open faults. ─────────
+function Stations({ stations, d, techName, onHours, show, reload }) {
+  const [q, setQ] = useState(''); const [pick, setPick] = useState(null); const [busy, setBusy] = useState(false)
+  const qq = q.trim().toLowerCase()
+  const list = [...stations].filter(s => !qq || (s.name || '').toLowerCase().includes(qq))
+    .sort((a, b) => !!a.assigned_to - !!b.assigned_to || (a.name || '').localeCompare(b.name || ''))
+  const none = stations.filter(s => !s.assigned_to).length
+  const count = id => stations.filter(s => s.assigned_to === id).length
+  const give = async (st, tech) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const { error } = await supabase.from('ops_depots').update({ assigned_to: tech || null }).eq('id', st.id)
+      if (error) throw error
+      show({ t: tech ? `${st.name} given to ${d.techs.find(t => t.id === tech)?.name}. Its faults now show on their phone.` : `${st.name} has no technician now` })
+      setPick(null); reload()
+    } catch (e) { show({ t: e?.message || 'Could not save', icon: 'alert' }) } finally { setBusy(false) }
+  }
+  return (
+    <div style={{ display: 'grid', gap: 16 }}>
+      <Hero icon="pin" eyebrow="Stations" value={stations.length} sub={none ? `${none} with no technician` : 'Every station has a technician'} />
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{d.techs.map(t => <Pill key={t.id} tone="n"><span className="row" style={{ gap: 8 }}><Av name={t.name} userId={t.id} s={24} />{t.name} · <span className="num">{count(t.id)}</span></span></Pill>)}</div>
+      <input className="inp" type="search" style={{ maxWidth: 320 }} placeholder="Search station" aria-label="Search station" value={q} onChange={e => setQ(e.target.value)} />
+      <section className="card">{list.length ? <div className="list">{list.map(s => <button key={s.id} className="nrow" onClick={() => setPick(s)}>
+        <Tile n="pin" tone={s.assigned_to ? 'n' : 'da'} s={40} />
+        <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}><div style={{ fontWeight: 600 }}>{s.name}</div><div className="mu sm"><span className="num">{s.n}</span> screen{s.n === 1 ? '' : 's'}{onHours && s.off.length ? <> · <span className="num">{s.off.length}</span> off now</> : ''}</div></div>
+        {s.assigned_to ? <span className="row" style={{ gap: 8 }}><Av name={techName(s.assigned_to)} userId={s.assigned_to} s={28} />{techName(s.assigned_to)}</span> : <Pill tone="da">No technician</Pill>}
+        <Ic n="cr" style={{ color: 'var(--mu)' }} /></button>)}</div>
+        : <div className="mu" style={{ padding: 32, textAlign: 'center' }}>No station matches "{q}".</div>}</section>
+      {pick && <Sheet side title={pick.name} sub={`${pick.n} screen${pick.n === 1 ? '' : 's'} · now: ${pick.assigned_to ? techName(pick.assigned_to) : 'no technician'}`} onClose={() => !busy && setPick(null)}>
+        <div className="mu">Give this station to</div>
+        <div style={{ display: 'grid', gap: 8 }}>{d.techs.map(t => <Btn key={t.id} lg full kind={pick.assigned_to === t.id ? 'pri' : undefined} disabled={busy || pick.assigned_to === t.id} onClick={() => give(pick, t.id)}>{t.name}{pick.assigned_to === t.id ? ' (now)' : ''}</Btn>)}</div>
+        <div className="mu sm">Its open faults move to the new technician too.</div>
+        {pick.assigned_to && <Btn full disabled={busy} onClick={() => give(pick, null)}>No technician</Btn>}
+      </Sheet>}
+    </div>
   )
 }

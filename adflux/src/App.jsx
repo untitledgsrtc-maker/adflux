@@ -641,6 +641,7 @@ export default function App() {
           {/* Phase 230 — Operations field app (exec) + Head desk console. */}
           <Route path="/ops"                       element={<RequireOps execToHome><OpsWorkV2 /></RequireOps>} />
           <Route path="/ops-command"               element={<RequireOps><OpsHeadApp /></RequireOps>} />
+          <Route path="/ops-desk"                  element={<RequireOps execToHome><OpsHeadApp nw /></RequireOps>} />
           <Route path="/ops-tech/:userId"          element={<RequireOps><OpsTechV2 /></RequireOps>} />
           <Route path="/ops-approvals"             element={<RequireOps><OpsApprovalsV2 /></RequireOps>} />
           <Route path="/ops-dashboard"             element={<RequireOps><Navigate to="/ops-command" replace /></RequireOps>} />
