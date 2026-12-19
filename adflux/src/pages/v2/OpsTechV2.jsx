@@ -38,7 +38,7 @@ export default function OpsTechV2() {
   }, [load])
 
   const back = (
-    <button onClick={() => nav('/ops-command')} aria-label={t('back', lang)} className="lead-btn" style={{ padding: '8px 10px' }}><ArrowLeft size={16} /></button>
+    <button onClick={() => nav('/ops-desk')} aria-label={t('back', lang)} className="lead-btn" style={{ padding: '8px 10px' }}><ArrowLeft size={16} /></button>
   )
 
   if (loading) return <div className="lead-root" style={{ textAlign: 'center', paddingTop: 60 }}><Loader2 size={30} style={{ color: 'var(--text-muted)', animation: 'spin 1s linear infinite' }} /></div>

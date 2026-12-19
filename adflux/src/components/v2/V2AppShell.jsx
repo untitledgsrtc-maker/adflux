@@ -142,7 +142,7 @@ const ADMIN_NAV = [
   // Phase 230 — Operations (GSRTC LED screens). Admin opens the owner
   // cockpit (/ops-admin: trends · money · leaderboard · ticket-flow); a
   // "Live console" link there jumps to the Head's /ops-dashboard.
-  { to: '/ops-command',       label: 'Operations',     icon: Tv },
+  { to: '/ops-desk',          label: 'Operations',     icon: Tv },   // Phase 937: batch 5 switch to the new desk
   // Phase 365 — creative team timeclock + tasks (head view).
   { to: '/team-work',         label: 'Team Work',      icon: Briefcase },
   { to: '/my-work',           label: 'My Work',        icon: Briefcase },   // Phase 417 - every role that can be given a Work task can open it
@@ -296,7 +296,7 @@ const ACCOUNTS_NAV = [
 // Phase 230 (2026-08-25) — Operations module. Head → the desk console
 // (/ops-dashboard, Phase 2); exec → the mobile field app (/ops).
 const OPS_HEAD_NAV = [
-  { to: '/ops-command',       label: 'Operations',     icon: Gauge },   // Phase 508: one head console (Network / Faults / Team / Reports); old pages redirect here
+  { to: '/ops-desk',          label: 'Operations',     icon: Gauge },   // Phase 937: new desk (was /ops-command). Phase 508: one head console (Network / Faults / Team / Reports); old pages redirect here
   { to: '/ops-log',           label: 'Log issue',      icon: FileText },
   { to: '/ops-tickets',       label: 'Tickets',        icon: CheckSquare },
   // Phase 251 — personal section (same trio the sales rep gets).
@@ -326,7 +326,7 @@ const MOBILE_NAV_OPS_EXEC = [
   { to: '/my-offer',          label: 'Offer',          icon: Wallet },
 ]
 const MOBILE_NAV_OPS_HEAD = [
-  { to: '/ops-command',       label: 'Home',           icon: Gauge },
+  { to: '/ops-desk',          label: 'Home',           icon: Gauge },   // Phase 937
   { to: '/ops-performance',   label: 'Performance',    icon: Activity },
   { to: '/calls',             label: 'Calls',          icon: Phone },
   { to: '/my-offer',          label: 'Offer',          icon: Wallet },
@@ -1143,7 +1143,7 @@ export function V2AppShell() {
           <AppUpdateBanner />
           {/* Phase 800.2 - "You were thanked" card, staff home screens only. Lazy, one read. */}
           {profile?.role && !['admin', 'co_owner'].includes(profile.role)
-            && ['/work', '/telecaller', '/my-work', '/manager', '/office', '/ops-home', '/ops-command', '/dashboard', '/hr', '/people'].includes(location.pathname) && (
+            && ['/work', '/telecaller', '/my-work', '/manager', '/office', '/ops-home', '/ops-command', '/ops-desk', '/dashboard', '/hr', '/people'].includes(location.pathname) && (
             <Suspense fallback={null}><ThankedCard /></Suspense>
           )}
           {/* Phase 744 - call recording reminder. Native-only, people who make calls. */}

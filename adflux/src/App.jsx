@@ -401,6 +401,13 @@ function RequireOps({ children, execToHome }) {
   return <Navigate to="/dashboard" replace />
 }
 
+// Phase 937 (batch 5 switch, 19 Dec 2026): /ops-command now opens the new desk. Push links in 5 SQL
+// functions still say /ops-command, so this keeps them working without SQL. Old console: /ops-command?old=1.
+function OpsOldDesk() {
+  const { search } = useLocation()
+  return new URLSearchParams(search).has('old') ? <OpsHeadApp /> : <Navigate to="/ops-desk" replace />
+}
+
 // Telecaller switch (owner, 12 Dec 2026): every telecaller uses the new /tc pages, even when the app
 // reopens on Home or the old Today page. Was Rima only (step 7, 10 Dec).
 function TcRedirect({ children, to = '/tc/today' }) {
@@ -493,7 +500,7 @@ function RootRedirect() {
   // the ops role FIRST so login-landing matches the sidebar nav (which already
   // gates on isOps before the sales branches). operation_executive → the primary
   // Log-a-screen-issue screen (/ops-log); operation_head → the desk console.
-  if (role === 'operation_head')       return <Navigate to="/ops-command" replace />
+  if (role === 'operation_head')       return <Navigate to="/ops-desk" replace />
   if (role === 'operation_executive')  return <Navigate to="/ops-home" replace />
   // Phase 61 (19 May 2026) — sales_manager (Jubin + Renuka) lands
   // on /manager (their team-lead dashboard). Branch BEFORE the base
@@ -640,14 +647,14 @@ export default function App() {
           <Route path="/s/today"                   element={<SalesNewOnly><ErrorBoundary label="Sales Today (new)"><SalesTodayV2 /></ErrorBoundary></SalesNewOnly>} />
           {/* Phase 230 — Operations field app (exec) + Head desk console. */}
           <Route path="/ops"                       element={<RequireOps execToHome><OpsWorkV2 /></RequireOps>} />
-          <Route path="/ops-command"               element={<RequireOps><OpsHeadApp /></RequireOps>} />
+          <Route path="/ops-command"               element={<RequireOps><OpsOldDesk /></RequireOps>} />
           <Route path="/ops-desk"                  element={<RequireOps execToHome><OpsHeadApp nw /></RequireOps>} />
           <Route path="/ops-tech/:userId"          element={<RequireOps><OpsTechV2 /></RequireOps>} />
           <Route path="/ops-approvals"             element={<RequireOps><OpsApprovalsV2 /></RequireOps>} />
-          <Route path="/ops-dashboard"             element={<RequireOps><Navigate to="/ops-command" replace /></RequireOps>} />
+          <Route path="/ops-dashboard"             element={<RequireOps><Navigate to="/ops-desk" replace /></RequireOps>} />
           <Route path="/ops-log"                   element={<RequireOps execToHome><OpsLogV2 /></RequireOps>} />
-          <Route path="/ops-down"                  element={<RequireOps execToHome><Navigate to="/ops-command" replace /></RequireOps>} />
-          <Route path="/ops-station"               element={<RequireOps execToHome><Navigate to="/ops-command" replace /></RequireOps>} />
+          <Route path="/ops-down"                  element={<RequireOps execToHome><Navigate to="/ops-desk" replace /></RequireOps>} />
+          <Route path="/ops-station"               element={<RequireOps execToHome><Navigate to="/ops-desk" replace /></RequireOps>} />
           <Route path="/ops-tickets"               element={<RequireOps execToHome><OpsTicketsV2 /></RequireOps>} />
           <Route path="/ops-assign"                element={<RequireOfficeAssign><OpsAssignV2 /></RequireOfficeAssign>} />
           <Route path="/ops-performance"           element={<RequireOps><OpsMyPerformanceV2 /></RequireOps>} />
@@ -662,7 +669,7 @@ export default function App() {
           <Route path="/team-work"                 element={<TeamWorkV2 />} />
           <Route path="/work-profile"              element={<WorkProfileV2 />} />
           <Route path="/ops-fix/:depotId"          element={<RequireOps execToHome><OpsFixV2 /></RequireOps>} />
-          <Route path="/ops-admin"                 element={<RequirePrivileged><Navigate to="/ops-command" replace /></RequirePrivileged>} />
+          <Route path="/ops-admin"                 element={<RequirePrivileged><Navigate to="/ops-desk" replace /></RequirePrivileged>} />
           {/* Phase 61 — Manager dashboard. Shows the team-lead's
               direct reports + today's metrics. Sales head + TC head
               land here on app open via RootRedirect. */}
