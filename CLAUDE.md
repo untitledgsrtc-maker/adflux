@@ -346,3 +346,7 @@ Phase 921/921.1: CoachTeamV2 (/coach) restyled in place to the office design (.o
 ## 924 · New role "Tele Sales Executive" (18-12-2026)
 
 Owner: new role, works like Telecaller. `adflux/supabase_phase924_tele_sales_role.sql` APPLIED live: one designations row copied from Telecaller (auth_role + team_role telecaller, incentive 30%, 50 calls, travel off; salary per person on the offer). Shows in HR role buttons (Add candidate / Edit details) and Send offer. A person given this role gets every telecaller page, score and pay rule (all key off role/team_role, not the title). No code change.
+
+## 928 · Sales training gets the 10 sales how-to videos (19-12-2026)
+
+Owner: "wire all videos in hr". `adflux/supabase_phase928_sales_training_videos.sql` APPLIED live (VERIFY videos 10 / both links 10 / finished runs 7): "Sales executive training" (template dfea0e76...) gets steps 11-20 "Video 01 - ..." to "Video 10 - ...", owner 'hire', material_type 'link', Hindi youtu.be in material_url, Gujarati in material_url_gu (ids in training-videos/sales-upload-hd/youtube-ids.txt; playlists HI PLeWxwz9WPsis, GU PLexi8V2s_7uQ, all Unlisted). Seed trigger adds them only to ACTIVE runs, so the 7 finished trainings stay finished. Videos 02 and 10 use screens drawn from the app's own design code (corner label still says "Real app · Test data"). Still to do after the series: delete the Demo leads/quotes, switch Devang's login off. Not checked on screen (no admin sign-in in the browser); same step type as Phase 904.
