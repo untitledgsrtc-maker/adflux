@@ -209,7 +209,7 @@ export default function OpsTechApp() {
       <span className="row" style={{ gap: 6 }}><span className="ltsm"><LangToggle /></span>{!online && <Pill tone="wa" icon="wifioff">નેટ નથી</Pill>}<span style={{ position: 'relative' }}><Btn kind="gh" icon="bell" title="Alerts" onClick={() => setBell(true)} />{alerts.length > 0 && <span className="num" style={{ position: 'absolute', top: 4, right: -4, minWidth: 18, height: 18, borderRadius: 999, background: 'var(--r, #ef4444)', color: '#fff', fontSize: 12, display: 'grid', placeItems: 'center', padding: '0 4px', pointerEvents: 'none' }}>{alerts.length > 9 ? '9+' : alerts.length}</span>}</span></span>
     </div>)
 
-  const header = nw ? <NewHeader profile={profile} online={online} alerts={alerts.length} onMe={() => { setTab('me'); setOpenId(null) }} onBell={() => setBell(true)} /> : oldHeader
+  const header = nw ? <NewHeader profile={profile} online={online} alerts={alerts.length} onMe={() => window.dispatchEvent(new Event('open-shell-drawer'))} onBell={() => setBell(true)} /> : oldHeader
 
   let body
   if (loading) body = <div className="mu" style={{ textAlign: 'center', padding: 40 }}><Bi g="લોડ થાય છે…" e="Loading" center /></div>
@@ -556,7 +556,7 @@ function NewHeader({ profile, online, alerts, onMe, onBell }) {
   const hr = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(new Date()), 10)
   const hi = hr < 12 ? 'સુપ્રભાત · Good morning' : hr < 17 ? 'શુભ બપોર · Good afternoon' : 'શુભ સાંજ · Good evening'
   return <div className="tbar">
-    <button className="avb" onClick={onMe} aria-label="Me"><UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={profile?.id} size={44} style={{ background: 'var(--okTint)', color: 'var(--tx)', fontFamily: "'Space Grotesk',sans-serif", fontWeight: 600 }} /></button>
+    <button className="avb" onClick={onMe} aria-label="Menu"><UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={profile?.id} size={44} style={{ background: 'var(--okTint)', color: 'var(--tx)', fontFamily: "'Space Grotesk',sans-serif", fontWeight: 600 }} /></button>
     <div className="who"><span className="eye"><G t="ઓપરેશન · Operations" /></span><b className="h"><G t={hi} /></b></div>
     {!online && <Pill tone="wa" icon="wifioff">નેટ નથી</Pill>}
     <button className="icbtn" onClick={onBell} aria-label="Alerts"><Ic n="bell" />{alerts > 0 && <span className="bdg num">{alerts > 9 ? '9+' : alerts}</span>}</button>
