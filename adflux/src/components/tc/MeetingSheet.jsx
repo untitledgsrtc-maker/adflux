@@ -139,7 +139,9 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
     let dup = await findLeadByPhone(ph)
     if (dup) {   // the RPC returns a few columns; the stage step needs the full row (when it is ours)
       const { data } = await supabase.from('leads').select('id, name, company, phone, city, stage, segment, email, notes, qualified_at').eq('id', dup.id).maybeSingle()
-      if (data) dup = data
+      // Phase 932: someone else's lead (not readable) cannot take this rep's meeting - the save would be refused
+      if (!data) { setBusy(false); return setErr(`This number is already a lead of ${String(dup.owner_name || 'another person').split(' ')[0]}. Ask the office to move it to you, then log the meeting.`) }
+      dup = data
     }
     setBusy(false)
     if (dup) { viaPhoneRef.current = true; pushToast(`${dup.name || dup.company} is already a lead. Using that lead.`, 'info'); pickLead(dup); return }
