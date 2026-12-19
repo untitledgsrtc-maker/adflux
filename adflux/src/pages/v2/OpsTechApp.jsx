@@ -270,9 +270,8 @@ export default function OpsTechApp() {
       <Btn lg full icon="plus" onClick={() => setSheet({ k: 'log' })}><G t="ચાલુ સ્ક્રીનમાં સમસ્યા · Problem on a working screen" /></Btn>
     </div>
   } else {
-    const me = <TechMe d={d} avgFixM={avgFixM} monthFixed={monthFixed.length} nav={nav} />
-    // New look: the language switch + full menu moved here from the old top bar (batch 3 redesigns the rest of Me).
-    body = nw ? <div style={{ display: 'grid', gap: 14 }}><div className="row" style={{ justifyContent: 'space-between' }}><LangToggle /><Btn sm icon="menu" onClick={() => window.dispatchEvent(new Event('open-shell-drawer'))}><G t="મેનુ · Menu" /></Btn></div>{me}</div> : me
+    const me = <TechMe nw={nw} stations={stations} d={d} avgFixM={avgFixM} monthFixed={monthFixed.length} nav={nav} />
+    body = me
   }
 
   return (
@@ -508,24 +507,38 @@ function LogSheet({ stations, issues, contacts = [], uid, onClose, onDone, show 
       {contacts.filter(c => c.depot_id === stId).length ? contacts.filter(c => c.depot_id === stId).map(c => <CallBtn key={c.id} c={c} onCall={x => { const p = normalizeIndianPhone(x.phone).value || x.phone; if (p) dialPhone(p) }} />) : <div className="warnrow"><Ic n="alert" /><Bi g="આ સ્ટેશનનો કોઈ નંબર નથી" e="No number saved for this station." /></div>}</section></Sheet>
 }
 
-function TechMe({ d, avgFixM, monthFixed, nav }) {
+function TechMe({ nw, stations, d, avgFixM, monthFixed, nav }) {
+  const [stOpen, setStOpen] = useState(false)
   const pay = d.pay; const has = pay && pay.has_data !== false && pay.uptime_pct != null
   const u = has ? Number(pay.uptime_pct) : null
   const salary = Number(pay?.salary) || 0
   const base = salary * 0.7; const vmax = salary * 0.3; const v = u != null ? estVariable(salary, u) : 0
   const pos = p => (p - 80) / 20 * 100
   const varFrac = u == null ? 0 : Math.max(0, Math.min(1, (u - 85) / 10))
-  return <div style={{ display: 'grid', gap: 14 }}>
-    <Hero icon="gauge" eyebrow="ચાલુ સમય · My uptime, this month" value={u != null ? u.toFixed(1) + '%' : '—'} sub="7 AM – 9 PM" right={u != null ? <Ring v={u} s={84} txt={<span className="num">{Math.round(varFrac * 100)}%</span>} lab="pay" /> : null} />
-    <Card title={<Bi g="મેં શું કર્યું" e="What I did" />} icon="check" tone="ok" pad={false}><div className="list">{[['ઠીક કર્યા', 'Faults fixed', String(monthFixed)], ['સરેરાશ સમય', 'Avg fix time', avgFixM ? age(avgFixM) : '—'], ['કૉલ', 'Calls', String(d.calls)]].map(([g, e, n]) => <div key={e} className="row" style={{ padding: '12px 16px', justifyContent: 'space-between', minHeight: 56 }}><Bi g={g} e={e} /><span className="num" style={{ fontSize: 22, fontWeight: 600 }}>{n}</span></div>)}</div></Card>
-    {salary > 0 && <Card title={<Bi g="મને શું મળશે" e="What I earn" />} icon="rupee" tone="y">
+  const payCard = salary > 0 && <Card title={<Bi g="મને શું મળશે" e="What I earn" />} icon="rupee" tone="y">
       <div style={{ display: 'grid', gap: 12 }}>
         <div className="mu sm"><G t="ચાલુ સમય 85% થી 95% વચ્ચે વધારાનો પગાર વધે છે · Variable pay grows from 85% to 95% uptime" /></div>
         <div style={{ paddingTop: 6 }}><Bar v={u != null ? pos(u) : 0} tone="ok" h={14} marks={[pos(85), pos(95)]} /></div>
         <div style={{ position: 'relative', height: 40, fontSize: 14 }}><span className="mu" style={{ position: 'absolute', left: `${pos(85)}%`, transform: 'translateX(-50%)', textAlign: 'center' }}><b className="num" style={{ color: 'var(--tx)' }}>85%</b><br />Rs 0</span><span className="mu" style={{ position: 'absolute', left: `${pos(95)}%`, transform: 'translateX(-50%)', textAlign: 'center' }}><b className="num" style={{ color: 'var(--tx)' }}>95%</b><br />{inr(vmax)}</span></div>
         <div className="list">{[['મૂળ પગાર', 'Base pay', base], ['વધારાનો પગાર', 'Variable pay', v]].map(([g, e, n]) => <div key={e} className="row" style={{ padding: '10px 0', justifyContent: 'space-between' }}><Bi g={g} e={e} /><span className="num" style={{ fontSize: 18 }}>{inr(n)}</span></div>)}
           <div className="row" style={{ padding: '12px 0 0', justifyContent: 'space-between' }}><Bi g="અંદાજિત કુલ" e="Estimated total" /><span className="num" style={{ fontSize: 26, fontWeight: 600, color: 'var(--y)' }}>{inr(base + v)}</span></div></div>
-      </div></Card>}
+      </div></Card>
+  const links = [['file', 'પગાર સ્લિપ', 'Salary slips', '/ops-performance'], ['cal', 'રજાની અરજી', 'Leave request', '/my-offer'], ['phone', 'મારા કૉલ', 'My calls', '/calls'], ['brief', 'મારું કામ', 'My work', '/my-work']]
+  if (nw) return <div style={{ display: 'grid', gap: 10 }}>
+    <div className="row" style={{ justifyContent: 'space-between' }}><span className="mu sm"><G t="ભાષા · Language" /></span><LangToggle /></div>
+    <Hero icon="gauge" eyebrow="ચાલુ સમય · My uptime, this month" value={u != null ? u.toFixed(1) + '%' : '—'} sub="7 AM – 9 PM" right={u != null ? <Ring v={u} s={84} txt={<span className="num">{Math.round(varFrac * 100)}%</span>} lab="pay" /> : null} />
+    {payCard}
+    <Sh g="આ મહિને મેં શું કર્યું" e="What I did this month" />
+    <div className="minis">{[[String(monthFixed), 'ઠીક', 'Fixed'], [avgFixM ? age(avgFixM) : '—', 'સરેરાશ', 'Avg fix time'], [String(d.calls), 'કૉલ', 'Calls']].map(([n, g, e]) => <div key={e} className="mini"><b className="num">{n}</b><G t={`${g} · ${e}`} /></div>)}</div>
+    <div style={{ display: 'grid', gap: 8 }}>{links.map(([i, g, e, to]) => <More key={e} icon={i} onClick={() => nav(to)}><G t={`${g} · ${e}`} /></More>)}
+      <More icon="pin" onClick={() => setStOpen(true)}><G t="મારા સ્ટેશન · My stations" /> · <b className="num">{stations.length}</b></More>
+      <More icon="menu" onClick={() => window.dispatchEvent(new Event('open-shell-drawer'))}><G t="આખું મેનુ · Full menu" /></More></div>
+    {stOpen && <Sheet title={<G t="મારા સ્ટેશન · My stations" />} onClose={() => setStOpen(false)}><div className="list">{stations.map(st => <div key={st.id} className="row" style={{ justifyContent: 'space-between', padding: '12px 0', minHeight: 48 }}><b>{st.name}</b><span className="mu"><span className="num">{st.n}</span> <G t="સ્ક્રીન · screens" /></span></div>)}</div></Sheet>}
+  </div>
+  return <div style={{ display: 'grid', gap: 14 }}>
+    <Hero icon="gauge" eyebrow="ચાલુ સમય · My uptime, this month" value={u != null ? u.toFixed(1) + '%' : '—'} sub="7 AM – 9 PM" right={u != null ? <Ring v={u} s={84} txt={<span className="num">{Math.round(varFrac * 100)}%</span>} lab="pay" /> : null} />
+    <Card title={<Bi g="મેં શું કર્યું" e="What I did" />} icon="check" tone="ok" pad={false}><div className="list">{[['ઠીક કર્યા', 'Faults fixed', String(monthFixed)], ['સરેરાશ સમય', 'Avg fix time', avgFixM ? age(avgFixM) : '—'], ['કૉલ', 'Calls', String(d.calls)]].map(([g, e, n]) => <div key={e} className="row" style={{ padding: '12px 16px', justifyContent: 'space-between', minHeight: 56 }}><Bi g={g} e={e} /><span className="num" style={{ fontSize: 22, fontWeight: 600 }}>{n}</span></div>)}</div></Card>
+    {payCard}
     <div className="card list">{[['file', 'પગાર સ્લિપ', 'Salary slips', '/ops-performance'], ['cal', 'રજાની અરજી', 'Leave request', '/my-offer'], ['phone', 'મારા કૉલ', 'My calls', '/calls'], ['brief', 'મારું કામ', 'My work', '/my-work']].map(([i, g, e, to]) => <button key={e} className="rrow" onClick={() => nav(to)}><Tile n={i} s={36} /><span style={{ flex: 1 }}><Bi g={g} e={e} /></span><Ic n="cr" style={{ color: 'var(--mu)' }} /></button>)}</div>
   </div>
 }
