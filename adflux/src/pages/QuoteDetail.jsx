@@ -27,11 +27,11 @@ import {
 // Phase 15 — ENIL-style PDF for Other Media quotes (newspaper, hoarding,
 // cinema, …). Routed in handleDownloadPDF based on quote.media_type so
 // the existing private LED PDF stays untouched.
-import { downloadOtherMediaPdf } from '../components/quotes/OtherMediaQuotePDF'
 import { PaymentModal } from '../components/payments/PaymentModal'
 import { PaymentHistory } from '../components/payments/PaymentHistory'
 import { PaymentSummary } from '../components/payments/PaymentSummary'
 import IncentiveForecastCard from '../components/quotes/IncentiveForecastCard'
+import QuoteProfitCard from '../components/quotes/QuoteProfitCard'
 import { setPendingEditOf, setPendingRenewalOf } from '../lib/quoteIntent'
 import { openExternalUrl, openEmail } from '../utils/openExternal'
 import { shareEmailDirect } from '../utils/shareDirect'
@@ -390,13 +390,9 @@ export default function QuoteDetail() {
         }
         return
       }
-      // Phase 15 — Other Media quotes get the ENIL-style invoice PDF.
-      // Everything else (private LED, govt) keeps the existing PDF.
-      if (quote.media_type === 'OTHER_MEDIA') {
-        await downloadOtherMediaPdf({ quote, lines: cities })
-      } else {
-        await downloadQuotePDF(quote, cities)
-      }
+      // Phase 930 — one PDF path: Other Media prints as the media plan inside downloadQuotePDF,
+      // the same file WhatsApp sends.
+      await downloadQuotePDF(quote, cities)
     }
     catch (e) {
       // Phase 34Z.22 — surface the real reason. Common causes:
@@ -1008,6 +1004,9 @@ export default function QuoteDetail() {
               already-won/lost quotes. Tells the rep how much closing
               this quote this month bumps their incentive. */}
           {!isViewOnly && <IncentiveForecastCard quote={quote} />}
+
+          {/* Phase 930 — owner-only cost + profit on Other Media quotes (renders nothing for others). */}
+          <QuoteProfitCard quote={quote} lines={cities} />
 
           {/* Won quote actions — Create Renewal stays here so the
               renewal CTA is visible at the bottom of the quote.

@@ -32,6 +32,7 @@ import { openExternalUrl } from '../../utils/openExternal'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { istTodayISO } from '../../utils/istDate'
+import MediaPriceList from '../../components/master/MediaPriceList'
 
 const TABS = [
   { key: 'attachments', label: 'Attachments', icon: Paperclip },
@@ -42,6 +43,8 @@ const TABS = [
   // hoarding, cinema, etc.). Feeds the dropdown on the Other Media
   // wizard and supplies HSN/SAC + CGST/SGST defaults to the PDF.
   { key: 'media_types', label: 'Media Types', icon: Newspaper },
+  // Phase 930 — Other Media price list (rates by quantity, lowest rate, owner's cost).
+  { key: 'media_prices', label: 'Media prices', icon: Newspaper },
   // Phase 33D.5 — WhatsApp message templates per stage + post-action
   // triggers. Edited inline so admin can tweak wording without code.
   { key: 'templates',   label: 'Messages',    icon: MessageCircle },
@@ -142,6 +145,7 @@ export default function MasterV2() {
       {activeTab === 'signers'     && <SignersTab />}
       {activeTab === 'media'       && <MediaTab />}
       {activeTab === 'media_types' && <MediaTypesTab />}
+      {activeTab === 'media_prices' && <MediaPriceList />}
       {activeTab === 'templates'   && <MessageTemplatesTab />}
       {activeTab === 'wa_templates' && <WhatsAppTemplatesTab />}
       {activeTab === 'call_scripts' && <CallScriptsTab />}

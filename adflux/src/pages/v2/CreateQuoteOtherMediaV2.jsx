@@ -273,8 +273,7 @@ export default function CreateQuoteOtherMediaV2() {
         offered_rate:    Number(l.unit_rate) || 0,
         campaign_total:  amt,
         duration_months: 1,
-        slot_seconds:    0,
-        slots_per_day:   0,
+        // Phase 930: slot_seconds / slots_per_day left to their defaults; the table refuses 0.
         // Phase 15 rev2 — HSN / CGST / SGST left NULL on the row.
         // Columns kept on the table for backward-compat with rev1 rows
         // but no longer populated by this wizard. PDF renders single

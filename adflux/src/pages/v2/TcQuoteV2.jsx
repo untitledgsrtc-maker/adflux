@@ -17,7 +17,6 @@ import { useQuoteApprovals } from '../../hooks/useQuoteApprovals'
 import { quotePriceState, isSendLocked, isPriceGatedQuote, lowLines, PRICE_FLOOR } from '../../utils/quotePriceGate'
 import { supabase } from '../../lib/supabase'
 import { downloadQuotePDFHtml as downloadQuotePDF, uploadQuotePDFHtml as uploadQuotePDF } from '../../components/quotes/QuotePDFHtml'
-import { downloadOtherMediaPdf } from '../../components/quotes/OtherMediaQuotePDF'
 import { PaymentModal } from '../../components/payments/PaymentModal'
 import { PaymentHistory } from '../../components/payments/PaymentHistory'
 import { WonPaymentModal } from '../../components/payments/WonPaymentModal'
@@ -183,8 +182,7 @@ export default function TcQuoteV2() {
         }
         return
       }
-      if (quote.media_type === 'OTHER_MEDIA') await downloadOtherMediaPdf({ quote, lines: cities })
-      else await downloadQuotePDF(quote, cities)
+      await downloadQuotePDF(quote, cities)   // Phase 930: Other Media = media plan, same file WhatsApp sends
     } catch (e) {
       toastError(e, 'PDF could not be made: ' + (e?.message || String(e)))
     } finally { setBusy(false) }

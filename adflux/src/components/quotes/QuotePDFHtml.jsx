@@ -29,6 +29,7 @@ import { quoteDurationLabel, durationShort, calcCampaignTotal } from '../../util
 // generation died. Bundling them into the main chunk via static import
 // bypasses the SW fallback entirely.
 import html2canvas from 'html2canvas'
+import { MediaPlanPage, MediaDetailsPage, paginateMediaPlan, fetchMediaInfo, hasMediaDetails, PLAN_W, PLAN_H } from './MediaPlanPDF'
 import { jsPDF } from 'jspdf'
 
 const YELLOW = '#FFE600'
@@ -1183,12 +1184,12 @@ export const A4_HEIGHT_PX = 1123
  * over-sampling doesn't improve perceived quality but adds 40-50 %
  * to file size.
  */
-async function captureToCanvas(jsx, { fixedHeight = null, scale = 2 } = {}) {
+async function captureToCanvas(jsx, { fixedHeight = null, scale = 2, width = A4_WIDTH_PX } = {}) {
   const wrapper = document.createElement('div')
   wrapper.style.position   = 'fixed'
   wrapper.style.left       = '-100000px'
   wrapper.style.top        = '0'
-  wrapper.style.width      = `${A4_WIDTH_PX}px`
+  wrapper.style.width      = `${width}px`
   if (fixedHeight) wrapper.style.height = `${fixedHeight}px`
   wrapper.style.background = '#ffffff'
   wrapper.style.zIndex     = '-1'
@@ -1227,8 +1228,8 @@ async function captureToCanvas(jsx, { fixedHeight = null, scale = 2 } = {}) {
       backgroundColor: '#ffffff',
       useCORS:         true,
       logging:         false,
-      width:           A4_WIDTH_PX,
-      windowWidth:     A4_WIDTH_PX,
+      width,
+      windowWidth:     width,
       height:          fixedHeight || undefined,
       windowHeight:    fixedHeight || undefined,
     })
@@ -1287,6 +1288,33 @@ async function renderToPdfBlob(quote, cities, company) {
       yOffsetPx += sliceHpx
       remaining -= sliceHpx
     }
+  }
+
+  // Phase 930 — Other Media quotes print as a horizontal media plan (own pages, own A4 landscape PDF),
+  // then the portrait thank-you page. LED quotes continue below unchanged.
+  if (quote?.media_type === 'OTHER_MEDIA') {
+    // Money-safety checks up front: an error thrown while React renders would only give a blank page.
+    if (!company?.name || !company?.gstin) throw new Error('Company details missing (name or GSTIN) in Master > Companies. The media plan cannot be made.')
+    if (company.segment && quote.segment && company.segment !== quote.segment) throw new Error(`Company row is ${company.segment} but the quote is ${quote.segment}.`)
+    if (!(Number(quote.total_amount) > 0)) throw new Error('This quote has no amount yet. Add its lines first.')
+    const info = await fetchMediaInfo(cities)
+    const plan = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+    let firstPage = true
+    const put = (canvas, portrait = false) => {
+      if (!firstPage) plan.addPage('a4', portrait ? 'portrait' : 'landscape')
+      firstPage = false
+      plan.addImage(canvas.toDataURL('image/jpeg', 0.85), 'JPEG', 0, 0, portrait ? 210 : 297, portrait ? 297 : 210, undefined, 'FAST')
+    }
+    const pages = paginateMediaPlan(cities || [], l => info[l.media_type_id]?.group_name || 'Other media')
+    for (let i = 0; i < pages.length; i++) {
+      put(await captureToCanvas(
+        <MediaPlanPage quote={quote} company={company} lines={pages[i].lines} allLines={cities || []} info={info}
+          isFirst={pages[i].isFirst} isLast={pages[i].isLast} pageIndex={i + 1} totalPages={pages.length} />,
+        { width: PLAN_W, fixedHeight: PLAN_H }))
+    }
+    if (hasMediaDetails(info)) put(await captureToCanvas(<MediaDetailsPage quote={quote} company={company} info={info} />, { width: PLAN_W, fixedHeight: PLAN_H }))
+    if (thankYouUrl) put(await captureToCanvas(<ThankYouPage url={thankYouUrl} />, { fixedHeight: A4_HEIGHT_PX, scale: 1.5 }), true)
+    return plan.output('blob')
   }
 
   // Phase 81.3 — letterhead path uses paginated QuotePage. Each
