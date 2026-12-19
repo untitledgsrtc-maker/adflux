@@ -269,3 +269,10 @@ body:has(.ox .push) .tour-launch,body:has(.ox .scrim) .tour-launch{display:none!
 .ox .tech.nw .inforow b{color:var(--tx)}
 .ox .tech.nw .btn.ok{background:var(--ok);border-color:var(--ok);color:var(--bg);font-weight:600}
 .ox .tech.nw .btn.ok:hover{filter:brightness(1.08)}
+/* Phase 935: new look hero = brand guideline Operations colour (owner 19 Dec 2026); recipe: 3-stop gradient, white shine, white number, eyebrow on a dark pill */
+.ox .tech.nw .hero{background:linear-gradient(135deg,#7c2d12 0%,#c2410c 45%,#ea580c 100%);border-radius:14px}
+.ox .tech.nw .hero::before{right:auto;top:0;left:0;width:100%;height:100%;border-radius:0;background:radial-gradient(120% 80% at 90% 0%,rgba(255,255,255,.18),transparent 55%)}
+.ox .tech.nw .heb{color:rgba(255,255,255,.82);background:rgba(0,0,0,.22);padding:3px 10px;border-radius:999px;letter-spacing:.14em;width:max-content}
+.ox .tech.nw .hv{color:#fff;font-weight:700}
+.ox .tech.nw .hu{color:rgba(255,255,255,.88)}
+.ox .tech.nw .hs{color:rgba(255,255,255,.88);font-size:13px}
