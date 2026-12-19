@@ -42,9 +42,10 @@ export async function workRpc(name, args) {
   const res = await supabase.rpc(name, args)
   const msg = res.error?.message || ''
   const finishing = name === 'work_finish_part' || (name === 'work_move_part' && args?.p_to === 'finished')
-  if (!finishing || !msg.includes('PROOF_NEEDED')) return res
+  const early = msg.includes('EARLY_REASON_NEEDED')   // Phase 910: dated check finished before its day needs a reason
+  if (!finishing || (!early && !msg.includes('PROOF_NEEDED'))) return res
   const { data: n } = await supabase.from('work_task_parts').select('task:work_tasks(note)').eq('id', args.p_part).maybeSingle()
-  const line = await askProof(n?.task?.note || '')
+  const line = await askProof(early ? msg.replace(/^.*EARLY_REASON_NEEDED:\s*/, '') : n?.task?.note || '')
   if (!line) return { data: null, error: { message: 'Not finished. Write one line of what you did to finish this task.' } }
   return supabase.rpc('work_finish_part', { p_part: args.p_part, p_note: line })
 }
