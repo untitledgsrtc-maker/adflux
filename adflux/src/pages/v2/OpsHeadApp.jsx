@@ -23,7 +23,9 @@ const age = m => m >= 1440 ? `${Math.floor(m / 1440)}d ${Math.floor(m % 1440 / 6
 const inr = n => 'Rs ' + Math.round(n).toLocaleString('en-IN')
 const hhmm = iso => (iso ? new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '')
 const dd = iso => (iso ? new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' }) : '')
-const numSort = (a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true })
+// extra spaces in a screen name ("MORBI  9") put it first; squash them before sorting
+const sortName = n => String(n || '').trim().replace(/\s+/g, ' ')
+const numSort = (a, b) => sortName(a.name).localeCompare(sortName(b.name), undefined, { numeric: true })
 const first = n => (n || '').split(/\s+/)[0] || ''
 const sp = n => ({ gridColumn: `span ${n}`, minWidth: 0 })
 

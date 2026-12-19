@@ -37,7 +37,9 @@ const hm12 = iso => (iso ? new Date(iso).toLocaleTimeString('en-US', { timeZone:
 const dd = iso => (iso ? new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' }) : '')
 // Last word of the CMS screen name ("ANKLESHWAR P2" -> "P2", "DWARKA 10" -> "10").
 const scrTag = name => String(name || '').trim().split(/\s+/).pop()
-const numSort = (a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true })
+// extra spaces in a screen name ("MORBI  9") put it first; squash them before sorting
+const sortName = n => String(n || '').trim().replace(/\s+/g, ' ')
+const numSort = (a, b) => sortName(a.name).localeCompare(sortName(b.name), undefined, { numeric: true })
 
 const SRC = {
   auto: ['સ્ક્રીન બંધ', 'Screen offline', 'monoff'], cam: ['કેમેરા બંધ', 'Camera off', 'camoff'],
@@ -202,6 +204,8 @@ export default function OpsTechApp() {
     } catch (e) { show({ t: e?.message || 'Check-in failed', icon: 'alert' }) }
   }
 
+  // new look: open counts on the bottom menu (red dots in the design)
+  const navN = useMemo(() => { const o = faults.filter(f => f.status !== 'fixed'); return { faults: o.filter(f => f.src !== 'cam').length, cams: o.filter(f => f.src === 'cam').length } }, [faults])
   const alerts = useMemo(() => faults.filter(f => f.status !== 'fixed').sort((a, b) => (b.src === 'photo') - (a.src === 'photo') || b.age - a.age), [faults])
   const oldHeader = (
     <div className="row" style={{ justifyContent: 'space-between', padding: '8px 16px', minHeight: 56 }}>
@@ -279,7 +283,7 @@ export default function OpsTechApp() {
       {header}
       {!online && <div className="offb"><Ic n="wifioff" /><Bi g="નેટવર્ક નથી. સેવ થશે નહીં." e="No signal. Changes cannot be saved until signal returns." /></div>}
       <div style={{ flex: 1, overflowY: 'auto', padding: 12 }}>{body}</div>
-      <nav className="bnav">{[['today', 'home', 'આજે', 'Today'], ['faults', 'list', 'ફોલ્ટ', 'Faults'], ['cams', 'camera', 'કેમેરા', 'Camera'], ['me', 'user', 'મારું', 'Me']].map(([k, i, g, e]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setOpenId(null) }} aria-current={tab === k}><Ic n={i} s={22} /><Bi g={g} e={e} center /></button>)}</nav>
+      <nav className="bnav">{[['today', 'home', 'આજે', 'Today'], ['faults', 'list', 'ફોલ્ટ', 'Faults'], ['cams', 'camera', 'કેમેરા', 'Camera'], ['me', 'user', 'મારું', 'Me']].map(([k, i, g, e]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setOpenId(null) }} aria-current={tab === k}><Ic n={i} s={22} />{nw && navN[k] > 0 && <span className="bdg num" aria-label={`${navN[k]} open`}>{navN[k] > 9 ? '9+' : navN[k]}</span>}<Bi g={g} e={e} center /></button>)}</nav>
       {openFault && <FaultPage key={openFault.id} nw={nw} f={openFault} st={stById[openFault.st]} d={d} uid={uid} onHours={onHours} back={() => setOpenId(null)} reload={load} show={show} setTabFixed={() => { setOpenId(null); setFt('fixed'); setTab(openFault.src === 'cam' ? 'cams' : 'faults') }} />}
       {sheet && sheet.k === 'log' && <LogSheet stations={stations} issues={d.issues} contacts={d.contacts} uid={uid} onClose={() => setSheet(null)} onDone={() => { setSheet(null); show({ t: 'નોંધાયું · Fault logged' }); load() }} show={show} />}
       {bell && <Sheet title={<Bi g="એલર્ટ" e="Alerts" />} onClose={() => setBell(false)}>
