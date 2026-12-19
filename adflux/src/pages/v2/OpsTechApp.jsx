@@ -209,7 +209,17 @@ export default function OpsTechApp() {
   const bodyRef = useRef(null)
   useEffect(() => { if (nw && bodyRef.current) bodyRef.current.scrollTop = 0 }, [tab, nw])
   const navN = useMemo(() => { const o = faults.filter(f => f.status !== 'fixed'); return { faults: o.filter(f => f.src !== 'cam').length, cams: o.filter(f => f.src === 'cam').length } }, [faults])
-  const alerts = useMemo(() => faults.filter(f => f.status !== 'fixed').sort((a, b) => (b.src === 'photo') - (a.src === 'photo') || b.age - a.age), [faults])
+  const alerts = useMemo(() => {
+    const live = faults.filter(f => f.status !== 'fixed')
+    if (!nw) return live.sort((a, b) => (b.src === 'photo') - (a.src === 'photo') || b.age - a.age)
+    // new look: one card per station per kind (screens / camera / photo); keep the open one, else most screens, else oldest (owner 19 Dec 2026)
+    const kind = f => f.src === 'cam' ? 'cam' : f.src === 'photo' ? 'photo' : 'scr'
+    const best = new Map()
+    for (const f of live.slice().sort((a, b) => (b.status === 'open') - (a.status === 'open') || b.scr.length - a.scr.length || b.age - a.age)) {
+      const k = f.st + '|' + kind(f); if (!best.has(k)) best.set(k, f)
+    }
+    return [...best.values()].sort((a, b) => (b.src === 'photo') - (a.src === 'photo') || b.age - a.age)
+  }, [faults, nw])
   const oldHeader = (
     <div className="row" style={{ justifyContent: 'space-between', padding: '8px 16px', minHeight: 56 }}>
       <span className="row" style={{ gap: 10 }}><Btn kind="gh" icon="menu" title="Menu" onClick={() => window.dispatchEvent(new Event('open-shell-drawer'))} /><span className="logo">A</span><Bi g="ઓપરેશન" e={profile?.name || ''} /></span>
