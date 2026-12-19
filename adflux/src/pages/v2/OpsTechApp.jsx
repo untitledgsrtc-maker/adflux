@@ -23,6 +23,8 @@ import OpsEveningCard from '../../components/ops/OpsEveningCard'
 import CoachActions from '../../components/coach/CoachActions'
 import { useAuthStore } from '../../store/authStore'
 import '../../components/ops2/ops2.css'
+import { isOpsNew } from '../../utils/opsTrial'
+import UserAvatar from '../../components/common/UserAvatar'
 import { Ic, Bi, Btn, Pill, Tile, Ring, Hero, StatTile, Card, Seg, Sel, Bar, ScrTile, Sheet, Toast, useToast, Photo, Swipe, LangToggle, G } from '../../components/ops2/ui'
 
 const NIL = '00000000-0000-0000-0000-000000000000'
@@ -30,6 +32,8 @@ const ago = (iso) => (iso ? Math.max(0, Math.round((Date.now() - new Date(iso).g
 const age = m => m >= 1440 ? `${Math.floor(m / 1440)}d ${Math.floor(m % 1440 / 60)}h` : m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`
 const inr = n => 'Rs ' + Math.round(n).toLocaleString('en-IN')
 const hhmm = iso => (iso ? new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '')
+// 12-hour time for the new pages (brand guideline: 4:30 PM).
+const hm12 = iso => (iso ? new Date(iso).toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }) : '')
 const dd = iso => (iso ? new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' }) : '')
 // Last word of the CMS screen name ("ANKLESHWAR P2" -> "P2", "DWARKA 10" -> "10").
 const scrTag = name => String(name || '').trim().split(/\s+/).pop()
@@ -80,6 +84,7 @@ export default function OpsTechApp() {
   const [sheet, setSheet] = useState(null)
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine)
   const onHours = isOnHours()
+  const nw = isOpsNew(profile)   // new look (ops_simple.html); old look for everyone else
 
   useEffect(() => {
     const on = () => setOnline(true), off = () => setOnline(false)
@@ -197,17 +202,22 @@ export default function OpsTechApp() {
   }
 
   const alerts = useMemo(() => faults.filter(f => f.status !== 'fixed').sort((a, b) => (b.src === 'photo') - (a.src === 'photo') || b.age - a.age), [faults])
-  const header = (
+  const oldHeader = (
     <div className="row" style={{ justifyContent: 'space-between', padding: '8px 16px', minHeight: 56 }}>
       <span className="row" style={{ gap: 10 }}><Btn kind="gh" icon="menu" title="Menu" onClick={() => window.dispatchEvent(new Event('open-shell-drawer'))} /><span className="logo">A</span><Bi g="ઓપરેશન" e={profile?.name || ''} /></span>
       <span className="row" style={{ gap: 6 }}><span className="ltsm"><LangToggle /></span>{!online && <Pill tone="wa" icon="wifioff">નેટ નથી</Pill>}<span style={{ position: 'relative' }}><Btn kind="gh" icon="bell" title="Alerts" onClick={() => setBell(true)} />{alerts.length > 0 && <span className="num" style={{ position: 'absolute', top: 4, right: -4, minWidth: 18, height: 18, borderRadius: 999, background: 'var(--r, #ef4444)', color: '#fff', fontSize: 12, display: 'grid', placeItems: 'center', padding: '0 4px', pointerEvents: 'none' }}>{alerts.length > 9 ? '9+' : alerts.length}</span>}</span></span>
     </div>)
 
+  const header = nw ? <NewHeader profile={profile} online={online} alerts={alerts.length} onMe={() => { setTab('me'); setOpenId(null) }} onBell={() => setBell(true)} /> : oldHeader
+
   let body
   if (loading) body = <div className="mu" style={{ textAlign: 'center', padding: 40 }}><Bi g="લોડ થાય છે…" e="Loading" center /></div>
   else if (err) body = <div className="errrow"><Ic n="alert" /><span style={{ flex: 1 }}>{err}</span><Btn sm onClick={load}>Retry</Btn></div>
   else if (!stations.length) body = <div className="card" style={{ padding: 18, display: 'flex', gap: 12 }}><Tile n="pin" s={40} /><Bi g="તમને હજી કોઈ સ્ટેશન સોંપાયું નથી. હેડને સોંપવા કહો." e="No station is assigned to you yet. Ask the head to assign stations." /></div>
-  else if (tab === 'today') {
+  else if (tab === 'today' && nw) {
+    body = <NewToday faults={faults} stById={stById} d={d} onHours={onHours} offN={offN} totalScr={totalScr} fixedN={Math.max(fixedScreens, doneToday.reduce((a, f) => a + f.scr.length, 0))} avgFixM={avgFixM} doCheckIn={doCheckIn}
+      open={setOpenId} go={(t, f) => { setFt(f); setTab(t) }} log={() => setSheet({ k: 'log' })} />
+  } else if (tab === 'today') {
     const live = faults.filter(f => f.status !== 'fixed')
     const plan = live.filter(f => f.src !== 'photo').sort((a, b) => (b.status === 'open') - (a.status === 'open') || b.scr.length - a.scr.length || b.age - a.age)
     const jobs = live.filter(f => f.src === 'photo')
@@ -257,11 +267,13 @@ export default function OpsTechApp() {
       <Btn lg full icon="plus" onClick={() => setSheet({ k: 'log' })}><G t="ચાલુ સ્ક્રીનમાં સમસ્યા · Problem on a working screen" /></Btn>
     </div>
   } else {
-    body = <TechMe d={d} avgFixM={avgFixM} monthFixed={monthFixed.length} nav={nav} />
+    const me = <TechMe d={d} avgFixM={avgFixM} monthFixed={monthFixed.length} nav={nav} />
+    // New look: the language switch + full menu moved here from the old top bar (batch 3 redesigns the rest of Me).
+    body = nw ? <div style={{ display: 'grid', gap: 14 }}><div className="row" style={{ justifyContent: 'space-between' }}><LangToggle /><Btn sm icon="menu" onClick={() => window.dispatchEvent(new Event('open-shell-drawer'))}><G t="મેનુ · Menu" /></Btn></div>{me}</div> : me
   }
 
   return (
-    <div className="ox"><div className="tech">
+    <div className="ox"><div className={'tech' + (nw ? ' nw' : '')}>
       {header}
       {!online && <div className="offb"><Ic n="wifioff" /><Bi g="નેટવર્ક નથી. સેવ થશે નહીં." e="No signal. Changes cannot be saved until signal returns." /></div>}
       <div style={{ flex: 1, overflowY: 'auto', padding: 12 }}>{body}</div>
@@ -516,4 +528,64 @@ function CoachEvening() {
   const hr = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(new Date()), 10)
   if (!profile?.id || hr < 19) return null
   return <CoachActions userId={profile.id} role={profile.role} />
+}
+
+// ───────── New look (batch 1, ops_simple.html): top bar + Today. Saves are the same functions as the old page. ─────────
+function NewHeader({ profile, online, alerts, onMe, onBell }) {
+  const hr = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(new Date()), 10)
+  const hi = hr < 12 ? 'સુપ્રભાત · Good morning' : hr < 17 ? 'શુભ બપોર · Good afternoon' : 'શુભ સાંજ · Good evening'
+  return <div className="tbar">
+    <button className="avb" onClick={onMe} aria-label="Me"><UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={profile?.id} size={44} style={{ background: 'var(--okTint)', color: 'var(--tx)', fontFamily: "'Space Grotesk',sans-serif", fontWeight: 600 }} /></button>
+    <div className="who"><span className="eye"><G t="ઓપરેશન · Operations" /></span><b className="h"><G t={hi} /></b></div>
+    {!online && <Pill tone="wa" icon="wifioff">નેટ નથી</Pill>}
+    <button className="icbtn" onClick={onBell} aria-label="Alerts"><Ic n="bell" />{alerts > 0 && <span className="bdg num">{alerts > 9 ? '9+' : alerts}</span>}</button>
+  </div>
+}
+
+function HoldStart({ onDone }) {
+  const [go, setGo] = useState(false); const t = useRef(); const busy = useRef(false)
+  // busy: one check-in at a time (second finger, hold again while GPS is still saving, key repeat)
+  const fire = async () => { if (busy.current) return; busy.current = true; try { await onDone() } finally { busy.current = false } }
+  const stop = () => { clearTimeout(t.current); setGo(false) }
+  const start = () => { if (busy.current) return; clearTimeout(t.current); setGo(true); t.current = setTimeout(() => { setGo(false); fire() }, 1000) }
+  useEffect(() => () => clearTimeout(t.current), [])
+  return <button className={'btn pri hold' + (go ? ' go' : '')} onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+    onKeyDown={e => !e.repeat && (e.key === 'Enter' || e.key === ' ') && fire()} onContextMenu={e => e.preventDefault()}><i /><Ic n="navi" /><G t="દબાવો · Hold" /></button>
+}
+
+const Sh = ({ g, e, n }) => <div className="sh"><G t={`${g} · ${e}`} />{n != null && <span className="n num">{n}</span>}</div>
+const More = ({ icon, tone, children, onClick }) => <button className="more" onClick={onClick}><Tile n={icon} tone={tone} s={36} /><span className="sp">{children}</span><Ic n="cr" /></button>
+
+function NewToday({ faults, stById, d, onHours, offN, totalScr, fixedN, avgFixM, doCheckIn, open, go, log }) {
+  const live = faults.filter(f => f.status !== 'fixed')
+  const work = live.filter(f => (f.status === 'work' || f.status === 'cant') && f.src !== 'photo')
+  const todo = live.filter(f => f.status === 'open' && f.src !== 'photo' && f.src !== 'cam').sort((a, b) => b.scr.length - a.scr.length || b.age - a.age)
+  const camN = live.filter(f => f.src === 'cam' && f.status === 'open').length
+  const jobs = live.filter(f => f.src === 'photo')
+  const fixed = faults.filter(f => f.status === 'fixed')
+  const uptime = d.pay?.has_data === false ? null : (d.pay?.uptime_pct != null ? Number(d.pay.uptime_pct) : null)
+  const ring = uptime != null ? <Ring v={uptime} s={84} txt={<span className="num">{Math.round(uptime)}%</span>} lab="month" /> : null
+  return <div style={{ display: 'grid', gap: 10 }}>
+    {onHours
+      ? <Hero eyebrow="હમણાં બંધ સ્ક્રીન · Screens off now" value={offN} unit={`/ ${totalScr}`} sub={<>{(n => <><span className="num">{n}</span> <G t={n === 1 ? 'સ્ટેશન જવાનું છે · station to visit' : 'સ્ટેશન જવાનું છે · stations to visit'} /></>)(new Set(todo.map(f => f.st)).size)}</>} right={ring} />
+      : <Hero eyebrow="આ મહિનાનો ચાલુ સમય · Uptime this month" value={uptime != null ? `${uptime.toFixed(1)}%` : '—'} sub="રાત્રે 9 થી સવારે 7 સ્ક્રીન આરામ કરે છે · Screens rest 9 PM to 7 AM. Only a screen still on after 9 PM is a fault." right={ring} />}
+    {onHours && (d.checkedIn
+      ? <div className="okrow"><Ic n="checkc" /><span><G t="ફરજ પર · On duty since" /> <b className="num">{hm12(d.checkInAt)}</b></span></div>
+      : <div className="duty"><div style={{ flex: 1, minWidth: 0 }}><b><G t="દિવસ શરૂ કરો · Start my day" /></b><div className="mu sm"><G t="દબાવી રાખો. 11:30 AM પછી અડધો દિવસ. · Press and hold. Location is saved. After 11:30 AM it counts as a half day." /></div></div><HoldStart onDone={doCheckIn} /></div>)}
+    <div className="minis">
+      <button className="mini" onClick={() => go('faults', 'work')}><b className="num">{work.length}</b><span><G t="કામ ચાલુ · Working on" /></span></button>
+      <button className="mini" onClick={() => go('faults', 'fixed')}><b className="num">{fixedN}</b><span><G t="આજે ઠીક · Fixed today" /></span></button>
+      <div className="mini"><b className="num">{avgFixM ? age(avgFixM) : '—'}</b><span><G t="સરેરાશ સમય · Avg fix time" /></span></div>
+    </div>
+    {work.length > 0 && <><Sh g="કામ ચાલુ" e="Working on" n={work.length} />{work.map(f => <VisitCard key={f.id} f={f} st={stById[f.st]} onOpen={() => open(f.id)} />)}</>}
+    {onHours ? <Sh g="હવે અહીં જાઓ" e="Go here next" n={todo.length} /> : <Sh g="રાત્રે ચાલુ" e="Still on after 9 PM" n={todo.length} />}
+    {todo.length ? todo.map((f, i) => <VisitCard key={f.id} f={f} i={i} st={stById[f.st]} onOpen={() => open(f.id)} />)
+      : <div className="okrow"><Ic n="checkc" />{onHours ? <G t="બધા સ્ક્રીન ચાલુ છે · All your screens are working." /> : <G t="બધા ટાઈમર બરાબર · Every timer worked. Nothing to do tonight." />}</div>}
+    {camN > 0 && <More icon="camoff" tone="wa" onClick={() => go('cams', 'open')}><G t="કેમેરા બંધ · Camera off" /> · <b className="num">{camN}</b> <G t={camN > 1 ? 'સ્ટેશન · stations' : 'સ્ટેશન · station'} /></More>}
+    {jobs.length > 0 && <><Sh g="ફોટો કામ" e="Photo jobs" n={jobs.length} />{jobs.map(f => <VisitCard key={f.id} f={f} st={stById[f.st]} onOpen={() => open(f.id)} />)}</>}
+    {fixed.length > 0 && fixedN > 0 && <More icon="checkc" tone="ok" onClick={() => go('faults', 'fixed')}><G t="આજે ઠીક · Fixed today" /> · <b className="num">{fixedN}</b></More>}
+    <More icon="plus" tone="y" onClick={log}><G t="ચાલુ સ્ક્રીનમાં સમસ્યા · Problem on a working screen" /></More>
+    <OpsEveningCard lang={(typeof localStorage !== 'undefined' && localStorage.getItem('ops2_lang')) || 'en'} />
+    <CoachEvening />
+  </div>
 }

@@ -231,3 +231,35 @@
 }
 /* the Start-training pill must never cover a button while a fault page or sheet is open */
 body:has(.ox .push) .tour-launch,body:has(.ox .scrim) .tour-launch{display:none!important}
+/* New technician look (batch 1, ops_simple.html). Only .tech.nw (Ankit's trial); the old page is unchanged. */
+.ox .tech.nw .tbar{display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:64px;flex:none}
+.ox .tech.nw .avb{padding:0;border:0;background:none;border-radius:50%;cursor:pointer;flex:none}
+.ox .tech.nw .avb:focus-visible,.ox .tech.nw .icbtn:focus-visible,.ox .tech.nw .more:focus-visible,.ox .tech.nw .mini:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+.ox .tech.nw .who{flex:1;min-width:0;display:grid;line-height:1.25}
+.ox .tech.nw .who .eye{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mu)}
+.ox .tech.nw .who b{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ox .tech.nw .icbtn{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid var(--bd2);background:var(--card);color:var(--tx);display:grid;place-items:center;cursor:pointer;flex:none}
+.ox .tech.nw .icbtn:hover{border-color:var(--mu)}
+.ox .tech.nw .icbtn .bdg{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--da);color:#fff;font-size:12px;display:grid;place-items:center}
+.ox .tech.nw .duty{display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;border:1px solid var(--y);background:var(--card)}
+.ox .tech.nw .hold{position:relative;overflow:hidden;flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
+.ox .tech.nw .hold i{position:absolute;inset:0;background:rgba(15,23,42,.22);transform:scaleX(0);transform-origin:left;pointer-events:none}
+.ox .tech.nw .hold.go i{transform:scaleX(1);transition:transform 1s linear}
+.ox .tech.nw .minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ox .tech.nw .mini{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px;border-radius:14px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;text-align:left}
+.ox .tech.nw button.mini{cursor:pointer}
+.ox .tech.nw button.mini:hover,.ox .tech.nw .more:hover{border-color:var(--mu)}
+.ox .tech.nw .mini b{font-size:22px;font-weight:600}
+.ox .tech.nw .mini span{font-size:13px;color:var(--mu)}
+.ox .tech.nw .sh{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.ox .tech.nw .sh .n{min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--raised);color:var(--tx);display:grid;place-items:center;letter-spacing:0}
+.ox .tech.nw .more{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;border-radius:14px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;text-align:left;cursor:pointer}
+.ox .tech.nw .more .sp{flex:1;min-width:0}
+.ox .tech.nw .more>svg:last-child{color:var(--mu)}
+/* Floating bottom menu, same as the sales pages */
+.ox .tech.nw .bnav{position:absolute;left:12px;right:12px;bottom:14px;height:70px;padding:0 6px;border:1px solid var(--bd);border-radius:20px;background:var(--card);box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:5}
+.ox .tech.nw .bnav button{position:relative;min-height:0;height:100%;border-top:0;padding:8px 0 10px}
+.ox .tech.nw .bnav .bi .g{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.ox .tech.nw .bnav button.on::after{content:'';position:absolute;bottom:8px;left:50%;width:22px;height:3px;margin-left:-11px;border-radius:999px;background:var(--y)}
+.ox .tech.nw>div[style*="overflow"]{padding-bottom:104px!important}
+@media(max-width:560px){.ox .tech.nw .bnav{bottom:max(env(safe-area-inset-bottom,0px),14px)}}
