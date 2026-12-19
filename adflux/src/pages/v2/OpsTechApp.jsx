@@ -205,6 +205,9 @@ export default function OpsTechApp() {
   }
 
   // new look: open counts on the bottom menu (red dots in the design)
+  // new look: every tab opens at the top (it kept the last tab's scroll, cutting off the first card)
+  const bodyRef = useRef(null)
+  useEffect(() => { if (nw && bodyRef.current) bodyRef.current.scrollTop = 0 }, [tab, nw])
   const navN = useMemo(() => { const o = faults.filter(f => f.status !== 'fixed'); return { faults: o.filter(f => f.src !== 'cam').length, cams: o.filter(f => f.src === 'cam').length } }, [faults])
   const alerts = useMemo(() => faults.filter(f => f.status !== 'fixed').sort((a, b) => (b.src === 'photo') - (a.src === 'photo') || b.age - a.age), [faults])
   const oldHeader = (
@@ -282,7 +285,7 @@ export default function OpsTechApp() {
     <div className="ox"><div className={'tech' + (nw ? ' nw' : '')}>
       {header}
       {!online && <div className="offb"><Ic n="wifioff" /><Bi g="નેટવર્ક નથી. સેવ થશે નહીં." e="No signal. Changes cannot be saved until signal returns." /></div>}
-      <div style={{ flex: 1, overflowY: 'auto', padding: 12 }}>{body}</div>
+      <div ref={bodyRef} style={{ flex: 1, overflowY: 'auto', padding: 12 }}>{body}</div>
       <nav className="bnav">{[['today', 'home', 'આજે', 'Today'], ['faults', 'list', 'ફોલ્ટ', 'Faults'], ['cams', 'camera', 'કેમેરા', 'Camera'], ['me', 'user', 'મારું', 'Me']].map(([k, i, g, e]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setOpenId(null) }} aria-current={tab === k}><Ic n={i} s={22} />{nw && navN[k] > 0 && <span className="bdg num" aria-label={`${navN[k]} open`}>{navN[k] > 9 ? '9+' : navN[k]}</span>}<Bi g={g} e={e} center /></button>)}</nav>
       {openFault && <FaultPage key={openFault.id} nw={nw} f={openFault} st={stById[openFault.st]} d={d} uid={uid} onHours={onHours} back={() => setOpenId(null)} reload={load} show={show} setTabFixed={() => { setOpenId(null); setFt('fixed'); setTab(openFault.src === 'cam' ? 'cams' : 'faults') }} />}
       {sheet && sheet.k === 'log' && <LogSheet stations={stations} issues={d.issues} contacts={d.contacts} uid={uid} onClose={() => setSheet(null)} onDone={() => { setSheet(null); show({ t: 'નોંધાયું · Fault logged' }); load() }} show={show} />}
