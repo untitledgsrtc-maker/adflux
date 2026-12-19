@@ -24,6 +24,7 @@ import { fenceErrorKind } from '../../utils/checkinFence'
 import ProposedIncentiveCard from '../../components/incentives/ProposedIncentiveCard'
 import TcBar from '../../components/tc/TcBar'
 import MeetingSheet from '../../components/tc/MeetingSheet'
+import { listStarted, dropStarted } from '../../utils/startedMeeting'
 import TcLeadFormSheet from '../../components/tc/TcLeadFormSheet'
 import MeetingSheets, { placeOf } from '../../components/sales/MeetingSheets'
 import usePendingOutcomes from '../../hooks/usePendingOutcomes'
@@ -91,6 +92,8 @@ export default function SalesTodayV2() {
   const [logOpen, setLogOpen] = useState(false)
   const [leadOpen, setLeadOpen] = useState(false)
   const [here, setHere] = useState(null)   // { lead, fu } for I'm here
+  const [resume, setResume] = useState(null)   // Phase 933: a started meeting to answer
+  const started = profile?.id ? listStarted(profile.id) : []   // read each render: it changes outside React
   const [mSheet, setMSheet] = useState(null)   // { kind: 'dir' | 'move' | 'cancel', fu } (MeetingSheets)
   const [skips, setSkips] = useState([])
   const [chance, setChance] = useState({})
@@ -370,17 +373,25 @@ export default function SalesTodayV2() {
         <div className="focus done">
           <span className="ok"><CheckCircle2 size={22} strokeWidth={1.6} /></span>
           <b>All booked meetings done</b>
-          <span>Log any walk-in with Log meeting.</span>
+          <span>Log any walk-in with Start meeting now.</span>
         </div>
       )}
 
       {listCount > 1 && <button type="button" className="linkbtn" onClick={() => navigate('/tc/leads')}>{listCount - 1} more in your list <ChevronRight size={14} strokeWidth={1.6} /></button>}
       </>}
 
+      {started.map(r => (
+        <div key={r.key} className="alertrow amber">
+          <div className="tx"><b>Meeting with {r.lead?.name || r.lead?.company || r.draft?.co || 'client'}</b><span>started {new Date(r.startedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })} · Not answered yet</span></div>
+          <button type="button" onClick={() => setResume(r)}>Answer</button>
+          <button type="button" className="linkbtn" style={{ margin: 0 }} onClick={() => { dropStarted(r.key); setNow(Date.now()) }}>Remove</button>
+        </div>
+      ))}
+
       {/* Owner 14 Dec 2026: Log meeting + New lead side by side, as on the old /work page */}
       <div className="two" style={{ marginTop: 12 }}>
         <button type="button" className="sec" style={{ height: 52 }} onClick={() => setLogOpen(true)}>
-          <Plus size={16} strokeWidth={1.6} />Log meeting
+          <Plus size={16} strokeWidth={1.6} />Start meeting now
         </button>
         <button type="button" className="sec" style={{ height: 52 }} onClick={() => setLeadOpen(true)}>
           <UserPlus size={16} strokeWidth={1.6} />New lead
@@ -391,7 +402,7 @@ export default function SalesTodayV2() {
       <DaySummaryCard onCheckOut={doCheckOut} autoCheckOutOnShare={false} checkedOut={!!session?.check_out_at} checkOutBusy={checkingOut} />
 
       {fenceMsg && <OffsiteCheckinPrompt message={fenceMsg} onClose={() => setFenceMsg('')} onRetry={(gps) => { setFenceMsg(''); startDay(gps) }} />}
-      {(logOpen || here) && <MeetingSheet lead={here?.lead} booking={here?.fu} booked={meetings.filter(m => !m.done)} onClose={() => { setLogOpen(false); setHere(null) }} onSaved={() => load(true)} />}
+      {(logOpen || here || resume) && <MeetingSheet lead={here?.lead} booking={here?.fu} resume={resume} booked={meetings.filter(m => !m.done)} onClose={() => { setLogOpen(false); setHere(null); setResume(null) }} onSaved={() => load(true)} />}
 
       <TcLeadFormSheet open={leadOpen} onClose={() => setLeadOpen(false)} onAdded={() => load(true)} onSaved={id => { setLeadOpen(false); navigate(`/tc/lead/${id}`) }} />
       <MeetingSheets open={mSheet} setOpen={setMSheet} chance={chance} onChanged={() => load(true)} />

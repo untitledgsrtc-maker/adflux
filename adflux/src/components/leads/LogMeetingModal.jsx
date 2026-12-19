@@ -266,7 +266,7 @@ export default function LogMeetingModal({ onClose, onSaved, mode = 'meeting' }) 
         setSaving(false)
         savingRef.current = false
         setLocBlock({ ...chk, leadId: dup.id, company: dup.company || dup.name, pin: dupPin })
-        fail(`You are ${chk.distanceM} m from the client. A meeting must be logged within 100 m — see the message above.`)
+        fail(`You are ${chk.distanceM} m from the client. A meeting must be logged within 200 m — see the message above.`)
         return
       }
       setLocBlock(null)

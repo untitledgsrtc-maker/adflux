@@ -252,7 +252,7 @@ export default function LogActivityModal({ lead, type = 'call', focusFollowup = 
         if (!chk.allow) {
           setSaving(false)
           setLocPin(pin); setLocBlock(chk)
-          setError(`You are ${chk.distanceM} m from the client. A meeting must be logged within 100 m - see the message below.`)
+          setError(`You are ${chk.distanceM} m from the client. A meeting must be logged within 200 m - see the message below.`)
           return
         }
       }

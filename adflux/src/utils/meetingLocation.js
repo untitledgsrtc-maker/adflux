@@ -1,9 +1,9 @@
-// Meeting location rule: a counted meeting must be logged within 100 m of the client.
+// Meeting location rule: a counted meeting must be logged within MEETING_RADIUS_M (200 m) of the client.
 //
 //   - The client's location is the Google listing pin saved on the lead when the rep picks the
 //     listing (leads.lat / lng with geocode_source = 'google_place'). Other coordinates on old
 //     leads are city-level lookups and are NOT trusted.
-//   - Blocked only when (distance - GPS accuracy) is over 100 m, so a weak fix does not block a
+//   - Blocked only when (distance - GPS accuracy) is over MEETING_RADIUS_M, so a weak fix does not block a
 //     rep who is really there.
 //   - No trusted pin (no listing picked, old lead) = allowed, "unverified"; the meeting then saves
 //     the rep's spot as the pin (learnLeadPin), so the next visit is checked.
@@ -12,7 +12,7 @@
 
 import { supabase } from '../lib/supabase'
 
-export const MEETING_RADIUS_M = 100
+export const MEETING_RADIUS_M = 200   // owner, 19 Dec 2026 (was 100)
 const APPROVAL_VALID_MS = 12 * 60 * 60 * 1000
 const SAME_PIN_M = 5
 

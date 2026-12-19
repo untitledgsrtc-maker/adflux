@@ -6,15 +6,20 @@
 //   - one lead_activities row, activity_type 'meeting', with GPS. Notes start 'Meeting ·' or
 //     'Field meeting ·', never a section 33 excluded prefix, so the meeting count, the 3-per-lead
 //     cap, the score and TA work exactly as before.
-//   - the same 100 m pin rule (Phase 535 / 759); a new client needs GPS (Phase 84.4).
+//   - the same pin rule (Phase 535 / 759, 200 m since Phase 933); a new client needs GPS (Phase 84.4).
 //   - a new client is the same leads row LogMeetingModal makes (source 'Field Meeting'); person name
 //     optional (owner 12 Dec 2026), the phone is checked against existing leads first.
 //   - Meet again / Book the next meeting = the same two writes as TcLeadV2.saveMeeting.
 //   - Maybe later = the TcOutcomeSheet nurture steps (close follow-ups, stage Nurture, check-in).
 // The design's 10-minute I'm here timer is left out (owner dropped it, 12 Dec 2026).
+// Phase 933 (owner, 19 Dec 2026, meeting_flow_sample.html): punch first ('here': within MEETING_RADIUS_M
+// = 200 m, or the client has no pin yet), then the presentation ('pres', Skip allowed), then "How did it
+// go?". The punch is kept on the phone (utils/startedMeeting); the meeting row is written only when the
+// answer is saved, so it counts then. The note adds "arrived 11:42, 85 m, presentation 6 min / skipped".
 
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { isSalesNew } from '../../utils/salesTrial'
 import { Search, Plus, ChevronRight, ChevronLeft, CircleCheck, CircleX, CalendarDays, CalendarClock, FileText, Presentation, MessageSquare, MessageCircle, Loader2, MapPin, RefreshCw } from 'lucide-react'
 import TcSheet from './TcSheet'
 import WhatsAppPromptModal from '../leads/WhatsAppPromptModal'
@@ -25,7 +30,8 @@ import { useAuthStore } from '../../store/authStore'
 import { toastError, toastSuccess, pushToast } from '../v2/Toast'
 import { findLeadByPhone } from '../../utils/leadDedup'
 import { hasRealWord } from '../../utils/leadName'
-import { getFollowUpPin, checkMeetingLocation, learnLeadPin } from '../../utils/meetingLocation'
+import { getFollowUpPin, checkMeetingLocation, learnLeadPin, distanceM, MEETING_RADIUS_M } from '../../utils/meetingLocation'
+import { listStarted, saveStarted, patchStarted, dropStarted } from '../../utils/startedMeeting'
 import { closeMeetingBooking, snoozeDate } from '../../utils/tcFollowUpActions'
 import { scheduleFollowUpAlarm, cancelFollowUpAlarm } from '../../utils/scheduleFollowUpAlarm'
 import { callClosable } from '../../utils/followups'
@@ -44,14 +50,18 @@ const nowIst = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Ko
 
 // lead: open on this lead (I'm here); booking: its open 'Meeting ...' follow-up (closed on save);
 // booked: today's open bookings [{ ...follow_up, leads }] listed on the Log meeting search.
-export default function MeetingSheet({ lead: startLead = null, booking: startBooking = null, booked = [], onClose, onSaved }) {
+// resume: a started meeting (utils/startedMeeting) to continue at the presentation or the answer.
+export default function MeetingSheet({ lead: startLead = null, booking: startBooking = null, booked = [], resume = null, onClose, onSaved }) {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const profile = useAuthStore(s => s.profile)
   const nDays = profile?.team_role === 'telecaller' ? 15 : 30   // sales trial: 30-day check-in (owner, 12 Dec 2026)
-  const [view, setView] = useState(startLead ? 'out' : 'find')   // find | new | out | note | int | book
-  const [lead, setLead] = useState(startLead)
-  const [booking, setBooking] = useState(startBooking)
-  const [draft, setDraft] = useState(null)   // new client, saved with the meeting
+  const [startRec] = useState(() => resume || (startLead && listStarted(profile?.id).find(r => r.key === startLead.id)) || null)
+  const [started, setStarted] = useState(startRec)   // the punch; null until Start meeting
+  const [view, setView] = useState(startRec ? (startRec.pres ? 'out' : 'pres') : startLead ? 'here' : 'find')   // find | new | here | pres | out | note | int | book
+  const [lead, setLead] = useState(startRec ? startRec.lead : startLead)
+  const [booking, setBooking] = useState(startRec ? startRec.booking : startBooking)
+  const [draft, setDraft] = useState(startRec?.draft || null)   // new client, saved with the meeting
   const [waLead, setWaLead] = useState(null)   // design saveM: 'Send on WhatsApp?' after a saved meeting (not after Not interested)
   // Buying chance ring in the header (design); display only, initials until it loads
   const [chance, setChance] = useState(null)
@@ -126,9 +136,65 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
     return () => { off = true; clearTimeout(t) }
   }, [q, profile?.id])
 
-  function pickLead(l, fu = null) {
-    setLead(l); setBooking(fu || booked.find(b => b.lead_id === l.id) || null); setErr(''); setView('out')
+  function continueStarted(r) {
+    setStarted(r); setLead(r.lead); setDraft(r.draft || null); setBooking(r.booking); setErr(''); setView(r.pres ? 'out' : 'pres')
   }
+  function pickLead(l, fu = null) {
+    const r = listStarted(profile.id).find(x => x.key === l.id)
+    if (r) return continueStarted(r)
+    setLead(l); setBooking(fu || booked.find(b => b.lead_id === l.id) || null); setErr(''); setView('here')
+  }
+
+  // Punch ('here'): the location is checked now, not at the answer. A new client or a lead with no
+  // trusted pin passes (its pin is learned at the save, Phase 865).
+  const [hereChk, setHereChk] = useState(null)   // { allow, distanceM }
+  const [recheck, setRecheck] = useState(0)   // 'Check again' after an admin approval
+  useEffect(() => {
+    setHereChk(null)
+    if (view !== 'here' || !gps) return
+    let off = false
+    ;(async () => {
+      if (!lead) { if (!off) setHereChk({ allow: true, distanceM: null }); return }
+      const pin = await getFollowUpPin(lead.id, lead.company || lead.name, { picked: !viaPhoneRef.current })
+      if (!pin) { if (!off) { setLocBlock(null); setHereChk({ allow: true, distanceM: null }) }; return }
+      const chk = await checkMeetingLocation({ userId: profile.id, pin, gps })
+      if (off) return
+      setLocBlock(chk.allow ? null : { chk, pin })
+      setHereChk({ allow: chk.allow, distanceM: distanceM(gps.lat, gps.lng, pin.lat, pin.lng) })
+    })().catch(() => { if (!off) setHereChk(null) })
+    return () => { off = true }
+  }, [view, gps, lead?.id, profile?.id, recheck])
+  function punch() {
+    if (!gps || !hereChk?.allow) return
+    const rec = {
+      key: lead?.id || `new:${draft.ph}`, userId: profile.id, startedAt: Date.now(), gps, distanceM: hereChk.distanceM, pres: null,
+      lead: lead ? { id: lead.id, name: lead.name, company: lead.company, phone: lead.phone, city: lead.city, stage: lead.stage, segment: lead.segment, email: lead.email, notes: lead.notes, qualified_at: lead.qualified_at } : null,
+      draft, booking: booking || null,
+    }
+    saveStarted(rec); setStarted(rec); setErr(''); setView('pres')
+  }
+  function present() {
+    patchStarted(started.key, { pres: 'opened' })
+    onClose?.()
+    navigate(lead ? `/present/${lead.id}` : '/present', { state: { back: isSalesNew(profile) ? '/s/today' : pathname } })   // Today shows the Answer banner
+  }
+  function skipPres() {
+    patchStarted(started.key, { pres: 'skipped' }); setStarted(s => ({ ...s, pres: 'skipped' })); setView('out')
+  }
+  // Presentation minutes since the punch (PresentView logs presentation_sessions on End / Back / leaving).
+  const [presMin, setPresMin] = useState(null)
+  useEffect(() => {
+    if (!started || started.pres !== 'opened') return
+    let off = false
+    let qy = supabase.from('presentation_sessions').select('duration_seconds').eq('user_id', profile.id)
+      .gte('started_at', new Date(started.startedAt).toISOString())
+    if (started.lead?.id) qy = qy.eq('lead_id', started.lead.id)
+    qy.then(({ data }) => { if (!off) setPresMin(Math.round((data || []).reduce((t, r) => t + (r.duration_seconds || 0), 0) / 60)) })
+    return () => { off = true }
+  }, [started?.key, started?.pres, profile?.id])
+  const presTxt = !started ? '' : started.pres === 'skipped' || (started.pres === 'opened' && presMin === 0) ? 'presentation skipped'
+    : started.pres === 'opened' ? (presMin == null ? 'presentation shown' : `presentation ${presMin} min`) : 'no presentation'
+  const arrived = started ? new Date(started.startedAt).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''
   async function nextFromNew() {
     const ph = nc.ph.replace(/\D/g, '').slice(-10)
     if (ph.length < 10) return setErr('Type the 10-digit mobile number.')
@@ -145,7 +211,9 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
     }
     setBusy(false)
     if (dup) { viaPhoneRef.current = true; pushToast(`${dup.name || dup.company} is already a lead. Using that lead.`, 'info'); pickLead(dup); return }
-    setDraft({ ...nc, ph }); setLead(null); setView('out')
+    const r = listStarted(profile.id).find(x => x.key === `new:${ph}`)
+    if (r) return continueStarted(r)
+    setDraft({ ...nc, ph }); setLead(null); setView('here')
   }
 
   // The meeting row (+ the new lead, + the stage change). Returns the lead, or null when it did not save.
@@ -154,12 +222,13 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
     busyRef.current = true; setBusy(true); setErr('')
     try {
       let l = savedRef.current
+      const g = started?.gps || gps
       if (!l) {
-        if (gpsBusy) { setErr('Still finding your location. Wait a moment and try again.'); return null }
+        if (!started && gpsBusy) { setErr('Still finding your location. Wait a moment and try again.'); return null }
         l = lead
         const isNew = !l
         if (isNew) {
-          if (!gps) { setErr('Your location is needed to log a meeting. Turn on Location and tap Refresh.'); return null }
+          if (!g) { setErr('Your location is needed to log a meeting. Turn on Location and tap Refresh.'); return null }
           const stage = kind === 'ni' ? 'Lost' : kind === 'later' ? 'Nurture' : 'Working'
           const { data, error } = await supabase.from('leads').insert([{
             name: draft.name.trim() || draft.co.trim(), company: draft.co.trim(), phone: draft.ph, email: null,
@@ -172,29 +241,36 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
           l = data; setLead(data); setDraft(null)
         } else {
           // Phase 865: every meeting needs the rep's location (design: GPS off = meetings can't be counted)
-          if (!gps) { setErr('Your location is needed to log a meeting. Turn on Location and tap Refresh.'); return null }
-          const pin = await getFollowUpPin(l.id, l.company || l.name, { picked: !viaPhoneRef.current })
-          if (pin) {
-            if (!gps) { setErr('This client has a map location, so the meeting needs your location. Turn on Location and tap Refresh.'); return null }
-            const chk = await checkMeetingLocation({ userId: profile.id, pin, gps })
-            if (!chk.allow) { setLocBlock({ chk, pin }); setErr(`You are ${chk.distanceM} m from the client. A meeting must be logged within 100 m.`); return null }
+          if (!g) { setErr('Your location is needed to log a meeting. Turn on Location and tap Refresh.'); return null }
+          if (!started) {   // Phase 933: a punched meeting was checked at the punch
+            const pin = await getFollowUpPin(l.id, l.company || l.name, { picked: !viaPhoneRef.current })
+            if (pin) {
+              const chk = await checkMeetingLocation({ userId: profile.id, pin, gps })
+              if (!chk.allow) { setLocBlock({ chk, pin }); setErr(`You are ${chk.distanceM} m from the client. A meeting must be logged within ${MEETING_RADIUS_M} m.`); return null }
+            }
           }
           setLocBlock(null)
         }
         const n = note.trim()
+        const punchTxt = started ? ` \u00B7 arrived ${arrived}${started.distanceM != null ? `, ${started.distanceM} m` : ''}, ${presTxt}` : ''
         const { data: act, error: aErr } = await supabase.from('lead_activities').insert([{
           lead_id: l.id, activity_type: 'meeting', outcome: OUT[kind],
-          notes: `${isNew ? 'Field meeting' : 'Meeting'} \u00B7 ${LABEL[kind]}${n ? ' \u2014 ' + n : ''}`,
-          created_by: profile.id, gps_lat: gps?.lat ?? null, gps_lng: gps?.lng ?? null, gps_accuracy_m: gps?.acc ?? null,
+          notes: `${isNew ? 'Field meeting' : 'Meeting'} \u00B7 ${LABEL[kind]}${punchTxt}${n ? ' \u2014 ' + n : ''}`,
+          created_by: profile.id, gps_lat: g?.lat ?? null, gps_lng: g?.lng ?? null, gps_accuracy_m: g?.acc ?? null,
         }]).select('notes')
         if (aErr) { setErr('Could not save the meeting. ' + aErr.message); return null }
         savedRef.current = l; newRef.current = isNew; setSaved(true)
-        learnLeadPin(l, gps).catch(() => {})   // no trusted pin yet: this spot becomes the pin (Phase 865)
+        if (started) dropStarted(started.key)   // the row exists now: the Answer banner must not save it again
+        learnLeadPin(l, g).catch(() => {})   // no trusted pin yet: this spot becomes the pin (Phase 865)
         if (String(act?.[0]?.notes || '').startsWith('Over monthly limit')) {
           pushToast('Saved - but this lead already had 3 meetings this month, so this one does not count toward your target.', 'warning')
         }
       }
       if (!stepsRef.current) {
+        if (!newRef.current && started) {
+          const { data: fresh } = await supabase.from('leads').select('stage, qualified_at').eq('id', l.id).maybeSingle()
+          if (fresh) l = { ...l, ...fresh }
+        }
         if (!newRef.current) await stageAfter(l, kind)
         await closeMeetingBooking(booking)
         stepsRef.current = true
@@ -236,7 +312,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
     }
   }
 
-  function done(l, msg) { doneRef.current = true; toastSuccess(msg); onSaved?.(l) }
+  function done(l, msg) { doneRef.current = true; if (started) dropStarted(started.key); toastSuccess(msg); onSaved?.(l) }
   const askWa = l => l?.phone ? setWaLead(l) : onClose?.()
   async function quick(kind) {
     const l = await saveMeeting(kind)
@@ -256,7 +332,6 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
         client_address: '', client_notes: l.notes || '', lead_id: l.id, segment: l.segment,
       } } })
     }
-    if (go === 'present') navigate(`/present/${l.id}`, { state: { back: `/tc/lead/${l.id}` } })
   }
   function openBook(from) {
     const first = snoozeDate(istTodayISO())
@@ -320,7 +395,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
   return (
     <TcSheet open onClose={() => !busy && onClose?.()}>
       {view === 'find' && <>
-        <h4>Log meeting</h4>
+        <h4>Start meeting</h4>
         <p className="lead-in">Type the mobile number. We find the client, or add a new one.</p>
         <label className="search"><Search size={16} strokeWidth={1.6} />
           <input autoFocus inputMode="tel" placeholder="Mobile number or name" aria-label="Mobile number or name" value={q} onChange={e => setQ(e.target.value)} />
@@ -356,9 +431,34 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
         <button type="button" className="cta" disabled={busy} onClick={nextFromNew}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Next'}</button>
       </>}
 
-      {view === 'out' && <>
+      {view === 'here' && <>
         {!startLead && back(draft ? 'new' : 'find')}
         {who}
+        <h4>Are you at the client?</h4>
+        <p className="lead-in">The meeting starts only within {MEETING_RADIUS_M} m of the client.</p>
+        {locBlock && lead && <MeetingLocationBlock block={locBlock.chk} company={lead.company || lead.name} leadId={lead.id} userId={profile.id} pin={locBlock.pin} gps={gps} />}
+        {hereChk && !hereChk.allow && <button type="button" className="linkbtn" onClick={() => setRecheck(n => n + 1)}><RefreshCw size={14} strokeWidth={1.6} />Check again (after approval)</button>}
+        {hereChk?.allow && <div className="done" style={{ marginBottom: 12 }}><b>{hereChk.distanceM != null ? `You are at the client · ${hereChk.distanceM} m` : 'Location saved'}</b><span>{hereChk.distanceM != null ? 'Tap Start meeting.' : 'This client has no map pin yet. This spot becomes the pin.'}</span></div>}
+        {errBox}
+        <button type="button" className="cta" disabled={!hereChk?.allow || gpsBusy} onClick={punch}>
+          {gpsBusy || (gps && !hereChk) ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : <><MapPin size={18} strokeWidth={1.6} />Start meeting</>}
+        </button>
+        {gpsLine}
+      </>}
+
+      {view === 'pres' && started && <>
+        {who}
+        <p className="lead-in" style={{ fontSize: 13 }}>Meeting started {arrived}{started.distanceM != null ? ` · ${started.distanceM} m from the client` : ''}</p>
+        <h4>Show the presentation</h4>
+        <p className="lead-in">Opens full screen. Turn the phone so the client can see.</p>
+        <button type="button" className="cta" onClick={present}><Presentation size={18} strokeWidth={1.6} />Start presentation</button>
+        <button type="button" className="linkbtn" onClick={skipPres}>Skip presentation</button>
+      </>}
+
+      {view === 'out' && <>
+        {!startLead && !started && back(draft ? 'new' : 'find')}
+        {who}
+        {started && <p className="lead-in" style={{ fontSize: 13 }}>Arrived {arrived}{started.distanceM != null ? ` · ${started.distanceM} m from the client` : ''} · {presTxt[0].toUpperCase() + presTxt.slice(1)}</p>}
         <h4>How did it go?</h4>
         {capped && <p className="note10">This lead already had 3 meetings this month. This one is saved but does not count toward your target.</p>}
         {locBlock && lead && <MeetingLocationBlock block={locBlock.chk} company={lead.company || lead.name} leadId={lead.id} userId={profile.id} pin={locBlock.pin} gps={gps} />}
@@ -384,7 +484,6 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
         {who}
         <h4>Interested. What next?</h4>
         {opt(FileText, 'Send a quote', 'Form opens with the client filled in', () => intThen('quote'), '', true, { background: 'var(--accent-soft, rgba(255,230,0,.14))', color: 'var(--v2-ink-0)' })}
-        {opt(Presentation, 'Show the presentation now', 'Opens full screen', () => intThen('present'), '', true, { background: 'var(--v2-blue-soft, rgba(59,130,246,.14))', color: 'var(--v2-blue, #3B82F6)' })}
         {opt(MessageCircle, 'Send details on WhatsApp', 'Rate card and photos', () => intThen('wa'), '', true, { background: 'var(--v2-green-soft, rgba(16,185,129,.14))', color: 'var(--v2-green, #10B981)' })}
         {opt(CalendarDays, 'Book the next meeting', 'Pick day, time and place', () => openBook('int'), '', true, { background: 'var(--v2-blue-soft, rgba(59,130,246,.14))', color: 'var(--v2-blue, #3B82F6)' })}
         {errBox}

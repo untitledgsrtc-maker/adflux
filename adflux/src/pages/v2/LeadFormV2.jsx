@@ -264,7 +264,7 @@ export default function LeadFormV2() {
       const chk = await checkMeetingLocation({ userId: profile.id, pin: placePin, gps })
       if (!chk.allow) {
         setLocBlock(chk)
-        setError(`You are ${chk.distanceM} m from the client. A meeting must be logged within 100 m — see the message below.`)
+        setError(`You are ${chk.distanceM} m from the client. A meeting must be logged within 200 m — see the message below.`)
         return
       }
       setLocBlock(null)

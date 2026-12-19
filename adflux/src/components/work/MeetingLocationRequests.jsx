@@ -62,7 +62,7 @@ export default function MeetingLocationRequests() {
             <div key={r.id} className="v2d-panel" style={{ padding: 14 }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{r.name} · {r.company || 'Client'}</div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                {r.distance_m} m from the client (limit 100 m){r.rep_accuracy_m ? ` · GPS ±${Math.round(r.rep_accuracy_m)} m` : ''} · {fmt(r.created_at)}
+                {r.distance_m} m from the client (limit 200 m){r.rep_accuracy_m ? ` · GPS ±${Math.round(r.rep_accuracy_m)} m` : ''} · {fmt(r.created_at)}
               </div>
               <div style={{ fontSize: 13, color: 'var(--text)', marginTop: 8 }}>"{r.reason}"</div>
               <div style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 12 }}>

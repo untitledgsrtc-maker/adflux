@@ -1,4 +1,4 @@
-// Shown when a meeting is blocked because the rep is more than 100 m from the client.
+// Shown when a meeting is blocked because the rep is more than MEETING_RADIUS_M from the client.
 // The rep is never left at a dead end: they can request admin approval with a reason,
 // then tap Save again once it is approved. See src/utils/meetingLocation.js.
 import { useState } from 'react'
