@@ -20,7 +20,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { isSalesNew } from '../../utils/salesTrial'
-import { Search, Plus, ChevronRight, ChevronLeft, CircleCheck, CircleX, CalendarDays, CalendarClock, FileText, Presentation, MessageSquare, MessageCircle, Loader2, MapPin, RefreshCw } from 'lucide-react'
+import { Search, Plus, ChevronRight, ChevronLeft, CircleCheck, CircleX, CalendarDays, CalendarClock, FileText, Presentation, MessageCircle, Loader2, MapPin, RefreshCw } from 'lucide-react'
 import TcSheet from './TcSheet'
 import WhatsAppPromptModal from '../leads/WhatsAppPromptModal'
 import MeetingLocationBlock from '../leads/MeetingLocationBlock'
@@ -58,7 +58,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
   const nDays = profile?.team_role === 'telecaller' ? 15 : 30   // sales trial: 30-day check-in (owner, 12 Dec 2026)
   const [startRec] = useState(() => resume || (startLead && listStarted(profile?.id).find(r => r.key === startLead.id)) || null)
   const [started, setStarted] = useState(startRec)   // the punch; null until Start meeting
-  const [view, setView] = useState(startRec ? (startRec.pres ? 'out' : 'pres') : startLead ? 'here' : 'find')   // find | new | here | pres | out | note | int | book
+  const [view, setView] = useState(startRec ? (startRec.pres ? 'out' : 'pres') : startLead ? 'here' : 'find')   // find | new | here | pres | out | final | int | book
   const [lead, setLead] = useState(startRec ? startRec.lead : startLead)
   const [booking, setBooking] = useState(startRec ? startRec.booking : startBooking)
   const [draft, setDraft] = useState(startRec?.draft || null)   // new client, saved with the meeting
@@ -91,6 +91,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
   const [saved, setSaved] = useState(false)
   const [err, setErr] = useState('')
   const [locBlock, setLocBlock] = useState(null)
+  const [final, setFinal] = useState(null)   // 'ni' | 'later' on the last screen
   const [book, setBook] = useState(null)   // { from: 'int' | 'again', date, time, place }
 
   async function getGps(fresh) {
@@ -379,6 +380,11 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
     </button>
   )
   const errBox = err && <p className="tcl-err" role="alert">{err}</p>
+  // owner 19 Dec 2026 (Kirti): the note sits at the end of each answer, not behind a small link
+  const noteBox = <>
+    <label className="fl">Note <span style={{ color: 'var(--tcn-muted)' }}>· optional</span></label>
+    <VoiceInput value={note} onChange={setNote} multiline rows={3} placeholder="What did they say? You can also speak." />
+  </>
   const gpsLine = (
     // one fixed-height line in every state, so the buttons above never move when the location arrives
     <p className="lead-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4, fontSize: 13, height: 44, whiteSpace: 'nowrap' }}>
@@ -464,25 +470,27 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
         {locBlock && lead && <MeetingLocationBlock block={locBlock.chk} company={lead.company || lead.name} leadId={lead.id} userId={profile.id} pin={locBlock.pin} gps={gps} />}
         {opt(CircleCheck, 'Interested', 'Choose the next step', () => { setErr(''); setView('int') }, 'o-in')}
         {opt(CalendarDays, 'Meet again', 'Owner not there, or needs time', () => openBook('again'), '', true, { background: 'var(--v2-amber-soft, rgba(245,158,11,.14))', color: 'var(--v2-amber, #F59E0B)' })}
-        {opt(CircleX, 'Not interested', 'Lead closes', () => quick('ni'), 'o-ni', false)}
-        {opt(CalendarClock, 'Maybe later', 'We check in again later', () => quick('later'), '', false, { background: 'var(--tint-purple)', color: 'var(--purple)' })}
+        {opt(CircleX, 'Not interested', 'Lead closes', () => { setErr(''); setFinal('ni'); setView('final') }, 'o-ni')}
+        {opt(CalendarClock, 'Maybe later', 'We check in again later', () => { setErr(''); setFinal('later'); setView('final') }, '', true, { background: 'var(--tint-purple)', color: 'var(--purple)' })}
         {errBox}
         {busy && <p className="lead-in" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Loader2 size={14} strokeWidth={1.6} className="spin" />Saving…</p>}
-        <button type="button" className="linkbtn" disabled={busy} onClick={() => setView('note')}><MessageSquare size={16} strokeWidth={1.6} />Add a note{note.trim() ? ' · added' : ''}</button>
         {gpsLine}
       </>}
 
-      {view === 'note' && <>
+      {view === 'final' && final && <>
         {back('out')}
-        <h4>Note</h4>
-        <VoiceInput value={note} onChange={setNote} multiline rows={4} placeholder="What did they say? You can also speak." />
-        <button type="button" className="cta" style={{ marginTop: 12 }} onClick={() => setView('out')}>Save note</button>
+        {who}
+        <h4>{LABEL[final]}</h4>
+        {noteBox}
+        {errBox}
+        <button type="button" className={`cta${final === 'ni' ? ' danger' : ''}`} style={{ marginTop: 12 }} disabled={busy} onClick={() => quick(final)}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : final === 'ni' ? 'Save · lead closes' : 'Save meeting'}</button>
       </>}
 
       {view === 'int' && <>
         {back('out')}
         {who}
         <h4>Interested. What next?</h4>
+        {noteBox}
         {opt(FileText, 'Send a quote', 'Form opens with the client filled in', () => intThen('quote'), '', true, { background: 'var(--accent-soft, rgba(255,230,0,.14))', color: 'var(--v2-ink-0)' })}
         {opt(MessageCircle, 'Send details on WhatsApp', 'Rate card and photos', () => intThen('wa'), '', true, { background: 'var(--v2-green-soft, rgba(16,185,129,.14))', color: 'var(--v2-green, #10B981)' })}
         {opt(CalendarDays, 'Book the next meeting', 'Pick day, time and place', () => openBook('int'), '', true, { background: 'var(--v2-blue-soft, rgba(59,130,246,.14))', color: 'var(--v2-blue, #3B82F6)' })}
@@ -506,6 +514,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
         </div>
         <label className="fl" htmlFor="ms-pl">Place</label>
         <input id="ms-pl" className="tin" placeholder="Their shop" value={book.place} onChange={e => setBook(b => ({ ...b, place: e.target.value }))} />
+        {noteBox}
         {errBox}
         <button type="button" className="cta" style={{ marginTop: 12 }} disabled={busy} onClick={saveBook}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Save meeting'}</button>
       </>}
