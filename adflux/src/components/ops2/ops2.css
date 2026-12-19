@@ -282,3 +282,6 @@ body:has(.ox .push) .tour-launch,body:has(.ox .scrim) .tour-launch{display:none!
 /* Phase 936.1: red count dots on the bottom menu (design) */
 .ox .tech.nw .bnav button{position:relative}
 .ox .tech.nw .bnav .bdg{position:absolute;top:6px;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--da);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center;line-height:1}
+/* Phase 936.3: app-wide .card (globals.css) adds 18px padding on top of the Card body's own 18px; sheet close button sat below the title */
+.ox .tech.nw .card:has(> header.ch){padding:0}
+.ox .tech.nw .sheet > header{align-items:center !important}
