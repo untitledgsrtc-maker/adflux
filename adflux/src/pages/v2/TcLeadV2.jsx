@@ -39,6 +39,7 @@ import { buildLeadEmailDraft } from '../../utils/leadEmailDraft'
 import { shareEmailDirect } from '../../utils/shareDirect'
 import { downloadToCache } from '../../utils/downloadToCache'
 import { openEmail } from '../../utils/openExternal'
+import { findLeadByPhone } from '../../utils/leadDedup'
 import '../../styles/tc-new.css'
 
 // Mark as lost (owner 15 Dec 2026): plain words -> leads_lost_reason_check values
@@ -333,13 +334,20 @@ export default function TcLeadV2() {
     if (sheetRef.current) return
     const v = Object.fromEntries(Object.entries(edit).map(([k, x]) => [k, String(x || '').trim()]))
     if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) { setSheetErr('Check the email address.'); return }
+    const ph10 = v.phone.replace(/\D/g, '').slice(-10)
+    if (ph10.length !== 10) { setSheetErr('Mobile must be 10 digits.'); return }
+    if (!v.name && !v.company) { setSheetErr('Type the person or the company name.'); return }
     sheetRef.current = true; setBusy(true)
-    const patch = { company: v.company || null, email: v.email || null, city: v.city || null, industry: v.industry || null, updated_at: new Date().toISOString() }
+    if (ph10 !== String(lead.phone || '').replace(/\D/g, '').slice(-10)) {
+      const dup = await findLeadByPhone(ph10).catch(() => null)
+      if (dup && dup.id !== lead.id && dup.is_open !== false) { setSheetErr(`This number is already an open lead (${dup.name || dup.company || 'another lead'}) of ${String(dup.owner_name || 'another person').split(' ')[0]}.`); setBusy(false); sheetRef.current = false; return }
+    }
+    const patch = { name: v.name || v.company, phone: v.phone, company: v.company || null, email: v.email || null, city: v.city || null, industry: v.industry || null, updated_at: new Date().toISOString() }
     try {
       // .select: a write the database quietly refuses returns no row, not an error
       const { data, error } = await supabase.from('leads').update(patch).eq('id', lead.id).select('id')
       if (error || !data?.length) { setSheetErr('Could not save. ' + (error?.message || 'You may not be allowed to change this lead.')); return }
-      setLead(x => ({ ...x, ...patch })); setEdit(null); toastSuccess('Details saved.')
+      setLead(x => ({ ...x, ...patch })); setEdit(null); toastSuccess('Lead saved.')
     } catch (e) { setSheetErr('Could not save. Check the internet and try again.') }
     finally { setBusy(false); sheetRef.current = false }
   }
@@ -399,8 +407,10 @@ export default function TcLeadV2() {
     if (isTc && !reps) supabase.from('users').select('id, name, segment_access').eq('is_active', true).eq('role', 'sales').in('team_role', ['sales', 'sales_manager']).order('name')
       .then(({ data }) => setReps((data || []).filter(r => ['ALL', lead.segment].includes(r.segment_access || 'ALL'))))
   }
+  const openEdit = () => { setMore(false); setSheetErr(''); setEdit({ name: lead.name || '', phone: lead.phone || '', company: lead.company || '', email: lead.email || '', city: lead.city || '', industry: lead.industry || '' }) }
   const openNote = () => { setMore(false); setSheetErr(''); setNoteDraft(sales ? (lead.notes || '') : '') }
   const MORE = sales ? [   // design more(): sales order
+    [Pencil, 'Edit lead', openEdit],   // owner 19 Dec 2026: Details fold was too hidden on a phone
     [MapPin, 'Log a meeting now', () => { setMore(false); setLogNow(true) }],
     [StickyNote, 'Add a note', openNote],
     [CalendarDays, 'Book a meeting', openBook],
@@ -410,6 +420,7 @@ export default function TcLeadV2() {
     [Contact, ...fullPage('Scan visiting card')],
     [Share2, ...fullPage('Upload a file')],
   ] : [
+    [Pencil, 'Edit lead', openEdit],
     [StickyNote, 'Add a note', openNote],   // design sheets, same writes as the sales ones (13 Dec 2026)
     [CalendarDays, 'Book a meeting', openBook],   // next working day (Sunday skipped)
     [Clock, 'Set a follow-up', () => { setMore(false); setSheetErr(''); setCbPick(''); setCbOpen(true) }],
@@ -505,8 +516,8 @@ export default function TcLeadV2() {
               {!sales && kv('Created', new Date(lead.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }))}
               {kv('Segment', lead.segment === 'GOVERNMENT' ? 'Government' : 'Private')}
               {sales && kv('Source', lead.source)}
-              <button type="button" className="linkbtn" onClick={() => { setSheetErr(''); setEdit({ company: lead.company || '', email: lead.email || '', city: lead.city || '', industry: lead.industry || '' }) }}>Edit details</button>
-              <button type="button" className="linkbtn" onClick={() => navigate(`/leads/${lead.id}`, { state: { full: true } })}>Change name or phone on the full lead page</button>
+              <button type="button" className="linkbtn" onClick={openEdit}>Edit details</button>
+              <button type="button" className="linkbtn" onClick={() => navigate(`/leads/${lead.id}`, { state: { full: true } })}>Open the full lead page</button>
             </details>
             {!sales && <div className="list tcl-flags">
               {[['Do not call', 'Call button turns off for everyone', 'do_not_call'], ['No WhatsApp', 'Client asked for no WhatsApp', 'wa_opt_out']].map(([label, sub, f]) => (
@@ -555,11 +566,11 @@ export default function TcLeadV2() {
           <button type="button" className="signout" style={{ marginTop: 12 }} onClick={remove}><Trash2 size={16} strokeWidth={1.6} />Delete lead</button>
         </div>
       </Modal>
-      <Modal open={!!edit} onClose={() => !busy && setEdit(null)} title="Edit details" size="sm">
+      <Modal open={!!edit} onClose={() => !busy && setEdit(null)} title="Edit lead" size="sm">
         {edit && <div className="tcn tcl-sheet">
-          {[['company', 'Company'], ['email', 'Email'], ['city', 'City'], ['industry', 'Industry']].map(([k, l]) => (
+          {[['name', 'Person'], ['phone', 'Mobile'], ['company', 'Company'], ['email', 'Email'], ['city', 'City'], ['industry', 'Industry']].map(([k, l]) => (
             <div key={k}><label className="fl" htmlFor={`tcl-${k}`}>{l}</label>
-              <input id={`tcl-${k}`} className="tin" type={k === 'email' ? 'email' : 'text'} value={edit[k]} onChange={e => setEdit(x => ({ ...x, [k]: e.target.value }))} /></div>
+              <input id={`tcl-${k}`} className="tin" type={k === 'email' ? 'email' : k === 'phone' ? 'tel' : 'text'} inputMode={k === 'phone' ? 'tel' : undefined} value={edit[k]} onChange={e => setEdit(x => ({ ...x, [k]: e.target.value }))} /></div>
           ))}
           {sheetErr && <p className="tcl-err" role="alert">{sheetErr}</p>}
           <button type="button" className="cta" disabled={busy} onClick={saveDetails}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Save'}</button>
