@@ -263,3 +263,9 @@ body:has(.ox .push) .tour-launch,body:has(.ox .scrim) .tour-launch{display:none!
 .ox .tech.nw .bnav button.on::after{content:'';position:absolute;bottom:8px;left:50%;width:22px;height:3px;margin-left:-11px;border-radius:999px;background:var(--y)}
 .ox .tech.nw>div[style*="overflow"]{padding-bottom:104px!important}
 @media(max-width:560px){.ox .tech.nw .bnav{bottom:max(env(safe-area-inset-bottom,0px),14px)}}
+/* Batch 2 (Faults + fault page), still only .tech.nw. The fault page (.push) sits inside .tech, so these reach it. */
+.ox .tech.nw .chip{min-height:44px}
+.ox .tech.nw .inforow{display:flex;align-items:flex-start;gap:12px;padding:14px;border-radius:14px;background:var(--inTint);color:var(--inT)}
+.ox .tech.nw .inforow b{color:var(--tx)}
+.ox .tech.nw .btn.ok{background:var(--ok);border-color:var(--ok);color:var(--bg);font-weight:600}
+.ox .tech.nw .btn.ok:hover{filter:brightness(1.08)}

@@ -79,6 +79,7 @@ export default function OpsTechApp() {
   const [openId, setOpenId] = useState(null)
   const [bell, setBell] = useState(false)
   const [ft, setFt] = useState('open')
+  const [kind, setKind] = useState('all')   // new look: All / Screen off / Live photo chips
   const [cityQ, setCityQ] = useState('')   // Phase 600 - city search on the Faults / Camera lists
   const [vp, setVp] = useState('off')
   const [sheet, setSheet] = useState(null)
@@ -257,10 +258,12 @@ export default function OpsTechApp() {
     const qq = cityQ.trim().toLowerCase()
     const pool = faults.filter(f => (f.src === 'cam') === (tab === 'cams'))
       .filter(f => !qq || String(stById[f.st]?.name || '').toLowerCase().includes(qq))   // station name carries the city
+      .filter(f => !nw || tab === 'cams' || kind === 'all' || (kind === 'photo') === (f.src === 'photo'))
     const list = pool.filter(f => ft === 'open' ? ['open', 'cant'].includes(f.status) : ft === 'work' ? f.status === 'work' : f.status === 'fixed')
     const cnt = k => pool.filter(f => k === 'open' ? ['open', 'cant'].includes(f.status) : k === 'work' ? f.status === 'work' : f.status === 'fixed').length
     body = <div style={{ display: 'grid', gap: 14 }}>
       <input className="inp" type="search" inputMode="search" placeholder="શહેર શોધો · Search city" aria-label="Search city" value={cityQ} onChange={e => setCityQ(e.target.value)} />
+      {nw && tab === 'faults' && <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>{[['all', 'grid', 'બધા', 'All'], ['scr', 'monoff', 'સ્ક્રીન', 'Screen off'], ['photo', 'camera', 'ફોટો', 'Live photo']].map(([k, i, g, e]) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} aria-pressed={kind === k} onClick={() => setKind(k)}><Ic n={i} s={16} /><G t={`${g} · ${e}`} /> <span className="num">{faults.filter(f => f.src !== 'cam' && f.status !== 'fixed' && (!qq || String(stById[f.st]?.name || '').toLowerCase().includes(qq)) && (k === 'all' || (k === 'photo') === (f.src === 'photo'))).length}</span></button>)}</div>}
       <Seg full value={ft} onChange={setFt} opts={['open', 'work', 'fixed'].map(k => [k, <Bi g={STAT[k][0]} e={<><span className="num">{cnt(k)}</span> {STAT[k][1]}</>} />])} />
       {list.length === 0 && <div className="card" style={{ padding: 18 }}>{qq ? <Bi g="આ શહેરમાં કંઈ નથી" e={`Nothing for "${cityQ.trim()}"`} /> : <Bi g="અહીં કંઈ નથી" e="Nothing here" />}</div>}
       {list.map(f => <VisitCard key={f.id} f={f} st={stById[f.st]} onOpen={() => setOpenId(f.id)} />)}
@@ -278,7 +281,7 @@ export default function OpsTechApp() {
       {!online && <div className="offb"><Ic n="wifioff" /><Bi g="નેટવર્ક નથી. સેવ થશે નહીં." e="No signal. Changes cannot be saved until signal returns." /></div>}
       <div style={{ flex: 1, overflowY: 'auto', padding: 12 }}>{body}</div>
       <nav className="bnav">{[['today', 'home', 'આજે', 'Today'], ['faults', 'list', 'ફોલ્ટ', 'Faults'], ['cams', 'camera', 'કેમેરા', 'Camera'], ['me', 'user', 'મારું', 'Me']].map(([k, i, g, e]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setOpenId(null) }} aria-current={tab === k}><Ic n={i} s={22} /><Bi g={g} e={e} center /></button>)}</nav>
-      {openFault && <FaultPage key={openFault.id} f={openFault} st={stById[openFault.st]} d={d} uid={uid} onHours={onHours} back={() => setOpenId(null)} reload={load} show={show} setTabFixed={() => { setOpenId(null); setFt('fixed'); setTab(openFault.src === 'cam' ? 'cams' : 'faults') }} />}
+      {openFault && <FaultPage key={openFault.id} nw={nw} f={openFault} st={stById[openFault.st]} d={d} uid={uid} onHours={onHours} back={() => setOpenId(null)} reload={load} show={show} setTabFixed={() => { setOpenId(null); setFt('fixed'); setTab(openFault.src === 'cam' ? 'cams' : 'faults') }} />}
       {sheet && sheet.k === 'log' && <LogSheet stations={stations} issues={d.issues} contacts={d.contacts} uid={uid} onClose={() => setSheet(null)} onDone={() => { setSheet(null); show({ t: 'નોંધાયું · Fault logged' }); load() }} show={show} />}
       {bell && <Sheet title={<Bi g="એલર્ટ" e="Alerts" />} onClose={() => setBell(false)}>
         <div style={{ display: 'grid', gap: 10 }}>
@@ -317,8 +320,8 @@ function ReasonGrid({ issues, value, onPick }) {
   return <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{issues.map(it => <button key={it.id} className={'rbtn' + (value === it.id ? ' on' : '')} aria-pressed={value === it.id} onClick={() => onPick(it.id)}><Tile n={iconOf(it.issue_en)} tone={value === it.id ? 'y' : 'n'} s={36} /><Bi g={it.issue_gu || it.issue_en} e={it.issue_en} /></button>)}</div>
 }
 
-function CallBtn({ c, onCall }) {
-  return <button className="callb" onClick={() => onCall(c)}><span className="calli"><Ic n="phone" s={22} /></span><span style={{ flex: 1, textAlign: 'left', minWidth: 0 }}><span style={{ display: 'block', fontWeight: 600 }}>{c.name || c.role_en || c.role_gu}</span>{c.name && (c.role_en || c.role_gu) && <span style={{ display: 'block', fontSize: 15, opacity: .85 }}>{c.role_gu && c.role_en && c.role_gu !== c.role_en ? <Bi g={c.role_gu} e={c.role_en} /> : (c.role_en || c.role_gu)}</span>}</span><span className="mono" style={{ fontSize: 14, opacity: .85 }}>{c.phone}</span></button>
+function CallBtn({ c, onCall, best }) {
+  return <button className="callb" onClick={() => onCall(c)}><span className="calli"><Ic n="phone" s={22} /></span><span style={{ flex: 1, textAlign: 'left', minWidth: 0 }}><span style={{ display: 'block', fontWeight: 600 }}>{c.name || c.role_en || c.role_gu}</span>{c.name && (c.role_en || c.role_gu) && <span style={{ display: 'block', fontSize: 15, opacity: .85 }}>{c.role_gu && c.role_en && c.role_gu !== c.role_en ? <Bi g={c.role_gu} e={c.role_en} /> : (c.role_en || c.role_gu)}</span>}{best && <span style={{ display: 'block', fontSize: 13, opacity: .85 }}><G t="આ માટે યોગ્ય · best for this problem" /></span>}</span><span className="mono" style={{ fontSize: 14, opacity: .85 }}>{c.phone}</span></button>
 }
 
 async function uploadPhoto(depotId, prefix, file) {
@@ -329,7 +332,8 @@ async function uploadPhoto(depotId, prefix, file) {
   return key
 }
 
-function FaultPage({ f, st, d, uid, onHours, back, reload, show, setTabFixed }) {
+function FaultPage({ nw, f, st, d, uid, onHours, back, reload, show, setTabFixed }) {
+  const tm = nw ? hm12 : hhmm   // shown times only; saved notes keep hhmm
   const [sel, setSel] = useState(() => f.scrIds.filter(Boolean))
   const [reason, setReason] = useState(() => f.tickets[0]?.issue_type_id || (f.src === 'cam' ? (d.issues.find(x => /camera/i.test(x.issue_en))?.id || '') : ''))
   const [called, setCalled] = useState(null)
@@ -410,21 +414,21 @@ function FaultPage({ f, st, d, uid, onHours, back, reload, show, setTabFixed }) 
   })
 
   const story = []
-  if (f.tickets[0]) story.push([dd(f.tickets[0].created_at) + ' ' + hhmm(f.tickets[0].created_at), 'loader', 'કામ શરૂ', 'Started work'])
+  if (f.tickets[0]) story.push([dd(f.tickets[0].created_at) + ' ' + tm(f.tickets[0].created_at), 'loader', 'કામ શરૂ', 'Started work'])
   const seenNote = new Set()
-  f.tickets.forEach(t => String(t.notes || '').split('\n').filter(Boolean).forEach(n => { if (seenNote.has(n)) return; seenNote.add(n); story.push([hhmm(t.created_at), /^Called/i.test(n) ? 'phone' : /^Reached/i.test(n) ? 'navi' : 'pencil', n, n]) }))
-  if (f.tickets.some(t => t.cant_fix_reason)) story.push([dd(f.tickets.find(t => t.cant_fix_reason).cant_fix_at) + ' ' + hhmm(f.tickets.find(t => t.cant_fix_reason).cant_fix_at), 'flag', 'ઠીક ન થયું', "Can't fix: " + f.cant])
-  if (f.status === 'fixed') story.push([hhmm(f.tickets[0]?.resolved_at), 'checkc', 'ઠીક થયું', 'Fixed'])
+  f.tickets.forEach(t => String(t.notes || '').split('\n').filter(Boolean).forEach(n => { if (seenNote.has(n)) return; seenNote.add(n); story.push([tm(t.created_at), /^Called/i.test(n) ? 'phone' : /^Reached/i.test(n) ? 'navi' : 'pencil', n, n]) }))
+  if (f.tickets.some(t => t.cant_fix_reason)) story.push([dd(f.tickets.find(t => t.cant_fix_reason).cant_fix_at) + ' ' + tm(f.tickets.find(t => t.cant_fix_reason).cant_fix_at), 'flag', 'ઠીક ન થયું', "Can't fix: " + f.cant])
+  if (f.status === 'fixed') story.push([tm(f.tickets[0]?.resolved_at), 'checkc', 'ઠીક થયું', 'Fixed'])
 
   const screensPick = <section style={{ display: 'grid', gap: 10 }}><span className="lbl"><G t="કઈ સ્ક્રીન? · Which screens" /></span>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 8 }}>{st.scr.map(s => { const faulty = f.scrIds.includes(s.id); return <ScrTile key={s.id} n={s.lbl} st={!onHours && f.src === 'timer' ? (faulty ? 'tm' : 'rest') : faulty && !(f.status === 'work' && s.status === 'online') ? 'off' : s.status === 'online' ? 'on' : 'off'} sel={faulty && sel.includes(s.id)} onClick={faulty && f.status === 'open' ? () => setSel(sel.includes(s.id) ? sel.filter(x => x !== s.id) : [...sel, s.id]) : null} /> })}</div>
     <div className="row mu sm" style={{ gap: 14 }}><span className="row" style={{ gap: 6 }}><i className="lg t-da"></i><G t="બંધ · Off" /></span><span className="row" style={{ gap: 6 }}><i className="lg t-ok"></i><G t="ચાલુ · On" /></span></div></section>
 
   return <div className="push">
-    <div className="row" style={{ padding: '8px 12px', gap: 8, borderBottom: '1px solid var(--bd)' }}><Btn kind="gh" icon="cl" title="Back" onClick={back} /><div style={{ flex: 1, minWidth: 0 }}><Bi g={st.name} e={`${st.n} screens`} big /></div></div>
+    <div className="row" style={{ padding: '8px 12px', gap: 8, borderBottom: '1px solid var(--bd)' }}><Btn kind="gh" icon="cl" title="Back" onClick={back} /><div style={{ flex: 1, minWidth: 0 }}>{nw ? <div style={{ display: 'grid', lineHeight: 1.25 }}><b className="h" style={{ fontSize: 18, fontWeight: 600 }}>{st.name}</b><span className="mu sm">{st.n} <G t={`સ્ક્રીન · screens · ${SRC[f.src][1]}`} /></span></div> : <Bi g={st.name} e={`${st.n} screens`} big />}</div></div>
     <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'grid', gap: 18, alignContent: 'start' }}>
       {isJob ? <>
-        <Card><div style={{ display: 'grid', gap: 12 }}><span className="row mu sm" style={{ gap: 6 }}><Ic n="camera" s={15} />Live photo</span><div style={{ fontSize: 19, fontWeight: 600 }}>{f.note}</div>{f.scr.length > 0 && <div className="mu"><G t="સ્ક્રીન · Screen " /><span className="num">{f.scr.map(n => st.scr.find(x => x.n === n)?.lbl || n).join(', ')}</span></div>}</div></Card>
+        <Card><div style={{ display: 'grid', gap: 12 }}><span className="row mu sm" style={{ gap: 6 }}><Ic n="camera" s={15} />Live photo</span><div style={{ fontSize: 19, fontWeight: 600 }}>{f.note}</div>{nw && f.tickets[0] && <div className="mu sm"><G t="માંગ્યું · Asked by" /> {asker?.name || '—'} · {dd(f.tickets[0].created_at)}, {hm12(f.tickets[0].created_at)}</div>}{f.scr.length > 0 && <div className="mu"><G t="સ્ક્રીન · Screen " /><span className="num">{f.scr.map(n => st.scr.find(x => x.n === n)?.lbl || n).join(', ')}</span></div>}</div></Card>
         <Photo label={<Bi g="જાહેરાત ચાલુ હોય ત્યારે ફોટો લો" e="Take it while the ad is on screen" />} file={photo} onFile={setPhoto} />
         <Btn kind="pri" lg full icon="send" disabled={!photo || busy} onClick={sendPhoto}><G t="ફોટો મોકલો · Send photo" /></Btn>
         {f.status === 'open' && <>
@@ -437,22 +441,26 @@ function FaultPage({ f, st, d, uid, onHours, back, reload, show, setTabFixed }) 
         {screensPick}
         {f.status === 'open' && <section style={{ display: 'grid', gap: 10 }}><span className="lbl"><G t="શું ખરાબી છે? · What is wrong" /></span><ReasonGrid issues={d.issues} value={reason} onPick={setReason} /></section>}
         {issue && f.status === 'open' && issue.solution_en && <div className="okrow"><Ic n="check" /><Bi g={issue.solution_gu || issue.solution_en} e={issue.solution_en} /></div>}
-        {f.status === 'open' && <section style={{ display: 'grid', gap: 10 }}><span className="row" style={{ justifyContent: 'space-between' }}><span className="lbl"><G t="3 · કોને કૉલ કરવો · Who to call" /></span><Btn sm icon="plus" onClick={() => setAddNum(true)}><G t="નવો નંબર · Add number" /></Btn></span>{callAll.length ? callAll.map(c => <CallBtn key={c.id} c={c} onCall={doCall} />) : <div className="warnrow"><Ic n="alert" /><Bi g="આ સ્ટેશનનો કોઈ નંબર નથી" e="No number saved for this station. Add one." /></div>}</section>}
+        {f.status === 'open' && <section style={{ display: 'grid', gap: 10 }}><span className="row" style={{ justifyContent: 'space-between' }}><span className="lbl"><G t={nw ? 'કોને કૉલ કરવો · Who to call' : '3 · કોને કૉલ કરવો · Who to call'} /></span><Btn sm icon="plus" onClick={() => setAddNum(true)}><G t="નવો નંબર · Add number" /></Btn></span>{callAll.length ? callAll.map(c => <CallBtn key={c.id} c={c} onCall={doCall} best={nw && callList.some(x => x.id === c.id)} />) : <div className="warnrow"><Ic n="alert" /><Bi g="આ સ્ટેશનનો કોઈ નંબર નથી" e="No number saved for this station. Add one." /></div>}</section>}
         {addNum && <DepotContactsModal depot={{ id: st.id, name: st.name }} lang={(typeof localStorage !== 'undefined' && localStorage.getItem('ops2_lang')) || 'en'} meId={uid} onClose={() => setAddNum(false)} onChanged={() => reload()} />}
         {f.status === 'open' && <div style={{ display: 'grid', gap: 10 }}>
           <Photo label={<Bi g="પહેલાંનો ફોટો (વૈકલ્પિક)" e="Before photo (optional)" />} file={before} onFile={setBefore} />
-          <Btn kind="pri" lg full icon="arrow" disabled={!reason || !sel.length || busy} onClick={() => startWork(true)}><G t="કૉલ થયો, કામ શરૂ · Called, start work" /></Btn>
-          {!reason ? <div className="mu" style={{ textAlign: 'center' }}><G t="પહેલાં કારણ પસંદ કરો · Pick what is wrong first" /></div> : !called && <button className="lnk" style={{ justifySelf: 'center' }} onClick={() => startWork(false)}><G t="કૉલ વગર શરૂ કરો · Start without calling" /></button>}</div>}
+          {nw
+            ? <Btn kind="pri" lg full icon="loader" disabled={!reason || !sel.length || busy} onClick={() => startWork(!!called)}>{called ? <G t="કૉલ થયો, કામ શરૂ · Called, start work" /> : <G t="કામ શરૂ · Start work" />}</Btn>
+            : <Btn kind="pri" lg full icon="arrow" disabled={!reason || !sel.length || busy} onClick={() => startWork(true)}><G t="કૉલ થયો, કામ શરૂ · Called, start work" /></Btn>}
+          {!reason ? <div className="mu" style={{ textAlign: 'center' }}><G t="પહેલાં કારણ પસંદ કરો · Pick what is wrong first" /></div> : !called && !nw && <button className="lnk" style={{ justifySelf: 'center' }} onClick={() => startWork(false)}><G t="કૉલ વગર શરૂ કરો · Start without calling" /></button>}</div>}
         {(f.status === 'work' || f.status === 'cant') && <div style={{ display: 'grid', gap: 10 }}>
+          {nw && f.tickets[0] && <div className="inforow"><Ic n="alert" /><span><b>{f.tickets[0].cause || SRC[f.src][1]}</b><br /><span className="mu sm"><G t="શરૂ · Started" /> {dd(f.tickets[0].created_at)}, {hm12(f.tickets[0].created_at)}</span></span></div>}
           {f.tickets.some(t => /Reached station/i.test(t.notes || '')) ? <div className="okrow"><Ic n="navi" /><Bi g="સ્ટેશને પહોંચ્યા" e="Reached station" /></div> : <Btn lg full icon="navi" disabled={busy} onClick={reached}><G t="હું સ્ટેશને પહોંચ્યો · I reached" /></Btn>}
-          <div className="mu sm" style={{ textAlign: 'center' }}>{f.scrIds.filter(id => st.scr.find(s => s.id === id)?.status === 'online').length} / {f.scrIds.length} પાછા ચાલુ · back online. 30 મિનિટ ચાલુ રહે તો આપમેળે ઠીક.</div>
-          {f.status === 'work' && <Btn kind="pri" lg full icon="camera" onClick={() => setSheet('fix')}><G t="ઠીક થયું · Fixed" /></Btn>}
+          {nw ? (bk => <div className={bk === f.scrIds.length ? 'okrow' : 'warnrow'}><Ic n={bk === f.scrIds.length ? 'checkc' : 'clock'} /><span><b className="num">{bk} / {f.scrIds.length}</b> <G t="પાછા ચાલુ. · back on." /> <span className="sm"><G t="30 મિનિટ ચાલુ રહે તો આપમેળે ઠીક. · If it stays on for 30 minutes it is marked fixed by itself." /></span></span></div>)(f.scrIds.filter(id => st.scr.find(s => s.id === id)?.status === 'online').length)
+            : <div className="mu sm" style={{ textAlign: 'center' }}>{f.scrIds.filter(id => st.scr.find(s => s.id === id)?.status === 'online').length} / {f.scrIds.length} પાછા ચાલુ · back online. 30 મિનિટ ચાલુ રહે તો આપમેળે ઠીક.</div>}
+          {f.status === 'work' && <Btn kind={nw ? 'ok' : 'pri'} lg full icon={nw ? 'checkc' : 'camera'} onClick={() => setSheet('fix')}><G t="ઠીક થયું · Fixed" /></Btn>}
           {/* Phase 600 - every number for this station (was one 'Call again' to the first number only) */}
           <section style={{ display: 'grid', gap: 10 }}><span className="row" style={{ justifyContent: 'space-between' }}><span className="lbl"><G t="સ્ટેશનના નંબર · Station numbers" /></span><Btn sm icon="plus" onClick={() => setAddNum(true)}><G t="નવો નંબર · Add number" /></Btn></span>{contacts.length ? contacts.map(c => <CallBtn key={c.id} c={c} onCall={doCall} />) : <div className="warnrow"><Ic n="alert" /><Bi g="આ સ્ટેશનનો કોઈ નંબર નથી" e="No number saved for this station. Add one." /></div>}</section>
           {f.status === 'work' && <Btn kind="wa" lg full icon="flag" onClick={() => setSheet('cant')}><G t="ઠીક ન થાય – ઓફિસને કહો · Can’t fix" /></Btn>}</div>}
         {f.status === 'cant' && <div className="warnrow"><Ic n="flag" s={22} /><Bi g="ઓફિસને મોકલ્યું" e={f.cant || 'Sent to the office'} /></div>}
-        {f.status === 'fixed' && <div className="okrow big"><Ic n="checkc" s={24} /><Bi g="ઠીક થયું" e="Fixed" /></div>}
-        {story.length > 0 && <section style={{ display: 'grid', gap: 10 }}><span className="lbl"><G t="ફોલ્ટની વિગત · Fault story" /></span><ol className="story">{story.map(([t, i, g, e], k) => <li key={k}><span className="sdot"><Ic n={i} s={14} /></span><div style={{ minWidth: 0 }}><Bi g={g} e={e} /><div className="mono mu sm">{t}</div></div></li>)}</ol></section>}</>}
+        {f.status === 'fixed' && <div className="okrow big"><Ic n="checkc" s={24} /><Bi g="ઠીક થયું" e="Fixed" />{nw && f.tickets[0]?.resolved_at && <b className="num" style={{ marginLeft: 'auto' }}>{hm12(f.tickets[0].resolved_at)}</b>}</div>}
+        {story.length > 0 && <section style={{ display: 'grid', gap: 10 }}><span className="lbl">{nw ? <G t="શું થયું · What happened" /> : <G t="ફોલ્ટની વિગત · Fault story" />}</span><ol className="story">{story.map(([t, i, g, e], k) => <li key={k}><span className="sdot"><Ic n={i} s={14} /></span><div style={{ minWidth: 0 }}><Bi g={g} e={e} /><div className="mono mu sm">{t}</div></div></li>)}</ol></section>}</>}
     </div>
     {sheet === 'fix' && <FixSheet onClose={() => setSheet(null)} onSave={fix} busy={busy} />}
     {sheet === 'cant' && <CantSheet onClose={() => setSheet(null)} onSave={cant} busy={busy} />}
