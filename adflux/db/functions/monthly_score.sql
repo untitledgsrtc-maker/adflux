@@ -133,6 +133,16 @@ BEGIN
     ELSIF v_avg <  60 THEN v_var_earned := 0;
     ELSE  v_var_earned := v_var_cap * (v_avg - 60) / 25;
     END IF;
+  ELSIF v_role IN ('operation_executive', 'operation_head') AND p_month_start >= DATE '2026-12-01' THEN
+    -- Phase 938 (owner 19 Dec 2026, ops batch 6): the operations variable grows evenly with uptime: nothing at
+    -- 85%, half at 90%, full at 95%. The daily score is uptime mapped (uptime-75)/20 x 100 by the p4 trigger,
+    -- so 85% = score 50 and 95% = score 100. No measured day -> full cap (as before). Months before Dec 2026 keep
+    -- the band below. Keep src/utils/opsPay.js estVariable in step.
+    IF v_days = 0 THEN
+      v_avg := 100; v_var_earned := v_var_cap;
+    ELSE
+      v_var_earned := v_var_cap * LEAST(1, GREATEST(0, (v_avg - 50) / 50.0));
+    END IF;
   ELSIF v_role = 'staff' THEN
     -- Phase 414 (owner 2026-10-19): the WORK TEAM's variable = tasks finished ON TIME (work_ontime_stats).
     -- >= 85% on time -> full cap; < 60% -> 0; in between linear. Fewer than 3 counted tasks -> full cap

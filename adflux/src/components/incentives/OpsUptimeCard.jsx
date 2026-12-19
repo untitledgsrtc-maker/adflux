@@ -143,7 +143,7 @@ export default function OpsUptimeCard({ scope = 'exec' }) {
           border: `1px solid ${ringColor}`, fontSize: 12, display: 'flex', alignItems: 'center', gap: 6,
         }}>
           {tone === 'danger'
-            ? <><AlertTriangle size={13} color="var(--danger)" /> Below 90% — variable is zero. Get {isHead ? 'the network' : 'your screens'} back up to unlock it.</>
+            ? <><AlertTriangle size={13} color="var(--danger)" /> Below {UPTIME_FLOOR}% — variable is zero. Get {isHead ? 'the network' : 'your screens'} back up to unlock it.</>
             : tone === 'success'
               ? <><TrendingUp size={13} color="var(--success)" /> Full variable payout on track.</>
               : <><TrendingDown size={13} color="var(--warning)" /> Variable scales with uptime — reach {UPTIME_MAX}% to max it.</>}

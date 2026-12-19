@@ -12,11 +12,12 @@
 //
 // CURVE (owner 2026-08-28, §258): SLA transform (uptime-75)/20×100, then the frozen
 // monthly_score band >75 → full, <50 → zero, else proportional, × salary × 0.30.
-// Effect: full bonus at ≥95% uptime, zero below ~85%, graded 85–90%.
+// Effect (Phase 938, from Dec 2026): zero at 85%, half at 90%, full at 95%, even in between.
 export function estVariable(salary, uptimePct) {
   if (!salary || uptimePct == null) return 0
+  // Phase 938 (from Dec 2026, monthly_score ops branch): 0 at 85%, half at 90%, full at 95%, even in between.
   const sla = Math.max(0, Math.min(100, (uptimePct - 75) / 20 * 100))
-  const factor = sla > 75 ? 1 : sla < 50 ? 0 : sla / 100
+  const factor = Math.max(0, Math.min(1, (sla - 50) / 50))
   return Math.round(salary * 0.30 * factor)
 }
 

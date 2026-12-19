@@ -46,7 +46,7 @@ const GROUPS = [ // [title, who, team_roles counted, rules(live) => rows]
   ['Operations', 'Operation Execution, Operation Head', ['ops_execution', 'ops_head'], (v) => [
     ['Daily target', 'No call or meeting target'],
     ['Score', 'How much of the time the screens were running.'],
-    ['Pay', 'Variable is full at 95% running time, zero below about 85%. The head is scored on all screens.'],
+    ['Pay', 'Variable is zero at 85% running time, half at 90%, full at 95%, growing evenly in between (from December 2026). The head is scored on all screens.'],
     ['Travel', 'Not in the salary. Paid by hand.'],
     ['Leave', v.leave, LEAVE_APR],
     ['Attendance', 'No pay cut for coming late or not coming in this month.', OFFICE_JAN]]],
