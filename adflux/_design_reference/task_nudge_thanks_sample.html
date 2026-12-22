@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample - urgent nudge + thank-you screens</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root{--bg:#0f172a;--s1:#1e293b;--s2:#334155;--line:#334155;--ink:#f1f5f9;--mut:#94a3b8;--sub:#64748b;
+--y:#FFE600;--yfg:#0f172a;--red:#EF4444;--amb:#F59E0B;--grn:#10B981;--disp:'Space Grotesk',sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#0b1120;color:var(--ink);font:15px/1.45 'DM Sans',system-ui,sans-serif}
+.page{max-width:1500px;margin:0 auto;padding:32px 24px 60px}
+h1{font:600 26px var(--disp);margin:0 0 6px}
+.lead{color:var(--mut);margin:0 0 28px;max-width:760px}
+.row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.col{width:340px}
+.cap{font:600 12px var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--y);margin:0 0 4px}
+.capt{color:var(--mut);font-size:13px;margin:0 0 12px;min-height:38px}
+.phone{width:340px;height:690px;border-radius:34px;border:8px solid #000;background:var(--bg);overflow:hidden;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.bar{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);font-weight:600}
+.body{padding:14px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.t{font-weight:600}
+.sm{font-size:13px;color:var(--mut)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.c-red{background:rgba(239,68,68,.14);color:#fca5a5;border:1px solid rgba(239,68,68,.35)}
+.c-grn{background:rgba(16,185,129,.14);color:#6ee7b7;border:1px solid rgba(16,185,129,.35)}
+.c-amb{background:rgba(245,158,11,.14);color:#fcd34d;border:1px solid rgba(245,158,11,.35)}
+.person{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.av{width:36px;height:36px;border-radius:999px;background:var(--s2);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.grow{flex:1;min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:600;font-size:14px;font-family:inherit;cursor:pointer}
+.btn.y{background:var(--y);border-color:var(--y);color:var(--yfg)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+.btn.w{width:100%}
+.btn:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* sheet */
+.dim{position:absolute;inset:0;background:rgba(2,6,23,.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--s1);border-radius:20px 20px 0 0;padding:16px 16px 20px;border-top:1px solid var(--line)}
+.grab{width:40px;height:4px;border-radius:9px;background:var(--s2);margin:0 auto 12px}
+.emo{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0 14px}
+.emo button{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:24px;cursor:pointer}
+.emo button.on{border-color:var(--y);background:rgba(255,230,0,.12)}
+.lines{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.lines button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:500;font-size:13px;font-family:inherit;cursor:pointer}
+.lines button.on{border-color:var(--y);color:var(--y)}
+/* full screen: urgent */
+.urgent{position:absolute;inset:0;display:flex;flex-direction:column;padding:26px 20px 22px;
+  background:radial-gradient(120% 70% at 50% 0%,rgba(239,68,68,.55),rgba(127,29,29,.35) 45%,var(--bg) 85%)}
+.ring{width:88px;height:88px;border-radius:999px;border:2px solid rgba(255,255,255,.25);display:grid;place-items:center;margin:28px auto 18px;position:relative;background:rgba(239,68,68,.25)}
+.ring::after{content:"";position:absolute;inset:-10px;border-radius:999px;border:2px solid rgba(239,68,68,.6);animation:pulse 1.4s ease-out infinite}
+@keyframes pulse{from{transform:scale(.85);opacity:1}to{transform:scale(1.25);opacity:0}}
+.ring svg.i{width:38px;height:38px}
+.big{font:700 13px var(--disp);letter-spacing:.14em;text-transform:uppercase;text-align:center;color:#fecaca}
+.who{text-align:center;font:600 22px var(--disp);margin:6px 0 18px}
+.taskbox{background:rgba(15,23,42,.75);border:1px solid rgba(239,68,68,.45);border-radius:14px;padding:14px;margin-bottom:auto}
+.taskbox .t{font-size:17px;margin-bottom:8px}
+.kv{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);padding:5px 0;border-top:1px solid rgba(148,163,184,.15)}
+.kv b{color:var(--ink);font-weight:600}
+.acts{display:grid;gap:10px;margin-top:16px}
+.note{font-size:12px;color:var(--mut);text-align:center;margin-top:10px}
+/* full screen: thanks */
+.thanks{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:26px 22px 22px;
+  background:radial-gradient(110% 65% at 50% 0%,rgba(16,185,129,.45),rgba(6,78,59,.3) 45%,var(--bg) 85%)}
+.bigemo{font-size:96px;line-height:1;margin:54px 0 18px;animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.thanks .from{font:600 24px var(--disp);margin:0 0 4px}
+.thanks .msg{font:600 18px var(--disp);color:var(--y);margin:0 0 22px}
+.thanks .taskbox{border-color:rgba(16,185,129,.45);width:100%;text-align:left;margin-bottom:auto}
+.conf{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.conf i{position:absolute;top:-10px;width:7px;height:12px;border-radius:2px;animation:fall 3.2s linear infinite}
+@keyframes fall{to{transform:translateY(720px) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){.ring::after,.bigemo,.conf i{animation:none}}
+/* desktop strip */
+.desk{margin-top:44px}
+.win{width:720px;max-width:100%;height:400px;border-radius:12px;border:1px solid var(--line);overflow:hidden;position:relative;background:var(--bg)}
+.wtitle{height:32px;background:#020617;display:flex;align-items:center;padding:0 12px;font-size:12px;color:var(--mut);gap:8px}
+.win .urgent{top:32px;flex-direction:row;align-items:center;gap:30px;padding:30px 40px}
+.win .ring{margin:0}
+.win .left{width:190px;text-align:center}
+.win .right{flex:1}
+.rules{margin-top:44px;background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:18px 22px;max-width:1000px}
+.rules h2{font:600 17px var(--disp);margin:0 0 10px}
+.rules li{margin:6px 0;color:#cbd5e1}
+.rules b{color:var(--ink)}
+.q{color:var(--y)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="open" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+</svg>
+
+<div class="page">
+  <h1>Urgent nudge and thank-you screens</h1>
+  <p class="lead">Sample only, test names. Screens 1 and 2 are on the person who gave the task. Screens 3 and 4 are on the person who has to do it: they fill the whole screen and stay until one button is tapped.</p>
+
+  <div class="row">
+    <!-- 1. giver: task page -->
+    <div class="col">
+      <p class="cap">1 · Person who gave the task</p>
+      <p class="capt">Task page. Nudge button is the one you have today. New: "Seen 3:43 PM" under it, and "Say thanks" once a person finishes.</p>
+      <div class="phone">
+        <div class="bar"><svg class="i"><use href="#back"/></svg>Task</div>
+        <div class="body">
+          <div class="card">
+            <div class="t">Dmart hoarding artwork, 3 sizes</div>
+            <div class="sm" style="margin:4px 0 10px">Client: Dmart Vadodara · due today, 5:00 PM</div>
+            <div class="person">
+              <div class="av">PK</div>
+              <div class="grow"><div class="t" style="font-size:14px">Piyush</div>
+                <div class="sm"><span class="chip c-red">Not started</span></div>
+                <div class="sm" style="margin-top:5px;display:flex;align-items:center;gap:5px"><svg class="i" style="width:14px;height:14px"><use href="#eye"/></svg>Nudged 3:42 PM · Seen 3:43 PM</div>
+              </div>
+              <button class="btn y sm"><svg class="i"><use href="#bell"/></svg>Nudge</button>
+            </div>
+            <div class="person">
+              <div class="av">KS</div>
+              <div class="grow"><div class="t" style="font-size:14px">Khushbu</div>
+                <div class="sm" style="color:#6ee7b7;display:flex;align-items:center;gap:4px"><svg class="i" style="width:14px;height:14px"><use href="#check"/></svg>Finished 4:10 PM</div>
+              </div>
+              <button class="btn sm"><svg class="i"><use href="#heart"/></svg>Say thanks</button>
+            </div>
+            <div class="person">
+              <div class="av">AK</div>
+              <div class="grow"><div class="t" style="font-size:14px">Akshar</div>
+                <div class="sm"><span class="chip c-grn"><svg class="i" style="width:12px;height:12px"><use href="#check"/></svg>Finished 2:30 PM</span></div>
+                <div class="sm" style="margin-top:5px">You sent 🙏 Thank you, 2:35 PM</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. giver: thanks sheet -->
+    <div class="col">
+      <p class="cap">2 · Say thanks</p>
+      <p class="capt">Tap Say thanks: pick one emoji and one line, then Send. You can type your own line too.</p>
+      <div class="phone">
+        <div class="bar"><svg class="i"><use href="#back"/></svg>Task</div>
+        <div class="body"><div class="card" style="opacity:.5"><div class="t">Dmart hoarding artwork, 3 sizes</div></div></div>
+        <div class="dim"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <div class="t" style="font-size:17px">Thank Khushbu</div>
+          <div class="sm">Finished "Dmart hoarding artwork" at 4:10 PM</div>
+          <div class="emo">
+            <button aria-label="Folded hands">🙏</button><button class="on" aria-label="Clapping">👏</button><button aria-label="Party">🎉</button>
+            <button aria-label="Heart">❤️</button><button aria-label="Thumbs up">👍</button><button aria-label="Star">⭐</button>
+          </div>
+          <div class="lines">
+            <button>Thank you</button><button class="on">Great work</button><button>Well done</button><button>Super fast</button><button>Client is happy</button>
+          </div>
+          <button class="btn y w">Send 👏 Great work</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. doer: urgent full screen -->
+    <div class="col">
+      <p class="cap">3 · Person who has to do it</p>
+      <p class="capt">Comes up on top of whatever page is open, with a sound. No close cross: one of the three buttons must be tapped.</p>
+      <div class="phone">
+        <div class="urgent">
+          <div class="ring"><svg class="i"><use href="#bell"/></svg></div>
+          <div class="big">Urgent task</div>
+          <div class="who">Brijesh is waiting on you</div>
+          <div class="taskbox">
+            <div class="t">Dmart hoarding artwork, 3 sizes</div>
+            <div class="kv"><span>Client</span><b>Dmart Vadodara</b></div>
+            <div class="kv"><span>Due</span><b style="color:#fca5a5">Today, 5:00 PM · 1 h 18 m left</b></div>
+            <div class="kv"><span>Nudged</span><b>3:42 PM</b></div>
+          </div>
+          <div class="acts">
+            <button class="btn y w"><svg class="i"><use href="#play"/></svg>Start timer now</button>
+            <button class="btn w"><svg class="i"><use href="#open"/></svg>Open the task</button>
+            <button class="btn w" style="border-color:transparent;color:var(--mut)">Seen, I will do it next</button>
+          </div>
+          <div class="note">Brijesh sees "Seen 3:43 PM" when you tap any button.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. doer: thank-you full screen -->
+    <div class="col">
+      <p class="cap">4 · Thanks arrives</p>
+      <p class="capt">Same full screen, in green, with the emoji big. One tap closes it.</p>
+      <div class="phone">
+        <div class="thanks">
+          <div class="conf">
+            <i style="left:8%;background:#FFE600;animation-delay:0s"></i><i style="left:22%;background:#10B981;animation-delay:.6s"></i>
+            <i style="left:38%;background:#f1f5f9;animation-delay:1.3s"></i><i style="left:55%;background:#FFE600;animation-delay:.3s"></i>
+            <i style="left:70%;background:#10B981;animation-delay:1.8s"></i><i style="left:86%;background:#f1f5f9;animation-delay:.9s"></i>
+          </div>
+          <div class="bigemo" aria-hidden="true">👏</div>
+          <div class="from">Brijesh says</div>
+          <div class="msg">Great work</div>
+          <div class="taskbox">
+            <div class="t" style="font-size:15px">Dmart hoarding artwork, 3 sizes</div>
+            <div class="kv"><span>You finished</span><b>4:10 PM</b></div>
+            <div class="kv"><span>Due was</span><b>5:00 PM · on time</b></div>
+          </div>
+          <button class="btn y w" style="margin-top:16px">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="desk">
+    <p class="cap">On the computer and the Windows app</p>
+    <p class="capt">Same screen, wide layout. In the Windows app it also jumps in front of other programs and flashes in the taskbar.</p>
+    <div class="win">
+      <div class="wtitle">Untitled Work</div>
+      <div class="urgent">
+        <div class="left">
+          <div class="ring" style="margin:0 auto 14px"><svg class="i"><use href="#bell"/></svg></div>
+          <div class="big">Urgent task</div>
+        </div>
+        <div class="right">
+          <div class="who" style="text-align:left;margin:0 0 12px">Brijesh is waiting on you</div>
+          <div class="taskbox" style="margin-bottom:14px">
+            <div class="t">Dmart hoarding artwork, 3 sizes</div>
+            <div class="kv"><span>Due</span><b style="color:#fca5a5">Today, 5:00 PM · 1 h 18 m left</b></div>
+          </div>
+          <div style="display:flex;gap:10px">
+            <button class="btn y"><svg class="i"><use href="#play"/></svg>Start timer now</button>
+            <button class="btn"><svg class="i"><use href="#open"/></svg>Open the task</button>
+            <button class="btn" style="border-color:transparent;color:var(--mut)">Seen, I will do it next</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rules">
+    <h2>How it would work</h2>
+    <ul>
+      <li><b>Nudge</b> stays as today: the person who gave the task, a head, HR or admin; once every 2 hours per person. Push and WhatsApp still go out. New: the full screen on the other person's app.</li>
+      <li><b>Phone:</b> the full screen shows the moment the app is open, or the next time they open it. The phone notification still comes as today. It cannot take over the phone while the app is closed.</li>
+      <li><b>Windows app:</b> jumps in front of other programs straight away.</li>
+      <li><b>Seen:</b> any button marks it seen; the giver's task page shows "Seen 3:43 PM".</li>
+      <li><b>Thanks:</b> only after that person finishes their part. One per finished part. Display only, never changes score or pay.</li>
+      <li><b>Several at once:</b> they show one after another, oldest first.</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

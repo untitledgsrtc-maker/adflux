@@ -2,7 +2,7 @@
 // and from "Asked by me". Everything it writes goes through the work_* functions.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { X, Check, Loader2, Send, Play, Undo2, Trash2, UserMinus, Bell, FileText } from 'lucide-react'
+import { X, Check, Loader2, Send, Play, Undo2, Trash2, UserMinus, Bell, FileText, Heart } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { workRpc } from '../../utils/workFinish'
 import { toastError, toastSuccess } from '../v2/Toast'
@@ -12,6 +12,7 @@ import RejectModal from './RejectModal'
 import { fmtDur, fmtDateShort, fmtTimeIST, dueState, STATUS_LABEL, initialsOf } from '../../utils/workUtils'
 import DateField from './DateField'
 import { ShotView } from '../office/FinishShot'
+import ThanksPicker from './ThanksPicker'
 
 const EVENT_TEXT = {
   declined: 'declined this task',
@@ -32,7 +33,9 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
   const [busy, setBusy] = useState(false)
   const [people, setPeople] = useState([])
   const [rej, setRej] = useState(null)   // { part, kind }
-  const [nudges, setNudges] = useState({})   // Phase 484: part id -> { at, by } of the latest nudge
+  const [nudges, setNudges] = useState({})   // Phase 484: part id -> { at, by } of the latest nudge (+ seen, Phase 941)
+  const [thanks, setThanks] = useState({})   // Phase 941: part id -> { emoji, line, by }
+  const [thankFor, setThankFor] = useState(null)   // part being thanked
   const latch = useRef(false)
   const navigate = useNavigate()
   const [srcQuote, setSrcQuote] = useState(null)   // Phase 786: the quote / proposal an auto task came from
@@ -61,7 +64,14 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
       const { data: nd } = await supabase.from('work_task_nudges').select('part_id,created_at,sent_by').eq('task_id', taskId).order('created_at', { ascending: false }).limit(50)
       const m = {}; (nd || []).forEach((r) => { if (!m[r.part_id]) m[r.part_id] = { at: r.created_at, by: r.sent_by } })
       setNudges(m)
+      // Phase 941: "Seen" on the latest nudge (separate read, so the nudge line still shows if this column is missing)
+      const { data: sn } = await supabase.from('work_task_nudges').select('part_id,created_at,seen_at').eq('task_id', taskId).order('created_at', { ascending: false }).limit(50)
+      if (sn) { const sm = {}; sn.forEach((r) => { if (!(r.part_id in sm)) sm[r.part_id] = r.seen_at || '' }); setNudges((cur) => Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, { ...v, seen: sm[k] }]))) }
     } catch { /* nudge line is optional */ }
+    try {   // Phase 941: thanks already sent per part (best effort)
+      const { data: th } = await supabase.from('work_task_thanks').select('part_id,emoji,line,sent_by').eq('task_id', taskId)
+      const tm = {}; (th || []).forEach((r) => { tm[r.part_id] = { emoji: r.emoji, line: r.line, by: r.sent_by } }); setThanks(tm)
+    } catch { /* thanks line is optional */ }
   }, [taskId])
   useEffect(() => { load() }, [load])
   useEffect(() => {
@@ -162,6 +172,12 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
                       onChange={(e) => run(() => rpc('work_set_due_time', { p_task: task.id, p_part: p.id, p_time: e.target.value || null }))} />
                   )}
                   {p.finish_note && <div className="wk-sm">Note: {p.finish_note}</div>}
+                  {thanks[p.id] && <div className="wk-sm">{thanks[p.id].by === uid ? 'You' : nameOf(thanks[p.id].by)} sent {thanks[p.id].emoji} {thanks[p.id].line}</div>}
+                  {p.status === 'finished' && !thanks[p.id] && p.assignee_id !== uid && (isHead || task.created_by === uid) && (
+                    <button className="wk-btn o sm" style={{ marginTop: 8, marginRight: 8 }} disabled={busy} onClick={() => setThankFor(p)}>
+                      <Heart size={14} aria-hidden="true" /> Say thanks
+                    </button>
+                  )}
                   {p.finish_image && <ShotView path={p.finish_image} style={{ maxWidth: 320 }} />}
                   {p.reject_reason && p.status !== 'finished' && (
                     <div className="wk-sm" style={{ color: 'var(--danger)', marginTop: 4 }}>
@@ -179,7 +195,7 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
                       <button className="wk-btn y sm" disabled={busy} onClick={() => run(() => rpc('work_nudge_part', { p_part: p.id }))}>
                         <Bell size={14} aria-hidden="true" /> Nudge
                       </button>
-                      {nudges[p.id] && <span className="wk-sm">Nudged by {nudges[p.id].by === uid ? 'you' : nameOf(nudges[p.id].by)}, {fmtTimeIST(nudges[p.id].at)}</span>}
+                      {nudges[p.id] && <span className="wk-sm">Nudged by {nudges[p.id].by === uid ? 'you' : nameOf(nudges[p.id].by)}, {fmtTimeIST(nudges[p.id].at)}{nudges[p.id].seen != null && (nudges[p.id].seen ? ` · seen ${fmtTimeIST(nudges[p.id].seen)}` : ' · not seen yet')}</span>}
                     </div>
                   )}
                   {p.status !== 'finished' && (isHead || task.created_by === uid || p.assignee_id === uid) && (
@@ -266,6 +282,7 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
           </>
         )}
       </div>
+      {thankFor && <ThanksPicker partId={thankFor.id} name={nameOf(thankFor.assignee_id).split(' ')[0]} title={task?.title} onClose={() => setThankFor(null)} onSent={() => load()} />}
       {rej && <RejectModal part={rej.part} kind={rej.kind} who={rej.who} title={task?.title} onClose={() => setRej(null)} onDone={() => { setRej(null); load(); onChanged?.() }} />}
     </div>
   )

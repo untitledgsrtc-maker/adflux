@@ -35,6 +35,7 @@ import SalesTourOverlay from '../training/SalesTourOverlay'
 import MorningGreetGate from '../work/MorningGreetGate'
 import ReminderBanner from '../work/ReminderBanner'
 import WindowsAgentBridge from '../work/WindowsAgentBridge'
+import WorkAlertGate from '../work/WorkAlertGate'
 import { ToastViewport, pushToast } from './Toast'
 import AppUpdateBanner from './AppUpdateBanner'
 const ThankedCard = lazy(() => import('./ThankedCard'))   // Phase 800.2
@@ -1319,6 +1320,7 @@ export function V2AppShell() {
       {/* Phase 384 - Windows app only: recording + idle question. Renders nothing in a browser or phone. */}
       {/* Phase 447 - was staff only, so accounts / HR / office admin PCs never ran the idle question or tracking. Everyone except the owner side + agencies. */}
       {profile?.role && !['admin', 'co_owner', 'agency'].includes(profile.role) && <WindowsAgentBridge />}
+      {profile?.role && !['admin', 'co_owner', 'agency'].includes(profile.role) && <WorkAlertGate />}   {/* Phase 941: urgent nudge + thank-you full screens */}
 
       {/* Phase 56f — first-launch native permission walkthrough.
           Component self-gates on Capacitor.isNativePlatform() +

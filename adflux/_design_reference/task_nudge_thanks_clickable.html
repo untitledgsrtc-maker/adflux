@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clickable sample - urgent nudge + thank-you</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root{--bg:#0f172a;--s1:#1e293b;--s2:#334155;--line:#334155;--ink:#f1f5f9;--mut:#94a3b8;--sub:#64748b;
+--y:#FFE600;--yfg:#0f172a;--red:#EF4444;--amb:#F59E0B;--grn:#10B981;--disp:'Space Grotesk','DM Sans',system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'DM Sans',system-ui,sans-serif;display:flex;flex-direction:column}
+button{font-family:inherit}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* demo bar */
+.demo{position:relative;z-index:150;display:flex;align-items:center;gap:12px;padding:10px 18px;background:#020617;border-bottom:1px solid var(--line);font-size:13px;color:var(--mut);flex-wrap:wrap}
+.demo b{color:var(--y);font-family:var(--disp);letter-spacing:.06em;text-transform:uppercase;font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;color:var(--mut);font-weight:600;font-size:13px;padding:7px 14px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.seg button.on{background:var(--y);color:var(--yfg)}
+.seg button:hover:not(.on){color:var(--ink)}
+.dot{min-width:18px;height:18px;border-radius:999px;background:var(--red);color:#fff;font-size:11px;display:inline-grid;place-items:center;padding:0 5px}
+.demo .hint{margin-left:auto;color:#cbd5e1}
+.demo .reset{border:1px solid var(--line);background:transparent;color:var(--mut);border-radius:8px;padding:6px 10px;cursor:pointer}
+/* app frame */
+.app{flex:1;display:flex;min-height:0}
+.side{width:220px;background:#0b1222;border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.brand{font:700 18px var(--disp);padding:4px 10px 16px;display:flex;align-items:center;gap:8px}
+.brand i{width:12px;height:12px;background:var(--y);border-radius:3px;display:inline-block}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;color:var(--mut);font-weight:500}
+.nav.on{background:rgba(255,230,0,.12);color:var(--y)}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border-top:1px solid var(--line)}
+.main{flex:1;overflow:auto;padding:24px 32px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.top h1{font:600 24px var(--disp);margin:0}
+.crumb{color:var(--mut);font-size:13px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:14px;max-width:860px}
+.t{font-weight:600}
+.sm{font-size:13px;color:var(--mut)}
+.person{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.av{width:40px;height:40px;border-radius:999px;background:var(--s2);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.grow{flex:1;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.c-red{background:rgba(239,68,68,.14);color:#fca5a5;border:1px solid rgba(239,68,68,.35)}
+.c-amb{background:rgba(245,158,11,.14);color:#fcd34d;border:1px solid rgba(245,158,11,.35)}
+.c-grn{background:rgba(16,185,129,.14);color:#6ee7b7;border:1px solid rgba(16,185,129,.35)}
+.meta{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;color:var(--mut);flex-wrap:wrap}
+.meta.ok{color:#6ee7b7}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--sub);background:rgba(148,163,184,.08)}
+.btn.y{background:var(--y);border-color:var(--y);color:var(--yfg)}
+.btn.y:hover:not(:disabled){background:#F0D800}
+.btn.g{background:var(--grn);border-color:var(--grn);color:#04130d}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{border-color:transparent;color:var(--mut)}
+.btn:focus-visible,.seg button:focus-visible,.emo button:focus-visible,.lines button:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+.timer{font:600 28px var(--disp);font-variant-numeric:tabular-nums}
+.empty{color:var(--mut);padding:18px 0}
+/* modal (thanks picker) */
+.dim{position:fixed;inset:0;background:rgba(2,6,23,.65);display:grid;place-items:center;z-index:50}
+.modal{width:460px;max-width:calc(100vw - 32px);background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:22px}
+.modal h2{font:600 20px var(--disp);margin:0 0 2px}
+.emo{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:16px 0}
+.emo button{height:54px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:26px;cursor:pointer;transition:transform .12s}
+.emo button:hover{transform:scale(1.06)}
+.emo button.on{border-color:var(--y);background:rgba(255,230,0,.12)}
+.lines{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.lines button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:13px;font-weight:500;cursor:pointer}
+.lines button.on{border-color:var(--y);color:var(--y)}
+.inp{width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 12px;font:inherit;margin-bottom:16px}
+.inp:focus{outline:2px solid var(--y);outline-offset:1px}
+.mrow{display:flex;gap:10px;justify-content:flex-end}
+/* full screens */
+.full{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:40px;animation:in .25s ease-out}
+@keyframes in{from{opacity:0;transform:scale(1.02)}to{opacity:1;transform:none}}
+.full.red{background:radial-gradient(110% 80% at 50% 0%,rgba(239,68,68,.6),rgba(127,29,29,.45) 40%,#0b1120 85%),#0b1120}
+.full.grn{background:radial-gradient(110% 80% at 50% 0%,rgba(16,185,129,.5),rgba(6,78,59,.35) 40%,#0b1120 85%),#0b1120}
+.fbox{width:640px;max-width:100%;text-align:center}
+.ring{width:110px;height:110px;border-radius:999px;border:2px solid rgba(255,255,255,.25);display:grid;place-items:center;margin:0 auto 22px;position:relative;background:rgba(239,68,68,.3)}
+.ring::after{content:"";position:absolute;inset:-12px;border-radius:999px;border:2px solid rgba(239,68,68,.7);animation:pulse 1.4s ease-out infinite}
+@keyframes pulse{from{transform:scale(.85);opacity:1}to{transform:scale(1.3);opacity:0}}
+.ring svg.i{width:46px;height:46px}
+.big{font:700 14px var(--disp);letter-spacing:.16em;text-transform:uppercase;color:#fecaca}
+.who{font:600 34px var(--disp);margin:8px 0 22px}
+.tbox{background:rgba(15,23,42,.8);border:1px solid rgba(239,68,68,.45);border-radius:16px;padding:18px 22px;text-align:left;margin-bottom:22px}
+.full.grn .tbox{border-color:rgba(16,185,129,.45)}
+.tbox .t{font-size:19px;margin-bottom:8px}
+.kv{display:flex;justify-content:space-between;font-size:14px;color:var(--mut);padding:7px 0;border-top:1px solid rgba(148,163,184,.15)}
+.kv b{color:var(--ink);font-weight:600}
+.facts{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.facts .btn{min-height:50px;padding:0 22px;font-size:15px}
+.fnote{margin-top:14px;font-size:13px;color:var(--mut)}
+.bigemo{font-size:120px;line-height:1;margin-bottom:16px;animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.from{font:600 30px var(--disp)}
+.msg{font:600 22px var(--disp);color:var(--y);margin:4px 0 22px}
+.conf{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.conf i{position:absolute;top:-14px;width:8px;height:14px;border-radius:2px;animation:fall 3.4s linear infinite}
+@keyframes fall{to{transform:translateY(110vh) rotate(560deg)}}
+.queue{position:absolute;top:18px;right:22px;font-size:13px;color:#e2e8f0;background:rgba(2,6,23,.5);padding:6px 12px;border-radius:999px}
+/* toast */
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#020617;border:1px solid var(--line);padding:12px 18px;border-radius:12px;z-index:200;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+@media (prefers-reduced-motion:reduce){.ring::after,.bigemo,.conf i,.full{animation:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="sq" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+  <symbol id="open" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+</svg>
+
+<div class="demo">
+  <b>Sample</b> Viewing as
+  <div class="seg" id="seg"></div>
+  <span class="hint" id="hint"></span>
+  <button class="reset" id="reset">Start again</button>
+</div>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <main class="main" id="main"></main>
+</div>
+<div id="layer"></div>
+
+<script>
+const PEOPLE = {
+  brijesh: { name: 'Brijesh', full: 'Brijesh (gave the task)', ini: 'BS' },
+  piyush:  { name: 'Piyush', full: 'Piyush (designer)', ini: 'PK' },
+  khushbu: { name: 'Khushbu', full: 'Khushbu (designer)', ini: 'KS' },
+}
+const T0 = new Date(); T0.setHours(15, 42, 0, 0)            // the sample day starts at 3:42 PM
+const offset = T0.getTime() - Date.now()
+const now = () => new Date(Date.now() + offset)
+const hm = (d) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase()
+const DUE = new Date(T0); DUE.setHours(17, 0, 0, 0)
+const TASK = { title: 'Dmart hoarding artwork, 3 sizes', client: 'Dmart Vadodara' }
+
+let S
+function fresh() {
+  S = {
+    viewer: 'brijesh',
+    parts: {
+      piyush:  { status: 'assigned', nudgedAt: null, seenAt: null, timerStart: null, worked: 0, finishedAt: null, thanks: null },
+      khushbu: { status: 'finished', nudgedAt: null, seenAt: null, timerStart: null, worked: 3720, finishedAt: new Date(T0.getTime() - 32 * 60000), thanks: null },
+    },
+    inbox: { piyush: [], khushbu: [] },   // waiting full screens, oldest first
+    picker: null, toast: null,
+  }
+}
+fresh()
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const ic = (id, extra = '') => `<svg class="i" ${extra}><use href="#${id}"/></svg>`
+const left = () => { const m = Math.max(0, Math.round((DUE - now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} m left` : `${m} m left` }
+const clock = (s) => [Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':')
+const workedSecs = (p) => p.worked + (p.timerStart ? Math.floor((now() - p.timerStart) / 1000) : 0)
+
+function beep() {
+  try {
+    const a = new (window.AudioContext || window.webkitAudioContext)()
+    ;[0, .22, .44].forEach((t) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.12, a.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + t + .18); o.connect(g).connect(a.destination); o.start(a.currentTime + t); o.stop(a.currentTime + t + .2) })
+  } catch { /* no sound */ }
+}
+function toast(text) { S.toast = text; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = null; render() }, 3200) }
+
+// ------------------------------------------------------------- actions
+function nudge(who) {
+  const p = S.parts[who]
+  p.nudgedAt = now(); p.seenAt = null
+  S.inbox[who].push({ type: 'nudge', from: 'brijesh', at: now() })
+  toast(`Nudge sent to ${PEOPLE[who].name}. Switch to "${PEOPLE[who].name}" at the top to see their screen.`)
+}
+function answerNudge(who, how) {
+  const p = S.parts[who]
+  p.seenAt = now()
+  S.inbox[who].shift()
+  if (how === 'start') { p.status = 'in_process'; p.timerStart = now() }
+  if (how === 'open') document.getElementById('main').scrollTo(0, 0)
+  render()
+}
+function startStop(who) {
+  const p = S.parts[who]
+  if (p.timerStart) { p.worked = workedSecs(p); p.timerStart = null }
+  else { p.timerStart = now(); if (p.status === 'assigned') p.status = 'in_process' }
+  render()
+}
+function finish(who) {
+  const p = S.parts[who]
+  p.worked = workedSecs(p); p.timerStart = null; p.status = 'finished'; p.finishedAt = now()
+  toast(`Finished. Switch to "Brijesh" at the top: he can now say thanks.`)
+}
+function sendThanks() {
+  const k = S.picker; const p = S.parts[k.who]
+  const line = (k.custom || '').trim() || k.line
+  p.thanks = { emoji: k.emoji, line, at: now() }
+  S.inbox[k.who].push({ type: 'thanks', from: 'brijesh', emoji: k.emoji, line })
+  S.picker = null
+  toast(`Thanks sent to ${PEOPLE[k.who].name}. Switch to "${PEOPLE[k.who].name}" to see it.`)
+}
+
+// ------------------------------------------------------------- views
+function giverPage() {
+  const row = (who) => {
+    const p = S.parts[who], P = PEOPLE[who]
+    const cool = p.nudgedAt && now() - p.nudgedAt < 2 * 3600e3
+    let status, extra = '', btn = ''
+    if (p.status === 'finished') {
+      status = `<span class="chip c-grn">${ic('check', 'style="width:12px;height:12px"')}Finished ${hm(p.finishedAt)}</span>`
+      if (p.thanks) extra = `<div class="meta">You sent ${p.thanks.emoji} ${esc(p.thanks.line)}, ${hm(p.thanks.at)}</div>`
+      else btn = `<button class="btn" data-act="thank" data-who="${who}">${ic('heart')}Say thanks</button>`
+    } else {
+      status = p.status === 'assigned' ? '<span class="chip c-red">Not started</span>' : `<span class="chip c-amb">Working · ${p.timerStart ? 'timer on' : 'timer off'}</span>`
+      if (p.nudgedAt) extra = `<div class="meta${p.seenAt ? ' ok' : ''}">${ic('eye', 'style="width:14px;height:14px"')}Nudged ${hm(p.nudgedAt)} · ${p.seenAt ? 'Seen ' + hm(p.seenAt) : 'not seen yet'}</div>`
+      btn = `<button class="btn y" data-act="nudge" data-who="${who}" ${cool ? 'disabled title="One nudge every 2 hours"' : ''}>${ic('bell')}${cool ? 'Nudged' : 'Nudge'}</button>`
+    }
+    return `<div class="person"><div class="av">${P.ini}</div><div class="grow"><div class="t">${P.name}</div><div style="margin-top:4px">${status}</div>${extra}</div>${btn}</div>`
+  }
+  return `<div class="top"><div><div class="crumb">Team Work › Task</div><h1>${TASK.title}</h1></div></div>
+    <div class="card">
+      <div class="sm">Client: ${TASK.client} · due today, ${hm(DUE)} · ${left()}</div>
+      <div style="margin-top:12px">${row('piyush')}${row('khushbu')}</div>
+    </div>
+    <div class="card sm" style="background:transparent">Try it: tap <b style="color:var(--ink)">Nudge</b> on Piyush, then switch to Piyush at the top. Khushbu has finished, so you can <b style="color:var(--ink)">Say thanks</b> to her straight away.</div>`
+}
+function doerPage(who) {
+  const p = S.parts[who]
+  let body
+  if (p.status === 'finished') {
+    body = `<div class="meta ok" style="margin:0">${ic('check')}You finished this at ${hm(p.finishedAt)} · worked ${clock(workedSecs(p))}</div>
+      ${p.thanks ? `<div class="meta" style="margin-top:10px">${p.thanks.emoji} Brijesh: ${esc(p.thanks.line)}</div>` : ''}`
+  } else {
+    body = `<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+      <div class="timer">${clock(workedSecs(p))}</div>
+      <button class="btn ${p.timerStart ? '' : 'y'}" data-act="timer" data-who="${who}">${ic(p.timerStart ? 'sq' : 'play')}${p.timerStart ? 'Stop timer' : 'Start timer'}</button>
+      <button class="btn g" data-act="finish" data-who="${who}">${ic('check')}Finish</button></div>
+      ${p.nudgedAt ? `<div class="meta" style="color:#fca5a5">${ic('bell', 'style="width:14px;height:14px"')}Brijesh nudged you at ${hm(p.nudgedAt)}</div>` : ''}`
+  }
+  return `<div class="top"><div><div class="crumb">My Work · Today</div><h1>Good afternoon, ${PEOPLE[who].name}</h1></div></div>
+    <div class="card">
+      <div class="t" style="font-size:17px">${TASK.title}</div>
+      <div class="sm" style="margin:4px 0 14px">From Brijesh · ${TASK.client} · due today, ${hm(DUE)}</div>
+      ${body}
+    </div>`
+}
+function fullScreen(who) {
+  const q = S.inbox[who]; if (!q.length) return ''
+  const e = q[0]; const more = q.length > 1 ? `<div class="queue">1 of ${q.length}</div>` : ''
+  if (e.type === 'nudge') return `<div class="full red" role="alertdialog" aria-modal="true" aria-labelledby="fwho">${more}
+    <div class="fbox">
+      <div class="ring">${ic('bell')}</div>
+      <div class="big">Urgent task</div>
+      <div class="who" id="fwho">Brijesh is waiting on you</div>
+      <div class="tbox"><div class="t">${TASK.title}</div>
+        <div class="kv"><span>Client</span><b>${TASK.client}</b></div>
+        <div class="kv"><span>Due</span><b style="color:#fca5a5">Today, ${hm(DUE)} · ${left()}</b></div>
+        <div class="kv"><span>Nudged</span><b>${hm(e.at)}</b></div></div>
+      <div class="facts">
+        <button class="btn y" data-act="ans" data-how="start" data-who="${who}" autofocus>${ic('play')}Start timer now</button>
+        <button class="btn" data-act="ans" data-how="open" data-who="${who}">${ic('open')}Open the task</button>
+        <button class="btn ghost" data-act="ans" data-how="seen" data-who="${who}">Seen, I will do it next</button>
+      </div>
+      <div class="fnote">Brijesh sees "Seen" as soon as you tap any button. This screen cannot be closed another way.</div>
+    </div></div>`
+  const conf = ['#FFE600', '#10B981', '#f1f5f9'].flatMap((c, j) => [0, 1, 2, 3].map((k) => `<i style="left:${(j * 4 + k) * 8 + 3}%;background:${c};animation-delay:${((j * 4 + k) * .37) % 3}s"></i>`)).join('')
+  return `<div class="full grn" role="dialog" aria-modal="true" aria-labelledby="ffrom"><div class="conf">${conf}</div>${more}
+    <div class="fbox">
+      <div class="bigemo" aria-hidden="true">${e.emoji}</div>
+      <div class="from" id="ffrom">Brijesh says</div>
+      <div class="msg">${esc(e.line)}</div>
+      <div class="tbox"><div class="t">${TASK.title}</div>
+        <div class="kv"><span>You finished</span><b>${hm(S.parts[who].finishedAt)}</b></div>
+        <div class="kv"><span>Due was</span><b>${hm(DUE)} · ${S.parts[who].finishedAt <= DUE ? 'on time' : 'late'}</b></div></div>
+      <div class="facts"><button class="btn y" data-act="closeThanks" data-who="${who}" autofocus>Close</button></div>
+    </div></div>`
+}
+function pickerModal() {
+  const k = S.picker; if (!k) return ''
+  const EM = ['🙏', '👏', '🎉', '❤️', '👍', '⭐'], LN = ['Thank you', 'Great work', 'Well done', 'Super fast', 'Client is happy']
+  return `<div class="dim" data-act="pickClose"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh" data-stop>
+    <h2 id="mh">Thank ${PEOPLE[k.who].name}</h2>
+    <div class="sm">Finished "${TASK.title}" at ${hm(S.parts[k.who].finishedAt)}</div>
+    <div class="emo">${EM.map((e) => `<button class="${e === k.emoji ? 'on' : ''}" data-act="pickEmo" data-v="${e}" aria-label="${e}">${e}</button>`).join('')}</div>
+    <div class="lines">${LN.map((l) => `<button class="${!k.custom && l === k.line ? 'on' : ''}" data-act="pickLine" data-v="${l}">${l}</button>`).join('')}</div>
+    <input class="inp" id="custom" maxlength="60" placeholder="Or write your own line" value="${esc(k.custom || '')}">
+    <div class="mrow"><button class="btn" data-act="pickClose">Cancel</button>
+      <button class="btn y" data-act="send">Send ${k.emoji} ${esc((k.custom || '').trim() || k.line)}</button></div>
+  </div></div>`
+}
+
+const put = (id, html) => { const el = document.getElementById(id); if (el._h !== html) { el.innerHTML = html; el._h = html; return true } return false }   // only touch what changed, so animations do not restart
+function render() {
+  const v = S.viewer, giver = v === 'brijesh'
+  put('seg', Object.keys(PEOPLE).map((k) =>
+    `<button class="${k === v ? 'on' : ''}" data-act="view" data-v="${k}">${PEOPLE[k].full}${S.inbox[k]?.length ? `<span class="dot">${S.inbox[k].length}</span>` : ''}</button>`).join(''))
+  document.getElementById('hint').textContent = giver ? 'You are the person who gave the task.' : `You are ${PEOPLE[v].name}, the person doing the task.`
+  put('side', `<div class="brand"><i></i>Untitled</div>
+    <div class="nav">${ic('home')}Today</div>
+    <div class="nav ${giver ? '' : 'on'}">${ic('list')}My Work</div>
+    <div class="nav ${giver ? 'on' : ''}">${ic('users')}Team Work</div>
+    <div class="nav">${ic('user')}Me</div>
+    <div class="me"><div class="av" style="width:32px;height:32px">${PEOPLE[v].ini}</div><div class="sm" style="color:var(--ink)">${PEOPLE[v].name}</div></div>`)
+  const keepCustom = document.activeElement?.id === 'custom'
+  put('main', giver ? giverPage() : doerPage(v))
+  const layerNew = put('layer', (giver ? pickerModal() : fullScreen(v)) + (S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''))
+  const af = document.querySelector('#layer [autofocus]'); if (af && layerNew && !keepCustom) af.focus()
+  if (keepCustom && layerNew) { const c = document.getElementById('custom'); c.focus(); c.setSelectionRange(c.value.length, c.value.length) }
+}
+
+let shownFor = new Set()
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]'); if (!el) return
+  if (el.dataset.act === 'pickClose' && ev.target.closest('[data-stop]') && !el.matches('button')) return
+  const { act, who, v, how } = el.dataset
+  if (act === 'view') {
+    S.viewer = v; S.toast = null; render()
+    const top = S.inbox[v]?.[0]
+    if (top?.type === 'nudge' && !shownFor.has(top)) { shownFor.add(top); beep() }
+    return
+  }
+  if (act === 'nudge') return nudge(who)
+  if (act === 'ans') return answerNudge(who, how)
+  if (act === 'timer') return startStop(who)
+  if (act === 'finish') return finish(who)
+  if (act === 'thank') { S.picker = { who, emoji: '👏', line: 'Great work', custom: '' }; return render() }
+  if (act === 'pickEmo') { S.picker.emoji = v; return render() }
+  if (act === 'pickLine') { S.picker.line = v; S.picker.custom = ''; return render() }
+  if (act === 'pickClose') { S.picker = null; return render() }
+  if (act === 'send') return sendThanks()
+  if (act === 'closeThanks') { S.inbox[who].shift(); return render() }
+})
+document.addEventListener('input', (ev) => { if (ev.target.id === 'custom') { S.picker.custom = ev.target.value; render() } })
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && S.picker) { S.picker = null; render() } })   // the urgent screen ignores Escape on purpose
+document.getElementById('reset').onclick = () => { fresh(); shownFor = new Set(); render() }
+setInterval(() => { if (!S.picker) render() }, 1000)   // live timer + "time left"
+render()
+</script>
+</body>
+</html>
