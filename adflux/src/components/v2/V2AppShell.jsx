@@ -1149,7 +1149,7 @@ export function V2AppShell() {
           <AppUpdateBanner />
           {/* Phase 800.2 - "You were thanked" card, staff home screens only. Lazy, one read. */}
           {profile?.role && !['admin', 'co_owner'].includes(profile.role)
-            && ['/work', '/telecaller', '/my-work', '/manager', '/office', '/ops-home', '/ops-command', '/ops-desk', '/dashboard', '/hr', '/people'].includes(location.pathname) && (
+            && ['/work', '/telecaller', '/my-work', '/manager', '/office', '/ops-home', '/ops-command', '/ops-desk', '/dashboard', '/hr', '/people', '/s/today', '/tc/today', '/o/today', '/h/hiring'].includes(location.pathname)   /* Phase 949: + new home pages */ && (
             <Suspense fallback={null}><ThankedCard /></Suspense>
           )}
           {/* Phase 744 - call recording reminder. Native-only, people who make calls. */}
