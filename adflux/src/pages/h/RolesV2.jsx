@@ -25,7 +25,7 @@ const GROUPS = [ // [title, who, team_roles counted, rules(live) => rows]
     ['Incentive', 'Starts when sales cross 2 × salary: 5% on new clients, 2% on renewals. ₹10,000 bonus above 5 × salary.'],
     ['Travel', '₹3 a km from GPS, up to 200 km a day. Food by claim, up to ₹200 (Vadodara ₹0). Hotel up to A ₹1,100 · B ₹900 · C ₹700.'],
     ['Attendance', 'On time by 9:30. Late till 11:30. After 11:30 it is a half day. No check-in by 8:30 PM is absent.'],
-    ['Leave', v.leave, LEAVE_APR],
+    ['Leave', v.leave26, LEAVE_APR],
     ['Notice', '15 days in probation, 30 days after.']]],
   ['Sales Head', 'Leads the sales team', ['sales_manager'], () => [
     ['Score', "Half the team's average score, half the head's own 10-point checklist."],
@@ -41,7 +41,7 @@ const GROUPS = [ // [title, who, team_roles counted, rules(live) => rows]
     ['Incentive', "Same plan, with the person's own target number."],
     ['Travel', 'Off. Only "Other" claims.'],
     ['Attendance', 'Same as sales.'],
-    ['Leave', v.leave, LEAVE_APR],
+    ['Leave', v.leave26, LEAVE_APR],
     ['On screen only', 'Connect % and qualified leads a week show on her screen but do not change pay.']]],
   ['Operations', 'Operation Execution, Operation Head', ['ops_execution', 'ops_head'], (v) => [
     ['Daily target', 'No call or meeting target'],
@@ -79,6 +79,8 @@ async function loadRules() {
     count: (roles) => ur.data.filter(u => roles.includes(u.team_role)).length,
     v: {
       leave: `Every approved leave day cuts salary ÷ ${divisor}, paid or unpaid.`,
+      leave26: 'Every approved leave day cuts salary ÷ 26, paid or unpaid.', // pay engine keeps sales + telecaller on ÷ 26 (Phase 477)
+      leaveAll: `Every approved leave day cuts salary, paid or unpaid: ÷ 26 for sales and telecallers, ÷ ${divisor} for everyone else.`,
       meet: mode(tgt.filter(t => team[t.user_id] === 'sales').map(t => t.min_meetings)) || 5,
       calls: mode(tgt.filter(t => team[t.user_id] === 'telecaller').map(t => t.min_calls)) || 50,
     },
@@ -110,7 +112,7 @@ export default function RolesV2() {
       <div className="box" style={{ marginBottom: 16 }}><h3>For everyone</h3><div className="tl">
         {[['Salary', 'Typed for each person. No role has a default salary.'], ['New joiner', 'First month paid by days from the joining date.'],
           ['Probation', '6 months, as the offer letter says. HR sets the end date in the person file.'],
-          ['Leave', d.v.leave, LEAVE_APR],
+          ['Leave', d.v.leaveAll, LEAVE_APR],
           ['Training', d.steps.length ? `Every new joiner gets the list for their job (${d.steps.length} lists: ${d.steps.map(r => r.replace(/_/g, ' ')).join(', ')}). Edit them in Training steps by role.` : 'No role has steps written yet.'],
           ['Days off', 'Sundays and the holiday list.']].map(row)}</div></div>
       <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,420px),1fr))' }}>

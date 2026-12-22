@@ -252,7 +252,7 @@ export default function ApprovalsV2() {
           </div>
           <div className="box"><h3>{monthName} so far</h3>
             {[['Leave days approved', month.approvedLv], ['Forgotten time approved', month.approvedTime], ['Rejected', month.rejected]].map(([l, v]) => <div key={l} className="pt"><div>{l}<b className="num">{v}</b></div></div>)}
-            <p className="note">Until 31 March 2027 every approved leave day cuts pay by monthly salary ÷ {data.divisor}, paid or unpaid. From 1 April 2027, 6 days a year are free after 12 months of work. Travel claims and travel days are checked by Diya in Accounts.</p>
+            <p className="note">Until 31 March 2027 every approved leave day cuts pay by monthly salary ÷ 26 for sales and telecallers, ÷ {data.divisor} for everyone else, paid or unpaid. From 1 April 2027, 6 days a year are free after 12 months of work. Travel claims and travel days are checked by Diya in Accounts.</p>
           </div>
         </div>
       </div>
