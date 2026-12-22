@@ -17,9 +17,24 @@ import { RequestLeaveModal } from '../../components/leads/RepDayTools'
 import { Chips, useSave, must } from './CandidateSheets'
 import { PersonSheet, dmy } from './PersonSheet'
 import { loadPeople } from './PeopleV2'
+import { groupLeaves } from '../../utils/peopleWaiting'
 
 const dayStart = (d) => d + 'T00:00:00+05:30'
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10)
+const day = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+const LEAVE_ST = { pending: ['Waiting', 'amber'], approved: ['Approved', 'green'], rejected: ['Rejected', 'rose'] }
+// Her own leave, last 6 months + anything ahead, grouped like the Approvals page (one request = one row).
+async function loadMyLeave(uid, today) {
+  const { data, error } = await supabase.from('leaves').select('id, user_id, status, leave_type, reason, is_paid_request, is_half_day, created_at, leave_date, admin_note')
+    .eq('user_id', uid).in('status', ['pending', 'approved', 'rejected']).gte('leave_date', addDays(today, -183)).order('leave_date', { ascending: false }).limit(400)
+  if (error) throw error
+  return groupLeaves(data).map(g => {
+    const dates = [...g.dates].sort(), nd = dates.length * (g.is_half_day ? 0.5 : 1)
+    const type = { unpaid_absent: 'Absent' }[g.leave_type] || (g.leave_type || '').replace(/^./, c => c.toUpperCase())
+    return { key: g.ids[0], st: g.status, first: dates[0], note: g.status === 'rejected' ? g.admin_note : null,
+      line: `${dates.length === 1 ? day(dates[0]) : `${day(dates[0])} to ${day(dates[dates.length - 1])}`} · ${nd} ${nd === 1 ? 'day' : 'days'}${g.is_half_day ? ' (half)' : ''} · ${type}${g.reason ? ` · "${g.reason}"` : ''}` }
+  }).sort((a, b) => b.first.localeCompare(a.first))
+}
 
 async function loadMe(uid) {
   const today = istTodayISO(), month = today.slice(0, 8) + '01'
@@ -83,10 +98,14 @@ export default function MeV2() {
   }, [me?.id])
   const navigate = useNavigate()
   const [d, setD] = useState(null)
+  const [leave, setLeave] = useState(null) // { rows } | { err }
+  const [allLeave, setAllLeave] = useState(false)
   const [error, setError] = useState(null)
   const [sheet, setSheet] = useState(null) // 'leave' | 'talk' | 'out' | { kind: 'file', data }
   const load = useCallback(() => me?.id && loadMe(me.id).then(x => { setD(x); setError(null) }, setError), [me?.id])
   useEffect(() => { load() }, [load])
+  const loadLeave = useCallback(() => me?.id && loadMyLeave(me.id, istTodayISO()).then(rows => setLeave({ rows }), err => setLeave({ err })), [me?.id])
+  useEffect(() => { loadLeave() }, [loadLeave])
 
   const sub = [me?.name, me?.designation || 'HR'].filter(Boolean).join(' · ')
   if (error) return <HrFrame title="Me" sub={sub}><p className="err" role="alert">Could not load. {error.message}</p><button type="button" className="btn o" onClick={load}><RotateCw size={16} strokeWidth={1.6} />Retry</button></HrFrame>
@@ -140,13 +159,23 @@ export default function MeV2() {
           <p className="note">The list fills itself from notes you marked for the owner.</p></div>
         <div className="box"><h3>My leave</h3>
           <button type="button" className="btn o" style={{ width: '100%' }} onClick={() => setSheet('leave')}><Plus size={16} strokeWidth={1.6} />Ask for leave</button>
-          <p className="note">The owner approves your leave.</p></div>
+          {!leave && <div className="skel" style={{ height: 60, marginTop: 12 }} />}
+          {leave?.err && <><p className="err" role="alert">Could not load your leave. {leave.err.message}</p><button type="button" className="btn o" onClick={loadLeave}><RotateCw size={16} strokeWidth={1.6} />Retry</button></>}
+          {leave?.rows && (leave.rows.length ? <div style={{ marginTop: 12 }}>
+            {(allLeave ? leave.rows : leave.rows.slice(0, 5)).map(x => (
+              <div key={x.key} className="rr" style={{ cursor: 'default', alignItems: 'flex-start' }}>
+                <span style={{ flex: 1 }}>{x.line}{x.note && <small style={{ display: 'block', marginTop: 2 }}>Owner: {x.note}</small>}</span>
+                <b style={{ color: `var(--${LEAVE_ST[x.st][1]}-t)`, fontWeight: 600 }}>{LEAVE_ST[x.st][0]}</b>
+              </div>))}
+            {leave.rows.length > 5 && <button type="button" className="link" style={{ minHeight: 44 }} onClick={() => setAllLeave(v => !v)}>{allLeave ? 'Show less' : `Show all ${leave.rows.length}`}</button>}
+          </div> : <p className="note">No leave in the last 6 months.</p>)}
+          <p className="note">The owner approves your leave. Last 6 months and days ahead.</p></div>
         <div className="box"><h3>My profile</h3>
           <button type="button" className="btn o" style={{ width: '100%' }} onClick={openFile}><User size={16} strokeWidth={1.6} />Open profile</button>
           <button type="button" className="btn o" style={{ width: '100%', marginTop: 10 }} onClick={() => setSheet('out')}><LogOut size={16} strokeWidth={1.6} />Sign out</button></div>
       </div>
 
-      {sheet === 'leave' && <RequestLeaveModal userId={me.id} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); toastSuccess('Leave request sent to the owner.') }} />}
+      {sheet === 'leave' && <RequestLeaveModal userId={me.id} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); toastSuccess('Leave request sent to the owner.'); loadLeave() }} />}
       {sheet === 'talk' && <TalkSheet me={me} today={d.today} last={last} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); load() }} />}
       {sheet === 'out' && <HrSheet open onClose={() => setSheet(null)} title="Sign out?"
         footer={<><button type="button" className="btn o" onClick={() => setSheet(null)}>Stay signed in</button>
