@@ -200,7 +200,6 @@ export default function PeopleV2() {
 
   const notIn = working.filter(p => p.today === 'not'), onLeave = working.filter(p => p.today === 'leave')
   const a = needs[0], person = sheet && data.people.find(p => p.id === sheet.id)
-  const yr = data.today.slice(0, 4)
   const row = (p, i, line2, btn) => (
     <div key={p.id + (line2?.key || '')} className="row td" style={{ '--i': i }}>
       <UserAvatar className="av2" name={p.name} url={p.profile_image_url} userId={p.id} />
@@ -237,7 +236,7 @@ export default function PeopleV2() {
       <div className="st2">
         {[['Working', working.length, 'green', Users], ['Not in yet', notIn.length, 'rose', Clock, data.offToday ? 'Off today' : notIn.map(p => p.name.split(' ')[0]).join(', ')],
           ['On leave today', onLeave.length, 'violet', Calendar, onLeave.map(p => p.name.split(' ')[0]).join(', ')], ['Papers missing', working.filter(p => p.missing.length).length, 'rose', FileText],
-          ['On probation', working.filter(p => p.probation_until && !p.probation_decision).length, 'amber', Clock], ['Left this year', left.filter(p => (p.left_on || '').startsWith(yr)).length, 'blue', Undo2]].map(([l, v, c, I, s], i) => (
+          ['On probation', working.filter(p => p.probation_until && !p.probation_decision).length, 'amber', Clock], ['Left', left.length, 'blue', Undo2]].map(([l, v, c, I, s], i) => (
           <div key={l} className="sti" style={{ '--i': i, '--tc': `var(--${c})`, '--tt': `var(--${c}-t)` }}>
             <span className="it"><I size={18} strokeWidth={1.6} /></span>
             <div><small>{l}</small><b className="num">{v}</b>{s && <small>{s}</small>}</div>

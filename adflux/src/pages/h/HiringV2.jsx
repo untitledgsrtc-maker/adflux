@@ -117,7 +117,7 @@ export default function HiringV2() {
       const sub = offer && OPEN.has(step.stage) ? `${rupees(offer.fixed_salary_monthly)} a month${offer.joining_date ? ' · joins ' + shortDate(offer.joining_date) : ''}` : step.stage === 'joining' || step.stage === 'done' ? '' : callLine(calls, c.created_at, today) // joined people: the call line is noise
       return { c, offer, calls, events: data.eventsBy[c.id] || [], run, step, sub, since: offer?.created_at || c.created_at, joinedOn }
     })
-    const mine = rows.filter(r => r.step.mine).sort((a, b) => (b.step.tone === 'rose') - (a.step.tone === 'rose') || Date.parse(a.since) - Date.parse(b.since)) // red (late / sent back) first
+    const mine = rows.filter(r => r.step.mine).sort((a, b) => (b.step.tone === 'rose') - (a.step.tone === 'rose') || (a.step.tone === 'rose' && a.c.next_at && b.c.next_at ? Date.parse(a.c.next_at) - Date.parse(b.c.next_at) : 0) || Date.parse(a.since) - Date.parse(b.since)) // red (late / sent back) first; two late timed ones: earliest time first (matches the list)
     const callsToday = Object.values(data.callsBy).flat().filter(k => istDay(k.call_at) === today)
     const month = today.slice(0, 7)
     const isJoined = r => (r.step.stage === 'joining' || r.step.stage === 'done') && r.joinedOn?.slice(0, 7) === month && r.joinedOn <= today
