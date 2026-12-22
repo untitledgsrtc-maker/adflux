@@ -84,7 +84,7 @@ import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import NativeOnboarding from '../native/NativeOnboarding'
 import {
   LayoutDashboard, FileText, CheckSquare, Users, Building2,
-  Repeat, Gift, LogOut, Search, Bell, Plus, Menu, X,
+  Repeat, Gift, LogOut, Search, Bell, Plus, Menu, X, ChevronRight,
   TrendingUp, UserCircle2, UserPlus, Contact2, MapPin, Tv, FileBox,
   Inbox, Sparkles, Phone, Sun, Mic, Clock as ClockIcon, Wallet, Megaphone, MessageCircle,
   IndianRupee, GraduationCap, Activity, Gauge, Briefcase,
@@ -97,6 +97,8 @@ import { useAuth } from '../../hooks/useAuth'
 import { useQuoteStore } from '../../store/quoteStore'
 import { initials } from '../../utils/formatters'
 import '../../styles/v2.css'
+import UserAvatar from '../common/UserAvatar'
+import { isOpsNew } from '../../utils/opsTrial'
 
 /* ─── Nav definitions ─── */
 // PRIVILEGED = admin / owner / co_owner — full access including the
@@ -311,12 +313,12 @@ const OPS_HEAD_NAV = [
 // The home (/ops-home) folds Tickets / Down-now / Log-issue / Check-in; those
 // routes stay as deep-links reached from the home's strip + list + buttons.
 const OPS_EXEC_NAV = [
-  { to: '/ops-home',          label: 'Home',           icon: LayoutDashboard },
-  { to: '/ops-performance',   label: 'My Performance', icon: TrendingUp },
-  { to: '/calls',             label: 'My Calls',       icon: Phone },
-  { to: '/my-offer',          label: 'My Offer',       icon: FileText },
-  { to: '/my-work',           label: 'My Work',        icon: Briefcase },   // Phase 417 - every role that can be given a Work task can open it
-  { to: '/work-profile',      label: 'My profile',     icon: UserCircle2 },   // Phase 452 - hours, calendar and tasks page for people with no Work-staff menu
+  { to: '/ops-home',          label: 'Home', gu: 'હોમ',           icon: LayoutDashboard },
+  { to: '/ops-performance',   label: 'My Performance', gu: 'મારું કામકાજ', icon: TrendingUp },
+  { to: '/calls',             label: 'My Calls', gu: 'મારા કૉલ',       icon: Phone },
+  { to: '/my-offer',          label: 'My Offer', gu: 'મારી ઓફર',       icon: FileText },
+  { to: '/my-work',           label: 'My Work', gu: 'મારું કામ',        icon: Briefcase },   // Phase 417 - every role that can be given a Work task can open it
+  { to: '/work-profile',      label: 'My profile', gu: 'મારી પ્રોફાઇલ',     icon: UserCircle2 },   // Phase 452 - hours, calendar and tasks page for people with no Work-staff menu
 ]
 // Phase 251.3 — ops MOBILE bottom nav = operational only (owner: no personal
 // trio in the bottom bar). The trio lives on the desktop sidebar + the ⋯ drawer.
@@ -689,6 +691,9 @@ export function V2AppShell() {
   const isHR         = profile?.role === 'hr'   // Phase 109 — HR login
   const isAccounts   = profile?.role === 'accounts'   // Phase 182 — Accounts login
   const isOps        = profile?.role === 'operation_head' || profile?.role === 'operation_executive'  // Phase 230
+  const opsNw        = isOpsNew(profile)   // Phase 948: technicians get the side menu in the new operations look
+  // Same key as the ગુ / EN switch in components/ops2/ui.jsx; read when the menu opens.
+  const opsGu        = opsNw && drawerOpen && (() => { try { return localStorage.getItem('ops2_lang') === 'gu' } catch { return false } })()
   const isStaff      = profile?.role === 'staff'   // Phase 365 — creative / office staff
   const isOfficeAdmin = profile?.role === 'office_admin'   // Phase 391
   const baseNav =
@@ -1200,11 +1205,20 @@ export function V2AppShell() {
       {drawerOpen && (
         <div className="v2d-mdrawer" onClick={() => setDrawerOpen(false)}>
           <aside
-            className="v2d-mdrawer-inner"
+            className={`v2d-mdrawer-inner${opsNw ? ' ops-nw' : ''}`}
             onClick={e => e.stopPropagation()}
           >
             <div className="v2d-mdrawer-head">
-              <div className="v2d-brand">
+              {opsNw ? (
+                <div className="opm-me">
+                  <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={profile?.id} size={44} className="opm-av" />
+                  <div className="opm-t">
+                    <span className="opm-eye">{opsGu ? 'ઓપરેશન' : 'Operations'}</span>
+                    <b>{profile?.name || 'User'}</b>
+                    <span className="opm-mail">{user?.email || '—'}</span>
+                  </div>
+                </div>
+              ) : <div className="v2d-brand">
                 <span className="v2d-brand-mark">UA</span>
                 <div>
                   <div className="v2d-brand-t">Untitled OS</div>
@@ -1220,7 +1234,7 @@ export function V2AppShell() {
               : 'Sales'
             }</div>
                 </div>
-              </div>
+              </div>}
               <button
                 className="v2d-mdrawer-close"
                 onClick={() => setDrawerOpen(false)}
@@ -1241,8 +1255,9 @@ export function V2AppShell() {
                     onClick={() => setDrawerOpen(false)}
                   >
                     <Icon size={17} />
-                    <span>{item.label}</span>
+                    <span>{opsGu && item.gu ? <>{item.gu}<small>{item.label}</small></> : item.label}</span>
                     {navBadges[item.to] > 0 && <span className="v2d-nav-badge" aria-label={`${navBadges[item.to]} waiting`}>{navBadges[item.to]}</span>}
+                    {opsNw && <ChevronRight size={18} strokeWidth={1.6} className="opm-go" />}
                   </Link>
                 )
               })}
@@ -1271,7 +1286,7 @@ export function V2AppShell() {
                 </div>
                 <button onClick={handleLogout}>
                   <LogOut size={16} />
-                  <span>Log out</span>
+                  <span>{opsGu ? <>લૉગ આઉટ<small>Log out</small></> : 'Log out'}</span>
                 </button>
               </div>
             </nav>

@@ -1327,6 +1327,30 @@
 /* Make sure sidebar's nav spacer + foot work at mobile */
 .v2d-mdrawer-inner .v2d-nav { flex: 1; }
 
+/* Phase 948: technicians' side menu in the new operations look (ops2.css .tech.nw): same items, photo on top,
+   rounded rows with an icon box. Only .ops-nw; every other role keeps the menu above. */
+.v2d-mdrawer-inner.ops-nw { width: min(320px, 88vw); background: var(--bg); border-right-color: var(--border); padding: max(env(safe-area-inset-top, 0px), 14px) 14px max(env(safe-area-inset-bottom, 0px), 16px); color: var(--text); }
+.ops-nw .v2d-mdrawer-head { align-items: center; margin-bottom: 18px; }
+.ops-nw .opm-me { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+.ops-nw .opm-av { background: var(--success-soft); color: var(--text); font-family: var(--font-display); font-weight: 600; }
+.ops-nw .opm-t { display: grid; min-width: 0; line-height: 1.3; }
+.ops-nw .opm-eye { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+.ops-nw .opm-t b { font-family: var(--font-display); font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ops-nw .opm-mail { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ops-nw .v2d-mdrawer-close { width: 44px; height: 44px; border-radius: 50%; border-color: var(--border-strong); background: var(--surface); color: var(--text); }
+.ops-nw .v2d-nav { gap: 8px; }
+.ops-nw .v2d-nav a, .ops-nw .v2d-nav button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 9px 14px 9px 10px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 500; }
+.ops-nw .v2d-nav a:hover, .ops-nw .v2d-nav button:hover { background: var(--surface); border-color: var(--text-muted); color: var(--text); }
+.ops-nw .v2d-nav a:focus-visible, .ops-nw .v2d-nav button:focus-visible, .ops-nw .v2d-mdrawer-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ops-nw .v2d-nav a > svg:first-child, .ops-nw .v2d-nav button > svg:first-child { box-sizing: border-box; width: 36px; height: 36px; padding: 9px; border-radius: 12px; background: var(--surface-2); color: var(--text); stroke-width: 1.6; flex: none; }
+.ops-nw .v2d-nav a > span:not(.v2d-nav-badge), .ops-nw .v2d-nav button > span { flex: 1; min-width: 0; text-align: left; line-height: 1.3; }
+.ops-nw .v2d-nav small { display: block; font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.ops-nw .v2d-nav a .opm-go { color: var(--text-muted); flex: none; }
+.ops-nw .v2d-nav a.is-active { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.ops-nw .v2d-nav a.is-active > svg:first-child { background: var(--accent); color: var(--accent-fg); }
+.ops-nw .v2d-nav-foot { border-top: 0; padding-top: 0; }
+.ops-nw .v2d-side-me { display: none; }
+
 /* ── Mobile-nav needs a row wrapper ── */
 .v2d-mnav-items { display: grid; width: 100%; grid-template-columns: repeat(var(--cols, 4), 1fr); }
 .v2d-mnav-item { text-decoration: none; }
