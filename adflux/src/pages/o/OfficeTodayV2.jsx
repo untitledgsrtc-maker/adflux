@@ -3,7 +3,7 @@
 // and approvals come out the same. Old /my-work stays for everyone else. Hours: /o/hours; Day report: OfficeReportSheet.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Play, Pause, Check, Plus, Clock, Send, Coffee, AlertTriangle, LayoutGrid, List, Undo2, Bell, MessageSquare } from 'lucide-react'
+import { Play, Pause, Check, Plus, Clock, Send, Coffee, AlertTriangle, LayoutGrid, List, Undo2, Bell, MessageSquare, Heart } from 'lucide-react'
 import '../../styles/office-new.css'
 import { supabase } from '../../lib/supabase'
 import { workRpc } from '../../utils/workFinish'
@@ -20,6 +20,7 @@ import OfficeAskSheet from '../../components/office/OfficeAskSheet'
 import OfficeReportSheet from '../../components/office/OfficeReportSheet'
 import { ShotPick, saveFinishShot } from '../../components/office/FinishShot'
 import OfficeUrgentAlert from '../../components/office/OfficeUrgentAlert'
+import ThanksPicker from '../../components/work/ThanksPicker'
 import { paidOnTime, loadOfficeScores, monthRange } from '../../components/work/OnTimeScoreCard'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
@@ -59,6 +60,8 @@ export default function OfficeTodayV2() {
   const [entries, setEntries] = useState([])
   const [parts, setParts] = useState([])
   const [nudged, setNudged] = useState([])
+  const [thanked, setThanked] = useState({})   // Phase 941.1: part_id -> thanks she already sent
+  const [thankFor, setThankFor] = useState(null)
   const [history, setHistory] = useState([])
   const [score, setScore] = useState(null)
   const [now, setNow] = useState(Date.now())
@@ -113,6 +116,9 @@ export default function OfficeTodayV2() {
       setExtra({ cm })
     })
     supabase.from('work_report_shares').select('shared_at').eq('user_id', uid).eq('work_date', today).maybeSingle().then(({ data }) => setShared(data?.shared_at || null))
+    const fin = (ak.data || []).filter((x) => x.status === 'finished').map((x) => x.id)
+    if (fin.length) supabase.from('work_task_thanks').select('part_id,emoji,line').in('part_id', fin)
+      .then(({ data }) => setThanked(Object.fromEntries((data || []).map((t) => [t.part_id, t]))))
     supabase.from('work_task_nudges').select('part_id').eq('user_id', uid).gte('created_at', dayStartISO(addDaysISO(today, -2)))
       .then(({ data }) => setNudged((data || []).map((r) => r.part_id)))
     supabase.from('work_time_entries').select('task_label,project_id').eq('user_id', uid).order('started_at', { ascending: false }).limit(60)
@@ -385,7 +391,7 @@ export default function OfficeTodayV2() {
                 flt={flt} setFlt={setFlt}
                 onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
               <LaterFold later={later} open={open.later} onToggle={() => setOpen((o) => ({ ...o, later: !o.later }))} runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
-              <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} />
+              <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} thanked={thanked} onThank={setThankFor} />
               <div style={{ maxWidth: 420, marginTop: 22 }}>{myDay}</div>
             </>
           : <div className="lay">
@@ -395,7 +401,7 @@ export default function OfficeTodayV2() {
                   onPlay={play} onPause={pause} hint="tick = done · play = start the timer"
                   empty="List done for today" />
                 <LaterFold later={later} open={open.later} onToggle={() => setOpen((o) => ({ ...o, later: !o.later }))} runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
-                <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} />
+                <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} thanked={thanked} onThank={setThankFor} />
                 {doneToday.length > 0 && <section className="grp">
                   <button type="button" className="more donet" onClick={() => setOpen((o) => ({ ...o, done: !o.done }))}>{doneToday.length} done today · {open.done ? 'Hide' : 'Show'}</button>
                   {open.done && <JobList xs={doneToday} all busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} bare />}
@@ -412,6 +418,7 @@ export default function OfficeTodayV2() {
       {report && <OfficeReportSheet uid={uid} name={profile?.name} today={today} entries={entries} items={items} secs={todaySecs} projName={projName} onClose={() => { setReport(false); load() }} />}
       {newTask && <OfficeAskSheet projects={projects} users={users} meId={uid} to="" onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} />}
       <OfficeUrgentAlert onStarted={load} />
+      {thankFor && <ThanksPicker partId={thankFor.id} name={nameOf(thankFor.assignee_id).split(' ')[0]} title={thankFor.title} onClose={() => setThankFor(null)} onSent={(t) => setThanked((m) => ({ ...m, [thankFor.id]: t }))} />}
       {reopen && <ReopenSheet item={reopen} busy={busy} today={today} onClose={() => setReopen(null)}
         onReopen={async () => { const ok = await rpc('work_move_part', { p_part: reopen.id, p_to: 'in_process' }, reopenMsg(reopen, today)); if (ok) setReopen(null) }} />}
       {doneAsk && <DoneSheet item={doneAsk} busy={busy} onClose={() => setDoneAsk(null)}
@@ -577,7 +584,7 @@ function LaterFold({ later, open, onToggle, runId, busy, today, onTick, onOpen, 
 }
 
 // Jobs she gave other people (read only, same data as the old "Asked by me" tab; no remind button: there is no save for it yet).
-function AskedBy({ rows, nameOf, today, busy, onAskAgain, onRemind, canRemind }) {
+function AskedBy({ rows, nameOf, today, busy, onAskAgain, onRemind, canRemind, thanked = {}, onThank }) {
   if (!rows.length) return null
   return (
     <section className="grp">
@@ -592,6 +599,9 @@ function AskedBy({ rows, nameOf, today, busy, onAskAgain, onRemind, canRemind })
                 <span>{nameOf(r.assignee_id).split(' ')[0]}{dt ? ` · due ${dt}` : ''}{r.declined && r.reject_reason && <em style={{ fontStyle: 'normal', color: 'var(--rose-t)' }}> · {r.reject_reason}</em>}</span></div>
               <span className={`tag ${cls}`}>{lbl}</span>
               {r.declined ? <button type="button" className="ib pl" aria-label="Ask someone else" onClick={onAskAgain}><Undo2 size={18} strokeWidth={1.6} /></button>
+                : r.status === 'finished' ? (thanked[r.id]
+                  ? <span className="tag t-grey" title={`You sent ${thanked[r.id].line}`}>{thanked[r.id].emoji} Thanked</span>
+                  : <button type="button" className="ib pl" aria-label={`Say thanks to ${nameOf(r.assignee_id).split(' ')[0]}`} title="Say thanks" onClick={() => onThank(r)}><Heart size={18} strokeWidth={1.6} /></button>)
                 : (r.status === 'assigned' || r.status === 'in_process') && canRemind(r.assignee_id) && <button type="button" className="ib pl" disabled={busy} aria-label={`Remind ${nameOf(r.assignee_id).split(' ')[0]}`} onClick={() => onRemind(r)}><Bell size={18} strokeWidth={1.6} /></button>}
             </div>
           )
