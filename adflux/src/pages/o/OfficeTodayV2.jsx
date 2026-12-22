@@ -21,6 +21,7 @@ import OfficeReportSheet from '../../components/office/OfficeReportSheet'
 import { ShotPick, saveFinishShot } from '../../components/office/FinishShot'
 import OfficeUrgentAlert from '../../components/office/OfficeUrgentAlert'
 import ThanksPicker from '../../components/work/ThanksPicker'
+import TaskDetailModal from '../../components/work/TaskDetailModal'
 import { paidOnTime, loadOfficeScores, monthRange } from '../../components/work/OnTimeScoreCard'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
@@ -62,6 +63,7 @@ export default function OfficeTodayV2() {
   const [nudged, setNudged] = useState([])
   const [thanked, setThanked] = useState({})   // Phase 941.1: part_id -> thanks she already sent
   const [thankFor, setThankFor] = useState(null)
+  const [askOpen, setAskOpen] = useState(null)   // Phase 941.3: task id of an 'Asked by me' row opened in the task window
   const [history, setHistory] = useState([])
   const [score, setScore] = useState(null)
   const [now, setNow] = useState(Date.now())
@@ -391,7 +393,7 @@ export default function OfficeTodayV2() {
                 flt={flt} setFlt={setFlt}
                 onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
               <LaterFold later={later} open={open.later} onToggle={() => setOpen((o) => ({ ...o, later: !o.later }))} runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
-              <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} thanked={thanked} onThank={setThankFor} />
+              <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} thanked={thanked} onThank={setThankFor} onOpen={(r) => setAskOpen(r.task?.id)} />
               <div style={{ maxWidth: 420, marginTop: 22 }}>{myDay}</div>
             </>
           : <div className="lay">
@@ -401,7 +403,7 @@ export default function OfficeTodayV2() {
                   onPlay={play} onPause={pause} hint="tick = done · play = start the timer"
                   empty="List done for today" />
                 <LaterFold later={later} open={open.later} onToggle={() => setOpen((o) => ({ ...o, later: !o.later }))} runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
-                <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} thanked={thanked} onThank={setThankFor} />
+                <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} thanked={thanked} onThank={setThankFor} onOpen={(r) => setAskOpen(r.task?.id)} />
                 {doneToday.length > 0 && <section className="grp">
                   <button type="button" className="more donet" onClick={() => setOpen((o) => ({ ...o, done: !o.done }))}>{doneToday.length} done today · {open.done ? 'Hide' : 'Show'}</button>
                   {open.done && <JobList xs={doneToday} all busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} bare />}
@@ -418,6 +420,7 @@ export default function OfficeTodayV2() {
       {report && <OfficeReportSheet uid={uid} name={profile?.name} today={today} entries={entries} items={items} secs={todaySecs} projName={projName} onClose={() => { setReport(false); load() }} />}
       {newTask && <OfficeAskSheet projects={projects} users={users} meId={uid} to="" onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} />}
       <OfficeUrgentAlert onStarted={load} />
+      {askOpen && <TaskDetailModal taskId={askOpen} uid={uid} isHead={false} nameOf={nameOf} projectName={projName} onClose={() => setAskOpen(null)} onChanged={load} />}
       {thankFor && <ThanksPicker partId={thankFor.id} name={nameOf(thankFor.assignee_id).split(' ')[0]} title={thankFor.title} onClose={() => setThankFor(null)} onSent={(t) => setThanked((m) => ({ ...m, [thankFor.id]: t }))} />}
       {reopen && <ReopenSheet item={reopen} busy={busy} today={today} onClose={() => setReopen(null)}
         onReopen={async () => { const ok = await rpc('work_move_part', { p_part: reopen.id, p_to: 'in_process' }, reopenMsg(reopen, today)); if (ok) setReopen(null) }} />}
@@ -584,7 +587,7 @@ function LaterFold({ later, open, onToggle, runId, busy, today, onTick, onOpen, 
 }
 
 // Jobs she gave other people (read only, same data as the old "Asked by me" tab; no remind button: there is no save for it yet).
-function AskedBy({ rows, nameOf, today, busy, onAskAgain, onRemind, canRemind, thanked = {}, onThank }) {
+function AskedBy({ rows, nameOf, today, busy, onAskAgain, onRemind, canRemind, thanked = {}, onThank, onOpen }) {
   if (!rows.length) return null
   return (
     <section className="grp">
@@ -594,7 +597,8 @@ function AskedBy({ rows, nameOf, today, busy, onAskAgain, onRemind, canRemind, t
           const [cls, lbl] = r.declined ? ['t-red', 'Declined'] : r.status === 'finished' ? ['t-green', 'Finished'] : r.status === 'in_process' ? ['t-green', 'In process'] : r.status === 'postponed' ? ['t-amber', 'Postponed'] : ['t-grey', 'Not started']
           const dt = r.status !== 'finished' ? dueText({ ...r, status: r.status }, today) : ''
           return (
-            <div key={r.id} className="row" style={{ '--i': k, paddingLeft: 14 }}>
+            <div key={r.id} className="row" style={{ '--i': k, paddingLeft: 14, cursor: 'pointer' }} role="button" tabIndex={0}
+              onClick={(e) => { if (!e.target.closest('button')) onOpen(r) }} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(r) }}>
               <div className="tx"><b>{r.title}</b>
                 <span>{nameOf(r.assignee_id).split(' ')[0]}{dt ? ` · due ${dt}` : ''}{r.declined && r.reject_reason && <em style={{ fontStyle: 'normal', color: 'var(--rose-t)' }}> · {r.reject_reason}</em>}</span></div>
               <span className={`tag ${cls}`}>{lbl}</span>

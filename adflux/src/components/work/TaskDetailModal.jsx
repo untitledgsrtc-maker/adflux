@@ -87,7 +87,7 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
   const rpc = async (name, args) => { const { error } = await workRpc(name, args); if (error) throw error }
 
   const task = data?.task
-  // Phase 418 - the creator (before anyone starts it and before its due date) or a head / admin can delete. The server decides and says why not.
+  // Phase 418 / 941.3 - the creator (unless it has work from an earlier month) or a head / admin can delete. The server decides and says why not.
   const deleteTask = async () => {
     if (latch.current || !task) return
     const ok = await confirmDialog({ title: 'Delete this task?', message: `"${task.title}" will be removed for everyone on it and they will be told. A copy is kept so an admin can bring it back.`, confirmLabel: 'Delete', danger: true })
