@@ -110,8 +110,8 @@ export default function OpsTechApp() {
       const [sRes, tRes, cRes, iRes, wRes, payRes, callRes, mRes] = await Promise.all([
         supabase.from('ops_screens').select('id, name, status, camera_active, last_response_at, depot_id').in('depot_id', ids).eq('is_active', true),
         supabase.from('ops_tickets').select('id, depot_id, screen_id, type, source, status, cause, notes, created_at, resolved_at, cant_fix_reason, cant_fix_at, issue_type_id, photo_path, fix_photo_path, requested_by').eq('assigned_to', uid).in('status', ['open', 'in_progress', 'resolved'])
-          // Phase 945: a started job never drops off his list, however old; the same for one fixed today
-          .or(`created_at.gte.${new Date(Date.now() - 30 * 86400000).toISOString()},status.eq.in_progress,resolved_at.gte.${new Date(dayStart).toISOString()}`).order('created_at'),
+          // Phase 945: a started job never drops off his list, however old; the same for an open photo job (947) and one fixed today
+          .or(`created_at.gte.${new Date(Date.now() - 30 * 86400000).toISOString()},status.eq.in_progress,and(type.eq.photo_request,status.eq.open),resolved_at.gte.${new Date(dayStart).toISOString()}`).order('created_at'),
         supabase.from('ops_depot_contacts').select('id, depot_id, role_en, role_gu, name, phone, display_order').in('depot_id', ids).order('display_order'),
         supabase.from('ops_issue_types').select('id, issue_en, issue_gu, solution_en, solution_gu, display_order').eq('is_active', true).order('display_order'),
         supabase.from('work_sessions').select('id, check_in_at').eq('user_id', uid).eq('work_date', today).maybeSingle(),
@@ -315,11 +315,12 @@ export default function OpsTechApp() {
 function VisitCard({ nw, f, i, st, onOpen }) {
   if (!st) return null
   const job = f.src === 'photo'
-  // in-process ticket: count only screens still offline (the rest came back)
-  const nBad = f.status === 'work' ? f.scrIds.filter(id => st.scr.find(x => x.id === id)?.status !== 'online').length : f.scr.length
+  // in-process or can't-fix ticket: count only screens still offline (the rest came back)
+  const onJob = f.status === 'work' || f.status === 'cant'
+  const nBad = onJob ? f.scrIds.filter(id => st.scr.find(x => x.id === id)?.status !== 'online').length : f.scr.length
   const tone = f.status === 'cant' ? 'wa' : job ? 'in' : nw && f.src === 'cam' ? 'wa' : nBad >= 3 ? 'da' : 'wa'
   // new look: mark the real screen positions and print their numbers (two cards for one station were looking like a repeat)
-  const badScr = st.scr.filter(x => f.scrIds?.includes(x.id) && (f.status !== 'work' || x.status !== 'online'))
+  const badScr = st.scr.filter(x => f.scrIds?.includes(x.id) && (!onJob || x.status !== 'online'))
   const badN = new Set(badScr.map(x => x.n)); const badLbl = badScr.map(x => x.lbl)
   return <button className={'card vcard v-' + tone} onClick={onOpen}>
     {i != null ? <span className="vnum num">{i + 1}</span> : <Tile n={SRC[f.src][2]} tone={tone} s={40} />}
