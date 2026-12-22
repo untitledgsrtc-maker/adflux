@@ -179,7 +179,7 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
       <div className="lbl">Leave · this year</div>
       <div className="tl">
         <div><span>Taken</span><b>{p.leaveDays} day{p.leaveDays === 1 ? '' : 's'}</b></div>
-        {sal > 0 && <div><span>Each leave day cuts</span><b>{rupees(sal / data.divisor)}</b></div>}
+        {sal > 0 && <div><span>Each leave day cuts</span><b>{rupees(sal / (['sales', 'telecaller'].includes(p.role) ? 26 : data.divisor))}</b></div>}
       </div>
 
       {p.is_active !== false && <>

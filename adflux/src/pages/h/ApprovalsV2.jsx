@@ -60,6 +60,8 @@ async function loadAll(today) {
     users: ur.data.filter(u => u.is_active && u.role !== 'agency'), names: Object.fromEntries(ur.data.map(u => [u.id, u.name])), /* names include people who left, for Leave history */ leaves: groupLeaves(pr.data), monthLeaves: mr.data,
     times: tr.data, decided: dr.data, projects: Object.fromEntries(jr.data.map(x => [x.id, x.name])),
     salary: Object.fromEntries(sr.data.map(x => [x.user_id, Number(x.monthly_salary) || 0])), holidays: hr.data.map(x => x.holiday_date), divisor,
+    // same rule as the pay engine: sales + telecaller stay on ÷ 26 (Phase 477), everyone else the live divisor
+    div: ((role) => (id) => ['sales', 'telecaller'].includes(role[id]) ? 26 : divisor)(Object.fromEntries(ur.data.map(u => [u.id, u.role]))),
   }
 }
 
@@ -107,7 +109,7 @@ export default function ApprovalsV2() {
       return {
         key: 'l' + g.ids[0], kind: 'leave', g, uid: g.user_id, name: name(g.user_id), since: g.created_at, label: 'Leave',
         line: `${daysText(dates)} · ${nd} ${nd === 1 ? 'day' : 'days'}${g.is_half_day ? ' (half)' : ''} · ${TYPE[g.leave_type] || g.leave_type}${g.reason ? ` · "${g.reason}"` : ''}`,
-        pay: `Asked as ${g.is_paid_request ? 'paid' : 'unpaid'}${sal ? ` · cuts ${rupees(sal / data.divisor * nd)} from pay` : ''}`,
+        pay: `Asked as ${g.is_paid_request ? 'paid' : 'unpaid'}${sal ? ` · cuts ${rupees(sal / data.div(g.user_id) * nd)} from pay` : ''}`,
         warn: before ? `Already has ${before} leave ${before === 1 ? 'day' : 'days'} this month.` : '',
         own: g.user_id === me?.id && me?.role === 'hr',
       }
@@ -338,7 +340,7 @@ export function AddLeaveSheet({ data, me, onClose, onSaved, who: whoFirst }) { /
         <option value="">Pick a person</option>
         {people.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
       </select>}
-      {sal > 0 && <p className="note">Each leave day cuts {rupees(sal / data.divisor)} from {name(who[0])}'s pay.</p>}
+      {sal > 0 && <p className="note">Each leave day cuts {rupees(sal / data.div(who[0]))} from {name(who[0])}'s pay.</p>}
       <div className="lbl">Which day</div><Chips label="Which day" options={['Yesterday', 'Today', 'Tomorrow', 'Pick dates']} value={when} onPick={setWhen} />
       {when === 'Pick dates' && <div style={{ display: 'flex', gap: 8 }}>
         <DateField className="fld" aria-label="From" value={from} min={addDays(today, -40)} max={addDays(today, 60)} onChange={e => setFrom(e.target.value)} />
