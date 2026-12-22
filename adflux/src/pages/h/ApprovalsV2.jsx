@@ -78,6 +78,7 @@ export default function ApprovalsV2() {
 
   const [histMonth, setHistMonth] = useState(today.slice(0, 7))
   const [histWho, setHistWho] = useState('')
+  const [histSt, setHistSt] = useState('all')
   const [histRows, setHistRows] = useState(null)
   const [histErr, setHistErr] = useState(null)
   useEffect(() => {
@@ -86,7 +87,7 @@ export default function ApprovalsV2() {
     setHistRows(null); setHistErr(null)
     const end = addDays(histMonth + '-01', 31).slice(0, 7) + '-01'
     supabase.from('leaves').select('id, user_id, leave_date, status, is_half_day, leave_type, reason, is_paid_request, created_at')
-      .in('status', ['approved', 'rejected']).gte('leave_date', histMonth + '-01').lt('leave_date', end).limit(3000)
+      .in('status', ['pending', 'approved', 'rejected']).gte('leave_date', histMonth + '-01').lt('leave_date', end).limit(3000)
       .then(({ data: d, error: e }) => { if (live) e ? setHistErr(e) : setHistRows(d) })
     return () => { live = false }
   }, [tab, histMonth, data])
@@ -123,16 +124,21 @@ export default function ApprovalsV2() {
     const approvedLv = data.monthLeaves.filter(l => l.status === 'approved' && l.leave_date.slice(0, 7) === monthStr).reduce((s, l) => s + (l.is_half_day ? 0.5 : 1), 0)
     const rejected = groupLeaves(data.monthLeaves.filter(l => l.status === 'rejected' && l.leave_date.slice(0, 7) === monthStr)).length + data.decided.filter(x => x.status === 'declined').length
     // Phase 928: decided leave of the picked month (histRows), for the picked person or everyone, newest first
-    const histItems = groupLeaves((histRows || []).filter(l => !histWho || l.user_id === histWho)).map(g => {
+    const histAll = groupLeaves((histRows || []).filter(l => !histWho || l.user_id === histWho)).map(g => {
       const dates = [...g.dates].sort(), nd = dates.length * (g.is_half_day ? 0.5 : 1)
+      const line = `${daysText(dates)} · ${nd} ${nd === 1 ? 'day' : 'days'}${g.is_half_day ? ' (half)' : ''} · ${TYPE[g.leave_type] || g.leave_type} · ${g.is_paid_request ? 'paid' : 'unpaid'}${g.reason ? ` · "${g.reason}"` : ''}`
+      // Phase 929: a waiting leave keeps its Approve / Reject buttons here too (same decide() as the Leave tab)
+      if (g.status === 'pending') return { key: 'h' + g.ids[0], kind: 'leave', g, st: 'pending', uid: g.user_id, name: name(g.user_id), first: dates[0], since: g.created_at, label: 'Leave', line, own: g.user_id === me?.id && me?.role === 'hr' }
       return {
-        key: 'h' + g.ids[0], hist: true, ok: g.status === 'approved', uid: g.user_id, name: name(g.user_id), first: dates[0],
-        label: g.status === 'approved' ? 'Approved' : 'Rejected',
-        line: `${daysText(dates)} · ${nd} ${nd === 1 ? 'day' : 'days'}${g.is_half_day ? ' (half)' : ''} · ${TYPE[g.leave_type] || g.leave_type} · ${g.is_paid_request ? 'paid' : 'unpaid'}${g.reason ? ` · "${g.reason}"` : ''}`,
+        key: 'h' + g.ids[0], st: g.status, hist: true, ok: g.status === 'approved', uid: g.user_id, name: name(g.user_id), first: dates[0],
+        label: g.status === 'approved' ? 'Approved' : 'Rejected', line,
       }
     }).sort((a, b) => b.first.localeCompare(a.first))
-    return { all, leaveItems, timeItems, histItems, mineTime, month: { approvedLv, approvedTime: data.decided.filter(x => x.status === 'approved').length, rejected } }
-  }, [data, today, me?.id, me?.role, histRows, histWho])
+    const histCount = { pending: 0, approved: 0, rejected: 0, all: histAll.length }
+    for (const x of histAll) histCount[x.st]++
+    const histItems = histSt === 'all' ? histAll : histAll.filter(x => x.st === histSt)
+    return { all, leaveItems, timeItems, histItems, histCount, mineTime, month: { approvedLv, approvedTime: data.decided.filter(x => x.status === 'approved').length, rejected } }
+  }, [data, today, me?.id, me?.role, histRows, histWho, histSt])
 
   async function decide(item, ok, why) {
     if (busy) return
@@ -163,7 +169,7 @@ export default function ApprovalsV2() {
   if (error) return <HrFrame title="Approvals" action={action}><p className="err" role="alert">Could not load approvals. {error.message}</p><button type="button" className="btn o" onClick={load}><RotateCw size={16} strokeWidth={1.6} />Retry</button></HrFrame>
   if (!view) return <HrFrame title="Approvals" action={action}><div className="skel" style={{ height: 150, marginBottom: 20 }} /><div className="skel" style={{ height: 260 }} /></HrFrame>
 
-  const { all, leaveItems, timeItems, histItems, mineTime, month } = view
+  const { all, leaveItems, timeItems, histItems, histCount, mineTime, month } = view
   const first = all.find(x => !x.own)
   const list = tab === 'lv' ? leaveItems : tab === 'wk' ? timeItems : tab === 'hist' ? histItems : all
   const buttons = (x, big) => x.hist
@@ -208,6 +214,11 @@ export default function ApprovalsV2() {
         <select className="fld" style={{ width: 'auto', margin: 0 }} aria-label="Month" value={histMonth} onChange={e => setHistMonth(e.target.value)}>
           {monthChoices(today).map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
         </select>
+        {histRows && <div className="chips" role="group" aria-label="Status" style={{ margin: 0 }}>
+          {[['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['all', 'All']].map(([k, l]) => (
+            <button key={k} type="button" className={'chip' + (histSt === k ? ' on' : '')} aria-pressed={histSt === k} onClick={() => setHistSt(k)}>{l} <span className="num">{histCount[k]}</span></button>
+          ))}
+        </div>}
       </div>}
       <div className="lay">
         <div><div className="lst">
@@ -227,7 +238,7 @@ export default function ApprovalsV2() {
           ))}
           {tab === 'hist' && histErr && <p className="err" role="alert">Could not load leave history. {histErr.message}</p>}
           {tab === 'hist' && !histRows && !histErr && <div className="skel" style={{ height: 120 }} />}
-          {!list.length && (tab !== 'hist' || histRows) && <p className="emp">{tab === 'hist' ? 'No approved or rejected leave for this choice.' : 'Nothing here.'}</p>}
+          {!list.length && (tab !== 'hist' || histRows) && <p className="emp">{tab === 'hist' ? 'No leave for this choice.' : 'Nothing here.'}</p>}
         </div></div>
         <div className="md">
           <div className="box"><h3>Done today<span>{done.length}</span></h3>
