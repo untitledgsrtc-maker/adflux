@@ -286,3 +286,9 @@ body:has(.ox .push) .tour-launch,body:has(.ox .scrim) .tour-launch{display:none!
 .ox .tech.nw .card:has(> header.ch){padding:0}
 .ox .tech.nw .sheet > header{align-items:center !important}
 .ox .tech.nw .oxslips button{min-height:44px}
+/* Phase 941.1: date boxes took the app-wide v2.css colour, Seg buttons were 42px, long Gujarati eyebrow ran into the ring, menu line crossed "Me", two-line tags were cut */
+.ox .tech.nw .inp{background:var(--bg)}
+.ox .tech.nw .seg button{min-height:44px}
+.ox .tech.nw .heb{width:auto;justify-self:start;border-radius:12px}
+.ox .tech.nw .bnav button.on:has(.e)::after{bottom:2px}
+.ox .tech.nw .pill:has(.bi){height:auto;padding:2px 10px}
