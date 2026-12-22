@@ -1,7 +1,7 @@
 // src/pages/v2/OpsTechApp.jsx — the field technician's app, built to the owner's Claude Design
 // ("Adflux Operations v2"): header + Today / Faults / Me tabs + a full fault page.
 // Real data only: ops_depots (assigned to me) / ops_screens / ops_tickets / ops_depot_contacts /
-// ops_issue_types / ops_screen_faults / work_sessions / call_logs / ops_my_uptime_pay.
+// ops_issue_types / work_sessions / call_logs / ops_my_uptime_pay.
 // Renders as a fixed full-screen layer (z-index 100) INSIDE V2AppShell so the shell's background
 // GPS + push enrolment stay mounted. All CSS is scoped under .ox (ops2.css).
 // Not built on purpose: offline queue, planned visit order by distance, spare parts, GPS arrival
@@ -78,7 +78,7 @@ export default function OpsTechApp() {
   const [toast, show] = useToast()
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
-  const [d, setD] = useState({ depots: [], screens: [], tickets: [], contacts: [], issues: [], fixedFaults: [], checkedIn: true, checkInAt: null, pay: null, calls: 0, month: null })
+  const [d, setD] = useState({ depots: [], screens: [], tickets: [], contacts: [], issues: [], checkedIn: true, checkInAt: null, pay: null, calls: 0, month: null })
   const [tab, setTab] = useState('today')
   const [openId, setOpenId] = useState(null)
   const [bell, setBell] = useState(false)
@@ -107,12 +107,13 @@ export default function OpsTechApp() {
       if (dRes.error) throw dRes.error
       const depots = dRes.data || []
       const ids = depots.length ? depots.map(x => x.id) : [NIL]
-      const [sRes, tRes, cRes, iRes, fRes, wRes, payRes, callRes, mRes] = await Promise.all([
+      const [sRes, tRes, cRes, iRes, wRes, payRes, callRes, mRes] = await Promise.all([
         supabase.from('ops_screens').select('id, name, status, camera_active, last_response_at, depot_id').in('depot_id', ids).eq('is_active', true),
-        supabase.from('ops_tickets').select('id, depot_id, screen_id, type, source, status, cause, notes, created_at, resolved_at, cant_fix_reason, cant_fix_at, issue_type_id, photo_path, fix_photo_path, requested_by').eq('assigned_to', uid).in('status', ['open', 'in_progress', 'resolved']).gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString()),
+        supabase.from('ops_tickets').select('id, depot_id, screen_id, type, source, status, cause, notes, created_at, resolved_at, cant_fix_reason, cant_fix_at, issue_type_id, photo_path, fix_photo_path, requested_by').eq('assigned_to', uid).in('status', ['open', 'in_progress', 'resolved'])
+          // Phase 945: a started job never drops off his list, however old; the same for one fixed today
+          .or(`created_at.gte.${new Date(Date.now() - 30 * 86400000).toISOString()},status.eq.in_progress,resolved_at.gte.${new Date(dayStart).toISOString()}`).order('created_at'),
         supabase.from('ops_depot_contacts').select('id, depot_id, role_en, role_gu, name, phone, display_order').in('depot_id', ids).order('display_order'),
         supabase.from('ops_issue_types').select('id, issue_en, issue_gu, solution_en, solution_gu, display_order').eq('is_active', true).order('display_order'),
-        supabase.from('ops_screen_faults').select('id, depot_id, screen_id, kind, status, started_at, fixed_at').in('depot_id', ids).eq('status', 'fixed').gte('fixed_at', dayStart),
         supabase.from('work_sessions').select('id, check_in_at').eq('user_id', uid).eq('work_date', today).maybeSingle(),
         supabase.rpc('ops_my_uptime_pay'),
         supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('user_id', uid).gte('call_at', monthStart),
@@ -122,7 +123,6 @@ export default function OpsTechApp() {
       if (bad) throw bad.error
       setD({
         depots, screens: sRes.data || [], tickets: tRes.data || [], contacts: cRes.data || [], issues: iRes.data || [],
-        fixedFaults: fRes.error ? [] : (fRes.data || []),
         checkedIn: !!wRes.data?.check_in_at, checkInAt: wRes.data?.check_in_at || null,
         pay: payRes.error ? null : (Array.isArray(payRes.data) ? payRes.data[0] : payRes.data) || null,
         calls: callRes.count || 0,
@@ -188,8 +188,7 @@ export default function OpsTechApp() {
 
   const offN = stations.reduce((a, s) => a + s.scr.filter(x => x.status === 'offline').length, 0)
   const totalScr = stations.reduce((a, s) => a + s.n, 0)
-  const doneToday = faults.filter(f => f.status === 'fixed')
-  const fixedScreens = new Set(d.fixedFaults.map(f => f.screen_id)).size
+  const fixedN = faults.filter(f => f.status === 'fixed' && f.src !== 'cam').length   // Phase 945: the same cards the Faults tab lists under Fixed
   const workN = faults.filter(f => f.status === 'work' || f.status === 'cant').length
   const avgFixM = d.month?.avgMin || 0
 
@@ -236,7 +235,7 @@ export default function OpsTechApp() {
   else if (err) body = <div className="errrow"><Ic n="alert" /><span style={{ flex: 1 }}>{err}</span><Btn sm onClick={load}>Retry</Btn></div>
   else if (!stations.length) body = <div className="card" style={{ padding: 18, display: 'flex', gap: 12 }}><Tile n="pin" s={40} /><Bi g="તમને હજી કોઈ સ્ટેશન સોંપાયું નથી. હેડને સોંપવા કહો." e="No station is assigned to you yet. Ask the head to assign stations." /></div>
   else if (tab === 'today' && nw) {
-    body = <NewToday faults={faults} stById={stById} d={d} onHours={onHours} offN={offN} totalScr={totalScr} fixedN={Math.max(fixedScreens, doneToday.reduce((a, f) => a + f.scr.length, 0))} avgFixM={avgFixM} doCheckIn={doCheckIn}
+    body = <NewToday faults={faults} stById={stById} d={d} onHours={onHours} offN={offN} totalScr={totalScr} fixedN={fixedN} avgFixM={avgFixM} doCheckIn={doCheckIn}
       open={setOpenId} go={(t, f) => { setFt(f); setTab(t) }} log={() => setSheet({ k: 'log' })} />
   } else if (tab === 'today') {
     const live = faults.filter(f => f.status !== 'fixed')
@@ -249,7 +248,7 @@ export default function OpsTechApp() {
         : <Hero icon="monoff" eyebrow="બંધ સ્ક્રીન · Screens off" value={offN} unit={`/ ${totalScr}`} sub={<><span className="num">{new Set(plan.map(f => f.st)).size}</span> <G t="સ્ટેશન · stations to visit" /></>} />}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8 }}>
         <StatTile icon="loader" tone="in" value={workN} label={<Bi g="કામ ચાલુ" e="In process" />} onClick={() => { setFt('work'); setTab('faults') }} />
-        <StatTile icon="checkc" tone="ok" value={Math.max(fixedScreens, doneToday.reduce((a, f) => a + f.scr.length, 0))} label={<Bi g="આજે ઠીક" e="Fixed today" />} onClick={() => { setFt('fixed'); setTab('faults') }} />
+        <StatTile icon="checkc" tone="ok" value={fixedN} label={<Bi g="આજે ઠીક" e="Fixed today" />} onClick={() => { setFt('fixed'); setTab('faults') }} />
         <StatTile icon="clock" tone="wa" value={avgFixM ? age(avgFixM) : '—'} label={<Bi g="સરેરાશ સમય" e="Avg fix time" />} />
       </div>
       {onHours && (d.checkedIn
@@ -633,12 +632,11 @@ function NewToday({ faults, stById, d, onHours, offN, totalScr, fixedN, avgFixM,
   const todo = live.filter(f => f.status === 'open' && f.src !== 'photo' && f.src !== 'cam').sort((a, b) => b.scr.length - a.scr.length || b.age - a.age)
   const camN = live.filter(f => f.src === 'cam' && f.status === 'open').length
   const jobs = live.filter(f => f.src === 'photo')
-  const fixed = faults.filter(f => f.status === 'fixed')
   const uptime = d.pay?.has_data === false ? null : (d.pay?.uptime_pct != null ? Number(d.pay.uptime_pct) : null)
   const ring = uptime != null ? <Ring v={uptime} s={84} txt={<span className="num">{Math.round(uptime)}%</span>} lab="month" /> : null
   return <div style={{ display: 'grid', gap: 10 }}>
     {onHours
-      ? <Hero eyebrow="હમણાં બંધ સ્ક્રીન · Screens off now" value={offN} unit={`/ ${totalScr}`} sub={<>{(n => <><span className="num">{n}</span> <G t={n === 1 ? 'સ્ટેશન જવાનું છે · station to visit' : 'સ્ટેશન જવાનું છે · stations to visit'} /></>)(new Set(todo.map(f => f.st)).size)}</>} right={ring} />
+      ? <Hero eyebrow="હમણાં બંધ સ્ક્રીન · Screens off now" value={offN} unit={`/ ${totalScr}`} sub={<>{(n => <><span className="num">{n}</span> <G t={n === 1 ? 'સ્ટેશન જવાનું છે · station to visit' : 'સ્ટેશન જવાનું છે · stations to visit'} /></>)(Object.values(stById).filter(st => st.scr.some(x => x.status === 'offline')).length)}</>} right={ring} />
       : <Hero eyebrow="આ મહિનાનો ચાલુ સમય · Uptime this month" value={uptime != null ? `${uptime.toFixed(1)}%` : '—'} sub="રાત્રે 9 થી સવારે 7 સ્ક્રીન આરામ કરે છે · Screens rest 9 PM to 7 AM. Only a screen still on after 9 PM is a fault." right={ring} />}
     {onHours && (d.checkedIn
       ? <div className="okrow"><Ic n="checkc" /><span><G t="ફરજ પર · On duty since" /> <b className="num">{hm12(d.checkInAt)}</b></span></div>
@@ -651,10 +649,10 @@ function NewToday({ faults, stById, d, onHours, offN, totalScr, fixedN, avgFixM,
     {work.length > 0 && <><Sh g="કામ ચાલુ" e="Working on" n={work.length} />{work.map(f => <VisitCard nw key={f.id} f={f} st={stById[f.st]} onOpen={() => open(f.id)} />)}</>}
     {onHours ? <Sh g="હવે અહીં જાઓ" e="Go here next" n={todo.length} /> : <Sh g="રાત્રે ચાલુ" e="Still on after 9 PM" n={todo.length} />}
     {todo.length ? todo.map((f, i) => <VisitCard nw key={f.id} f={f} i={i} st={stById[f.st]} onOpen={() => open(f.id)} />)
-      : <div className="okrow"><Ic n="checkc" />{onHours ? <G t="બધા સ્ક્રીન ચાલુ છે · All your screens are working." /> : <G t="બધા ટાઈમર બરાબર · Every timer worked. Nothing to do tonight." />}</div>}
+      : <div className="okrow"><Ic n="checkc" />{onHours ? (offN > 0 ? <G t="બંધ સ્ક્રીન પર કામ ચાલુ છે · You are already working on every off screen." /> : <G t="બધા સ્ક્રીન ચાલુ છે · All your screens are working." />) : <G t="બધા ટાઈમર બરાબર · Every timer worked. Nothing to do tonight." />}</div>}
     {camN > 0 && <More icon="camoff" tone="wa" onClick={() => go('cams', 'open')}><G t="કેમેરા બંધ · Camera off" /> · <b className="num">{camN}</b> <G t={camN > 1 ? 'સ્ટેશન · stations' : 'સ્ટેશન · station'} /></More>}
     {jobs.length > 0 && <><Sh g="ફોટો કામ" e="Photo jobs" n={jobs.length} />{jobs.map(f => <VisitCard nw key={f.id} f={f} st={stById[f.st]} onOpen={() => open(f.id)} />)}</>}
-    {fixed.length > 0 && fixedN > 0 && <More icon="checkc" tone="ok" onClick={() => go('faults', 'fixed')}><G t="આજે ઠીક · Fixed today" /> · <b className="num">{fixedN}</b></More>}
+    {fixedN > 0 && <More icon="checkc" tone="ok" onClick={() => go('faults', 'fixed')}><G t="આજે ઠીક · Fixed today" /> · <b className="num">{fixedN}</b></More>}
     <More icon="plus" tone="y" onClick={log}><G t="ચાલુ સ્ક્રીનમાં સમસ્યા · Problem on a working screen" /></More>
     <OpsEveningCard lang={(typeof localStorage !== 'undefined' && localStorage.getItem('ops2_lang')) || 'en'} />
     <CoachEvening />
