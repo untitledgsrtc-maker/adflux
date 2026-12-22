@@ -32,6 +32,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { formatDate } from '../../utils/formatters'
 import { istTodayISO } from '../../utils/istDate'
+import { tagStationCalls } from '../../utils/stationCalls'
 import { evaluateMeetingLocation, distanceM } from '../../utils/meetingLocation'
 
 // Phase 610 — a meeting this close to the day's check-in point is flagged (not blocked, score unchanged)
@@ -361,6 +362,15 @@ export default function GpsTrackV2() {
       if (cancelled) return
       if (userRes.error)  { setError(userRes.error.message);  setLoading(false); return }
       if (pingsRes.error) { setError(pingsRes.error.message); setLoading(false); return }
+      // Phase 940 — operations people call station contacts, not leads. A viewer who cannot
+      // read the contacts gets none back and keeps the lead / other split.
+      let contacts = []
+      if (['operation_executive', 'operation_head'].includes(userRes.data?.role)) {
+        const { data } = await supabase.from('ops_depot_contacts').select('phone, name, role_en, depot:depot_id(name)')
+        if (cancelled) return
+        contacts = data || []
+      }
+      const stationMode = contacts.length > 0
       setUser(userRes.data || null)
       setPings(pingsRes.data || [])
       setSession(sessionRes.data || null)
@@ -376,7 +386,7 @@ export default function GpsTrackV2() {
       // 1-9s shorts (rep cut early). >=10s qualified. Connected
       // means rep saved the outcome modal with positive/neutral/
       // negative — a real conversation.
-      const rows = callRowsRes?.data || []
+      const rows = stationMode ? tagStationCalls(callRowsRes?.data || [], contacts) : (callRowsRes?.data || [])
       // Phase 90.2 — split missed (incoming/no-pickup) from no-answer
       // (outgoing/no-connect). Uses Phase 56l `direction` column.
       // Buckets:
@@ -388,7 +398,7 @@ export default function GpsTrackV2() {
       //   connectedQualified  qualified AND outcome='connected'
       const breakdown = {
         total: rows.length, missed: 0, noAnswer: 0, short: 0,
-        qualified: 0, connectedQualified: 0, qualifiedOther: 0, unverifiedConnected: 0,
+        qualified: 0, connectedQualified: 0, qualifiedOther: 0, unverifiedConnected: 0, stationMode,
       }
       for (const r of rows) {
         const d = r.duration_seconds
@@ -406,7 +416,7 @@ export default function GpsTrackV2() {
           // they stay visible but never inflate the work KPI. Mayur
           // 52->3, Abhinav 16->0, kirti 8->0. Matches useDaySummary,
           // which already counts lead-tied calls only.
-          if (r.lead?.id) {
+          if (stationMode ? r.station : r.lead?.id) {
             breakdown.qualified += 1
             if (r.outcome === 'connected') breakdown.connectedQualified += 1
           } else {
@@ -1175,7 +1185,7 @@ export default function GpsTrackV2() {
         footerStats={[
           { label: 'meetings', value: String(uniqueMeetingCount(activities, true)) },   // same count as the map pins (Phase 84.3)
           { label: 'new leads', value: String(session?.daily_counters?.new_leads || 0) },
-          { label: 'lead calls / all calls', value: `${callBreakdown.qualified} / ${callBreakdown.total}` },
+          { label: callBreakdown.stationMode ? 'station calls / all calls' : 'lead calls / all calls', value: `${callBreakdown.qualified} / ${callBreakdown.total}` },
           { label: 'GPS off · internet off', value: `${gpsOffEvents.length} · ${networkOffEvents.length}` },
         ]}
       />
@@ -1399,8 +1409,10 @@ function AreaAndTrips({ area, trips }) {
 // Phase 798.2 - one Calls card in the day-track style: compact summary, Lead calls / Other numbers
 // switch, first 10 rows with "Show all". Same rows, tap-to-call and lead links as before.
 function CallsCard({ callBreakdown, callRows, navigate, userId }) {
-  const leadCalls = callRows.filter(c => c.lead?.id)
-  const otherCalls = callRows.filter(c => !c.lead?.id)
+  const station = callBreakdown.stationMode   // Phase 940 — operations: station contacts take the place of leads
+  const isWork = c => station ? !!c.station : !!c.lead?.id
+  const leadCalls = callRows.filter(isWork)
+  const otherCalls = callRows.filter(c => !isWork(c))
   const [tab, setTab] = useState(leadCalls.length ? 'lead' : 'other')
   const [all, setAll] = useState(false)
   // Phase 798.3 - recording + AI note on each call, same parts and same rules as the call log page
@@ -1422,7 +1434,7 @@ function CallsCard({ callBreakdown, callRows, navigate, userId }) {
   const cb = callBreakdown
   const stats = [
     ['Calls in all', cb.total, ''],
-    ['Lead calls 10 sec+', cb.qualified, cb.qualified ? 'g' : ''],
+    [station ? 'Station calls 10 sec+' : 'Lead calls 10 sec+', cb.qualified, cb.qualified ? 'g' : ''],
     ['Connected', cb.connectedQualified, cb.connectedQualified ? 'g' : ''],
     ['Other numbers 10 sec+', cb.qualifiedOther || 0, ''],
     ['Missed', cb.missed, cb.missed ? 'r' : ''],
@@ -1446,10 +1458,11 @@ function CallsCard({ callBreakdown, callRows, navigate, userId }) {
       {callRows.length > 0 && (<>
         <div className="gt-cbar">
           <div className="gt-seg" role="group" aria-label="Which calls">
-            <button type="button" aria-pressed={tab === 'lead'} onClick={() => { setTab('lead'); setAll(false) }}>Lead calls · {leadCalls.length}</button>
+            <button type="button" aria-pressed={tab === 'lead'} onClick={() => { setTab('lead'); setAll(false) }}>{station ? 'Station calls' : 'Lead calls'} · {leadCalls.length}</button>
             <button type="button" aria-pressed={tab === 'other'} onClick={() => { setTab('other'); setAll(false) }}>Other numbers · {otherCalls.length}</button>
           </div>
-          <span className="gt-w">{tab === 'lead' ? 'Tap a name to open the lead' : 'Not saved as leads. Tap a number to call it'}</span>
+          <span className="gt-w">{station ? (tab === 'lead' ? 'Saved under Who to call. Tap a number to call it' : 'Not saved under Who to call. Tap a number to call it')
+            : tab === 'lead' ? 'Tap a name to open the lead' : 'Not saved as leads. Tap a number to call it'}</span>
         </div>
         {rows.length === 0 ? <div className="gt-empty">No calls here.</div> : shown.map(c => {
           const dir = c.direction || 'outgoing'
@@ -1470,6 +1483,7 @@ function CallsCard({ callBreakdown, callRows, navigate, userId }) {
             <span className="gt-evb">
               <b>{hasLead ? <button type="button" className="gt-lead" onClick={() => navigate(`/leads/${c.lead.id}`)}>{c.lead.company || c.lead.name || '—'}</button>
                 : dialable ? <a className="gt-tel" href={`tel:${dialable}`} onClick={e => e.stopPropagation()}>{c.client_phone}</a> : '—'}</b>
+              {c.station && <span className="gt-w">{c.station}</span>}
               <span className="gt-w">
                 <span style={{ textTransform: 'capitalize' }}>{dir}</span>
                 {dur && <> · <span className={d >= 10 ? 'gt-at g' : ''}>{dur}</span></>}
