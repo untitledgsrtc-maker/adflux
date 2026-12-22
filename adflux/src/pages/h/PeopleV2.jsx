@@ -25,6 +25,11 @@ const COL = { rose: 'var(--rose-t)', amber: 'var(--amber-t)', violet: 'var(--vio
 export async function loadPeople(meId, { includeMe = false } = {}) {
   const today = istTodayISO()
   const lvFrom = today.slice(5, 7) >= '04' ? today.slice(0, 4) + '-01-01' : (+today.slice(0, 4) - 1) + '-04-01' // this calendar year + this Apr-Mar
+  // joining jobs are the slowest read (~2.5 s) and need nothing from the reads below: start them first so they run alongside
+  const hireLoad = Promise.all([
+    loadHireJobs().catch(() => ({})),
+    supabase.from('hr_candidates').select('id, name, converted_user_id').limit(5000),
+  ])
   const [ur, hp, of, nt, cr, sp, ws, wt, lv, po, dg, rn, st, rs, hd, hl] = await Promise.all([
     supabase.from('users').select('id, name, role, team_role, designation, manager_id, profile_image_url, whatsapp_number, allow_ta, allow_da, allow_hotel, allow_other, is_active, is_sales_head, created_at').neq('role', 'agency').order('name'),
     supabase.from('hr_people').select('*'),
@@ -63,10 +68,7 @@ export async function loadPeople(meId, { includeMe = false } = {}) {
     if (x.has_test && g.test_score != null && !g.test_passed) j.failed.push([x.title, g.test_score])
   }
   // late joining jobs = the person's My Work hire tasks past their due date (same reader as the Joining list)
-  const [hire, cd] = await Promise.all([
-    loadHireJobs().catch(() => ({})),
-    supabase.from('hr_candidates').select('id, name, converted_user_id').limit(5000),
-  ])
+  const [hire, cd] = await hireLoad
   const candName = Object.fromEntries((cd.error ? [] : cd.data).map(c => [c.id, c.name]))
   const userCand = {}
   for (const c of cd.error ? [] : cd.data) if (c.converted_user_id) userCand[c.converted_user_id] = c.name
