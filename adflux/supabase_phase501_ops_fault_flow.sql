@@ -64,7 +64,7 @@ DECLARE
   v_on boolean := (v_ist_h >= 7 AND v_ist_h < 21);
   v_open_ok boolean := (v_ist_h >= 7.5 AND v_ist_h < 21);
   v_today7 timestamptz := ((p_now AT TIME ZONE 'Asia/Kolkata')::date + time '07:00') AT TIME ZONE 'Asia/Kolkata';
-  n_open int := 0; n_fixed int := 0; n_timer int := 0; n_res int := 0; n_can int := 0; n int;
+  n_open int := 0; n_fixed int := 0; n_timer int := 0; n_res int := 0; n_can int := 0; n int; n_own int := 0;
 BEGIN
   IF v_open_ok THEN
     INSERT INTO public.ops_screen_faults (screen_id, depot_id, kind, started_at, ticket_id)
@@ -89,6 +89,13 @@ BEGIN
            response_minutes = CASE WHEN f.in_process_at IS NOT NULL THEN public.ops_working_minutes(f.in_process_at, f.online_since) END
      WHERE f.kind = 'offline' AND f.status = 'open' AND f.online_since IS NOT NULL AND f.online_since <= p_now - interval '30 minutes';
     GET DIAGNOSTICS n_fixed = ROW_COUNT;
+
+    -- Phase 946: the technician's own jobs close too (own error guard, so it can never stop the rest)
+    BEGIN
+      n_own := public.ops_close_own_jobs(p_now);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'ops_close_own_jobs: %', SQLERRM;
+    END;
   END IF;
 
   -- timer faults: screen switched off = good; still on at 07:00 = give up ("never switched off")
@@ -119,7 +126,7 @@ BEGIN
      AND NOT EXISTS (SELECT 1 FROM public.ops_screen_faults f WHERE f.depot_id = t.depot_id AND f.kind = 'timer' AND f.status = 'open');
   GET DIAGNOSTICS n = ROW_COUNT; n_can := n;
 
-  RETURN jsonb_build_object('opened', n_open, 'fixed', n_fixed, 'timer_closed', n_timer, 'tickets_closed', n_res + n_can);
+  RETURN jsonb_build_object('opened', n_open, 'fixed', n_fixed, 'timer_closed', n_timer, 'tickets_closed', n_res + n_can, 'own_jobs_closed', n_own);
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('error', SQLERRM);
 END $$;
