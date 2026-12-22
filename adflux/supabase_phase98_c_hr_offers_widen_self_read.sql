@@ -60,7 +60,7 @@ DROP POLICY IF EXISTS hr_offers_self_read ON public.hr_offers;
 CREATE POLICY hr_offers_self_read ON public.hr_offers
   FOR SELECT
   USING (
-    get_my_role() IN ('sales', 'telecaller', 'agency', 'co_owner', 'hr')
+    get_my_role() IN ('sales', 'telecaller', 'agency', 'co_owner', 'hr', 'operation_executive')
     AND converted_user_id = auth.uid()
   );
 

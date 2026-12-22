@@ -22,7 +22,7 @@ function fmtINR(n) { return '₹' + new Intl.NumberFormat('en-IN').format(Math.r
 
 export default function OpsUptimeCard({ scope = 'exec' }) {
   const isHead = scope === 'head'
-  const [uptime, setUptime] = useState(null)   // whole %
+  const [uptime, setUptime] = useState(null)   // %
   const [salary, setSalary] = useState(0)
   const [hasData, setHasData] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -43,7 +43,7 @@ export default function OpsUptimeCard({ scope = 'exec' }) {
           const net = (on + off) > 0 ? Math.round(on / (on + off) * 100) : null
           if (!cancel) { setUptime(net); setSalary(sal); setHasData(net != null) }
         } else {
-          const up = pay && pay.has_data ? Math.round(Number(pay.uptime_pct) || 0) : null
+          const up = pay && pay.has_data ? Number((Number(pay.uptime_pct) || 0).toFixed(1)) : null   // Phase 944: 91.3 was rounded to 91 and showed less variable than the pay card
           if (!cancel) { setUptime(up); setSalary(sal); setHasData(!!(pay && pay.has_data)) }
         }
       } catch { /* leave empty */ }
@@ -119,13 +119,13 @@ export default function OpsUptimeCard({ scope = 'exec' }) {
           <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 6 }}>What's driving your variable</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 10px', fontSize: 12 }}>
             <MRow ok={uptime >= UPTIME_FLOOR} label={`${UPTIME_FLOOR}% floor`}
-              note={uptime >= UPTIME_FLOOR ? 'Variable unlocked' : `${Math.max(0, UPTIME_FLOOR - uptime).toFixed(0)}% to unlock variable`}
+              note={uptime >= UPTIME_FLOOR ? 'Variable unlocked' : `${Number(Math.max(0, UPTIME_FLOOR - uptime).toFixed(1))}% to unlock variable`}
               pendColor="var(--danger)" />
             <MRow ok={uptime >= UPTIME_TARGET} label={`${UPTIME_TARGET}% target`}
-              note={uptime >= UPTIME_TARGET ? 'On target' : `${Math.max(0, UPTIME_TARGET - uptime).toFixed(0)}% to team target`}
+              note={uptime >= UPTIME_TARGET ? 'On target' : `${Number(Math.max(0, UPTIME_TARGET - uptime).toFixed(1))}% to team target`}
               pendColor="var(--warning)" />
             <MRow ok={uptime >= UPTIME_MAX} label={`${UPTIME_MAX}% max`}
-              note={uptime >= UPTIME_MAX ? 'Full variable' : `${Math.max(0, UPTIME_MAX - uptime).toFixed(0)}% to full variable`}
+              note={uptime >= UPTIME_MAX ? 'Full variable' : `${Number(Math.max(0, UPTIME_MAX - uptime).toFixed(1))}% to full variable`}
               pendColor="var(--text-muted)" />
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8, lineHeight: 1.4 }}>

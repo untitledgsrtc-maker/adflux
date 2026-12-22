@@ -14,6 +14,7 @@ import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { istTodayISO } from '../../utils/istDate'
 import { isOnHours } from '../../utils/opsHours'
 import { estVariable } from '../../utils/opsPay'
+import { fixedStats, monthFixedQuery } from '../../utils/opsFixed'
 import { dialPhone } from '../../utils/openExternal'
 import { openWhatsApp } from '../../utils/whatsapp'
 import { normalizeIndianPhone } from '../../utils/phone'
@@ -77,7 +78,7 @@ export default function OpsTechApp() {
   const [toast, show] = useToast()
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
-  const [d, setD] = useState({ depots: [], screens: [], tickets: [], contacts: [], issues: [], fixedFaults: [], checkedIn: true, checkInAt: null, pay: null, calls: 0 })
+  const [d, setD] = useState({ depots: [], screens: [], tickets: [], contacts: [], issues: [], fixedFaults: [], checkedIn: true, checkInAt: null, pay: null, calls: 0, month: null })
   const [tab, setTab] = useState('today')
   const [openId, setOpenId] = useState(null)
   const [bell, setBell] = useState(false)
@@ -106,7 +107,7 @@ export default function OpsTechApp() {
       if (dRes.error) throw dRes.error
       const depots = dRes.data || []
       const ids = depots.length ? depots.map(x => x.id) : [NIL]
-      const [sRes, tRes, cRes, iRes, fRes, wRes, payRes, callRes] = await Promise.all([
+      const [sRes, tRes, cRes, iRes, fRes, wRes, payRes, callRes, mRes] = await Promise.all([
         supabase.from('ops_screens').select('id, name, status, camera_active, last_response_at, depot_id').in('depot_id', ids).eq('is_active', true),
         supabase.from('ops_tickets').select('id, depot_id, screen_id, type, source, status, cause, notes, created_at, resolved_at, cant_fix_reason, cant_fix_at, issue_type_id, photo_path, fix_photo_path, requested_by').eq('assigned_to', uid).in('status', ['open', 'in_progress', 'resolved']).gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString()),
         supabase.from('ops_depot_contacts').select('id, depot_id, role_en, role_gu, name, phone, display_order').in('depot_id', ids).order('display_order'),
@@ -115,6 +116,7 @@ export default function OpsTechApp() {
         supabase.from('work_sessions').select('id, check_in_at').eq('user_id', uid).eq('work_date', today).maybeSingle(),
         supabase.rpc('ops_my_uptime_pay'),
         supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('user_id', uid).gte('call_at', monthStart),
+        monthFixedQuery(supabase, uid),
       ])
       const bad = [sRes, tRes, cRes, iRes].find(r => r.error)
       if (bad) throw bad.error
@@ -124,6 +126,7 @@ export default function OpsTechApp() {
         checkedIn: !!wRes.data?.check_in_at, checkInAt: wRes.data?.check_in_at || null,
         pay: payRes.error ? null : (Array.isArray(payRes.data) ? payRes.data[0] : payRes.data) || null,
         calls: callRes.count || 0,
+        month: mRes.error ? null : fixedStats(mRes.data),
       })
       setErr('')
     } catch (e) { setErr(e?.message || 'load failed') } finally { setLoading(false) }
@@ -188,8 +191,7 @@ export default function OpsTechApp() {
   const doneToday = faults.filter(f => f.status === 'fixed')
   const fixedScreens = new Set(d.fixedFaults.map(f => f.screen_id)).size
   const workN = faults.filter(f => f.status === 'work' || f.status === 'cant').length
-  const monthFixed = d.tickets.filter(t => t.status === 'resolved' && t.resolved_at && t.resolved_at >= `${istTodayISO().slice(0, 8)}01` && t.type !== 'photo_request')
-  const avgFixM = monthFixed.length ? Math.round(monthFixed.reduce((a, t) => a + Math.max(0, (Date.parse(t.resolved_at) - Date.parse(t.created_at)) / 60000), 0) / monthFixed.length) : 0
+  const avgFixM = d.month?.avgMin || 0
 
   const doCheckIn = async () => {
     try {
@@ -288,7 +290,7 @@ export default function OpsTechApp() {
       <Btn lg full icon="plus" onClick={() => setSheet({ k: 'log' })}><G t="ચાલુ સ્ક્રીનમાં સમસ્યા · Problem on a working screen" /></Btn>
     </div>
   } else {
-    const me = <TechMe nw={nw} stations={stations} d={d} avgFixM={avgFixM} monthFixed={monthFixed.length} nav={nav} uid={uid} show={show} />
+    const me = <TechMe nw={nw} stations={stations} d={d} avgFixM={avgFixM} monthFixed={d.month ? d.month.n : '—'} nav={nav} uid={uid} show={show} />
     body = me
   }
 
@@ -539,6 +541,14 @@ function LogSheet({ stations, issues, contacts = [], uid, onClose, onDone, show 
 
 function TechMe({ nw, stations, d, avgFixM, monthFixed, nav, uid, show }) {
   const [stOpen, setStOpen] = useState(false)
+  // Phase 944: leave cut and total from the pay engine, the same figures as My Performance; read once per visit, not on every refresh
+  const [sal, setSal] = useState(null)
+  useEffect(() => {
+    let off = false
+    const [y, m] = istTodayISO().split('-').map(Number)
+    supabase.rpc('compute_monthly_salary', { p_user_id: uid, p_year: y, p_month: m }).then(({ data, error }) => { if (!off && !error && data) setSal(data) })
+    return () => { off = true }
+  }, [uid])
   const [sheet, setSheet] = useState(null)   // Phase 941: slips / leave / calls / work open here, not on the old pages
   const pay = d.pay; const has = pay && pay.has_data !== false && pay.uptime_pct != null
   const u = has ? Number(pay.uptime_pct) : null
@@ -546,13 +556,17 @@ function TechMe({ nw, stations, d, avgFixM, monthFixed, nav, uid, show }) {
   const base = salary * 0.7; const vmax = salary * 0.3; const v = u != null ? estVariable(salary, u) : 0
   const pos = p => (p - 80) / 20 * 100
   const varFrac = u == null ? 0 : Math.max(0, Math.min(1, (u - 85) / 10))
+  const leaveCut = Number(sal?.unpaid_deduction) || 0; const extra = (Number(sal?.incentive) || 0) + (Number(sal?.ta_da) || 0)
+  const payRows = [['મૂળ પગાર', 'Base pay', sal ? Number(sal.base) || 0 : base], ['વધારાનો પગાર', 'Variable pay', sal ? Number(sal.variable) || 0 : v],
+    ...(extra > 0 ? [['ખર્ચ અને બીજું', 'Claims and other', extra]] : []),
+    ...(leaveCut > 0 ? [[`રજા કપાત, ${Number(sal.leave_days_unpaid) || 0} દિવસ`, `Leave cut, ${Number(sal.leave_days_unpaid) || 0} days`, -leaveCut]] : [])]
   const payCard = salary > 0 && <Card title={<Bi g="મને શું મળશે" e="What I earn" />} icon="rupee" tone="y">
       <div style={{ display: 'grid', gap: 12 }}>
         <div className="mu sm"><G t="ચાલુ સમય 85% થી 95% વચ્ચે વધારાનો પગાર વધે છે · Variable pay grows from 85% to 95% uptime" /></div>
         <div style={{ paddingTop: 6 }}><Bar v={u != null ? pos(u) : 0} tone="ok" h={14} marks={[pos(85), pos(95)]} /></div>
         <div style={{ position: 'relative', height: 40, fontSize: 14 }}><span className="mu" style={{ position: 'absolute', left: `${pos(85)}%`, transform: 'translateX(-50%)', textAlign: 'center' }}><b className="num" style={{ color: 'var(--tx)' }}>85%</b><br />Rs 0</span><span className="mu" style={{ position: 'absolute', left: `${pos(95)}%`, transform: 'translateX(-50%)', textAlign: 'center' }}><b className="num" style={{ color: 'var(--tx)' }}>95%</b><br />{inr(vmax)}</span></div>
-        <div className="list">{[['મૂળ પગાર', 'Base pay', base], ['વધારાનો પગાર', 'Variable pay', v]].map(([g, e, n]) => <div key={e} className="row" style={{ padding: '10px 0', justifyContent: 'space-between' }}><Bi g={g} e={e} /><span className="num" style={{ fontSize: 18 }}>{inr(n)}</span></div>)}
-          <div className="row" style={{ padding: '12px 0 0', justifyContent: 'space-between' }}><Bi g="અંદાજિત કુલ" e="Estimated total" /><span className="num" style={{ fontSize: 26, fontWeight: 600, color: 'var(--y)' }}>{inr(base + v)}</span></div></div>
+        <div className="list">{payRows.map(([g, e, n]) => <div key={e} className="row" style={{ padding: '10px 0', justifyContent: 'space-between' }}><Bi g={g} e={e} /><span className="num" style={{ fontSize: 18 }}>{inr(n)}</span></div>)}
+          <div className="row" style={{ padding: '12px 0 0', justifyContent: 'space-between' }}><Bi g="અંદાજિત કુલ" e="Estimated total" /><span className="num" style={{ fontSize: 26, fontWeight: 600, color: 'var(--y)' }}>{sal ? inr(Number(sal.net_payable) || 0) : '—'}</span></div></div>
       </div></Card>
   const links = [['file', 'પગાર સ્લિપ', 'Salary slips', 'slips'], ['cal', 'રજા માંગો', 'Ask for leave', 'leave'], ['phone', 'મારા કૉલ', 'My calls', 'calls'], ['brief', 'ઓફિસનું કામ', 'Work from office', 'work']]
   const close = () => setSheet(null)

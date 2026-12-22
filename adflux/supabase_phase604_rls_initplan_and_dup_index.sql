@@ -141,7 +141,7 @@ ALTER POLICY "hr_templates_admin_all" ON public."hr_offer_templates" USING (((SE
 ALTER POLICY "hr_templates_sales_read" ON public."hr_offer_templates" USING (((SELECT auth.uid()) IS NOT NULL));
 ALTER POLICY "hr_offers_admin_all" ON public."hr_offers" USING (((SELECT get_my_role()) = 'admin'::text));
 ALTER POLICY "hr_offers_hr_all" ON public."hr_offers" USING (((SELECT get_my_role()) = 'hr'::text)) WITH CHECK (((SELECT get_my_role()) = 'hr'::text));
-ALTER POLICY "hr_offers_self_read" ON public."hr_offers" USING ((((SELECT get_my_role()) = ANY (ARRAY['sales'::text, 'telecaller'::text, 'agency'::text, 'co_owner'::text, 'hr'::text])) AND (converted_user_id = (SELECT auth.uid()))));
+ALTER POLICY "hr_offers_self_read" ON public."hr_offers" USING ((((SELECT get_my_role()) = ANY (ARRAY['sales'::text, 'telecaller'::text, 'agency'::text, 'co_owner'::text, 'hr'::text, 'operation_executive'::text])) AND (converted_user_id = (SELECT auth.uid()))));
 ALTER POLICY "inbound_admin" ON public."inbound_leads" USING (((SELECT get_my_role()) = ANY (ARRAY['admin'::text, 'co_owner'::text]))) WITH CHECK (((SELECT get_my_role()) = ANY (ARRAY['admin'::text, 'co_owner'::text])));
 ALTER POLICY "incentive_payouts_accounts_all" ON public."incentive_payouts" USING (((SELECT get_my_role()) = 'accounts'::text)) WITH CHECK (((SELECT get_my_role()) = 'accounts'::text));
 ALTER POLICY "ip_admin_all" ON public."incentive_payouts" USING (((SELECT get_my_role()) = 'admin'::text));

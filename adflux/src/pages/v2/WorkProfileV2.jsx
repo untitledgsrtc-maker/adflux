@@ -68,6 +68,7 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
   // Phase 920 - office team: the profile shows the SAME score as pay + the evening report (work_office_score:
   // tasks given on time 20 + hours 50 + in by 10:15 30), 1st of the month up to yesterday (today is not over).
   const office = paidOnTime(person?.role)
+  const field = person?.role === 'operation_executive'   // Phase 944: works at stations, not on the office timer, so no work score or clock-in boxes
   useEffect(() => {
     if (!office || !targetId) return
     const from = `${ym}-01`
@@ -191,7 +192,7 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
             <div className="wk-hero">
               <span className="wk-eyb">{monthLabel(ym)} · hours tracked</span>
               <div className="wk-num" style={{ fontSize: 40, fontWeight: 600, marginTop: 4 }}>{fmtDur(monthSecs)}</div>
-              <div className="wk-hs">{present.length} {present.length === 1 ? 'day' : 'days'} present · {tasksFinished} of {taskTotal} tasks finished</div>
+              <div className="wk-hs">{field ? 'Office work only' : `${present.length} ${present.length === 1 ? 'day' : 'days'} present`} · {tasksFinished} of {taskTotal} tasks finished</div>
             </div>
           </div>
 
@@ -248,7 +249,7 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
                   ))}
                 </div>
               )
-            })() : (
+            })() : !field && (
             <div className="wk-card" style={{ marginBottom: 16 }}>
               <div className="wk-row" style={{ alignItems: 'flex-end', marginBottom: 12 }}>
                 <div><div className="wk-eyb">Work score</div><div className="wk-kpi-n" style={{ color: score.total == null ? undefined : score.total >= 75 ? 'var(--success)' : score.total >= 50 ? 'var(--warning)' : 'var(--danger)' }}>{score.total == null ? '-' : score.total}<span className="wk-sm"> / 100</span></div></div>
@@ -264,10 +265,12 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
             </div>
             )}
             <div className="wk-kpis" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+              {!field && <>
               {kpi('Present days', present.length, office ? 'Incl. today' : null)}
               {kpi('On time', onTime, `By ${onTimeLabel}${office ? ', incl. today' : ''}`, 'var(--success)')}
               {kpi('Late', late, 'Incl. half days', 'var(--warning)')}
               {kpi('Average check-in', avgIn == null ? '-' : `${String(Math.floor(avgIn / 60)).padStart(2, '0')}:${String(avgIn % 60).padStart(2, '0')}`)}
+              </>}
               {/* Phase 920.1: office team task boxes use the pay counting (tasks given by others), so they never contradict the score */}
               {office ? <>
                 {kpi('Tasks given', pay ? pay.given : '-', 'By others, due by yesterday')}
@@ -281,7 +284,7 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
             </div>
           </div>
 
-          <div className="wk-c12">
+          {!field && <div className="wk-c12">
             <div className="wk-card flush">
               <div className="wk-ch">
                 <h3><span className="wk-tile"><Calendar size={16} aria-hidden="true" /></span>Attendance</h3>
@@ -307,7 +310,7 @@ export default function WorkProfileV2({ embedded = false, userId = null }) {
                 <div className="wk-sm" style={{ marginTop: 14 }}>First timer start of the day is the check-in: by {onTimeLabel.replace(/^0/, '')} on time, to 11:30 late, after that a half day. Attendance does not change pay by itself.</div>
               </div>
             </div>
-          </div>
+          </div>}
         </div>
       )}
     </div>
