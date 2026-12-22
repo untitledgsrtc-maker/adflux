@@ -56,7 +56,7 @@ export default function CallRecordingPrompt({ enabled }) {
   return (
     <div role="status" style={{
       display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 14px', marginBottom: 12,
-      background: 'var(--v2-yellow, #FFE600)', color: 'var(--v2-ink-0, #0f172a)',
+      background: 'var(--v2-yellow, #FFE600)', color: 'var(--v2-bg-0, #0b1220)',
       borderRadius: 'var(--v2-r, 14px)', fontSize: 13,
     }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
@@ -83,7 +83,7 @@ export default function CallRecordingPrompt({ enabled }) {
         </button>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button onClick={act} style={{ ...btn, background: 'var(--v2-ink-0, #0f172a)', color: 'var(--v2-yellow, #FFE600)' }}>
+        <button onClick={act} style={{ ...btn, background: 'var(--v2-bg-0, #0b1220)', color: 'var(--v2-yellow, #FFE600)' }}>
           {state === 'perm' ? 'Allow' : 'Open Phone app'}
         </button>
         {state === 'setting' && (
