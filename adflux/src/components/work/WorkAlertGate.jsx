@@ -43,7 +43,8 @@ export default function WorkAlertGate() {
     if (!uid) return
     const { data, error } = await supabase.rpc('work_my_alerts')
     if (error || !data) return
-    const q = [...(data.nudges || []).map((n) => ({ ...n, kind: 'nudge' })), ...(data.thanks || []).map((t) => ({ ...t, kind: 'thanks' }))]
+    const q = [...(data.nudges || []).map((n) => ({ ...n, kind: 'nudge' })), ...(data.thanks || []).map((t) => ({ ...t, kind: 'thanks' })),
+      ...(data.meet || []).map((t) => ({ ...t, kind: 'meet', emoji: '\u{1F64F}' }))]   // Phase 941.2: Monday-meeting thank-yous
       .sort((a, b) => String(a.at).localeCompare(String(b.at)))
     setQueue(q)
   }, [uid])
@@ -54,6 +55,7 @@ export default function WorkAlertGate() {
     const ch = supabase.channel(`work-alerts-${uid}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'work_task_nudges', filter: `user_id=eq.${uid}` }, load)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'work_task_thanks', filter: `user_id=eq.${uid}` }, load)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'thank_you_recipients', filter: `user_id=eq.${uid}` }, load)
       .subscribe()
     const onVis = () => { if (document.visibilityState === 'visible') load() }
     document.addEventListener('visibilitychange', onVis)
@@ -106,7 +108,14 @@ export default function WorkAlertGate() {
   const closeThanks = async () => {
     if (busy) return
     setBusy(true)
-    try { await supabase.rpc('work_thanks_seen', { p_thanks: top.id }); drop() } finally { setBusy(false) }
+    try {
+      if (top.kind === 'meet') {
+        await supabase.rpc('work_meeting_thanks_seen', { p_rec: top.id })
+        // the home-page "You were thanked" card should not show this one again
+        try { const k = 'thanked_seen_v1'; const a = JSON.parse(localStorage.getItem(k) || '[]'); if (!a.includes(top.thank_id)) localStorage.setItem(k, JSON.stringify([...a, top.thank_id].slice(-200))) } catch { /* storage blocked */ }
+      } else await supabase.rpc('work_thanks_seen', { p_thanks: top.id })
+      drop()
+    } finally { setBusy(false) }
   }
 
   if (top.kind === 'nudge') {
@@ -148,11 +157,19 @@ export default function WorkAlertGate() {
         <div className="wa-emoji" aria-hidden="true">{top.emoji}</div>
         <div className="wa-from" id="wa-from">{top.sender || 'Your head'} says</div>
         <div className="wa-msg">{top.line}</div>
+        {top.kind === 'meet' ? (
+          <div className="wa-task">
+            <div className="wa-t">Monday meeting</div>
+            {top.meeting_date && <div className="wa-kv"><span>Meeting</span><b>{fmtDue(top.meeting_date)}</b></div>}
+            <div className="wa-kv"><span>Thanked at</span><b>{fmtTimeIST(top.at)}</b></div>
+          </div>
+        ) : (
         <div className="wa-task">
           <div className="wa-t">{top.title}</div>
           {top.finished_at && <div className="wa-kv"><span>You finished</span><b>{fmtTimeIST(top.finished_at)}</b></div>}
           {onTime != null && <div className="wa-kv"><span>Due was</span><b>{fmtDue(top.due_date, top.due_time)}{onTime ? ' · on time' : ''}</b></div>}
         </div>
+        )}
         <div className="wa-acts"><button ref={btn} type="button" className="wa-btn y" disabled={busy} onClick={closeThanks}>Close</button></div>
       </div>
     </div>
