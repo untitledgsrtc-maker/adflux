@@ -33,6 +33,9 @@ const waitText = (ts) => {
   return `${d} day${d === 1 ? '' : 's'}${r ? ' ' + hrs(r) : ''}`
 }
 // shortcut: today's leave decisions live in this browser (leaves has no decided_at column); add one if Done today must follow Riya across devices
+// Phase 928: Leave history month list, 2 months ahead to 12 back (YYYY-MM)
+const monthChoices = (today) => Array.from({ length: 15 }, (_, i) => { const d = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1 + 2 - i, 1)); return d.toISOString().slice(0, 7) })
+const monthLabel = (m) => new Date(m + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const doneKey = (uid, today) => `hrApprDone:${uid}:${today}`
 const readDone = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]') } catch { return [] } }
 
@@ -73,6 +76,20 @@ export default function ApprovalsV2() {
   useEffect(() => { setDoneLv(readDone(dk)) }, [dk])
   const keepDone = (list) => { setDoneLv(list); try { localStorage.setItem(dk, JSON.stringify(list)) } catch { /* ignore */ } }
 
+  const [histMonth, setHistMonth] = useState(today.slice(0, 7))
+  const [histWho, setHistWho] = useState('')
+  const [histRows, setHistRows] = useState(null)
+  const [histErr, setHistErr] = useState(null)
+  useEffect(() => {
+    if (tab !== 'hist') return
+    let live = true
+    setHistRows(null); setHistErr(null)
+    const end = addDays(histMonth + '-01', 31).slice(0, 7) + '-01'
+    supabase.from('leaves').select('id, user_id, leave_date, status, is_half_day, leave_type, reason, is_paid_request, created_at')
+      .in('status', ['approved', 'rejected']).gte('leave_date', histMonth + '-01').lt('leave_date', end).limit(3000)
+      .then(({ data: d, error: e }) => { if (live) e ? setHistErr(e) : setHistRows(d) })
+    return () => { live = false }
+  }, [tab, histMonth, data])
   const load = useCallback(async () => { try { setData(await loadAll(istTodayISO())); setError(null) } catch (e) { setError(e) } }, [])
   useEffect(() => { load() }, [load])
   useAutoRefresh(load)
@@ -105,8 +122,8 @@ export default function ApprovalsV2() {
       .map(x => ({ key: 'd' + x.id, name: name(x.user_id), what: 'Forgotten time', ok: x.status === 'approved' }))
     const approvedLv = data.monthLeaves.filter(l => l.status === 'approved' && l.leave_date.slice(0, 7) === monthStr).reduce((s, l) => s + (l.is_half_day ? 0.5 : 1), 0)
     const rejected = groupLeaves(data.monthLeaves.filter(l => l.status === 'rejected' && l.leave_date.slice(0, 7) === monthStr)).length + data.decided.filter(x => x.status === 'declined').length
-    // Decided leave of the last 40 days and the next 60 (what loadAll already reads), newest first
-    const histItems = groupLeaves(data.monthLeaves.filter(l => l.status !== 'pending')).map(g => {
+    // Phase 928: decided leave of the picked month (histRows), for the picked person or everyone, newest first
+    const histItems = groupLeaves((histRows || []).filter(l => !histWho || l.user_id === histWho)).map(g => {
       const dates = [...g.dates].sort(), nd = dates.length * (g.is_half_day ? 0.5 : 1)
       return {
         key: 'h' + g.ids[0], hist: true, ok: g.status === 'approved', uid: g.user_id, name: name(g.user_id), first: dates[0],
@@ -115,7 +132,7 @@ export default function ApprovalsV2() {
       }
     }).sort((a, b) => b.first.localeCompare(a.first))
     return { all, leaveItems, timeItems, histItems, mineTime, month: { approvedLv, approvedTime: data.decided.filter(x => x.status === 'approved').length, rejected } }
-  }, [data, today, me?.id, me?.role])
+  }, [data, today, me?.id, me?.role, histRows, histWho])
 
   async function decide(item, ok, why) {
     if (busy) return
@@ -183,6 +200,15 @@ export default function ApprovalsV2() {
       </div></div>
       <p className="note" style={{ margin: '0 0 12px' }}>Finished work tasks are approved by each team head in Team Work, not here. Travel claims go to Diya in Accounts. You can see them in each person's file.</p>
 
+      {tab === 'hist' && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+        <select className="fld" style={{ width: 'auto', margin: 0 }} aria-label="Person" value={histWho} onChange={e => setHistWho(e.target.value)}>
+          <option value="">Everyone</option>
+          {Object.entries(data.names).sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => <option key={id} value={id}>{n}</option>)}
+        </select>
+        <select className="fld" style={{ width: 'auto', margin: 0 }} aria-label="Month" value={histMonth} onChange={e => setHistMonth(e.target.value)}>
+          {monthChoices(today).map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
+        </select>
+      </div>}
       <div className="lay">
         <div><div className="lst">
           {list.map((x, i) => (
@@ -199,8 +225,9 @@ export default function ApprovalsV2() {
               {buttons(x)}
             </div>
           ))}
-          {tab === 'hist' && <p className="note">Approved and rejected leave from the last 40 days and the next 60. Each person's full year is in their file on People.</p>}
-          {!list.length && <p className="emp">Nothing here.</p>}
+          {tab === 'hist' && histErr && <p className="err" role="alert">Could not load leave history. {histErr.message}</p>}
+          {tab === 'hist' && !histRows && !histErr && <div className="skel" style={{ height: 120 }} />}
+          {!list.length && (tab !== 'hist' || histRows) && <p className="emp">{tab === 'hist' ? 'No approved or rejected leave for this choice.' : 'Nothing here.'}</p>}
         </div></div>
         <div className="md">
           <div className="box"><h3>Done today<span>{done.length}</span></h3>
