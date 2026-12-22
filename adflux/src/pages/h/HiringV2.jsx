@@ -117,7 +117,7 @@ export default function HiringV2() {
       const sub = offer && OPEN.has(step.stage) ? `${rupees(offer.fixed_salary_monthly)} a month${offer.joining_date ? ' · joins ' + shortDate(offer.joining_date) : ''}` : step.stage === 'joining' || step.stage === 'done' ? '' : callLine(calls, c.created_at, today) // joined people: the call line is noise
       return { c, offer, calls, events: data.eventsBy[c.id] || [], run, step, sub, since: offer?.created_at || c.created_at, joinedOn }
     })
-    const mine = rows.filter(r => r.step.mine).sort((a, b) => (b.step.tone === 'rose') - (a.step.tone === 'rose') || (a.step.tone === 'rose' && a.c.next_at && b.c.next_at ? Date.parse(a.c.next_at) - Date.parse(b.c.next_at) : 0) || Date.parse(a.since) - Date.parse(b.since)) // red (late / sent back) first; two late timed ones: earliest time first (matches the list)
+    const mine = rows.filter(r => r.step.mine).sort((a, b) => (b.step.tone === 'rose') - (a.step.tone === 'rose') || Date.parse(a.since) - Date.parse(b.since)) // red (late / sent back) first
     const callsToday = Object.values(data.callsBy).flat().filter(k => istDay(k.call_at) === today)
     const month = today.slice(0, 7)
     const isJoined = r => (r.step.stage === 'joining' || r.step.stage === 'done') && r.joinedOn?.slice(0, 7) === month && r.joinedOn <= today
@@ -173,8 +173,9 @@ export default function HiringV2() {
     if (error) return toastError(error, 'Could not bring back.')
     toastSuccess(`${r.c.name} is back in Your turn`); setTab('open'); load()
   }
-  const first = mine[0]
   const isTimed = r => r.c.next_at && (r.c.stage === 'interview' || r.step.stage === 'again') && !r.offer
+  // red first; then an interview / call-back whose time has passed, earliest first (same order as the list)
+  const first = mine.find(r => r.step.tone === 'rose') || mine.filter(r => isTimed(r) && Date.parse(r.c.next_at) <= Date.now()).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))[0] || mine[0]
   const timedToday = mine.filter(r => isTimed(r) && istDay(r.c.next_at) === today).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
   const hhmm = ts => ist({ hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ts)).replace(':00', '').toUpperCase()
   const match = r => !q || `${r.c.name} ${r.c.role_applied || ''} ${r.c.phone || ''}`.toLowerCase().includes(q.toLowerCase())
