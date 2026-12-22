@@ -10,6 +10,8 @@ import { istTodayISO, istCurrentMonthYM } from '../../utils/istDate'
 
 const teamKey = (r) => (r === 'sales_manager' ? 'sales' : r)
 const KEY = 'thanked_seen_v1'
+// ALL-CAPS names (GULSHAN YADAV) read as Gulshan Yadav on the card
+const nice = (n) => (n && n === n.toUpperCase() ? n.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : n)
 const readSeen = () => { try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')) } catch { return new Set() } }
 const daysAgoISO = (n) => { const d = new Date(istTodayISO() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10) }
 
@@ -33,7 +35,7 @@ export default function ThankedCard() {
       let names = {}
       if (ids.length) {
         const { data: us } = await supabase.from('users').select('id, name').in('id', ids)
-        names = Object.fromEntries((us || []).map(u => [u.id, u.name]))
+        names = Object.fromEntries((us || []).map(u => [u.id, nice(u.name)]))
       }
       if (!alive) return
       const ym = istCurrentMonthYM()
@@ -68,8 +70,7 @@ export default function ThankedCard() {
         return (
           <section key={t.id} className="tk-card" style={{ background: HERO }}>
             <button type="button" className="tk-x" aria-label="Close" onClick={() => close(t.id)}><X size={16} strokeWidth={1.6} /></button>
-            <div className="tk-k">{isTeam ? <Users size={14} strokeWidth={1.6} /> : <Heart size={14} strokeWidth={1.6} />}<span lang="gu">{isTeam ? 'તમારી ટીમનો આભાર માન્યો' : 'આજે તમારો આભાર માન્યો'}</span></div>
-            <div className="tk-en">{isTeam ? 'Your team was thanked' : 'You were thanked'}</div>
+            <div className="tk-k">{isTeam ? <Users size={14} strokeWidth={1.6} /> : <Heart size={14} strokeWidth={1.6} />}<span>{isTeam ? 'Your team was thanked' : 'You were thanked'}</span></div>
             <div className="tk-q">"{t.reason}"</div>
             <div className="tk-f">from {from}{others.length ? ` · with ${others.join(', ')}` : ''}</div>
             <div className="tk-n">
@@ -93,7 +94,6 @@ const CSS = `
 .tk-x:hover{background:rgba(0,0,0,.18)}
 .tk-x:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .tk-k{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.22);font-size:14px;font-weight:600;line-height:1.5}
-.tk-en{margin-top:6px;font-size:13px;opacity:.85}
 .tk-q{margin-top:8px;font-family:var(--v2-display,inherit);font-size:18px;font-weight:600;line-height:1.35;padding-right:30px}
 .tk-f{margin-top:6px;font-size:13px;opacity:.9}
 .tk-n{display:flex;gap:18px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.2)}
