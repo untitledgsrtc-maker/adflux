@@ -275,7 +275,8 @@ export default function OfficeTodayV2() {
       if (i.repeat) return rpc('work_move_part', { p_part: i.id, p_to: 'in_process' }, reopenMsg(i, today))   // today's routine copy: no sheet
       setReopen(i); return undefined
     }
-    if (!i.repeat) { setDoneAsk(i); return undefined }   // one line (+ optional screenshot) before finishing; owner 16 Dec 2026: own jobs too. Daily repeats stay one tap
+    // one line (+ optional screenshot) before finishing; owner 16 Dec 2026: own jobs too. Daily repeats and app-made jobs (owner 22 Dec 2026) stay one tap
+    if (!i.repeat && !i.auto) { setDoneAsk(i); return undefined }
     return rpc('work_finish_part', { p_part: i.id, p_note: null }, 'Done.')
   }
   // Jobs she gave others: one row per other person's part; open, or finished today.
