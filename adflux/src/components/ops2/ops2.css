@@ -285,3 +285,4 @@ body:has(.ox .push) .tour-launch,body:has(.ox .scrim) .tour-launch{display:none!
 /* Phase 936.3: app-wide .card (globals.css) adds 18px padding on top of the Card body's own 18px; sheet close button sat below the title */
 .ox .tech.nw .card:has(> header.ch){padding:0}
 .ox .tech.nw .sheet > header{align-items:center !important}
+.ox .tech.nw .oxslips button{min-height:44px}

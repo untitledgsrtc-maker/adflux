@@ -13,3 +13,10 @@ export function tagStationCalls(rows, contacts) {
     return hit ? { ...r, station: hit.join(', ') || 'Station number' } : r
   })
 }
+
+// A tap on Call saves its own row; drop it when the phone also recorded a call to that number within 15 min (same rule as TcCallsV2, plus the technician's own Call button note).
+export function dropTapDoubles(rows) {
+  const isTap = r => /^(tel-tap audit|Station screen call)/i.test(r.notes || '')
+  const real = rows.filter(r => !isTap(r))
+  return rows.filter(r => !isTap(r) || !real.some(x => last10(x.client_phone) === last10(r.client_phone) && Math.abs(new Date(x.call_at) - new Date(r.call_at)) < 15 * 60000))
+}

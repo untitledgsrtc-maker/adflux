@@ -24,6 +24,7 @@ import CoachActions from '../../components/coach/CoachActions'
 import { useAuthStore } from '../../store/authStore'
 import '../../components/ops2/ops2.css'
 import { isOpsNew } from '../../utils/opsTrial'
+import { SlipsSheet, LeaveSheet, CallsSheet, WorkSheet } from '../../components/ops2/MeSheets'
 import UserAvatar from '../../components/common/UserAvatar'
 import { Ic, Bi, Btn, Pill, Tile, Ring, Hero, StatTile, Card, Seg, Sel, Bar, ScrTile, Sheet, Toast, useToast, Photo, Swipe, LangToggle, G } from '../../components/ops2/ui'
 
@@ -287,7 +288,7 @@ export default function OpsTechApp() {
       <Btn lg full icon="plus" onClick={() => setSheet({ k: 'log' })}><G t="ચાલુ સ્ક્રીનમાં સમસ્યા · Problem on a working screen" /></Btn>
     </div>
   } else {
-    const me = <TechMe nw={nw} stations={stations} d={d} avgFixM={avgFixM} monthFixed={monthFixed.length} nav={nav} />
+    const me = <TechMe nw={nw} stations={stations} d={d} avgFixM={avgFixM} monthFixed={monthFixed.length} nav={nav} uid={uid} show={show} />
     body = me
   }
 
@@ -536,8 +537,9 @@ function LogSheet({ stations, issues, contacts = [], uid, onClose, onDone, show 
       {contacts.filter(c => c.depot_id === stId).length ? contacts.filter(c => c.depot_id === stId).map(c => <CallBtn key={c.id} c={c} onCall={x => { const p = normalizeIndianPhone(x.phone).value || x.phone; if (p) dialPhone(p) }} />) : <div className="warnrow"><Ic n="alert" /><Bi g="આ સ્ટેશનનો કોઈ નંબર નથી" e="No number saved for this station." /></div>}</section></Sheet>
 }
 
-function TechMe({ nw, stations, d, avgFixM, monthFixed, nav }) {
+function TechMe({ nw, stations, d, avgFixM, monthFixed, nav, uid, show }) {
   const [stOpen, setStOpen] = useState(false)
+  const [sheet, setSheet] = useState(null)   // Phase 941: slips / leave / calls / work open here, not on the old pages
   const pay = d.pay; const has = pay && pay.has_data !== false && pay.uptime_pct != null
   const u = has ? Number(pay.uptime_pct) : null
   const salary = Number(pay?.salary) || 0
@@ -552,16 +554,21 @@ function TechMe({ nw, stations, d, avgFixM, monthFixed, nav }) {
         <div className="list">{[['મૂળ પગાર', 'Base pay', base], ['વધારાનો પગાર', 'Variable pay', v]].map(([g, e, n]) => <div key={e} className="row" style={{ padding: '10px 0', justifyContent: 'space-between' }}><Bi g={g} e={e} /><span className="num" style={{ fontSize: 18 }}>{inr(n)}</span></div>)}
           <div className="row" style={{ padding: '12px 0 0', justifyContent: 'space-between' }}><Bi g="અંદાજિત કુલ" e="Estimated total" /><span className="num" style={{ fontSize: 26, fontWeight: 600, color: 'var(--y)' }}>{inr(base + v)}</span></div></div>
       </div></Card>
-  const links = [['file', 'પગાર સ્લિપ', 'Salary slips', '/ops-performance'], ['cal', 'રજાની અરજી', 'Leave request', '/my-offer'], ['phone', 'મારા કૉલ', 'My calls', '/calls'], ['brief', 'મારું કામ', 'My work', '/my-work']]
+  const links = [['file', 'પગાર સ્લિપ', 'Salary slips', 'slips'], ['cal', 'રજા માંગો', 'Ask for leave', 'leave'], ['phone', 'મારા કૉલ', 'My calls', 'calls'], ['brief', 'ઓફિસનું કામ', 'Work from office', 'work']]
+  const close = () => setSheet(null)
   if (nw) return <div style={{ display: 'grid', gap: 10 }}>
     <div className="row" style={{ justifyContent: 'space-between' }}><span className="mu sm"><G t="ભાષા · Language" /></span><LangToggle /></div>
     <Hero icon="gauge" eyebrow="ચાલુ સમય · My uptime, this month" value={u != null ? u.toFixed(1) + '%' : '—'} sub="7 AM – 9 PM" right={u != null ? <Ring v={u} s={84} txt={<span className="num">{Math.round(varFrac * 100)}%</span>} lab="pay" /> : null} />
     {payCard}
     <Sh g="આ મહિને મેં શું કર્યું" e="What I did this month" />
     <div className="minis">{[[String(monthFixed), 'ઠીક', 'Fixed'], [avgFixM ? age(avgFixM) : '—', 'સરેરાશ', 'Avg fix time'], [String(d.calls), 'કૉલ', 'Calls']].map(([n, g, e]) => <div key={e} className="mini"><b className="num">{n}</b><G t={`${g} · ${e}`} /></div>)}</div>
-    <div style={{ display: 'grid', gap: 8 }}>{links.map(([i, g, e, to]) => <More key={e} icon={i} onClick={() => nav(to)}><G t={`${g} · ${e}`} /></More>)}
+    <div style={{ display: 'grid', gap: 8 }}>{links.map(([i, g, e, k]) => <More key={e} icon={i} onClick={() => setSheet(k)}><G t={`${g} · ${e}`} /></More>)}
       <More icon="pin" onClick={() => setStOpen(true)}><G t="મારા સ્ટેશન · My stations" /> · <b className="num">{stations.length}</b></More>
       <More icon="menu" onClick={() => window.dispatchEvent(new Event('open-shell-drawer'))}><G t="આખું મેનુ · Full menu" /></More></div>
+    {sheet === 'slips' && <SlipsSheet onClose={close} />}
+    {sheet === 'leave' && <LeaveSheet uid={uid} onClose={close} show={show} />}
+    {sheet === 'calls' && <CallsSheet uid={uid} onClose={close} contacts={[...d.contacts.map(c => ({ ...c, depot: d.depots.find(x => x.id === c.depot_id) })), ...CENTRAL.map(([, c]) => c)]} />}
+    {sheet === 'work' && <WorkSheet uid={uid} onClose={close} show={show} onOld={() => nav('/my-work')} />}
     {stOpen && <Sheet title={<G t="મારા સ્ટેશન · My stations" />} onClose={() => setStOpen(false)}><div className="list">{stations.map(st => <div key={st.id} className="row" style={{ justifyContent: 'space-between', padding: '12px 0', minHeight: 48 }}><b>{st.name}</b><span className="mu"><span className="num">{st.n}</span> <G t="સ્ક્રીન · screens" /></span></div>)}</div></Sheet>}
   </div>
   return <div style={{ display: 'grid', gap: 14 }}>
