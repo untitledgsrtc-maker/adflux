@@ -55,6 +55,17 @@
 .hrn .adm .flt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .hrn .adm .flt .fld{width:auto;min-width:150px}
 .hrn .adm .flt .q{flex:1 1 220px}
+.hrn .adm .d-names{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.hrn .adm .d-pill{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--card);color:var(--ink-2);font-size:13px}
+.hrn .adm .d-pill:hover{color:var(--ink)}
+.hrn .adm .d-pill.on{background:var(--ink);color:var(--card)}
+.hrn .adm .d-pill:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.hrn .adm .nw{white-space:nowrap}
+.hrn .adm .pair{display:flex;flex-direction:row;align-items:flex-end;gap:4px;width:100%;height:100%;justify-content:center}
+.hrn .adm .upr.tap{width:100%;text-align:left;color:inherit;cursor:pointer}
+.hrn .adm .upr.tap:hover b{text-decoration:underline}
+.hrn .adm .hero .eb .ld{flex:none}
+.hrn .adm .box h3>span{white-space:nowrap}
 /* an old page's own tool shown inside a new page */
 .hrn .adm .old{margin-top:8px}
 @media(max-width:1100px){

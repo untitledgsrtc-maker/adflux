@@ -8,7 +8,7 @@ import WaBillingBanner from '../../components/v2/WaBillingBanner'
 import AiKeyBanner from '../../components/v2/AiKeyBanner'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
-import useAutoRefresh from '../../hooks/useAutoRefresh'
+import useQuietRefresh from '../../hooks/useQuietRefresh'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { loadApprovals } from '../../utils/adminApprovals'
 import { istTodayISO } from '../../utils/istDate'
@@ -70,7 +70,7 @@ export default function AdminTodayV2() {
     }).catch(() => setTeam(t => t || { failed: true }))
   }, [me?.id])
   useEffect(() => { load() }, [load])
-  useAutoRefresh(load)
+  useQuietRefresh(load)
 
   const [ask, setAsk] = useState(null), [later, setLater] = useState(readLater)
   const moveLater = (k) => { const l = [...later.filter(x => x !== k), k]; setLater(l); try { localStorage.setItem(laterKey(), JSON.stringify(l)) } catch { /* private window: lasts until reload */ } }

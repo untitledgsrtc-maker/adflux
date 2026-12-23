@@ -2,8 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Calendar, Check, FileText, IndianRupee, MapPin, RotateCw } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
-import useAutoRefresh from '../../hooks/useAutoRefresh'
+import useQuietRefresh from '../../hooks/useQuietRefresh'
 import ProofLink from '../../components/payments/ProofLink'
 import ChangeRequestApprovals from '../../components/hr/ChangeRequestApprovals'
 import LeavingLeadsApprovals from '../../components/hr/LeavingLeadsApprovals'
@@ -19,12 +18,8 @@ export default function AdminApprovalsV2() {
   const [params, setParams] = useSearchParams()
   const [items, setItems] = useState(null), [failed, setFailed] = useState(false), [ask, setAsk] = useState(null)
   const load = useCallback(() => loadApprovals().then(d => { setItems(d); setFailed(false) }).catch(e => { console.error('[admin approvals]', e); setFailed(true) }), [])
-  useEffect(() => {
-    load()
-    const ch = supabase.channel('admin-approvals').on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, load).subscribe()
-    return () => { supabase.removeChannel(ch) }
-  }, [load])
-  useAutoRefresh(load)
+  useEffect(() => { load() }, [load])
+  useQuietRefresh(load)
   const refresh = <button type="button" className="btn o" onClick={load}><RotateCw size={16} strokeWidth={1.6} />Refresh</button>
   if (failed && !items) return <Page title="Approvals" sub={SUB}><Failed retry={load} /></Page>
   if (!items) return <Page title="Approvals" sub={SUB}><Loading /></Page>
@@ -84,7 +79,7 @@ function History() {
       <Table head={['Who', 'What', 'Details', 'Quote', 'Mode', 'Result', 'When']} rows={m.list.map(x => ({ key: x.key, cells: [
         <b>{x.who}</b>, <>{x.what}{x.final && <> <span className="tag t-green">Final</span></>}</>, x.line,
         x.to ? <button type="button" className="lnk" onClick={() => go(x.to)}>{x.toLabel || 'Open'}</button> : '', x.mode || '',
-        <><span className={'tag ' + (x.yes ? 't-green' : 't-red')}>{x.yes ? 'Approved' : 'Rejected'}</span>{!x.yes && x.why && <small>{x.why}</small>}</>, shortDay(x.on + 'T12:00:00Z')] }))} />
+        <><span className={'tag ' + (x.yes ? 't-green' : 't-red')}>{x.yes ? 'Approved' : 'Rejected'}</span>{!x.yes && x.why && <small>{x.why}</small>}</>, <span className="nw">{shortDay(x.on + 'T12:00:00Z')}</span>] }))} />
     </section>)}
     <p className="note">The last 12 months are kept. Payments sit in the month they were paid, leave in the month of the day off. {months.length > 3 && <button type="button" className="lnk" onClick={() => setAll(!all)}>{all ? 'Show 3 months only' : 'Show all 12 months'}</button>}</p>
   </>
