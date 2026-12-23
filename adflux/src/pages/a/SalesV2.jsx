@@ -18,12 +18,14 @@ const TOOLS = {
   followups: lazy(() => import('../v2/FollowUpsV2')),
   renewals: lazy(() => import('../v2/RenewalToolsV2')),
 }
+// The Team page's own Send a message popup, loaded only when Ask is tapped.
+const MessageSheet = lazy(() => import('./TeamV2').then(m => ({ default: m.MessageSheet })))
 const SHOW = [['', 'All'], ['meetings', 'Meetings'], ['quote_chase', 'Quote follow-ups'], ['payment', 'Payments']]
 const who = (f) => (f.lead?.company || f.lead?.name || f.quote?.client_company || f.quote?.client_name || 'No name').replace(/[\s,]+$/, '')
 
 export default function AdminSalesV2() {
   const nav = useNavigate(), { tab: t } = useParams(), tab = TOOLS[t] ? t : 'leads'
-  const [raw, setRaw] = useState(null), [top, setTop] = useState(null), [error, setError] = useState(false)
+  const [raw, setRaw] = useState(null), [top, setTop] = useState(null), [error, setError] = useState(false), [ask, setAsk] = useState(null)
   const load = useCallback(async () => {
     try { const [m, s] = await Promise.all([loadMoney(), loadSalesTop()]); setRaw(m); setTop(s); setError(false) } catch (e) { console.error('[admin sales]', e); setError(true) }
   }, [])
@@ -53,8 +55,9 @@ export default function AdminSalesV2() {
       </>}
       <Tabs value={tab} onPick={go} items={[['leads', 'Leads', top?.leads], ['quotes', 'Quotes', raw?.quotes.length], ['clients', 'Clients', top?.clients], ['followups', 'Follow-ups', top?.fu.length], ['renewals', 'Renewals', top?.ending]]} />
       {tab === 'followups' && top && <LatePeople fu={top.fu} people={top.people} today={today} />}
+      {ask && <Suspense fallback={null}><MessageSheet open to={ask} onClose={() => setAsk(null)} /></Suspense>}
     </Page>
-    <Old><div className={'sl-' + tab}><Suspense fallback={null}><Tool /></Suspense></div></Old>
+    <Old><div className={'sl-' + tab}><Suspense fallback={null}><Tool {...(tab === 'renewals' ? { onAsk: setAsk } : {})} /></Suspense></div></Old>
   </>
 }
 

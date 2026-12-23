@@ -38,7 +38,12 @@ const MEDIA = {
   OTHER_MEDIA: { label: 'Other media',   unit: 'units' },
 }
 
-export default function RenewalToolsV2() {
+// Phase 963.22 — extra parts for the admin Sales page only (onAsk passed): tappable boxes, media chips, Ask button.
+const MEDIA_CHIPS = [['', 'All media'], ['LED_OTHER', 'LED'], ['AUTO_HOOD', 'Auto hood'], ['GSRTC_LED', 'GSRTC LED'], ['HOARDING', 'Hoarding'], ['MALL', 'Mall'], ['CINEMA', 'Cinema'], ['DIGITAL', 'Digital'], ['OTHER', 'Other']]
+const mediaKey = (q) => (['OTHER', 'OTHER_MEDIA'].includes(q.media_type) ? 'OTHER' : q.media_type)
+const mediaName = (q) => MEDIA_CHIPS.find(m => m[0] && m[0] === mediaKey(q))?.[1] || '—'
+
+export default function RenewalToolsV2({ onAsk } = {}) {
   const navigate = useNavigate()
   const { profile, isAdmin, isPrivileged } = useAuth()
   const [quotes, setQuotes] = useState([])
@@ -53,6 +58,8 @@ export default function RenewalToolsV2() {
 
   // Phase 108 — Active campaigns tab (won, currently running or starting soon).
   const [active, setActive] = useState([])
+  const [media, setMedia] = useState('')   // admin Sales page only
+  const [box, setBox] = useState('')       // admin Sales page only: hot | warm | cool
   const [activeLoading, setActiveLoading] = useState(false)
 
   const today = todayISO()
@@ -83,7 +90,7 @@ export default function RenewalToolsV2() {
     // RLS/cache combos), fetch names in a second query + merge.
     let q = supabase
       .from('quotes')
-      .select('id, quote_number, client_name, campaign_end_date, created_by, total_amount')
+      .select('id, quote_number, client_name, campaign_end_date, created_by, total_amount' + (onAsk ? ', media_type, campaign_start_date, gsrtc_campaign_months' : ''))
       .eq('status', 'won')
       .gte('campaign_end_date', today)
       .lte('campaign_end_date', future60)
@@ -122,7 +129,7 @@ export default function RenewalToolsV2() {
     setExpiredLoading(true)
     let q = supabase
       .from('quotes')
-      .select('id, quote_number, client_name, campaign_start_date, campaign_end_date, gsrtc_campaign_months, created_by, total_amount')
+      .select('id, quote_number, client_name, campaign_start_date, campaign_end_date, gsrtc_campaign_months, created_by, total_amount' + (onAsk ? ', media_type' : ''))
       .eq('status', 'won')
       .lt('campaign_end_date', today)
     // Narrow by expiry date when a non-'all' preset/range is active.
@@ -262,13 +269,50 @@ export default function RenewalToolsV2() {
     return 'cool'
   }
 
+  // Admin Sales page: the media chip narrows the boxes and lists; the box narrows the renewing list.
+  const byMedia = (list) => (media ? list.filter(q => mediaKey(q) === media) : list)
+  const renewing = byMedia(quotes)
+  const shown = box ? renewing.filter(q => bucketFor(daysRemaining(q.campaign_end_date)) === box) : renewing
+  const ended = byMedia(expired)
+
+  // "3 months" / "45 days" from the two dates.
+  function lengthText(q) {
+    if (q.campaign_start_date && q.campaign_end_date) {
+      const d = Math.round((new Date(q.campaign_end_date) - new Date(q.campaign_start_date)) / 86400000) + 1
+      const m = Math.round(d / 30.4)
+      return m >= 1 && Math.abs(d - m * 30.4) <= 3 ? `${m} month${m > 1 ? 's' : ''}` : `${d} days`
+    }
+    return q.gsrtc_campaign_months ? `${q.gsrtc_campaign_months} month${q.gsrtc_campaign_months > 1 ? 's' : ''}` : ''
+  }
+  const mediaText = (q) => [mediaName(q), lengthText(q)].filter(Boolean).join(' · ')
+
+  const askBtn = (q) => onAsk && q.created_by && q.created_by !== profile?.id && q.users?.name && q.users.name !== '—' && (
+    <button type="button" className="v2d-btn v2d-btn--sm rt-ask" onClick={() => onAsk({
+      id: q.created_by,
+      text: `Please call ${q.client_name} about renewal. Quote ${q.quote_number} ends on ${formatDate(q.campaign_end_date)}.`,
+    })}>Ask {q.users.name.trim().split(/\s+/)[0]}</button>
+  )
+  const mediaChips = onAsk && (
+    <div className="rt-media" role="group" aria-label="Media">
+      {MEDIA_CHIPS.map(([k, l]) => (
+        <button key={k} type="button" className={media === k ? 'on' : ''} aria-pressed={media === k} onClick={() => setMedia(k)}>{l}</button>
+      ))}
+    </div>
+  )
+  const kpi = (k) => (onAsk ? {
+    role: 'button', tabIndex: 0, 'aria-pressed': box === k,
+    onClick: () => setBox(b => (b === k ? '' : k)),
+    onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setBox(b => (b === k ? '' : k)) } },
+  } : {})
+  const kpiOn = (k) => (onAsk && box === k ? ' on' : '')
+
   const bucketStats = {
-    hot:  quotes.filter(q => daysRemaining(q.campaign_end_date) < 7).length,
-    warm: quotes.filter(q => {
+    hot:  renewing.filter(q => daysRemaining(q.campaign_end_date) < 7).length,
+    warm: renewing.filter(q => {
       const d = daysRemaining(q.campaign_end_date)
       return d >= 7 && d < 30
     }).length,
-    cool: quotes.filter(q => daysRemaining(q.campaign_end_date) >= 30).length,
+    cool: renewing.filter(q => daysRemaining(q.campaign_end_date) >= 30).length,
   }
 
   // Phase 35.1 pass 2 — hero stats for V2Hero.
@@ -334,31 +378,33 @@ export default function RenewalToolsV2() {
         <>
           {/* Bucket KPIs */}
           <div className="v2d-rt-kpis">
-            <div className="v2d-panel v2d-rt-kpi v2d-rt-kpi--hot">
+            <div className={`v2d-panel v2d-rt-kpi v2d-rt-kpi--hot${kpiOn('hot')}`} {...kpi('hot')}>
               <div className="v2d-rt-kpi-l">Under 7 days</div>
               <div className="v2d-rt-kpi-v">{bucketStats.hot}</div>
               <div className="v2d-rt-kpi-s">call today</div>
             </div>
-            <div className="v2d-panel v2d-rt-kpi v2d-rt-kpi--warm">
+            <div className={`v2d-panel v2d-rt-kpi v2d-rt-kpi--warm${kpiOn('warm')}`} {...kpi('warm')}>
               <div className="v2d-rt-kpi-l">7 – 30 days</div>
               <div className="v2d-rt-kpi-v">{bucketStats.warm}</div>
               <div className="v2d-rt-kpi-s">start renewal convo</div>
             </div>
-            <div className="v2d-panel v2d-rt-kpi v2d-rt-kpi--cool">
+            <div className={`v2d-panel v2d-rt-kpi v2d-rt-kpi--cool${kpiOn('cool')}`} {...kpi('cool')}>
               <div className="v2d-rt-kpi-l">30 – 60 days</div>
               <div className="v2d-rt-kpi-v">{bucketStats.cool}</div>
               <div className="v2d-rt-kpi-s">queue up</div>
             </div>
           </div>
 
+          {mediaChips}
+
           {loading ? (
             <div className="v2d-loading"><div className="v2d-spinner" />Loading…</div>
-          ) : quotes.length === 0 ? (
+          ) : shown.length === 0 ? (
             <div className="v2d-panel v2d-empty-card">
               <div className="v2d-empty-ic"><Calendar size={22} /></div>
               <div className="v2d-empty-t">Nothing due</div>
               <div className="v2d-empty-s">
-                {isAdmin
+                {(media || box) ? 'Nothing due for renewal in this range.' : isAdmin
                   ? 'No campaigns ending in the next 60 days.'
                   : 'None of your clients have campaigns ending in the next 60 days.'}
               </div>
@@ -374,13 +420,14 @@ export default function RenewalToolsV2() {
                       <th>Client</th>
                       {isAdmin && <th>Sales Person</th>}
                       <th>Value</th>
+                      {onAsk && <th>Media · length</th>}
                       <th>End Date</th>
                       <th>Remaining</th>
                       <th></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {quotes.map(q => {
+                    {shown.map(q => {
                       const days = daysRemaining(q.campaign_end_date)
                       const bucket = bucketFor(days)
                       return (
@@ -389,13 +436,15 @@ export default function RenewalToolsV2() {
                           <td>{q.client_name}</td>
                           {isAdmin && <td className="v2d-muted">{q.users?.name || '—'}</td>}
                           <td>{q.total_amount ? formatCurrency(q.total_amount) : '—'}</td>
+                          {onAsk && <td className="v2d-muted">{mediaText(q)}</td>}
                           <td>{formatDate(q.campaign_end_date)}</td>
                           <td>
                             <span className={`v2d-rt-days v2d-rt-days--${bucket}`}>
                               {days} day{days !== 1 ? 's' : ''}
                             </span>
                           </td>
-                          <td>
+                          <td className={onAsk ? 'rt-acts' : undefined}>
+                            {askBtn(q)}
                             <button
                               className="v2d-btn v2d-btn--primary v2d-btn--sm"
                               onClick={() => navigate(`/quotes/renew/${q.id}`)}
@@ -412,7 +461,7 @@ export default function RenewalToolsV2() {
 
               {/* Mobile cards */}
               <div className="v2d-rt-list">
-                {quotes.map(q => {
+                {shown.map(q => {
                   const days = daysRemaining(q.campaign_end_date)
                   const bucket = bucketFor(days)
                   return (
@@ -427,10 +476,12 @@ export default function RenewalToolsV2() {
                         <span>{q.quote_number}</span>
                         <span>· Ends {formatDate(q.campaign_end_date)}</span>
                         {q.total_amount && <span>· {formatCurrency(q.total_amount)}</span>}
+                        {onAsk && <span>· {mediaText(q)}</span>}
                       </div>
                       {isAdmin && (
                         <div className="v2d-rt-card-sub">Rep: {q.users?.name || '—'}</div>
                       )}
+                      {askBtn(q)}
                       <button
                         className="v2d-btn v2d-btn--primary v2d-rt-card-cta"
                         onClick={() => navigate(`/quotes/renew/${q.id}`)}
@@ -458,18 +509,19 @@ export default function RenewalToolsV2() {
             </span>
             <DateRangeFilter value={expRange} onChange={setExpRange} />
             <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted, #94a3b8)', fontWeight: 600 }}>
-              {expired.length} expired
+              {ended.length} expired
             </span>
           </div>
+          {mediaChips}
 
           {expiredLoading ? (
             <div className="v2d-loading"><div className="v2d-spinner" />Loading…</div>
-          ) : expired.length === 0 ? (
+          ) : ended.length === 0 ? (
             <div className="v2d-panel v2d-empty-card">
               <div className="v2d-empty-ic"><Calendar size={22} /></div>
               <div className="v2d-empty-t">No expired campaigns</div>
               <div className="v2d-empty-s">
-                {(expRange?.preset && expRange.preset !== 'all')
+                {(media || (expRange?.preset && expRange.preset !== 'all'))
                   ? 'No won campaigns expired in this date range.'
                   : (isAdmin ? 'No won campaign has reached its end date yet.'
                              : 'None of your won campaigns have ended yet.')}
@@ -486,19 +538,19 @@ export default function RenewalToolsV2() {
                       <th>Client</th>
                       {isAdmin && <th>Sales Person</th>}
                       <th>Value</th>
-                      <th>Duration</th>
+                      <th>{onAsk ? 'Media · length' : 'Duration'}</th>
                       <th>Expired</th>
                       <th></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {expired.map(q => (
+                    {ended.map(q => (
                       <tr key={q.id}>
                         <td><strong>{q.quote_number}</strong></td>
                         <td>{q.client_name}</td>
                         {isAdmin && <td className="v2d-muted">{q.users?.name || '—'}</td>}
                         <td>{q.total_amount ? formatCurrency(q.total_amount) : '—'}</td>
-                        <td className="v2d-muted">{durationLabel(q)}</td>
+                        <td className="v2d-muted">{onAsk ? mediaText(q) : durationLabel(q)}</td>
                         <td>
                           <span className="v2d-rt-days v2d-rt-days--hot">
                             {daysAgo(q.campaign_end_date)} day{daysAgo(q.campaign_end_date) !== 1 ? 's' : ''} ago
@@ -520,7 +572,7 @@ export default function RenewalToolsV2() {
 
               {/* Mobile cards */}
               <div className="v2d-rt-list">
-                {expired.map(q => (
+                {ended.map(q => (
                   <div key={q.id} className="v2d-panel v2d-rt-card">
                     <div className="v2d-rt-card-top">
                       <div className="v2d-rt-card-client">{q.client_name}</div>

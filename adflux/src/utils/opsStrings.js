@@ -164,6 +164,7 @@ export const STR = {
   log_whole:       { gu: 'આખું સ્ટેશન નોંધો',           en: 'Log the whole station' },
   submit_proc:     { gu: 'સાચવો → ચાલુમાં',            en: 'Submit → In process' },
   in_process:      { gu: 'ચાલુ છે',                    en: 'In process' },
+  report_issue:    { gu: 'ખામી નોંધો',                  en: 'Report issue' },
   mark_fixed:      { gu: 'સુધારાયું',                  en: 'Mark fixed' },
   reopen:          { gu: 'પાછું ઓપનમાં',               en: 'Back to open' },
   cant_fix:        { gu: 'ઠીક થઈ શકતું નથી',           en: "Can't fix" },

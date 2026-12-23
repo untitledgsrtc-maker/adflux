@@ -29,7 +29,7 @@ export default function AdminOperationsV2() {
 function TicketsIn() {
   const lang = useOps2Lang()
   setOpsLang(lang)
-  return <Tickets key={lang} />
+  return <Tickets key={lang} rowButtons />
 }
 
 function Top({ n, tab, go, open }) {

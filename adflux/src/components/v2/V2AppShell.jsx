@@ -888,6 +888,7 @@ export function V2AppShell() {
     if (to === '/quotes') {
       return location.pathname === '/quotes' || location.pathname.startsWith('/quotes/')
     }
+    if (to.startsWith('/a/') && location.pathname.startsWith(to + '/')) return true // new admin pages: inner tabs live under the page's address
     return location.pathname === to
   }
 

@@ -18,6 +18,7 @@ import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { istTodayISO } from '../../utils/istDate'
 import { isOnHours, istClock, faultAgeHours, ageLabel, severityOf } from '../../utils/opsHours'
 import { estVariable } from '../../utils/opsPay'
+import { fetchAllPages } from '../../utils/fetchAllPages'
 import { dialPhone } from '../../utils/openExternal'
 import { normalizeIndianPhone } from '../../utils/phone'
 import DepotContactsModal from '../../components/ops/DepotContactsModal'
@@ -34,7 +35,8 @@ function chip(text, tone) {
   return <span style={{ background: bg, color: fg, borderRadius: 999, padding: '4px 11px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>{text}</span>
 }
 
-export default function OpsTicketsV2() {
+// Phase 963.22 — `rowButtons` (admin Operations page only): each station row gets Report issue and Mark fixed. Off = the row opens the sheet, as before.
+export default function OpsTicketsV2({ rowButtons = false } = {}) {
   const { profile } = useAuth()
   const uid = profile?.id
   // Head / admin see the whole NETWORK ticket queue (they own no depots); exec sees own.
@@ -62,6 +64,7 @@ export default function OpsTicketsV2() {
   const [proc, setProc] = useState([])
   const [assignedTk, setAssignedTk] = useState([])   // Phase 417: faults the system / head gave this tech (auto offline, camera, photo asked)
   const [offByDepot, setOffByDepot] = useState({})   // live count of screens offline right now, per station (Phase 419)
+  const [allByDepot, setAllByDepot] = useState({})   // rowButtons only: all active screens per station, for "3 of 12 off"
   const navigate = useNavigate()
   const [fixed, setFixed] = useState([])
   const [callsByTicket, setCallsByTicket] = useState({})
@@ -115,7 +118,7 @@ export default function OpsTicketsV2() {
         .eq('source', 'manual').eq('status', 'resolved').order('resolved_at', { ascending: false }).limit(isHead ? 60 : 30)
       if (!isHead) { pQ = pQ.eq('assigned_to', uid); fQ = fQ.eq('assigned_to', uid) }
 
-      if (!isHead) {
+      if (!isHead || rowButtons) {
         supabase.from('ops_tickets')
           .select('id, source, status, created_at, depot_id, depot:ops_depots!ops_tickets_depot_id_fkey(name)')
           .eq('assigned_to', uid).in('status', ['open', 'in_progress']).in('source', ['auto_offline', 'auto_camera', 'sales_request'])
@@ -178,7 +181,13 @@ export default function OpsTicketsV2() {
         })
       } catch { /* keep prior stats */ }
     } catch (e) { setErr(e?.message || 'load failed') }
-  }, [uid])
+  }, [uid, isHead, rowButtons])
+  useEffect(() => {
+    if (!rowButtons) return
+    fetchAllPages((a, b) => supabase.from('ops_screens').select('id, depot_id').eq('is_active', true).order('id').range(a, b)).then(({ data }) => {
+      const m = {}; (data || []).forEach(r => { m[r.depot_id] = (m[r.depot_id] || 0) + 1 }); setAllByDepot(m)
+    }, () => {})
+  }, [rowButtons])
 
   useEffect(() => { (async () => { setLoading(true); await load(); setLoading(false) })() }, [load])
   useEffect(() => {
@@ -337,6 +346,22 @@ export default function OpsTicketsV2() {
     } finally { setBusy(false) }
   }
 
+  // rowButtons: Mark fixed on a station row. The screens are read again first, so a station that is still off changes nothing.
+  async function markRowFixed(did) {
+    if (savingRef.current || busy) return
+    savingRef.current = true
+    try {
+      const off = await supabase.from('ops_screens').select('id', { count: 'exact', head: true }).eq('depot_id', did).eq('is_active', true).eq('status', 'offline')
+      if (off.error) { toastError(off.error, t('save_failed', lang)); return }
+      if (off.count) { toastError(new Error(''), `${depotName(did)} (${off.count}): ${t('cannot_close_off', lang)}`); return }
+      const { data, error } = await supabase.from('ops_tickets').select('id, status').eq('depot_id', did).eq('source', 'auto_offline').in('status', ['open', 'in_progress'])
+      if (error) { toastError(error, t('save_failed', lang)); return }
+      if (!data.length) { toastSuccess(t('all_working_now', lang)); await load(); return }
+      if (!(await confirmDialog({ title: t('mark_fixed', lang), message: `${depotName(did)}: ${t('all_working_now', lang)}`, confirmLabel: t('mark_fixed', lang) }))) return
+      for (const a of data) await markAutoFixed(a)
+    } finally { savingRef.current = false }
+  }
+
   // undo: send a ticket back to Open (its screen reappears in the Open tab).
   async function reopen(ticket) {
     if (busy) return
@@ -461,6 +486,7 @@ export default function OpsTicketsV2() {
       return { did, list, oldest, sev }
     }).sort((a, b) => b.sev - a.sev || b.oldest - a.oldest)
 
+    const Row = rowButtons ? 'div' : 'button'
     const SEV = { 2: 'var(--danger)', 1: 'var(--warning)', 0: 'var(--text-subtle, var(--text-muted))' }
     return (
       <>{assignedBlock}<div style={gridWrap}>{rows.map(r => {
@@ -469,23 +495,28 @@ export default function OpsTicketsV2() {
         const typeLabel = onHours ? t('signal_lost', lang) : t('timer_fault', lang)
         const ageStr = onHours ? ageLabel(r.oldest, lang) : t('still_on', lang)
         return (
-          <button key={r.did} onClick={() => openSheet(ids, r.did)} className="lead-card"
-            style={{ padding: '13px 14px', borderLeft: `4px solid ${SEV[r.sev]}`, cursor: 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 44 }}>
+          <Row key={r.did} {...(rowButtons ? {} : { onClick: () => openSheet(ids, r.did) })} className="lead-card"
+            style={{ padding: '13px 14px', borderLeft: `4px solid ${SEV[r.sev]}`, cursor: rowButtons ? 'default' : 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 44 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
                 <span style={{ fontWeight: 700, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{depotName(r.did)}</span>
                 {!one && chip(`${r.list.length} ${t('down_word2', lang)}`, r.sev === 2 ? 'danger' : 'amber')}
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {one ? `${r.list[0].name || `${t('screen', lang)} ${screenNo[r.list[0].id] || ''}`} · ` : ''}{typeLabel} · {ageStr}
+                {one ? `${r.list[0].name || `${t('screen', lang)} ${screenNo[r.list[0].id] || ''}`} · ` : ''}{rowButtons && allByDepot[r.did] ? `${r.list.length} ${lang === 'gu' ? '/' : 'of'} ${allByDepot[r.did]} ${onHours ? t('down_word2', lang) : t('still_on', lang)} · ` : ''}{typeLabel}{rowButtons && lang !== 'gu' ? ' · found by the system' : ''}{rowButtons && !onHours ? '' : ` · ${ageStr}`}
               </div>
               {(() => {
                 const rep = r.list.filter(x => (faultCounts[x.id] || 0) >= 1).sort((a, b) => (faultCounts[b.id] || 0) - (faultCounts[a.id] || 0)).slice(0, 2)
                 return rep.length ? <div style={{ fontSize: 12, color: 'var(--warning)', marginTop: 3 }}>{rep.map(x => `${x.name || t('screen', lang)} - ${faultCounts[x.id]}x`).join(' · ')} {lang === 'gu' ? 'ખરાબ થયેલ' : 'faulty before'}</div> : null
               })()}
             </div>
-            <ChevronRight size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-          </button>
+            {rowButtons ? (
+              <div className="tk-acts">
+                <button type="button" className="lead-btn" onClick={() => openSheet(ids, r.did)}>{t('report_issue', lang)}</button>
+                {onHours && <button type="button" className="lead-btn" disabled={busy} onClick={() => markRowFixed(r.did)}>{t('mark_fixed', lang)}</button>}
+              </div>
+            ) : <ChevronRight size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}
+          </Row>
         )
       })}</div></>
     )

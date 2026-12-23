@@ -34,6 +34,8 @@ import CampaignChrome from '../../components/v2/CampaignChrome'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import MediaPicker from '../../components/campaign/MediaPicker'
+import BotSteps from '../../components/campaign/BotSteps'
+import { listSteps } from '../../utils/botSteps'
 
 // ─── ids + media helpers ─────────────────────────────────────────────
 let _seq = 0
@@ -191,7 +193,8 @@ function serialize(nodes, edges) {
   }
 }
 
-export default function CampaignChatbotV2() {
+// Phase 963.22 — `steps` (admin Campaigns page only) shows the same flow as a list of steps; without it the block drawing is unchanged.
+export default function CampaignChatbotV2({ steps = false } = {}) {
   const profile = useAuthStore((s) => s.profile)
   const [loading, setLoading] = useState(true)
   const [tablesMissing, setTablesMissing] = useState(false)
@@ -203,6 +206,7 @@ export default function CampaignChatbotV2() {
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
   const [selId, setSelId] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState('ok')   // ok | wait | fail, shown by the step list
   const [publishing, setPublishing] = useState(false)
   const [toggling, setToggling] = useState(false)
   const readyRef = useRef(false)      // guards autosave from firing during load
@@ -218,9 +222,10 @@ export default function CampaignChatbotV2() {
       ? flowRow.draft_flow : { nodes: [], edges: [] }
     setNodes((g.nodes || []).map((n) => ({ ...n })))
     setEdges((g.edges || []).map((e) => ({ ...e, markerEnd: e.markerEnd || { type: MarkerType.ArrowClosed } })))
-    setSelId(null)
+    setSelId(steps ? listSteps(g)[0]?.node.id || null : null)
+    setSaved('ok')
     setTimeout(() => { readyRef.current = true }, 400)
-  }, [setNodes, setEdges])
+  }, [setNodes, setEdges, steps])
 
   // Build a starter graph from the existing flat bot (lossless) — tolerant of
   // un-run tables.
@@ -278,11 +283,14 @@ export default function CampaignChatbotV2() {
     const { error } = await supabase.from('campaign_bot_flows')
       .update({ draft_flow: serialize(nodes, edges) }).eq('id', flowId)
     if (error) toastError(error, 'Could not save the flow.')
+    setSaved(error ? 'fail' : 'ok')
     setSaving(false)
+    return !error
   }, [acct?.id, flowId, nodes, edges])
 
   useEffect(() => {
     if (!readyRef.current) return
+    setSaved('wait')
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(saveDraft, 800)
     return () => saveTimer.current && clearTimeout(saveTimer.current)
@@ -296,7 +304,7 @@ export default function CampaignChatbotV2() {
     setSelId(sel && sel.length === 1 ? sel[0].id : null)
   }, [])
 
-  function addBlock(type) {
+  function makeNode(type) {
     const id = uid(type)
     const seed = type === 'buttons'
       ? { text: 'Pick one:', buttons: [{ label: 'Option 1', action: 'send', reply_text: '' }] }
@@ -306,8 +314,12 @@ export default function CampaignChatbotV2() {
       : {}
     // drop it near the current viewport centre-ish
     const y = 60 + (nodes.length % 6) * 90
-    setNodes((nds) => nds.concat({ id, type, position: { x: 420 + (nodes.length % 3) * 60, y }, data: seed }))
-    setSelId(id)
+    return { id, type, position: { x: 420 + (nodes.length % 3) * 60, y }, data: seed }
+  }
+  function addBlock(type) {
+    const n = makeNode(type)
+    setNodes((nds) => nds.concat(n))
+    setSelId(n.id)
   }
 
   // patch the selected node's data
@@ -345,17 +357,17 @@ export default function CampaignChatbotV2() {
     const { error } = await supabase.from('campaign_bot_flows')
       .update({ draft_flow: draft, published_flow: draft, is_published: true, published_at: new Date().toISOString(), published_by: profile?.id || null })
       .eq('id', flowId)
-    if (error) toastError(error, 'Could not publish.')
-    else { setFlows((fs) => fs.map((f) => ({ ...f, is_published: f.id === flowId }))); toastSuccess('This chatbot is now Live on WhatsApp.') }
+    if (error) { toastError(error, 'Could not publish.'); setSaved('fail') }
+    else { setSaved('ok'); setFlows((fs) => fs.map((f) => ({ ...f, is_published: f.id === flowId }))); toastSuccess('This chatbot is now Live on WhatsApp.') }
     setPublishing(false)
   }
 
   // ── C14 — multiple named chatbots per number ──
-  async function newFlow() {
+  async function newFlow(name) {
     if (!acct?.id) return
     const graph = { nodes: [{ id: 'start', type: 'start', position: { x: 60, y: 240 }, data: {} }], edges: [] }
     const { data, error } = await supabase.from('campaign_bot_flows')
-      .insert({ account_id: acct.id, name: `Bot ${flows.length + 1}`, draft_flow: graph })
+      .insert({ account_id: acct.id, name: typeof name === 'string' ? name : `Bot ${flows.length + 1}`, draft_flow: graph })
       .select('id, name, is_published, draft_flow').maybeSingle()
     if (error || !data) { toastError(error, 'Could not create the chatbot.'); return }
     setFlows((fs) => [...fs, { id: data.id, name: data.name, is_published: false }])
@@ -394,6 +406,26 @@ export default function CampaignChatbotV2() {
 
   const on = !!acct?.bot_enabled
   const refreshBtn = <button type="button" onClick={load} style={btnG}><RefreshCw size={14} strokeWidth={1.6} /> Refresh</button>
+
+  if (steps && !tablesMissing && !loading && acct?.id) {
+    // An edit still waiting for its 0.8 s save is saved first, so changing chatbot never drops it.
+    const flush = async () => {
+      if (saved === 'ok') return true
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+      return saveDraft()
+    }
+    return (
+      <BotSteps flow={{ nodes, edges }} setFlow={(f) => { setNodes(f.nodes); setEdges(f.edges) }}
+        selId={selId} setSelId={setSelId} makeNode={makeNode}
+        renderEditor={(node, buttons) => <NodeEditor key={node.id} node={node} patch={patch} list={buttons} />}
+        flows={flows} flowId={flowId}
+        onPick={async (id) => { if (id !== flowId && await flush()) switchFlow(id) }}
+        onNew={async (name) => { if (await flush()) newFlow(name) }}
+        onRename={(name) => { setCurName(name); renameFlow(name) }} onDelete={delFlow}
+        on={on} onToggle={toggleBot} toggling={toggling}
+        saved={saved} onPublish={publish} publishing={publishing} />
+    )
+  }
 
   if (tablesMissing) {
     return (
@@ -499,7 +531,8 @@ export default function CampaignChatbotV2() {
 }
 
 // ─── per-node-type property editor ───────────────────────────────────
-function NodeEditor({ node, patch }) {
+// `list` comes from the step list only: which step a button leads to, and a delete that keeps the other buttons' links.
+function NodeEditor({ node, patch, list }) {
   const d = node.data || {}
   const setMedia = (url, type) => patch({ media_url: url, media_type: type })
   const mediaRow = (
@@ -520,6 +553,13 @@ function NodeEditor({ node, patch }) {
   if (node.type === 'start') {
     return <div style={{ fontSize: 12, color: 'var(--v2-ink-1)', lineHeight: 1.6, marginTop: 8 }}>Entry point. The customer&rsquo;s first message (or a QR scan) starts the flow here. Connect it to your first block.</div>
   }
+  if (node.type === 'handoff' && list) {
+    return <>
+      <label style={plabel}>Message</label>
+      <textarea style={ptext} value={d.text || ''} onChange={(e) => patch({ text: e.target.value })} placeholder="Connecting you with our team — someone will reply shortly." />
+      <div style={{ fontSize: 12, color: 'var(--v2-ink-2)', marginTop: 6 }}>The bot stops and a telecaller takes the chat.</div>
+    </>
+  }
   if (node.type === 'handoff') {
     return <div style={{ fontSize: 12, color: 'var(--v2-ink-1)', lineHeight: 1.6, marginTop: 8 }}>Stops the bot and hands the chat to a telecaller. Nothing to configure.</div>
   }
@@ -533,7 +573,7 @@ function NodeEditor({ node, patch }) {
   if (node.type === 'keyword') {
     return <>
       <label style={plabel}>If the message contains (comma-separated)</label>
-      <input style={pinp} value={(d.keywords || []).join(', ')} onChange={(e) => patch({ keywords: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} placeholder="rate, price, cost" />
+      <input key={node.id} style={pinp} defaultValue={(d.keywords || []).join(', ')} onChange={(e) => patch({ keywords: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} placeholder="rate, price, cost" />
       <label style={{ ...plabel, marginTop: 12 }}>Reply with</label>
       <textarea style={ptext} value={d.reply || ''} onChange={(e) => patch({ reply: e.target.value })} />
       {mediaRow}
@@ -563,14 +603,14 @@ function NodeEditor({ node, patch }) {
       <label style={plabel}>Prompt text</label>
       <textarea style={ptext} value={d.text || ''} onChange={(e) => patch({ text: e.target.value })} placeholder="Pick one:" />
       {mediaRow}
-      <label style={{ ...plabel, marginTop: 14 }}>Buttons (up to 10) — each is an output port</label>
+      <label style={{ ...plabel, marginTop: 14 }}>{list ? 'Buttons (up to 10)' : 'Buttons (up to 10) — each is an output port'}</label>
       {btns.map((b, i) => (
         <div key={i} style={{ border: '1px solid var(--v2-line)', borderRadius: 10, padding: 10, marginBottom: 8, background: 'var(--v2-bg-2, #1a2742)' }}>
           <div style={{ display: 'flex', gap: 8 }}>
             <input style={{ ...pinp, flex: 1 }} value={b.label || ''} maxLength={24} onChange={(e) => setBtn(i, { label: e.target.value })} placeholder="Rates" />
-            <button type="button" onClick={() => patch({ buttons: btns.filter((_, j) => j !== i) })} style={{ ...btnG, height: 38, padding: '0 8px', color: 'var(--v2-rose, #f87171)' }}><Trash2 size={13} strokeWidth={1.6} /></button>
+            <button type="button" aria-label={`Remove button ${i + 1}`} onClick={() => (list ? list.remove(i) : patch({ buttons: btns.filter((_, j) => j !== i) }))} style={{ ...btnG, height: 38, padding: '0 8px', color: 'var(--v2-rose, #f87171)' }}><Trash2 size={13} strokeWidth={1.6} /></button>
           </div>
-          <div style={{ fontSize: 12, color: 'var(--v2-ink-2)', marginTop: 6 }}>Wire this button&rsquo;s dot to a block, or type an inline reply below.</div>
+          {list ? list.goTo(i) : <div style={{ fontSize: 12, color: 'var(--v2-ink-2)', marginTop: 6 }}>Wire this button&rsquo;s dot to a block, or type an inline reply below.</div>}
           <textarea style={{ ...ptext, minHeight: 54, marginTop: 6 }} value={b.reply_text || ''} onChange={(e) => setBtn(i, { reply_text: e.target.value })} placeholder="Inline reply (if not wired)…" />
         </div>
       ))}

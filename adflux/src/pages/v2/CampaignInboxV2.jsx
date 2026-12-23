@@ -89,7 +89,8 @@ function isImageMsg(m) {
   return !!m.media_id && (m.type === 'image' || m.type === 'sticker')
 }
 
-export default function CampaignInboxV2() {
+// Phase 963.22 — `waitTags` (admin Campaigns page only): how long the customer waits, hours left, and an Open chat button on each row.
+export default function CampaignInboxV2({ waitTags = false } = {}) {
   const navigate = useNavigate()
   // Phase 205 — admin sees all + can reassign; a sales/telecaller/agency rep
   // sees only their assigned chats (RLS-scoped) and replies, no reassign.
@@ -368,6 +369,11 @@ export default function CampaignInboxV2() {
 
   // Phase 258 — filter the loaded threads by the search box (name OR number)
   // and the status chip. Client-side only; the full list stays in `threads`.
+  const longest = useMemo(() => new Set(!waitTags ? [] : threads
+    .filter((t) => t.last_message_direction === 'in' && Date.now() - new Date(t.last_message_at || t.last_inbound_at) < 86400000)
+    .sort((a, b) => new Date(a.last_message_at || a.last_inbound_at) - new Date(b.last_message_at || b.last_inbound_at))
+    .slice(0, 2).map((t) => t.id)), [threads, waitTags])
+
   const filteredThreads = useMemo(() => {
     const searchQ = convSearch.trim().toLowerCase()
     const searchDigits = searchQ.replace(/\D/g, '')
@@ -855,13 +861,18 @@ export default function CampaignInboxV2() {
                       </span>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
                         <span style={windowOpen(t.window_expires_at) ? chipG : chipA}>
-                          {windowOpen(t.window_expires_at) ? 'Open' : 'Needs template'}
+                          {windowOpen(t.window_expires_at) ? (waitTags ? `Open · ${windowLeft(t.window_expires_at).replace(/ \d+m left$/, ' left').replace(/^0h left$/, 'under 1h left')}` : 'Open') : 'Needs template'}
                         </span>
                         {/* Phase 251 — last word is the customer's: somebody must answer */}
-                        {t.last_message_direction === 'in' && windowOpen(t.window_expires_at) && (
+                        {waitTags && unread && (
+                          <span style={chipA} className={longest.has(t.id) ? 'in-late' : undefined}>waiting {relTime(t.last_message_at || t.last_inbound_at)}</span>
+                        )}
+                        {!waitTags && t.last_message_direction === 'in' && windowOpen(t.window_expires_at) && (
                           <span style={chipA}>Reply</span>
                         )}
                         {t.lead_id && <span style={chipB}>Lead</span>}
+                        {/* the whole row is the button, so this is only its label */}
+                        {waitTags && <span className="in-open">Open chat</span>}
                       </span>
                     </span>
                   </button>

@@ -205,31 +205,32 @@ function CallPick({ value, onPick }) {
 
 const GROUPS = [['Everyone', () => true], ['Sales', p => p.team_role === 'sales' || p.team_role === 'sales_manager'], ['Telecallers', p => p.team_role === 'telecaller'], ['Office and operations', p => !['sales', 'sales_manager', 'telecaller'].includes(p.team_role)]]
 // Same two steps as AdminPushModal, for more than one person: save in admin_messages (bell + /messages), then the phone alert.
-function MessageSheet({ open, onClose }) {
+// `to` = { id, text }: opens with that person picked and the text typed (Ask on Sales > Renewals). Nothing is sent until Send is tapped.
+export function MessageSheet({ open, onClose, to }) {
   const me = useAuthStore(s => s.profile), staff = useStaff(open), s = useSave()
   const [pick, setPick] = useState([]), [title, setTitle] = useState(''), [body, setBody] = useState(''), [sent, setSent] = useState([])
   useEffect(() => {
     if (!open) return
-    setPick([]); setBody(''); setTitle(`Message from ${first(me?.name)}`)
+    setPick(to?.id ? [to.id] : []); setBody(to?.text || ''); setTitle(`Message from ${first(me?.name)}`)
     supabase.from('admin_messages').select('title, body, created_at, read_at').eq('sender_id', me?.id).order('created_at', { ascending: false }).limit(100).then(({ data }) => {
       const m = new Map(); for (const r of data || []) { const k = [r.title, r.body, r.created_at].join('|'), g = m.get(k) || { ...r, k, n: 0, read: 0 }; g.n++; if (r.read_at) g.read++; m.set(k, g) }
       setSent([...m.values()].slice(0, 5))
     })
-  }, [open, me?.id, me?.name])
-  const all = (staff || []).filter(p => p.id !== me?.id)
+  }, [open, me?.id, me?.name, to?.id, to?.text])
+  const all = (staff || []).filter(p => p.id !== me?.id), ids = pick.filter(i => all.some(p => p.id === i))
   const save = () => s.run(async () => {
-    if (!pick.length) throw 'Pick who gets the message.'
+    if (!ids.length) throw 'Pick who gets the message.'
     if (!body.trim()) throw 'Type a message first.'
     const t = title.trim() || 'Message', b = body.trim()
-    must(await supabase.from('admin_messages').insert(pick.map(id => ({ recipient_id: id, sender_id: me.id, title: t, body: b, url: '/messages' }))))
+    must(await supabase.from('admin_messages').insert(ids.map(id => ({ recipient_id: id, sender_id: me.id, title: t, body: b, url: '/messages' }))))
     const tag = `admin-msg-${Date.now()}`
-    const res = await Promise.allSettled(pick.map(id => supabase.functions.invoke('notify-rep', { body: { user_id: id, title: t, body: b, url: '/messages', tag, require_interaction: true } })))
+    const res = await Promise.allSettled(ids.map(id => supabase.functions.invoke('notify-rep', { body: { user_id: id, title: t, body: b, url: '/messages', tag, require_interaction: true } })))
     const rang = res.filter(r => r.status === 'fulfilled' && Number(r.value.data?.sent) > 0).length
-    toastSuccess(`Sent to ${people(pick.length)}. ${rang} ${rang === 1 ? 'phone' : 'phones'} alerted, the rest see it in the app.`)
+    toastSuccess(`Sent to ${people(ids.length)}. ${rang} ${rang === 1 ? 'phone' : 'phones'} alerted, the rest see it in the app.`)
     onClose()
   })
   return (
-    <HrSheet open={open} onClose={() => !s.busy && onClose()} title="Send a message" footer={<Footer busy={s.busy} onCancel={onClose} onSave={save} label={pick.length ? `Send to ${people(pick.length)}` : 'Send'} />}>
+    <HrSheet open={open} onClose={() => !s.busy && onClose()} title="Send a message" footer={<Footer busy={s.busy} onCancel={onClose} onSave={save} label={ids.length ? `Send to ${people(ids.length)}` : 'Send'} />}>
       <div className="lbl">Who gets it</div>
       <Wait v={staff}>{() => <><div className="chips">{GROUPS.map(([l, f]) => <button key={l} type="button" className="chip" onClick={() => setPick(all.filter(f).map(p => p.id))}>{l}</button>)}</div>
         <div className="d-names">{all.map(p => <button key={p.id} type="button" className={'d-pill' + (pick.includes(p.id) ? ' on' : '')} aria-pressed={pick.includes(p.id)} onClick={() => setPick(l => l.includes(p.id) ? l.filter(i => i !== p.id) : [...l, p.id])}>{pick.includes(p.id) && <Check size={14} strokeWidth={1.6} />}{first(p.name)}</button>)}</div></>}</Wait>
