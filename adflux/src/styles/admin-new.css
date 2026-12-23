@@ -335,3 +335,11 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 @media(min-width:1200px){.adm-old .ofn svg text{font-size:7px}}
 /* Groups: picked chips are white like every other chip */
 .adm-old .cm-groups button[style*="--v2-yellow"][style*="999px"]{background:var(--v2-ink-0)!important;border-color:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important}
+/* Phone: title shown once, head buttons keep their words, follow-up buttons two by two, short cost heading */
+@media(max-width:860px){
+.adm-old .ofn:not(:has(.bar)) .hd h1{display:none}
+.adm-old .ofn .hd .btn{flex:1 1 auto;white-space:nowrap}
+.adm-old .sl-followups .lead-card .lead-btn{flex:1 1 40%!important}
+.adm-old .pl-profit .ep-h>span:nth-child(3){font-size:0;letter-spacing:0}
+.adm-old .pl-profit .ep-h>span:nth-child(3)::after{content:'Cost';font-size:12px;letter-spacing:.06em}
+}
