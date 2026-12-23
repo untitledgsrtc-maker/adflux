@@ -31,7 +31,8 @@ const TABS = [['people', 'People'], ['timeline', 'Timeline'], ['hours', 'Hours a
   ['approvals', 'Approvals'], ['activity', 'Activity'], ['insights', 'Insights'], ['setup', 'Setup']]
 const RANGES = [['today', 'Today'], ['yesterday', 'Yesterday'], ['7', 'Past 7 days'], ['30', 'Past 30 days'], ['custom', 'Pick a date']]
 
-export default function TeamWorkV2() {
+// Overview: a component from the owner's new Team page only; adds the design's Overview tab in front
+export default function TeamWorkV2({ Overview }) {
   const { profile, loading: authLoading } = useAuth()
   const uid = profile?.id
   const role = profile?.role
@@ -42,7 +43,7 @@ export default function TeamWorkV2() {
   const viewOnly = role === 'hr'
   const today = istTodayISO()
 
-  const [tab, setTab] = useState('people')
+  const [tab, setTab] = useState(Overview ? 'overview' : 'people')
   const [range, setRange] = useState('today')
   const [custom, setCustom] = useState(today)
   const [loading, setLoading] = useState(true)
@@ -232,7 +233,7 @@ export default function TeamWorkV2() {
       )}
 
       <div className="wk-tabs" role="tablist" style={{ width: '100%', display: 'flex', overflowX: 'auto' }}>
-        {TABS.filter(([k]) => (k !== 'insights' || isAdmin) && !(viewOnly && k === 'activity')   /* Phase 673: HR approves forgotten time again */).map(([k, l]) => (
+        {(Overview ? [['overview', 'Overview'], ...TABS] : TABS).filter(([k]) => (k !== 'insights' || isAdmin) && !(viewOnly && k === 'activity')   /* Phase 673: HR approves forgotten time again */).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={`wk-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>
             {l}{k === 'approvals' && pending.length > 0 && <span className="wk-cnt">{pending.length}</span>}
           </button>
@@ -241,6 +242,10 @@ export default function TeamWorkV2() {
 
       {err && <div className="wk-err" role="alert"><span>{err}</span><button className="wk-btn g sm" onClick={load}>Retry</button></div>}
       {loading && !err && <div className="wk-empty"><Loader2 className="spin" size={26} aria-hidden="true" /></div>}
+
+      {!loading && !err && Overview && tab === 'overview' && (
+        <Overview {...{ pending, parts, items, running, memberIds, templates, firedToday, nameOf, photoOf, projName, now, busy, rpc, setTab, setOpenTask }} />
+      )}
 
       {!loading && !err && tab === 'setup' && (
         <div style={{ display: 'grid', gap: 24 }}>

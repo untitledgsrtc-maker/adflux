@@ -1,7 +1,9 @@
 // Building blocks of the new admin pages (design helpers hd / hero / tiles / tabs / tbl / box / kv / gh). Look: hr-new.css + admin-new.css.
 import { useEffect, useRef } from 'react'
-import { RotateCw } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Bot, Plus, RotateCw } from 'lucide-react'
 import HrFrame from '../../components/hr/HrFrame'
+import GlobalSearchBar from '../../components/v2/GlobalSearchBar'
 import { istTodayISO } from '../../utils/istDate'
 import { rs } from '../../utils/adminApprovals'
 import '../../styles/admin-new.css'
@@ -19,8 +21,17 @@ export const periodText = (p) => {
   return p.startIso === t ? 'today' : p.endIso === t ? 'yesterday' : new Date(p.startIso + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
 
+// Computer only (design a_top); a phone has the same three on Me. Ask AI is the shell's own popup, opened by its Ctrl K key.
+function TopTools() {
+  const nav = useNavigate()
+  return <div className="a-tools">
+    <GlobalSearchBar />
+    <button type="button" className="btn o" title="Ctrl K" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}><Bot size={16} strokeWidth={1.6} />Ask AI</button>
+    <button type="button" className="btn y" onClick={() => nav('/quotes/new')}><Plus size={16} strokeWidth={1.6} />New quote</button>
+  </div>
+}
 export function Page({ title, sub, action, children }) {
-  return <HrFrame title={title} sub={sub} eye="Admin" meTo="/a/more"><div className="adm">{action && <div className="acts-top">{action}</div>}{children}</div></HrFrame>
+  return <HrFrame title={title} sub={sub} eye="Admin" meTo="/a/more" action={<TopTools />}><div className="adm">{action && <div className="acts-top">{action}</div>}{children}</div></HrFrame>
 }
 // A working tool from the old app shown under a new page. Outside .hrn so its own look stays as it is.
 export const Old = ({ children }) => <div className="adm-old">{children}</div>
@@ -64,6 +75,7 @@ export const ChipRow = ({ items, value, onPick, label }) => (
 )
 export const Gh = ({ title, n, note, children }) => <div className="gh"><h2>{title}</h2>{n != null && n !== '' && <span className="c num">{n}</span>}<span className="sp" />{note && <span className="gd" style={{ fontSize: 12, color: 'var(--muted)' }}>{note}</span>}{children}</div>
 export const Box = ({ title, side, children }) => <div className="box"><h3>{title}{side != null && side !== '' && <span>{side}</span>}</h3>{children}</div>
+export const Ring = ({ pct, label }) => <span className="ld-ring" style={{ '--p': pct }} role="img" aria-label={`${label} ${pct} percent`}><b className="num">{pct}%</b></span>
 export const Kv = ({ rows }) => rows.map(([l, v]) => <div key={l} className="kv"><span>{l}</span><b className="num">{v}</b></div>)
 export const Bar = ({ label, value, pct, colour = 'var(--green)' }) => <div className="pt"><div>{label}<b className="num">{value}</b></div><i><em style={{ width: Math.min(100, Math.max(0, pct || 0)) + '%', background: colour }} /></i></div>
 // head: '>Amount' = right aligned. rows: { key, cells, onClick, tot }

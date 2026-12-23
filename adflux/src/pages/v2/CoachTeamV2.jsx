@@ -30,7 +30,8 @@ function tone(v, good, ok) {
   return 'var(--v2-rose, #EF4444)'
 }
 
-export default function CoachTeamV2() {
+// plain: the owner's new Team page (design tm_eve): no top card, a one-line note, chart in the design's two line styles
+export default function CoachTeamV2({ plain }) {
   const navigate = useNavigate()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -158,11 +159,11 @@ export default function CoachTeamV2() {
           </div>
         </header>
 
-        <section className="hero mgmt solo">
+        {plain ? <p className="note" style={{ margin: '0 0 12px' }}>Actions are made at 6:45 PM and checked at 11:45 PM.</p> : <section className="hero mgmt solo">
           <span className="eb">Actions done · 14 days{day === today ? '' : ` to ${fmtDateShort(day)}`}</span>
           <b className="hn num">{avgRate == null ? '–' : `${avgRate}%`} <small>team average · {rows.length} {rows.length === 1 ? 'person' : 'people'}</small></b>
           <span className="hc">{loading ? 'Loading…' : needHelp ? `${needHelp} ${needHelp === 1 ? 'person needs' : 'people need'} help` : 'No one below the line'} · actions are made at 6:45 pm and checked at 11:45 pm</span>
-        </section>
+        </section>}
 
         <div className="tbar">
           <DateField value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Pick the day"
@@ -180,7 +181,7 @@ export default function CoachTeamV2() {
           <div className="chips" style={{ marginBottom: 10 }}>
             {[7, 14, 30].map((n) => <button key={n} type="button" className={chip(span === n)} aria-pressed={span === n} onClick={() => setSpan(n)}>{n} days</button>)}
           </div>
-          {histErr ? <p className="err">{histErr}</p> : <MoveChart data={series} />}
+          {histErr ? <p className="err">{histErr}</p> : <MoveChart data={series} plain={plain} />}
         </div>
 
         {loading && (
@@ -313,7 +314,7 @@ function ActList({ list, lang, navigate }) {
 }
 
 // Phase 688: two-line chart, 0-100 %, gaps where a day has no number (Sunday, holiday, no tasks due)
-function MoveChart({ data }) {
+function MoveChart({ data, plain }) {
   // drawn at phone size on a phone, so the labels stay readable instead of shrinking with the picture
   const narrow = typeof window !== 'undefined' && window.innerWidth < 560
   const W = narrow ? 340 : 640, H = narrow ? 190 : 170, L = 34, R = 10, T = 10, B = 24
@@ -325,7 +326,9 @@ function MoveChart({ data }) {
     if (cur.length) out.push(cur)
     return out
   }
-  const lines = [['score', 'Day score %', 'var(--v2-blue, #3B82F6)'], ['done', 'Actions done %', 'var(--v2-green, #10B981)']]
+  const lines = plain
+    ? [['score', 'Day score %', 'var(--v2-yellow, #FFE600)'], ['done', 'Actions done %', 'var(--v2-blue, #3B82F6)', '5 4']]
+    : [['score', 'Day score %', 'var(--v2-blue, #3B82F6)'], ['done', 'Actions done %', 'var(--v2-green, #10B981)']]
   const has = data.some((d) => d.score != null || d.done != null)
   const ticks = data.length > 1 ? [0, Math.floor((data.length - 1) / 2), data.length - 1] : [0]
   const last = (key) => [...data].reverse().find((d) => d[key] != null)?.[key]
@@ -352,10 +355,10 @@ function MoveChart({ data }) {
           {ticks.map((i) => (
             <text key={i} x={x(i)} y={H - 6} fontSize="12" textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'} fill="var(--v2-ink-2, #94a3b8)">{fmtDateShort(data[i].day).slice(0, 5)}</text>
           ))}
-          {lines.map(([k, , col]) => (
+          {lines.map(([k, , col, dash]) => (
             <g key={k}>
               {segs(k).filter((pts) => pts.length > 1).map((pts, j) => (
-                <polyline key={j} points={pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')} fill="none" stroke={col} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+                <polyline key={j} points={pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')} fill="none" stroke={col} strokeDasharray={dash} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
               ))}
               {data.map((d, i) => d[k] == null ? null : <circle key={i} cx={x(i)} cy={y(d[k])} r="3" fill={col}><title>{`${fmtDateShort(d.day)}: ${d[k]}%`}</title></circle>)}
             </g>

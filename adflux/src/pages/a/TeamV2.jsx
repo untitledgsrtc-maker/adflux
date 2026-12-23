@@ -24,6 +24,7 @@ import CoachTeamV2 from '../v2/CoachTeamV2'
 import TeamWorkV2 from '../v2/TeamWorkV2'
 import MyWorkV2 from '../v2/MyWorkV2'
 import TeamCalls from './TeamCalls'
+import WorkOverview from './WorkOverview'
 import MondayV2 from '../h/MondayV2'
 import { Page, Old, periodText, Loading, Failed, Hero, Tiles, Tabs, ChipRow, Gh, Box, Kv, Bar, Table, rs } from './adminUi'
 
@@ -62,8 +63,8 @@ export default function AdminTeamV2() {
           <button key={t} type="button" className="upr tap" onClick={() => { setMore(false); go() }}><span className="tx"><b>{t}</b><span>{d}</span></span><ChevronRight size={16} strokeWidth={1.6} /></button>)}
       </HrSheet>
     </Page>
-    {tab === 'evening' && <Old><CoachTeamV2 /></Old>}
-    {tab === 'work' && <Old><TeamWorkV2 /></Old>}
+    {tab === 'evening' && <Old><CoachTeamV2 plain /></Old>}
+    {tab === 'work' && <Old><TeamWorkV2 Overview={WorkOverview} /></Old>}
     {tab === 'mine' && <Old><MyWorkV2 /></Old>}
     {tab === 'monday' && <Old><MondayV2 Tiles={Tiles} /></Old>}
   </>

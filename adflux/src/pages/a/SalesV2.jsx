@@ -9,7 +9,7 @@ import { istTodayISO } from '../../utils/istDate'
 import { thisMonth } from '../../utils/period'
 import { loadMoney, moneyNumbers } from '../../utils/adminDashboard'
 import { lateByPerson, loadSalesTop } from '../../utils/adminSales'
-import { ChipRow, Failed, Gh, Hero, Loading, Old, Page, Table, Tabs, Tiles, rs } from './adminUi'
+import { Box, ChipRow, Failed, Gh, Hero, Loading, Old, Page, Ring, Table, Tabs, Tiles, rs } from './adminUi'
 
 const TOOLS = {
   leads: lazy(() => import('../v2/LeadsV2')),
@@ -39,7 +39,7 @@ export default function AdminSalesV2() {
   const Tool = TOOLS[tab]
   return <>
     <Page title="Sales" sub="Leads, quotes, clients, follow-ups and renewals for the whole team"
-      action={tab === 'quotes' && <button type="button" className="btn o" onClick={() => nav('/quotes/new')}><Plus size={16} strokeWidth={1.6} />New quote</button>}>
+      action={tab === 'quotes' && <button type="button" className="btn o phone-only" onClick={() => nav('/quotes/new')}><Plus size={16} strokeWidth={1.6} />New quote</button>}>
       {!m || !top ? (error ? <Failed retry={load} /> : <Loading />) : <>
         {late.length
           ? <Hero eb="Follow-ups late" title={late.slice(0, 3).map(who).join(', ')} text={`Oldest is ${oldest} day${oldest === 1 ? '' : 's'} late. Each one is with a sales person or telecaller.`} n={late.length} unit="late">
@@ -67,13 +67,17 @@ function LatePeople({ fu, people, today }) {
   const set = (k, v) => { const n = new URLSearchParams(q); v ? n.set(k, v) : n.delete(k); setQ(n, { replace: true }) }
   const rows = lateByPerson(fu, today)
   const name = (id) => people[id] || 'No one'
+  const late = rows.reduce((s, r) => s + r.late, 0), ok = fu.length ? Math.round((fu.length - late) / fu.length * 100) : 100
   return <>
+    <div className="dg h">
+      <div className="box fu-ring"><Ring pct={ok} label="On track" /><div><small>On track</small><b className="num">{fu.length} follow-ups</b><span>{late} overdue · {fu.length - late} coming up</span></div></div>
+      <Box title="Show"><ChipRow label="Kind of follow-up" value={q.get('filter') || ''} onPick={v => set('filter', v)} items={SHOW} /></Box>
+    </div>
     <Gh title="By person" n={rows.length} note="tap a person to see only their list" />
     <Table head={['Person', '>Late', '>Due today', '>Next 7 days']} empty="No follow-ups are open." rows={rows.map(r => ({
       key: r.id || 'none', onClick: r.id ? () => set('rep', rep === r.id ? '' : r.id) : undefined,
       cells: [<b>{name(r.id)}{rep === r.id ? ' · showing' : ''}</b>, r.late, r.today, r.next],
     }))} />
-    <ChipRow label="Kind of follow-up" value={q.get('filter') || ''} onPick={v => set('filter', v)} items={SHOW} />
     {rep && <div className="ban"><span>Showing {name(rep)} only.</span><button type="button" className="btn o sm" onClick={() => set('rep', '')}>Show everyone</button></div>}
   </>
 }

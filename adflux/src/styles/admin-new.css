@@ -432,3 +432,36 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .hrn .adm .tc-who{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .hrn .adm .tc-acts{display:flex;gap:8px;justify-content:flex-end}
 .hrn .adm .tc-fade{opacity:.6}
+
+/* top bar tools (design a_top): computer only, a phone has them on Me */
+.hrn .a-tools{display:flex;align-items:center;gap:8px}
+.hrn .a-tools .btn{white-space:nowrap}
+.hrn .a-tools .v2d-search{min-height:44px;box-sizing:border-box}
+@media(max-width:1100px){.hrn .hbar .hbtns:has(.a-tools){display:none}}
+@media(min-width:1101px){.hrn .adm>.me-search,.hrn .adm .acts-top:has(>.phone-only:only-child){display:none}}
+/* Follow-ups: On track ring */
+.hrn .adm .ld-ring{flex:none;width:64px;height:64px;border-radius:999px;display:grid;place-items:center;background:conic-gradient(var(--yellow) calc(var(--p)*1%),var(--line-2) 0)}
+.hrn .adm .ld-ring b{width:50px;height:50px;border-radius:999px;background:var(--card);display:grid;place-items:center;font:600 16px var(--display)}
+.hrn .adm .fu-ring{display:flex;align-items:center;gap:16px}
+.hrn .adm .fu-ring>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hrn .adm .fu-ring>div b{font:600 24px/1.2 var(--display)}
+.hrn .adm .fu-ring small,.hrn .adm .fu-ring>div span{font-size:13px;color:var(--muted)}
+/* Leads + Quotes top (design c_pipe): plain card, ring first, won / lost on the right */
+.adm-old :is(.sl-leads,.sl-quotes) .v2-hero-box{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;background:var(--v2-bg-1)!important;border-color:var(--v2-line)!important}
+.adm-old :is(.sl-leads,.sl-quotes) .v2-hero-box>div:first-child{flex:1 0 100%}
+.adm-old :is(.sl-leads,.sl-quotes) .v2-hero-box>div:first-child>span:first-child{display:none!important}
+.adm-old :is(.sl-leads,.sl-quotes) .v2-hero-box>div:nth-child(2){flex:1 1 auto;flex-direction:row-reverse;justify-content:flex-end!important;align-items:center!important;gap:16px!important;margin-top:0!important}
+.adm-old :is(.sl-leads,.sl-quotes) .v2-hero-box>div:nth-child(2)>div:first-child{flex:0 1 auto!important}
+.adm-old :is(.sl-leads,.sl-quotes) .v2-hero-box>div:nth-child(2) circle:nth-of-type(2){stroke:var(--v2-yellow)}
+.adm-old :is(.sl-leads,.sl-quotes) .v2-hero-box>div:nth-child(3){margin-top:0!important;padding-top:0!important;border-top:0!important}
+/* Clients top (design sl_clients): duplicates and totals side by side, then search and the list */
+.adm-old .sl-clients .v2d-kpi-row{display:block!important;padding:8px 16px;margin:0;background:var(--v2-bg-1);border:1px solid var(--v2-line);border-radius:var(--v2-r)}
+.adm-old .sl-clients .v2d-kpi{display:flex;align-items:center;justify-content:space-between;padding:8px 0;background:none;border:0;box-shadow:none}
+.adm-old .sl-clients .v2d-kpi-head{margin:0}
+.adm-old .sl-clients .v2d-kpi-v{font-size:16px}
+@media(min-width:861px){
+.adm-old .v2d-clients{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.adm-old .v2d-clients>*{grid-column:1/-1}
+.adm-old .v2d-clients>.v2d-panel:nth-child(2){order:-2;grid-column:1}
+.adm-old .v2d-clients>.v2d-kpi-row{order:-1;grid-column:2}
+}

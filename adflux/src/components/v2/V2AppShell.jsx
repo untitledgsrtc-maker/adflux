@@ -808,6 +808,15 @@ export function V2AppShell() {
     })
     return () => { alive = false }
   }, [isPrivileged, location.pathname])
+  // Phase 963.28 - owner's new pages only: Team, Sales, Money, Campaigns, Operations counts. Loaded late and kept 5 minutes (utils/adminMenu.js).
+  useEffect(() => {
+    if (!onAdminNew || !profile?.id) return
+    let alive = true
+    const t = setTimeout(() => {
+      import('../../utils/adminMenu').then(m => m.loadMenuCounts(profile.id)).then(c => { if (alive) setNavBadges(b => ({ ...b, ...c })) }).catch(() => {})
+    }, 3000)
+    return () => { alive = false; clearTimeout(t) }
+  }, [onAdminNew, profile?.id, location.pathname])
   // HR menu: Approvals = leave requests (a range saved together is one) + forgotten time, the same list ApprovalsV2 shows.
   // Merges, because admin/co_owner on /h/ also run the badge read above.
   useEffect(() => {
