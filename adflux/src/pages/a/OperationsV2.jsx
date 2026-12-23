@@ -11,6 +11,7 @@ import { ChipRow, Hero, Loading, Old, Page, Tabs, Tiles } from './adminUi'
 const Desk = lazy(() => import('../v2/OpsHeadApp'))
 const Tickets = lazy(() => import('../v2/OpsTicketsV2'))
 const VIEWS = ['today', 'faults', 'tickets', 'stations', 'team', 'reports']
+const STATIONS = '/a/operations/stations' // the design has no Stations tab; the page opens from More
 const days = (min) => min >= 2880 ? `${Math.floor(min / 1440)} days` : min >= 120 ? `${Math.floor(min / 60)} hours` : `${min} minutes`
 
 export default function AdminOperationsV2() {
@@ -38,7 +39,7 @@ function Top({ n, tab, go, open }) {
   return <>
     <div className="acts-top">
       <ChipRow label="Language" value={lang} onPick={setOps2Lang} items={[['en', 'English'], ['gu', 'Gujarati']]} />
-      <select className="fld" aria-label="More pages" value="" onChange={e => e.target.value && open(e.target.value)}>{n.more.map(([v, l]) => <option key={l} value={v}>{l}</option>)}</select>
+      <select className="fld" aria-label="More pages" value={tab === 'stations' ? STATIONS : ''} onChange={e => e.target.value && open(e.target.value)}>{[n.more[0], [STATIONS, 'Stations'], ...n.more.slice(1)].map(([v, l]) => <option key={l} value={v}>{l}</option>)}</select>
       <button type="button" className="btn o" onClick={() => open('/ops-log')}><Plus size={16} strokeWidth={1.6} />Log issue</button>
       <button type="button" className="btn o" onClick={n.give}><Send size={16} strokeWidth={1.6} />Give work</button>
     </div>
@@ -54,6 +55,6 @@ function Top({ n, tab, go, open }) {
       ['Average fix time', !n.fixHours ? 'None yet' : n.fixHours >= 48 ? `${Math.round(n.fixHours / 24)} days` : `${n.fixHours} hours`, 'amber', Clock, 'per screen, this month'],
       ['Still open', n.open, 'rose', TriangleAlert, off, null, () => go('faults')],
     ]} />
-    <Tabs value={tab} onPick={go} items={[['today', 'Network'], ['faults', 'Faults', n.liveN], ['tickets', 'Tickets'], ['stations', 'Stations'], ['team', 'Technicians', n.techs], ['reports', 'Reports']]} />
+    <Tabs value={tab} onPick={go} items={[['today', 'Network'], ['faults', 'Faults', n.liveN], ['tickets', 'Tickets'], ['team', 'Technicians', n.techs], ['reports', 'Reports']]} />
   </>
 }
