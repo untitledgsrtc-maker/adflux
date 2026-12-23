@@ -1,0 +1,73 @@
+/* New admin pages (design: _design_reference/admin_minimal.html). Only what hr-new.css does not already have, scoped to .hrn .adm. */
+.hrn .adm .st2.st4{grid-template-columns:repeat(4,1fr);margin-bottom:18px}
+.hrn .adm .sti{text-align:left;color:inherit}
+.hrn .adm .sti>div{min-width:0;flex:1}
+.hrn .adm .sti b{font-size:20px;overflow:hidden;text-overflow:ellipsis}
+.hrn .adm .sti small.s{display:block;text-transform:none;letter-spacing:0;font-weight:500}
+.hrn .adm .pg{height:6px;border-radius:999px;background:var(--line-2);overflow:hidden;margin-top:8px}
+.hrn .adm .pg i{display:block;height:100%;background:var(--green)}
+.hrn .adm .grp{margin-bottom:20px}
+.hrn .adm .acts-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;margin:0 0 16px}
+.hrn .adm .segs{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
+.hrn .adm .segs button{color:var(--muted);font-size:13px;font-weight:600;padding:0 14px;border-radius:999px;min-height:38px}
+.hrn .adm .segs button.on{background:var(--yellow);color:var(--on-yellow)}
+.hrn .adm .tw{overflow-x:auto;scrollbar-width:thin}
+.hrn .adm .tw table{min-width:640px}
+.hrn .adm .tw th.r,.hrn .adm .tw td.r{text-align:right;white-space:nowrap}
+.hrn .adm .tw td small{display:block;font-size:12px;color:var(--muted)}
+.hrn .adm .tw tr.tot td{font-weight:700;background:var(--card-2)}
+.hrn .adm .tw tr[role=button]{cursor:pointer}
+.hrn .adm .lnk{font-size:13px;color:var(--ink);text-decoration:underline;min-height:28px;text-align:left}
+.hrn .adm .lnk:hover{color:var(--muted)}
+.hrn .adm .row .tx{cursor:default}
+.hrn .adm .row .tx .lnk{display:block;width:fit-content;margin-top:2px}
+.hrn .adm .row .tx .s2{display:block}
+.hrn .adm .row .tx .wn{display:block;color:var(--amber-t);margin-top:4px}
+.hrn .adm .lines{display:flex;flex-direction:column;gap:4px;margin-top:6px;font-size:12px;color:var(--muted)}
+.hrn .adm .lines .low{color:var(--ink)}
+.hrn .adm .maps{display:flex;gap:12px;flex-wrap:wrap}
+.hrn .adm .dg{display:grid;gap:16px;margin-bottom:16px;align-items:stretch}
+.hrn .adm .dg>*{min-width:0;margin:0}
+.hrn .adm .dg.h{grid-template-columns:2fr 1fr}
+.hrn .adm .dg.c2{grid-template-columns:1fr 1fr}
+.hrn .adm .dg.c3{grid-template-columns:repeat(3,1fr)}
+.hrn .adm .dg .hero{display:flex;flex-direction:column;justify-content:space-between}
+.hrn .adm .dg .box{display:flex;flex-direction:column}
+.hrn .adm .dg .box>.btn{margin-top:auto}
+.hrn .adm .box .btn.w{width:100%;margin-top:12px}
+.hrn .adm .box .note{margin:8px 0}
+.hrn .adm .ban{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;margin:0 0 16px;border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 12%,transparent);border-radius:var(--r);font-size:14px}
+.hrn .adm .ban.bad{border-color:color-mix(in srgb,var(--rose) 45%,transparent);background:color-mix(in srgb,var(--rose) 12%,transparent)}
+.hrn .adm .ban>span{flex:1;min-width:200px}
+.hrn .adm .two{display:flex;gap:10px;flex-wrap:wrap}
+.hrn .adm .two>*{flex:1 1 140px}
+.hrn .adm .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-bottom:16px}
+.hrn .adm .cards .box{display:flex;flex-direction:column;gap:8px}
+.hrn .adm .ch{display:flex;align-items:center;gap:10px}
+.hrn .adm .ch .tx{flex:1;min-width:0}
+.hrn .adm .ch .tx b,.hrn .adm .ch .tx span{display:block}
+.hrn .adm .ch .tx span{font-size:12px;color:var(--muted)}
+.hrn .adm .pills{display:flex;flex-wrap:wrap;gap:6px}
+.hrn .adm .mini{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.hrn .adm .mini>*{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card-2);font-size:12px;text-align:left;color:var(--muted)}
+.hrn .adm .mini b{display:block;font-size:16px;color:var(--ink)}
+.hrn .adm .foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}
+.hrn .adm .flt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.hrn .adm .flt .fld{width:auto;min-width:150px}
+.hrn .adm .flt .q{flex:1 1 220px}
+/* an old page's own tool shown inside a new page */
+.hrn .adm .old{margin-top:8px}
+@media(max-width:1100px){
+.hrn .adm .st2.st4{grid-template-columns:repeat(2,1fr);display:grid}
+.hrn .adm .dg.h,.hrn .adm .dg.c2,.hrn .adm .dg.c3{grid-template-columns:1fr}
+}
+@media(max-width:860px){
+.hrn .adm .st2.st4{gap:8px}
+.hrn .adm .sti{padding:10px}
+.hrn .adm .sti small,.hrn .adm .sti small.s{display:block}
+.hrn .adm .sti .it{display:none}
+.hrn .adm .tabs{overflow-x:auto}
+.hrn .adm .tabs button{flex:none}
+.hrn .adm .acts-top{justify-content:stretch}
+.hrn .adm .acts-top>.btn{flex:1 1 auto}
+}

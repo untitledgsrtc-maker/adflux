@@ -120,6 +120,7 @@ const HrMondayV2 = lazyWithRetry(() => import('./pages/h/MondayV2'))
 const HrPeopleV2 = lazyWithRetry(() => import('./pages/h/PeopleV2'))
 const HrRolesV2 = lazyWithRetry(() => import('./pages/h/RolesV2'))
 const HrMeV2 = lazyWithRetry(() => import('./pages/h/MeV2'))
+const AdminApprovalsV2 = lazyWithRetry(() => import('./pages/a/ApprovalsV2'))
 const AdminTodayV2 = lazyWithRetry(() => import('./pages/a/TodayV2'))
 const TcLeaveV2 = lazyWithRetry(() => import('./pages/v2/TcLeaveV2'))
 const TcCallsV2 = lazyWithRetry(() => import('./pages/v2/TcCallsV2'))
@@ -654,6 +655,7 @@ export default function App() {
           <Route path="/h/roles"                   element={<HrNewOnly><ErrorBoundary label="HR Roles (new)"><HrRolesV2 /></ErrorBoundary></HrNewOnly>} />
           <Route path="/h/me"                      element={<HrNewOnly><ErrorBoundary label="HR Me (new)"><HrMeV2 /></ErrorBoundary></HrNewOnly>} />
           <Route path="/a/today"                   element={<AdminNewOnly><ErrorBoundary label="Admin Today (new)"><AdminTodayV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/approvals"               element={<AdminNewOnly><ErrorBoundary label="Admin Approvals (new)"><AdminApprovalsV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/s/today"                   element={<SalesNewOnly><ErrorBoundary label="Sales Today (new)"><SalesTodayV2 /></ErrorBoundary></SalesNewOnly>} />
           {/* Phase 230 — Operations field app (exec) + Head desk console. */}
           <Route path="/ops"                       element={<RequireOps execToHome><OpsWorkV2 /></RequireOps>} />
