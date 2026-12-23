@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Gauge, Sun, Users } from 'lucide-react'
 import useQuietRefresh from '../../hooks/useQuietRefresh'
 import { loadPeopleTop } from '../../utils/adminPeople'
+import PeopleSide from './PeopleSide'
 import { ChipRow, Failed, Hero, Loading, Old, Page, Tabs, Tiles, rs } from './adminUi'
 
 const Queue = lazy(() => import('../../components/people/ApprovalsQueue'))
@@ -63,6 +64,9 @@ export default function AdminPeopleV2() {
       <Tabs value={tab} onPick={v => go(v)} items={[['team', 'Team', d?.people], ['pay', 'Monthly pay'], ['approvals', 'Approvals', d?.wait.total], ['profit', 'Profitability'], ['settings', 'Settings'], ['hiring', 'Hiring']]} />
       {subs && <ChipRow label="Show" value={sub} onPick={v => go(tab, v)} items={subs.map(([v, l, n]) => [v, n ? `${l} ${n}` : l])} />}
     </Page>
-    <Old><div className={'pl-' + tab}><Suspense fallback={null}><Tool key={tab + sub + month} embedded startMonth={month} /></Suspense></div></Old>
+    <div className={tab === 'team' ? 'pl-split' : undefined}>
+      <Old><div className={'pl-' + tab}><Suspense fallback={null}><Tool key={tab + sub + month} embedded startMonth={month} chips /></Suspense></div></Old>
+      {tab === 'team' && <aside className="hrn"><div className="adm tm-side"><PeopleSide /></div></aside>}
+    </div>
   </>
 }

@@ -1,20 +1,47 @@
-// Admin Operations (design admin_minimal.html ops()): the Ops desk, tickets and approvals in one page, with the design's title and tabs.
-// The desk is the working page itself; it already shows the screens-off card and its numbers from one load.
-import { lazy, Suspense } from 'react'
+// Admin Operations (design admin_minimal.html ops()): the Ops desk, tickets and approvals in one page, with the design's title, headline, tiles and tabs.
+// The desk is the working page itself. It loads the numbers once and hands them to Top, which is drawn in the page above it.
+import { lazy, Suspense, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Plus } from 'lucide-react'
-import { Old, Page, Tabs } from './adminUi'
+import { Check, Clock, Plus, Send, TriangleAlert, Wrench } from 'lucide-react'
+import { Hero, Loading, Old, Page, Tabs, Tiles } from './adminUi'
 
 const Desk = lazy(() => import('../v2/OpsHeadApp'))
 const Tickets = lazy(() => import('../v2/OpsTicketsV2'))
-const TABS = [['today', 'Network'], ['faults', 'Faults'], ['tickets', 'Tickets'], ['stations', 'Stations'], ['team', 'Technicians'], ['reports', 'Reports']]
+const VIEWS = ['today', 'faults', 'tickets', 'stations', 'team', 'reports']
+const days = (min) => min >= 2880 ? `${Math.floor(min / 1440)} days` : min >= 120 ? `${Math.floor(min / 60)} hours` : `${min} minutes`
 
 export default function AdminOperationsV2() {
-  const nav = useNavigate(), { tab: t } = useParams(), tab = TABS.some(x => x[0] === t) ? t : 'today', go = (v) => nav('/a/operations/' + v)
+  const nav = useNavigate(), { tab: t } = useParams(), tab = VIEWS.includes(t) ? t : 'today', go = (v) => nav('/a/operations/' + v)
+  const [slot, setSlot] = useState(null)
   return <>
-    <Page title="Operations" sub="Screens at bus stands and the technicians who fix them" action={<button type="button" className="btn o" onClick={() => nav('/ops-log')}><Plus size={16} strokeWidth={1.6} />Log issue</button>}>
-      <Tabs value={tab} onPick={go} items={TABS} />
-    </Page>
-    <Old><div className="op"><Suspense fallback={null}>{tab === 'tickets' ? <Tickets /> : <Desk nw view={tab} onView={go} />}</Suspense></div></Old>
+    <Page title="Operations" sub="Screens at bus stands and the technicians who fix them"><div ref={setSlot} /></Page>
+    {slot && <Old><div className="op"><Suspense fallback={createPortal(<Loading />, slot)}>
+      <Desk nw view={tab} onView={go} top={n => createPortal(<Top n={n} tab={tab} go={go} log={() => nav('/ops-log')} />, slot)} />
+      {tab === 'tickets' && <Tickets />}
+    </Suspense></div></Old>}
+  </>
+}
+
+function Top({ n, tab, go, log }) {
+  const w = n.worst, off = `${n.stOff} station${n.stOff === 1 ? '' : 's'}`
+  return <>
+    <div className="acts-top">
+      <button type="button" className="btn o" onClick={log}><Plus size={16} strokeWidth={1.6} />Log issue</button>
+      <button type="button" className="btn o" onClick={n.give}><Send size={16} strokeWidth={1.6} />Give work</button>
+    </div>
+    {!n.onHours
+      ? <Hero eb="Network uptime this month" title="Screens rest until 7 AM" text="Counted 7 AM to 9 PM." n={`${n.uptime}%`} />
+      : <Hero eb={`Screens off now · ${off}`} title={w ? `${w.stName} · ${w.scr.length} screen${w.scr.length === 1 ? '' : 's'}${w.age ? ` for ${days(w.age)}` : ''}` : 'Nothing needs you right now'}
+          text={w ? `${w.esc}. ${n.needN} fault${n.needN === 1 ? ' needs' : 's need'} you.` : 'No fault is late.'} n={n.offN} unit={`of ${n.totalScr}`}>
+          {w && <button type="button" className="btn y" onClick={n.openWorst}><Send size={16} strokeWidth={1.6} />Give to technician</button>}
+        </Hero>}
+    <Tiles items={[
+      ['In process', n.work, 'blue', Wrench, 'technician started'],
+      ['Fixed today', n.fixed, 'violet', Check, 'marked fixed'],
+      ['Average fix time', !n.fixHours ? 'None yet' : n.fixHours >= 48 ? `${Math.round(n.fixHours / 24)} days` : `${n.fixHours} hours`, 'amber', Clock, 'per screen, this month'],
+      ['Still open', n.open, 'rose', TriangleAlert, off, null, () => go('faults')],
+    ]} />
+    <Tabs value={tab} onPick={go} items={[['today', 'Network'], ['faults', 'Faults', n.liveN], ['tickets', 'Tickets'], ['stations', 'Stations'], ['team', 'Technicians', n.techs], ['reports', 'Reports']]} />
   </>
 }

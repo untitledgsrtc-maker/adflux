@@ -39,7 +39,8 @@ const SrcTag = ({ s }) => <span className="row mu sm" style={{ gap: 6 }}><Ic n={
 
 // nw = the new head desk at /ops-desk (batch 4): Today / Faults / Stations / Team / Reports. /ops-command passes nothing and is unchanged.
 // view / onView: the new admin Operations page (/a/operations) draws the title and tabs itself.
-export default function OpsHeadApp({ nw = false, view, onView }) {
+// top = the admin Operations page draws the headline, tiles and tabs itself from these numbers.
+export default function OpsHeadApp({ nw = false, view, onView, top }) {
   const { profile } = useAuth()
   const uid = profile?.id
   const owner = profile?.role === 'admin' || profile?.role === 'co_owner'
@@ -160,8 +161,12 @@ export default function OpsHeadApp({ nw = false, view, onView }) {
     : [['network', 'Network', 'gauge'], ['faults', 'Faults', 'list'], ['team', 'Team', 'users'], ['reports', 'Reports', 'chart']]
   const now = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
+  const worst = needs.filter(f => f.status !== 'work').sort((a, b) => b.age - a.age)[0]
   return (
     <div className={'ox ox-head' + (view ? ' in-admin' : '')} style={{ overflowY: 'auto' }}>
+      {top?.({ onHours, offN, totalScr, worst, needN: needs.length, uptime: Number(cp.uptime_month || 0), stOff: stations.filter(s => s.off.length).length,
+        work: faults.filter(f => f.status === 'work').length, fixed: faults.filter(f => f.status === 'fixed').length, fixHours: cp.tickets?.avg_fix_hours,
+        open: live.filter(f => f.status === 'open' || f.status === 'cant').length, liveN: live.length, techs: techList.length, openWorst: () => openF(worst), give: () => setPanel({ k: 'give' }) })}
       <div className="head">
         <header className="row" style={{ padding: '0 28px', height: 68, borderBottom: '1px solid var(--bd)', gap: 24, flexWrap: 'wrap' }}>
           <span className="row" style={{ gap: 10, fontWeight: 600, fontSize: 17 }}><span className="logo">A</span>Operations</span>
@@ -175,7 +180,7 @@ export default function OpsHeadApp({ nw = false, view, onView }) {
         <main style={{ padding: 28 }}>
           {err && <div className="errrow" style={{ marginBottom: 16 }}><Ic n="alert" /><span style={{ flex: 1 }}>{err}</span><Btn sm onClick={load}>Retry</Btn></div>}
           {tab === 'network' && <Network {...{ faults, live, needs, stations, openF, openS, go: setTab, onHours, offN, totalScr, cp, sc, d, apprN, techName }} />}
-          {tab === 'today' && <Network nw {...{ faults, live, needs, stations, openF, openS, go: setTab, onHours, offN, totalScr, cp, sc, d, apprN, techName }} />}
+          {tab === 'today' && <Network nw bare={!!top} {...{ faults, live, needs, stations, openF, openS, go: setTab, onHours, offN, totalScr, cp, sc, d, apprN, techName }} />}
           {tab === 'stations' && <Stations {...{ stations, d, techName, onHours, show, reload: load }} />}
           {tab === 'faults' && <Faults {...{ faults, openF, techList, techName }} />}
           {tab === 'team' && <Team {...{ cp, d, stations, live, isAdmin, show, load }} />}
@@ -191,7 +196,7 @@ export default function OpsHeadApp({ nw = false, view, onView }) {
   )
 }
 
-function Network({ nw, faults, live, needs, stations, openF, openS, go, onHours, offN, totalScr, cp, sc, d, apprN, techName }) {
+function Network({ nw, bare, faults, live, needs, stations, openF, openS, go, onHours, offN, totalScr, cp, sc, d, apprN, techName }) {
   const upToday = sc.total ? Math.round(((sc.online || 0) / Math.max(1, (sc.online || 0) + (sc.offline || 0))) * 1000) / 10 : 0
   const upMonth = Number(cp.uptime_month || 0)
   const fixedN = faults.filter(f => f.status === 'fixed').length
@@ -208,14 +213,14 @@ function Network({ nw, faults, live, needs, stations, openF, openS, go, onHours,
   const lb = cp.leaderboard || []
   return (
     <div style={{ display: 'grid', gap: 16 }}>
-      {onHours
+      {bare ? null : onHours
         ? <Hero icon="monoff" eyebrow="Screens off now" value={offN} unit={`of ${totalScr}`} sub={`In ${stOff} station${stOff === 1 ? '' : 's'} · ${nw ? rows.length : needs.length} need you`} right={<Ring v={upToday} s={96} lab="uptime today" />} />
         : <Hero icon="moon" eyebrow="Network uptime this month" value={`${upMonth}%`} sub="Counted 7 AM to 9 PM · screens rest until 7 AM" />}
       <div className="hgrid">
-        <div style={sp(3)}><StatTile icon="loader" tone="in" label="In process" value={faults.filter(f => f.status === 'work').length} sub="Technician started work" /></div>
+        {!bare && <><div style={sp(3)}><StatTile icon="loader" tone="in" label="In process" value={faults.filter(f => f.status === 'work').length} sub="Technician started work" /></div>
         <div style={sp(3)}><StatTile icon="checkc" tone="ok" label="Fixed today" value={fixedN} sub="Marked fixed by technicians" /></div>
         <div style={sp(3)}><StatTile icon="clock" tone="wa" label="Avg screen fix time" value={cp.tickets?.avg_fix_hours ? `${cp.tickets.avg_fix_hours}h` : '–'} sub="This month, per fault" /></div>
-        <div style={sp(3)}><StatTile icon="warn" tone="da" label="Still open" value={live.filter(f => f.status === 'open' || f.status === 'cant').length} sub={`${stOff} station${stOff === 1 ? '' : 's'}`} onClick={() => go('faults')} /></div>
+        <div style={sp(3)}><StatTile icon="warn" tone="da" label="Still open" value={live.filter(f => f.status === 'open' || f.status === 'cant').length} sub={`${stOff} station${stOff === 1 ? '' : 's'}`} onClick={() => go('faults')} /></div></>}
         <div style={sp(7)}>
           <Card title="Needs you" icon="alert" tone="da" sub={<span className="num">{rows.length}</span>} pad={false}>
             {rows.length ? <div className="list">{rows.slice(0, 8).map(([t, i, l, h, s, f, g], k) => <button key={k} className="nrow" onClick={() => f ? openF(f) : go(g)}>

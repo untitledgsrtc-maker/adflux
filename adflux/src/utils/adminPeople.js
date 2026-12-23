@@ -26,6 +26,27 @@ export function leftToPay(salaries, payouts) {
   return { n, amount }
 }
 
+// Owners do not check in; a full-day leave is not 'not yet'; half-day leave with a check-in counts as in (same as TeamTable).
+export function checkInToday({ users, sessions, timers, leaves, sent }) {
+  const started = new Set([...sessions.filter(s => s.check_in_at), ...timers].map(r => r.user_id)), off = new Set(leaves.filter(l => !l.is_half_day || !started.has(l.user_id)).map(l => l.user_id))
+  const reported = new Set([...sessions.filter(s => s.evening_summary_sent_at), ...sent].map(r => r.user_id))
+  const staff = users.filter(u => !['admin', 'co_owner'].includes(u.role)), due = staff.filter(u => !off.has(u.id))
+  return { of: due.length, inn: due.filter(u => started.has(u.id)).length, sent: due.filter(u => reported.has(u.id)).length,
+    notIn: due.filter(u => !started.has(u.id)).map(u => u.name), onLeave: staff.filter(u => off.has(u.id)).map(u => u.name) }
+}
+
+// Offers by step: rows come newest first, only the latest offer of each candidate counts.
+const STEP = { pending_approval: 'Waiting for owner', approved: 'Share the link', sent: 'With candidate', filled: 'With candidate', accepted: 'Ready for login' }
+export function offerSteps(offers) {
+  const seen = new Set(), n = Object.fromEntries(Object.values(STEP).map(l => [l, 0]))
+  for (const o of offers) {
+    if (o.status === 'cancelled' || seen.has(o.candidate_id)) continue
+    seen.add(o.candidate_id)
+    if (STEP[o.status] && !o.converted_user_id) n[STEP[o.status]]++
+  }
+  return Object.entries(n)
+}
+
 export async function loadPeopleTop() {
   const today = istTodayISO(), last = prevMonth(today.slice(0, 7)), [y, m] = last.split('-').map(Number)
   const [wait, rest] = await Promise.all([countPeopleWaiting(supabase), Promise.all([

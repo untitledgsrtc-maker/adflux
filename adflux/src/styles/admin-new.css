@@ -159,3 +159,39 @@
 .adm-old .su.designations>*{min-width:760px}
 body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 }
+/* People > Team: table on the left, HR boxes on the right (design .dg.h) */
+.pl-split{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+.pl-split>.hrn{padding:0;min-width:0}
+.hrn .adm.tm-side>.box{margin:0 0 16px}
+.hrn .adm .fc.wrap{flex-wrap:wrap;overflow:visible;margin-bottom:0}
+.hrn .adm.tm-side .pt{margin-bottom:10px}
+@media(max-width:1240px){.pl-split{grid-template-columns:minmax(0,1fr)}}
+/* old lists in the new look: white active chips, outlined buttons, calm table heads, readable text */
+.adm-old :is(.tt-seg,.v2d-tab-row,.lead-filter-tabs){background:none;border:0;padding:0;gap:8px;border-radius:0;display:flex;flex-wrap:wrap;width:auto}
+.adm-old :is(.tt-seg button,.v2d-tab-pill,.lead-filter-tab,.tt-chip){min-height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--v2-line);color:var(--v2-ink-1);background:none;font-size:13px;font-weight:600;letter-spacing:0;display:inline-flex;align-items:center;gap:6px}
+.adm-old :is(.tt-seg button.on,.v2d-tab-pill.is-active,.lead-filter-tab.active,.tt-chip.on){background:var(--v2-ink-0);color:var(--v2-bg-0);border-color:var(--v2-ink-0)}
+.adm-old :is(.v2d-tab-count,.lead-filter-tab-badge),.adm-old :is(.v2d-tab-pill.is-active .v2d-tab-count,.lead-filter-tab.active .lead-filter-tab-badge){background:none;color:inherit;padding:0;min-width:0;opacity:.75}
+.adm-old [class^=sl-] .lead-filter-rep-chips .lead-btn{min-height:38px;border-radius:999px}
+.adm-old [class^=sl-] .lead-filter-rep-chips .lead-btn[style*="var(--accent)"]{background:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important;border-color:var(--v2-ink-0)!important}
+.adm-old [class^=sl-] button[style*="background: var(--v2-yellow"]{background:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important}
+.adm-old [class^=sl-] :is(.lead-btn-primary,.v2d-cta),.adm-old .pl-team .v2d-cta{background:none;color:var(--v2-ink-0);border:1px solid var(--v2-line);box-shadow:none;min-height:44px;border-radius:12px}
+.adm-old .sl-quotes>.v2d-quotes>.v2d-page-head{display:none}
+.adm-old [class^=sl-] :is(.lead-table,.v2d-qt,.v2d-table) th,.adm-old .tt-h{background:none!important;letter-spacing:.08em;color:var(--v2-ink-1);white-space:nowrap}
+.adm-old [class^=sl-] :is(.lead-table,.v2d-qt,.v2d-table) td{white-space:nowrap;color:var(--v2-ink-1);font-size:13px!important}
+.adm-old .sl-leads .lead-table :is(.name,.company){display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.adm-old .sl-leads .lead-table .name{color:var(--v2-ink-0);font-weight:600}
+.adm-old .sl-leads .lead-table .company{color:var(--v2-ink-2)}
+.adm-old .sl-leads .lead-row:is(.lead-row-green,.lead-row-yellow,.lead-row-red){background:none}
+.adm-old .sl-leads button[title^="Open "]>div:first-child,.adm-old .sl-leads button[title$=" leads"]>div:first-child{background:var(--v2-green)!important;box-shadow:none!important}
+.adm-old .sl-leads button:is([title^="Open "],[title$=" leads"]):last-child>div:first-child{background:var(--v2-blue)!important}
+/* Add person sits on the search line */
+@media(min-width:861px){.adm-old .pl-team .v2d-team{position:relative}.adm-old .pl-team .tm-add{position:absolute;right:0;top:0}}
+.adm-old .pl-team .tt-t{background:none}
+/* WhatsApp: the list uses the full width until a chat is opened */
+@media(min-width:861px){
+.adm-old .cm-whatsapp div[style*="flex: 2 1 380px"]:has(>div:only-child){display:none!important}
+.adm-old .cm-whatsapp div[style*="max-width: 360px"]:has(+div>div:only-child){max-width:none!important}
+}
+/* Operations: Give work moved to the page's own buttons */
+.adm-old .in-admin>.head>header>.btn{display:none}
+.adm-old .in-admin .card h2,.adm-old .in-admin .card h3{font-size:14px}

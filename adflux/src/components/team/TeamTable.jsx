@@ -28,7 +28,9 @@ const ROLE_GROUP = (r) => (r === 'sales' ? 'sales' : r === 'telecaller' ? 'telec
 const fmtINR = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`
 const fmtTime = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
 
-export function TeamTable({ members, search, onDeactivate, onChanged }) {
+// chips = the new admin People page: owners get their own group and every group shows its count
+export function TeamTable({ members, search, onDeactivate, onChanged, chips = false }) {
+  const groupOf = (r) => chips && ['admin', 'co_owner'].includes(r) ? 'admin' : ROLE_GROUP(r)
   const navigate = useNavigate()
   const [group, setGroup] = useState('all')
   const [onlyNotIn, setOnlyNotIn] = useState(false)
@@ -85,7 +87,7 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
     const q = search.trim().toLowerCase()
     return members
       .filter(m => m.is_active && m.role !== 'agency')   // agency = partners, same count as the People header
-      .filter(m => group === 'all' || ROLE_GROUP(m.role) === group)
+      .filter(m => group === 'all' || groupOf(m.role) === group)
       .filter(m => !q || m.name?.toLowerCase().includes(q) || m.email?.toLowerCase().includes(q) || m.city?.toLowerCase().includes(q))
       .map(m => ({ m, today: todayOf(m) }))
       .sort((a, b) => (a.m.name || '').localeCompare(b.m.name || ''))
@@ -127,8 +129,8 @@ export function TeamTable({ members, search, onDeactivate, onChanged }) {
     <div className="tt">
       <div className="tt-filters">
         <div className="tt-seg" role="group" aria-label="Role">
-          {[['all', 'All'], ['sales', 'Sales'], ['telecaller', 'Telecaller'], ['office', 'Office']].map(([k, l]) => (
-            <button key={k} type="button" className={group === k ? 'on' : ''} aria-pressed={group === k} onClick={() => setGroup(k)}>{l}</button>
+          {[['all', 'All'], ['sales', 'Sales'], ['telecaller', 'Telecaller'], ['office', 'Office'], ...(chips ? [['admin', 'Admin']] : [])].map(([k, l]) => (
+            <button key={k} type="button" className={group === k ? 'on' : ''} aria-pressed={group === k} onClick={() => setGroup(k)}>{l}{chips && <> <span>{staff.filter(m => k === 'all' || groupOf(m.role) === k).length}</span></>}</button>
           ))}
         </div>
         <button type="button" className={`tt-chip ${onlyNotIn ? 'on' : ''}`} aria-pressed={onlyNotIn} onClick={() => setOnlyNotIn(v => !v)}>
