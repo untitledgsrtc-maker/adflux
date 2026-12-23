@@ -64,7 +64,9 @@
 .hrn .adm .pair{display:flex;flex-direction:row;align-items:flex-end;gap:4px;width:100%;height:100%;justify-content:center}
 .hrn .adm .upr.tap{width:100%;text-align:left;color:inherit;cursor:pointer}
 .hrn .adm .upr.tap:hover b{text-decoration:underline}
+.hrn .adm .hero .eb{align-self:flex-start}
 .hrn .adm .hero .eb .ld{flex:none}
+.hrn .adm .box .sc{flex-direction:row;background:none;border:0;padding:0;box-shadow:none;min-height:0}
 .hrn .adm .box h3>span{white-space:nowrap}
 /* an old page's own tool shown inside a new page */
 .hrn .adm .old{margin-top:8px}
@@ -82,3 +84,23 @@
 .hrn .adm .acts-top{justify-content:stretch}
 .hrn .adm .acts-top>.btn{flex:1 1 auto}
 }
+/* Team page (design .tm-*) */
+.hrn .adm .tm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-bottom:16px}
+.hrn .adm .tm-card{margin:0;display:flex;flex-direction:column;gap:8px}
+.hrn .adm .tm-ch,.hrn .adm .tm-who{display:flex;align-items:center;gap:10px}
+.hrn .adm .tm-ch .tx,.hrn .adm .tm-who .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.hrn .adm .tm-ch .tx span,.hrn .adm .tm-who small{font-size:12px;color:var(--muted)}
+.hrn .adm .tm-pills{display:flex;flex-wrap:wrap;gap:6px}
+.hrn .adm .tm-tap{cursor:pointer;min-height:28px;font:inherit;font-size:12px}
+.hrn .adm .tm-tis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.hrn .adm .tm-ti{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card-2);color:var(--ink-2);font-size:12px;text-align:left}
+.hrn .adm .tm-ti:hover{border-color:var(--yellow)}
+.hrn .adm .tm-ti:focus-visible,.hrn .adm .tm-tap:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.hrn .adm .tm-ti b{font-size:16px;color:var(--ink)}
+.hrn .adm .tm-ti b.bad{color:var(--rose-t)}
+.hrn .adm .tm-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}
+.hrn .adm .tm-row{margin-bottom:12px}
+.hrn .adm .tm-sel{max-width:320px}
+.hrn .adm .tm-side{min-width:0}
+.hrn .adm .tm-side>.box{margin-bottom:16px}
+.hrn .adm .dg.h>div{min-width:0}

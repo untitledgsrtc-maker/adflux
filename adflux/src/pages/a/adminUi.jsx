@@ -13,6 +13,8 @@ export const waitText = (ts) => {
 export function Page({ title, sub, action, children }) {
   return <HrFrame title={title} sub={sub} eye="Admin" meTo="/my-offer"><div className="adm">{action && <div className="acts-top">{action}</div>}{children}</div></HrFrame>
 }
+// A working tool from the old app shown under a new page. Outside .hrn so its own look stays as it is.
+export const Old = ({ children }) => <div className="adm-old">{children}</div>
 export const Loading = () => <div role="status" aria-label="Loading"><div className="skel" style={{ height: 150, marginBottom: 20 }} /><div className="skel" style={{ height: 300 }} /></div>
 export const Failed = ({ retry }) => <div className="ban bad" role="alert"><span>Could not load. Check the internet and try again.</span><button type="button" className="btn o sm" onClick={retry}><RotateCw size={16} strokeWidth={1.6} />Try again</button></div>
 
