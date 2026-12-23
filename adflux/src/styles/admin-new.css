@@ -254,3 +254,16 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .in-admin .nrow{flex-wrap:wrap;gap:8px 12px;padding:12px}
 .adm-old .in-admin .nrow>div[style*="min-width: 0"]{flex:1 1 60%!important}
 }
+/* Set-up on a phone: lists keep readable columns and scroll sideways; add forms put one box per line */
+@media(max-width:760px){
+.adm-old .in-admin div[style*="repeat(5, 1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.adm-old .in-admin div[style*="repeat(5, 1fr)"]>:last-child{grid-column:1/-1}
+.adm-old .su .govt-master{padding-left:0;padding-right:0}
+.adm-old .su .govt-list,.adm-old .su.media_types div[style*="overflow: hidden"]{overflow-x:auto!important}
+.adm-old .su .govt-list__row{min-width:760px}
+.adm-old .su.documents .govt-list__row{min-width:540px}
+.adm-old .su.media_types div[style*="0.5fr 0.5fr"]{min-width:520px}
+.adm-old .su :is(div[style*="1fr 2fr auto"],div[style*="1fr 130px 2fr auto"],div[style*="1fr 1fr 1fr"],div[style*="repeat(4, 1fr) auto"]){grid-template-columns:minmax(0,1fr)!important}
+.adm-old .su.wa_templates div[style*="align-items: center"][style*="margin-bottom: 8px"]{flex-wrap:wrap}
+.adm-old .su.wa_templates div[style*="margin-bottom: 8px"]>input[style*="flex: 1"]{flex:1 1 100%!important}
+}
