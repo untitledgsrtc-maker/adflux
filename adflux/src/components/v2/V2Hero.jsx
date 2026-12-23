@@ -77,6 +77,7 @@ export default function V2Hero({
 
   return (
     <div
+      className="v2-hero-box"
       style={{
         background: HERO_GRADIENT,
         border: '1px solid #1c5856',
