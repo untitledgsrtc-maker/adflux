@@ -16,7 +16,7 @@ import { Bar, Box, ChipRow, Failed, Kv, Loading, Table, Tiles } from './adminUi'
 const RANGES = [['today', 'Today'], ['yday', 'Yesterday'], ['week', 'Last 7 days'], ['month', 'This month'], ['pick', 'Pick dates']]
 const TYPES = [['outgoing', 'Outgoing', 'blue'], ['incoming', 'Incoming', 'green'], ['missed', 'Missed', 'rose']]
 const COLS = 'id, user_id, call_at, direction, duration_seconds, client_phone, lead_id, notes, recording_url, lead:lead_id(id, name)'
-const PAGE = 1000, MAX = 40 // shortcut: newest 40,000 rows at most (Dec 2026 had about 10,000 by the 23rd, taps included), move the counts to the database past that
+const PAGE = 1000, MAX = 40 // shortcut: newest 40,000 rows at most (Dec 2026 passed 17,000 by the 23rd, taps included), move the counts to the database past that
 const first = (n) => (n || '').split(' ')[0]
 const when = (iso) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', ...(istDayOf(iso) === istTodayISO() ? {} : { day: 'numeric', month: 'short' }) })
 
