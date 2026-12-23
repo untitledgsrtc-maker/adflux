@@ -67,7 +67,7 @@ export default function AdminDashboardV2() {
   if (!raw) return <Page title="Dashboard" sub={sub} action={action}>{error ? <Failed retry={load} /> : <Loading />}</Page>
 
   const today = istTodayISO(), left = daysTo(period.endIso), gap = n.target - n.got
-  const heroText = (gap <= 0 ? `Target reached. ${rs(-gap)} above it.` : left > 0 && period.startIso <= today ? `${plural(left, 'day')} left. ${rs(gap)} still to reach the target.` : `${rs(gap)} short of the target.`) + ' Counts approved payments only.'
+  const heroText = (gap <= 0 ? `Target reached. ${rs(-gap)} above it.` : left > 0 && period.startIso <= today ? `${plural(left, 'day')} left. ${rs(gap)} still to reach the target.` : `${rs(gap)} short of the target.`) + (seg === 'all' ? '' : ' The target is for the whole company, not only this side.') + ' Counts approved payments only.'
   const wait = x.wait, price = (wait || []).filter(i => i.kind === 'Quote price').length
   const T = x.team && dayTotals(x.team.rows), live = x.team ? x.team.live.filter(u => seg === 'all' || inSeg(seg, u.segment)) : []
   const H = x.here

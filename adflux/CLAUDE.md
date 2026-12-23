@@ -22637,3 +22637,14 @@ Kirti's "tracking not right" was pay, not the phone: days were approved mid-day 
 ## 950 · Office training videos in HR training (22-12-2026)
 
 6 office how-to videos (Hindi + Gujarati, 1280x800 screen recordings of the /o pages) are on YouTube, Unlisted, in playlists "Office training - Hindi" and "Office training - Gujarati"; ids in `training-videos/office-upload-hd/youtube-ids.txt`. `supabase_phase950_office_training_videos.sql` APPLIED live: "Video 01-06" steps added after the own steps of three joining checklists: designer, video_editor, staff (their logins are role 'staff' = the new /o pages). HR, Accounts, Office Admin (new hires are not on /o by default, see utils/officeTrial.js) and Office Boy left out on purpose. Same day, owner OK: `supabase_phase950_2_office_staff_training_runs.sql` APPLIED, the 6 current staff logins (Akshar, Piyush, Khushbu, Renuka, Dikshita, Safika) each got an active run, 12 steps, nothing ticked. 2 steps per list are ticked by HR / the team head, so a run stays active until they do.
+
+## 963 · New admin pages for the owner, Phases 957-963.8 (23-12-2026)
+
+Design `_design_reference/admin_minimal.html`, built live at `/a/*`: dashboard, today, approvals, team, sales, people, money, campaigns, operations, setup, more (Me). Owner ONLY: `src/utils/adminTrial.js` `isAdminNew` (role admin + the owner's id) and the `AdminNewOnly` guard in App.jsx; Vishal (co_owner) and everyone else stay on the old pages, which all still work. No pay rule or database change.
+- Shared parts in `src/pages/a/adminUi.jsx`; look in `hr-new.css` + `admin-new.css` (scope `.hrn .adm`). `Old` (`.adm-old`) puts an existing page's tool inside the new frame, so its saves are the old page's own code. Fix its look from `admin-new.css`, never in the shared page.
+- Known look differences: Sales and People lists, Campaign labels and some Operations titles keep the old pages' look inside the new frame.
+- To collect = won and not fully paid, one number everywhere. The Dashboard target is the whole team's (salary x multiplier, as the old dashboard), also when Private or Government is picked; the card says so.
+- Set-up > Old quote files needs DELETE typed first; the won-government purge is hidden there (`MaintenanceTab noWon`), old Master page unchanged.
+- Checked view-only as the owner at computer and 372 px width. NOT pressed live: any button that saves or sends (Remind, Approve, Reject, Pay, delete tools).
+- Phone check: open `/email/gsrtc-led.html`, replace the body with 372 px iframes of `/a/...` pages.
+- Next: the owner uses the pages, then says "switch" before anyone else gets them or old pages are removed.
