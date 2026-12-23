@@ -465,3 +465,32 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .v2d-clients>.v2d-panel:nth-child(2){order:-2;grid-column:1}
 .adm-old .v2d-clients>.v2d-kpi-row{order:-1;grid-column:2}
 }
+/* 963.29: Set-up lists and Team chats drawn like the design (one flat box, 44px fields and buttons) */
+.adm-old .su .govt-master{padding:0 0 64px}
+.adm-old .su:not(.auto,.gsrtc,.cities) :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea){min-height:44px;border-color:var(--v2-line)!important;border-radius:10px!important;background:var(--v2-bg-1)!important}
+.adm-old .su input[type=checkbox]{width:18px;height:18px;accent-color:var(--v2-yellow)}
+.adm-old .su:is(.wa_templates,.call_scripts,.designations,.documents,.companies,.media_types,.media_prices,.templates,.holidays,.signers,.attachments) button{min-height:44px;border-radius:12px!important}
+.adm-old .su:is(.wa_templates,.call_scripts,.designations) .govt-master>div[style*="padding: 18px"]{padding:0!important;border:0!important;background:none!important}
+.adm-old .su:is(.wa_templates,.call_scripts,.designations) h3{display:none}
+.adm-old .su code{font-family:inherit}
+.adm-old .su button:is([style*="solid var(--danger"],[style*="248, 113, 113"]),.adm-old .su .city-delete-btn{border:1px solid color-mix(in srgb,var(--v2-rose) 40%,transparent)!important;background:color-mix(in srgb,var(--v2-rose) 10%,transparent)!important;color:var(--v2-rose)!important}
+.adm-old .su.documents button[style*="rgb(74, 222, 128)"]{border:1px solid var(--v2-line)!important;background:none!important;color:var(--v2-ink-0)!important}
+.adm-old .su.holidays div[style*="gap: 8px"][style*="margin-bottom: 10px"]>button,.adm-old .su.holidays .hol-chip{border-radius:999px!important}
+.adm-old .su.cities :is(.v2d-page-kicker,.v2d-page-title){display:none}
+.adm-old .su.cities .v2d-cta{min-height:44px;border-radius:12px;box-shadow:none}
+.adm-old .su.cities :is(.city-edit-btn,.city-delete-btn,.v2d-ghost--btn){min-height:44px;border-radius:12px}
+.adm-old .su.cities .city-delete-btn{min-width:44px}
+.adm-old .su.cities .city-edit-btn{border-color:var(--v2-line);color:var(--v2-ink-0)}
+.adm-old .su.cities .city-edit-btn:hover,.adm-old .su.documents button[style*="rgb(74, 222, 128)"]:hover{background:var(--v2-bg-2)!important}
+.adm-old .cm-team{--surface-3:var(--v2-bg-2);--border:var(--v2-line);--surface-2:var(--v2-line);--accent-soft:color-mix(in srgb,var(--v2-green) 22%,transparent)}
+.adm-old .cm-team .lead-card{border:1px solid var(--v2-line);border-radius:14px;background:var(--v2-bg-1);box-shadow:none}
+.adm-old .cm-team .lead-card>button:hover{background:var(--v2-bg-2)!important}
+.adm-old .cm-team .lead-btn{min-height:44px;border:1px solid var(--v2-line);border-radius:12px;background:none}
+.adm-old .su.attachments div[style*="fit-content"]>button{border-radius:999px!important}
+.adm-old .su.attachments button[style*="100, 181, 246"]{border-color:var(--v2-line)!important;background:none!important;color:var(--v2-ink-0)!important}
+.adm-old .su:is(.documents,.attachments) :is(span,button)[style*="uppercase"][style*="999px"]{text-transform:none!important;letter-spacing:0!important}
+.adm-old .su.documents .govt-list{border:0;border-radius:0;background:none}
+.adm-old .su.documents .govt-master>div:has(>.govt-list){background:var(--v2-bg-1)}
+.adm-old .su:is(.media,.maintenance) button{min-height:44px;border-radius:12px!important}
+.adm-old .su.maintenance button{border:1px solid color-mix(in srgb,var(--v2-rose) 40%,transparent)!important;background:color-mix(in srgb,var(--v2-rose) 10%,transparent)!important;color:var(--v2-rose)!important}
+.adm-old .su.media button[style*="--accent"]{border:1px solid var(--v2-line)!important;background:none!important;color:var(--v2-ink-0)!important}
