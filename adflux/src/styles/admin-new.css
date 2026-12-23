@@ -192,6 +192,28 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .cm-whatsapp div[style*="flex: 2 1 380px"]:has(>div:only-child){display:none!important}
 .adm-old .cm-whatsapp div[style*="max-width: 360px"]:has(+div>div:only-child){max-width:none!important}
 }
-/* Operations: Give work moved to the page's own buttons */
-.adm-old .in-admin>.head>header>.btn{display:none}
+/* Operations: the page's own buttons replace the desk's top row; cards take the page's colours */
+.adm-old .in-admin>.head>header{display:none!important}
+.adm-old .in-admin{--card:var(--v2-bg-1);--raised:var(--v2-bg-2);--bd:var(--v2-line);--bd2:var(--v2-line)}
+.adm-old .in-admin .nrow:hover{background:var(--v2-bg-2)}
+.hrn .adm .acts-top .fld{width:auto;min-width:110px}
+.hrn .adm .acts-top .fc{margin:0}
 .adm-old .in-admin .card h2,.adm-old .in-admin .card h3{font-size:14px}
+/* long names are cut with dots so the last columns stay on screen */
+.adm-old .sl-quotes .v2d-qt td:is(:nth-child(2),:nth-child(3),:nth-child(4)),.adm-old .sl-clients .v2d-table td:is(:first-child,:nth-child(3)){max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.adm-old .sl-clients .v2d-table td:first-child{max-width:260px}
+.adm-old .sl-clients .v2d-table td:first-child *{overflow:hidden;text-overflow:ellipsis}
+.adm-old :is(.sl-quotes .v2d-qt,.sl-clients .v2d-table) :is(th,td){padding-left:8px;padding-right:8px}
+/* slim summary strips and boxes */
+.adm-old :is(.sl-leads,.sl-quotes) .v2-hero-box{padding:12px 16px!important}
+.adm-old :is(.sl-leads,.sl-quotes) .v2-hero-box div[style*="font-size: 28px"]{font-size:20px!important}
+.adm-old .sl-clients .v2d-kpi{padding:10px 16px}
+.adm-old .sl-clients .v2d-kpi-head{margin-bottom:4px}
+.adm-old .sl-clients .v2d-kpi-v{font-size:20px}
+.adm-old .sl-leads .lead-card{background:var(--v2-bg-1)}
+.adm-old .sl-leads .lead-page-head .lead-btn{min-height:44px;border-radius:12px;background:none}
+.adm-old .cm-whatsapp div[style*="max-width: 360px"]>div:first-child button[style*="--v2-yellow"]{background:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important;border-color:var(--v2-ink-0)!important}
+@media(min-width:861px){
+.adm-old .cm-whatsapp div[style*="max-width: 360px"]:has(+div>div:only-child) select{width:220px!important;margin-right:8px}
+.adm-old .cm-whatsapp div[style*="max-width: 360px"]:has(+div>div:only-child) span[style*="max-width: 230px"]{max-width:900px!important}
+}

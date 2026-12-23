@@ -161,19 +161,20 @@ export default function OpsHeadApp({ nw = false, view, onView, top }) {
     : [['network', 'Network', 'gauge'], ['faults', 'Faults', 'list'], ['team', 'Team', 'users'], ['reports', 'Reports', 'chart']]
   const now = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
+  const more = [['', 'More'], ...(owner ? [['/dashboard', 'Dashboard']] : []), ['/ops-assign', 'Give work page'], ['/ops-log', 'Log issue'], ['/ops-tickets', 'Tickets'], ['/ops-performance', 'My Performance'], ['/calls', 'My Calls'], ['/my-offer', 'My Offer'], ['/my-work', 'My Work'], ['/work-profile', 'My profile']]
   const worst = needs.filter(f => f.status !== 'work').sort((a, b) => b.age - a.age)[0]
   return (
     <div className={'ox ox-head' + (view ? ' in-admin' : '')} style={{ overflowY: 'auto' }}>
       {top?.({ onHours, offN, totalScr, worst, needN: needs.length, uptime: Number(cp.uptime_month || 0), stOff: stations.filter(s => s.off.length).length,
         work: faults.filter(f => f.status === 'work').length, fixed: faults.filter(f => f.status === 'fixed').length, fixHours: cp.tickets?.avg_fix_hours,
-        open: live.filter(f => f.status === 'open' || f.status === 'cant').length, liveN: live.length, techs: techList.length, openWorst: () => openF(worst), give: () => setPanel({ k: 'give' }) })}
+        open: live.filter(f => f.status === 'open' || f.status === 'cant').length, liveN: live.length, more, techs: techList.length, openWorst: () => openF(worst), give: () => setPanel({ k: 'give' }) })}
       <div className="head">
         <header className="row" style={{ padding: '0 28px', height: 68, borderBottom: '1px solid var(--bd)', gap: 24, flexWrap: 'wrap' }}>
           <span className="row" style={{ gap: 10, fontWeight: 600, fontSize: 17 }}><span className="logo">A</span>Operations</span>
           <nav className="row" style={{ gap: 4, height: '100%' }} role="tablist">{T.map(([k, l, i]) => <button key={k} role="tab" aria-selected={tab === k} className={'htab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}><Ic n={i} />{l}{k === 'faults' && live.length > 0 && <span className="tabn num">{live.length}</span>}</button>)}</nav>
           <div style={{ flex: 1 }} />
           <span className="mono mu sm">{now}</span>
-          <LangToggle /><div style={{ width: 150 }}><Sel label="My pages" value="" onChange={v => v && nav(v)} opts={[['', 'More'], ...(owner ? [['/dashboard', 'Dashboard']] : []), ['/ops-assign', 'Give work page'], ['/ops-log', 'Log issue'], ['/ops-tickets', 'Tickets'], ['/ops-performance', 'My Performance'], ['/calls', 'My Calls'], ['/my-offer', 'My Offer'], ['/my-work', 'My Work'], ['/work-profile', 'My profile']]} /></div>
+          <LangToggle /><div style={{ width: 150 }}><Sel label="My pages" value="" onChange={v => v && nav(v)} opts={more} /></div>
           <Btn kind="pri" icon="plus" onClick={() => setPanel({ k: 'give' })}>Give work</Btn>
           <span className="row" style={{ gap: 10 }}><Av name={profile?.name} userId={uid} /><span><span style={{ display: 'block', fontWeight: 500 }}>{first(profile?.name)}</span><span className="mu sm">{owner ? 'Owner' : 'Operation head'}</span></span></span>
         </header>
@@ -206,7 +207,7 @@ function Network({ nw, bare, faults, live, needs, stations, openF, openS, go, on
   const noTech = nw ? stations.filter(s => !s.assigned_to) : []
   const rows = [
     ...noTech.map(s => ['da', 'user', 'No technician', s.name, `${s.n} screen${s.n === 1 ? '' : 's'}${s.off.length ? ` · ${s.off.length} off now` : ''} · give it to someone`, null, 'stations']),
-    ...needs.filter(f => !(nw && !f.tech && f.src === 'auto' && f.status === 'open')).map(f => [f.escT || 'da', f.status === 'cant' ? 'flag' : f.src === 'timer' ? 'moon' : 'clock', f.status === 'cant' ? "Can't fix" : f.src === 'timer' ? 'Timer fault' : 'Not started', `${f.stName || (stations.find(s => s.id === f.st)?.name || 'Station')} · ${f.scr.length} screen${f.scr.length === 1 ? '' : 's'}`, f.esc, f, null]),
+    ...needs.filter(f => !(nw && !f.tech && f.src === 'auto' && f.status === 'open')).sort((a, b) => bare ? b.age - a.age : 0).map(f => [f.escT || 'da', f.status === 'cant' ? 'flag' : f.src === 'timer' ? 'moon' : 'clock', f.status === 'cant' ? "Can't fix" : f.src === 'timer' ? 'Timer fault' : 'Not started', `${f.stName || (stations.find(s => s.id === f.st)?.name || 'Station')} · ${f.scr.length} screen${f.scr.length === 1 ? '' : 's'}`, f.esc, f, null]),
   ]
   if (d.appr.leaves.length) rows.push(['in', 'cal', 'Leave', `${d.appr.leaves.length} leave request${d.appr.leaves.length > 1 ? 's' : ''} waiting`, d.appr.leaves.map(l => l.name).slice(0, 3).join(', '), null, 'team'])
   if (d.appr.ta.length) rows.push(['in', 'route', 'TA claim', `${d.appr.ta.length} TA claim${d.appr.ta.length > 1 ? 's' : ''} waiting`, d.appr.ta.map(l => l.name).slice(0, 3).join(', '), null, 'team'])
@@ -224,7 +225,7 @@ function Network({ nw, bare, faults, live, needs, stations, openF, openS, go, on
         <div style={sp(7)}>
           <Card title="Needs you" icon="alert" tone="da" sub={<span className="num">{rows.length}</span>} pad={false}>
             {rows.length ? <div className="list">{rows.slice(0, 8).map(([t, i, l, h, s, f, g], k) => <button key={k} className="nrow" onClick={() => f ? openF(f) : go(g)}>
-              <Tile n={i} tone={t} s={40} /><div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}><div style={{ fontWeight: 600 }}>{h}</div><div className="mu sm">{s}</div></div><Pill tone={t}>{l}</Pill><Ic n="cr" style={{ color: 'var(--mu)' }} /></button>)}</div>
+              <Tile n={i} tone={t} s={40} /><div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}><div style={{ fontWeight: 600 }}>{h}</div><div className="mu sm">{s}</div></div><Pill tone={t}>{l}</Pill>{bare && f ? <span className="btn sm">Give to</span> : <Ic n="cr" style={{ color: 'var(--mu)' }} />}</button>)}</div>
               : <div className="mu" style={{ padding: 28, textAlign: 'center' }}>Nothing needs you right now.</div>}
           </Card>
         </div>

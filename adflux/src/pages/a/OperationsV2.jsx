@@ -4,7 +4,8 @@ import { lazy, Suspense, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Check, Clock, Plus, Send, TriangleAlert, Wrench } from 'lucide-react'
-import { Hero, Loading, Old, Page, Tabs, Tiles } from './adminUi'
+import { setOps2Lang, useOps2Lang } from '../../components/ops2/ui'
+import { ChipRow, Hero, Loading, Old, Page, Tabs, Tiles } from './adminUi'
 
 const Desk = lazy(() => import('../v2/OpsHeadApp'))
 const Tickets = lazy(() => import('../v2/OpsTicketsV2'))
@@ -17,17 +18,20 @@ export default function AdminOperationsV2() {
   return <>
     <Page title="Operations" sub="Screens at bus stands and the technicians who fix them"><div ref={setSlot} /></Page>
     {slot && <Old><div className="op"><Suspense fallback={createPortal(<Loading />, slot)}>
-      <Desk nw view={tab} onView={go} top={n => createPortal(<Top n={n} tab={tab} go={go} log={() => nav('/ops-log')} />, slot)} />
+      <Desk nw view={tab} onView={go} top={n => createPortal(<Top n={n} tab={tab} go={go} open={nav} />, slot)} />
       {tab === 'tickets' && <Tickets />}
     </Suspense></div></Old>}
   </>
 }
 
-function Top({ n, tab, go, log }) {
+function Top({ n, tab, go, open }) {
+  const lang = useOps2Lang()
   const w = n.worst, off = `${n.stOff} station${n.stOff === 1 ? '' : 's'}`
   return <>
     <div className="acts-top">
-      <button type="button" className="btn o" onClick={log}><Plus size={16} strokeWidth={1.6} />Log issue</button>
+      <ChipRow label="Language" value={lang} onPick={setOps2Lang} items={[['en', 'English'], ['gu', 'Gujarati']]} />
+      <select className="fld" aria-label="More pages" value="" onChange={e => e.target.value && open(e.target.value)}>{n.more.map(([v, l]) => <option key={l} value={v}>{l}</option>)}</select>
+      <button type="button" className="btn o" onClick={() => open('/ops-log')}><Plus size={16} strokeWidth={1.6} />Log issue</button>
       <button type="button" className="btn o" onClick={n.give}><Send size={16} strokeWidth={1.6} />Give work</button>
     </div>
     {!n.onHours
