@@ -70,6 +70,8 @@
 .hrn .adm .box h3>span{white-space:nowrap}
 /* an old page's own tool shown inside a new page */
 .hrn .adm .old{margin-top:8px}
+.hrn .adm .tabs{max-width:100%;overflow-x:auto}
+.hrn .adm .tabs button{flex:none;white-space:nowrap}
 @media(max-width:1100px){
 .hrn .adm .st2.st4{grid-template-columns:repeat(2,1fr);display:grid}
 .hrn .adm .dg.h,.hrn .adm .dg.c2,.hrn .adm .dg.c3{grid-template-columns:1fr}
@@ -77,10 +79,9 @@
 @media(max-width:860px){
 .hrn .adm .st2.st4{gap:8px}
 .hrn .adm .sti{padding:10px}
+.hrn .adm .sti b{font-size:clamp(15px,4.6vw,20px)}
 .hrn .adm .sti small,.hrn .adm .sti small.s{display:block}
 .hrn .adm .sti .it{display:none}
-.hrn .adm .tabs{overflow-x:auto}
-.hrn .adm .tabs button{flex:none;white-space:nowrap}
 .hrn .adm .acts-top{justify-content:stretch}
 .hrn .adm .acts-top>.btn{flex:1 1 auto}
 }
