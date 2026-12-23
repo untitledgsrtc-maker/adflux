@@ -56,7 +56,7 @@ export function Tabs({ items, value, onPick }) {
   useEffect(() => {
     const b = bar.current?.querySelector('.on')
     if (b) for (const el of [bar.current, bar.current.parentElement]) el.scrollLeft += b.getBoundingClientRect().left - el.getBoundingClientRect().left - 40
-  }, [value])
+  }, [value, items.map(x => x[2]).join()]) // counts arrive later and widen the row
   return <div className="tbar"><div className="tabs" ref={bar}>{items.map(([v, l, n]) => <button key={v} type="button" className={value === v ? 'on' : ''} aria-pressed={value === v} onClick={() => onPick(v)}>{l}{n ? <span className="num">{n}</span> : null}</button>)}</div></div>
 }
 export const ChipRow = ({ items, value, onPick, label }) => (

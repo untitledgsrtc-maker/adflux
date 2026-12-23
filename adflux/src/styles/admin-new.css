@@ -155,5 +155,7 @@
 .adm-old :has(>table){overflow-x:auto}
 .adm-old .in-admin main div>*{min-width:0}
 .adm-old .su div[style*="minmax(420px"]{grid-template-columns:minmax(0,1fr)!important}
+.adm-old .su.designations{overflow-x:auto}
+.adm-old .su.designations>*{min-width:760px}
 body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 }

@@ -49,7 +49,7 @@ export default function AdminSetupV2() {
     return <>
       <Page title={item[0]} sub={item[1]} action={<button type="button" className="btn o" onClick={() => nav('/a/setup')}><ArrowLeft size={16} strokeWidth={1.6} />Set-up</button>} />
       {tab === 'maintenance' && <label className="del-word">Files are deleted for good. Type DELETE to switch the buttons on.<input className="fld" value={word} onChange={e => setWord(e.target.value)} placeholder="DELETE" autoComplete="off" /></label>}
-      <Old><fieldset className="su" disabled={tab === 'maintenance' && word.trim() !== 'DELETE'}><Suspense fallback={null}>{Tool ? <Tool /> : <Master key={tab} only={tab} />}</Suspense></fieldset></Old>
+      <Old><fieldset className={'su ' + tab} disabled={tab === 'maintenance' && word.trim() !== 'DELETE'}><Suspense fallback={null}>{Tool ? <Tool /> : <Master key={tab} only={tab} />}</Suspense></fieldset></Old>
     </>
   }
   return (
