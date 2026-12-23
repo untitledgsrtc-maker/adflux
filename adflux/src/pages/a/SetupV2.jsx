@@ -41,12 +41,15 @@ export default function AdminSetupV2() {
   const [d, setD] = useState(null), [error, setError] = useState(false)
   const load = useCallback(async () => { try { setD(await loadTop()); setError(false) } catch (e) { console.error('[admin setup]', e); setError(true) } }, [])
   useEffect(() => { if (!item) load() }, [item, load])
+  const [word, setWord] = useState('') // old files: the buttons stay off until DELETE is typed
+  useEffect(() => { setWord('') }, [tab])
   const open = (k) => nav(k === 'incentives' ? '/a/people/settings?sub=incentives' : '/a/setup/' + k)
   if (item) {
     const Tool = PAGES[tab]
     return <>
       <Page title={item[0]} sub={item[1]} action={<button type="button" className="btn o" onClick={() => nav('/a/setup')}><ArrowLeft size={16} strokeWidth={1.6} />Set-up</button>} />
-      <Old><div className="su"><Suspense fallback={null}>{Tool ? <Tool /> : <Master key={tab} only={tab} />}</Suspense></div></Old>
+      {tab === 'maintenance' && <label className="del-word">Files are deleted for good. Type DELETE to switch the buttons on.<input className="fld" value={word} onChange={e => setWord(e.target.value)} placeholder="DELETE" autoComplete="off" /></label>}
+      <Old><fieldset className="su" disabled={tab === 'maintenance' && word.trim() !== 'DELETE'}><Suspense fallback={null}>{Tool ? <Tool /> : <Master key={tab} only={tab} />}</Suspense></fieldset></Old>
     </>
   }
   return (

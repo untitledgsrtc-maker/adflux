@@ -153,7 +153,7 @@ export default function MasterV2({ only }) {   // only = one tab, opened from th
       {activeTab === 'performance' && <PerformanceTab />}
       {activeTab === 'holidays'    && <HolidaysTab />}
       {activeTab === 'documents'   && <DocumentsTab />}
-      {activeTab === 'maintenance' && <MaintenanceTab />}
+      {activeTab === 'maintenance' && <MaintenanceTab noWon={!!only} />}
 
       <style>{`@keyframes spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }`}</style>
     </div>
@@ -3779,7 +3779,7 @@ function NumIn({ label, v, onSave }) {
  *   the filter never touches them.
  * ───────────────────────────────────────────────────────────── */
 
-function MaintenanceTab() {
+function MaintenanceTab({ noWon }) {   // noWon: the new Set-up page never offers deleting won government files (owner, 13 Dec 2026)
   // Phase 81.5.2 — three cleanup operations share one busy lock so
   // only one storage scan runs at a time. busyKey holds the running
   // op's name; results stored per-key.
@@ -4000,7 +4000,7 @@ function MaintenanceTab() {
         result={results.combined_pdfs}
         resultNoun="combined PDF"
       />
-      <CleanupCard
+      {!noWon && <CleanupCard
         title="Purge WON govt proposal files"
         body={<>Deletes <b>every</b> file in <code style={codeChip}>quote-attachments/&lt;quote_id&gt;/*</code> for proposals where <code style={codeChip}>segment=GOVERNMENT</code> AND <code style={codeChip}>status=won</code>. Master defaults stay. Active drafts / sent / negotiating / lost proposals untouched. Use when archiving closed deals.</>}
         ctaLabel="Purge WON files"
@@ -4010,7 +4010,7 @@ function MaintenanceTab() {
         progress={busyKey === 'won_govt_files' ? progress : null}
         result={results.won_govt_files}
         resultNoun="WON-proposal file"
-      />
+      />}
     </div>
   )
 }

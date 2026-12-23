@@ -136,3 +136,10 @@
 .hrn .adm .me-search>*{max-width:none;width:100%}
 .hrn .adm>.btn.w{width:100%}
 @media (min-width:861px){.hrn .adm>.phone-only{display:none}}
+.hrn .adm .lst>button.row{width:100%;text-align:left}
+.hrn .adm .me-search>.v2d-search-wrap{display:block!important;max-width:none!important}
+.hrn .adm .me-search .v2d-search{display:flex!important;min-height:44px}
+.adm-old fieldset.su{border:0;margin:0;padding:0;min-width:0}
+.adm-old fieldset.su:disabled button{opacity:.45;cursor:not-allowed}
+.del-word{display:grid;gap:8px;max-width:420px;margin:0 0 20px;color:var(--v2-ink-1);font-size:14px}
+.del-word input{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--v2-line);background:var(--v2-bg-1);color:var(--v2-ink-0);font:inherit}
