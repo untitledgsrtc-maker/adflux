@@ -19,7 +19,7 @@ export const periodText = (p) => {
 }
 
 export function Page({ title, sub, action, children }) {
-  return <HrFrame title={title} sub={sub} eye="Admin" meTo="/my-offer"><div className="adm">{action && <div className="acts-top">{action}</div>}{children}</div></HrFrame>
+  return <HrFrame title={title} sub={sub} eye="Admin" meTo="/a/more"><div className="adm">{action && <div className="acts-top">{action}</div>}{children}</div></HrFrame>
 }
 // A working tool from the old app shown under a new page. Outside .hrn so its own look stays as it is.
 export const Old = ({ children }) => <div className="adm-old">{children}</div>

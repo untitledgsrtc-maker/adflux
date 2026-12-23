@@ -6,13 +6,13 @@ import { AlertTriangle, Bell, Check, Clock, FileText, IndianRupee, MapPin, Phone
 import WaBillingBanner from '../../components/v2/WaBillingBanner'
 import AiKeyBanner from '../../components/v2/AiKeyBanner'
 import { PeriodPicker } from '../../components/v2/PeriodPicker'
-import { pushToast, toastError, toastSuccess } from '../../components/v2/Toast'
 import { HeadChecklistAdmin } from '../../components/manager/HeadChecklistCard'
 import { fetchTeamTarget, teamTotals } from '../../components/manager/TeamTargetCard'
 import LiveFieldMap from '../../components/ops/LiveFieldMap'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useQuietRefresh from '../../hooks/useQuietRefresh'
+import useRemind from '../../hooks/useRemind'
 import { loadApprovals } from '../../utils/adminApprovals'
 import { fetchTeamLeaderboard } from '../../utils/teamLeaderboard'
 import { istTodayISO } from '../../utils/istDate'
@@ -202,17 +202,9 @@ function MoneyTab({ n, period, openQ, nav, inc, names }) {
 }
 
 function TeamTab({ x, period, hour, load }) {
-  const [pick, setPick] = useState([]), [busy, setBusy] = useState(false), latch = useRef(false)
+  const [pick, setPick] = useState([])
   const c = x.check || [], not = c.filter(p => !p.said_hi), hi = c.length - not.length, shared = c.filter(p => p.shared).length
-  const remind = async (ids) => {
-    if (latch.current) return
-    latch.current = true; setBusy(true)
-    const { data, error } = await supabase.rpc('work_send_reminder', { p_users: ids, p_kind: 'morning' })
-    latch.current = false; setBusy(false)
-    if (error) return toastError(error, 'Reminder was not sent. Tap again to retry.')
-    if (data > 0) toastSuccess(`Reminder sent to ${plural(data, 'person')}`.replace('persons', 'people')); else pushToast('Nobody was reminded. They may already be in, or on leave.', 'info')
-    setPick([]); load()
-  }
+  const [remind, busy] = useRemind(() => { setPick([]); load() })
   const rows = x.team?.rows.filter(r => r.role !== 'agency') || []
   return <>
     <div className="dg c2">

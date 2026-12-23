@@ -3,12 +3,13 @@
 // Numbers copy AdminDashboardDesktop (collected today, % of target, to collect) and HR People (in today), so both agree.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Check, Clock, IndianRupee, LayoutGrid, Users } from 'lucide-react'
+import { ArrowRight, Bell, Check, Clock, IndianRupee, LayoutGrid, Users } from 'lucide-react'
 import WaBillingBanner from '../../components/v2/WaBillingBanner'
 import AiKeyBanner from '../../components/v2/AiKeyBanner'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useQuietRefresh from '../../hooks/useQuietRefresh'
+import useRemind from '../../hooks/useRemind'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { loadApprovals } from '../../utils/adminApprovals'
 import { istTodayISO } from '../../utils/istDate'
@@ -66,11 +67,12 @@ export default function AdminTodayV2() {
     loadPeople(me?.id).then(d => {
       const w = d.people.filter(x => x.is_active && x.today !== 'leave' && x.today !== 'off')
       const notIn = w.filter(x => x.today === 'not')
-      setTeam({ in: w.length - notIn.length, of: w.length, notIn: notIn.map(x => x.name.split(' ')[0]), off: d.offToday })
+      setTeam({ in: w.length - notIn.length, of: w.length, notIn: notIn.map(x => x.name.split(' ')[0]), ids: notIn.map(x => x.id), off: d.offToday })
     }).catch(() => setTeam(t => t || { failed: true }))
   }, [me?.id])
   useEffect(() => { load() }, [load])
   useQuietRefresh(load)
+  const [remind, reminding] = useRemind(load)
 
   const [ask, setAsk] = useState(null), [later, setLater] = useState(readLater)
   const moveLater = (k) => { const l = [...later.filter(x => x !== k), k]; setLater(l); try { localStorage.setItem(laterKey(), JSON.stringify(l)) } catch { /* private window: lasts until reload */ } }
@@ -118,6 +120,7 @@ export default function AdminTodayV2() {
               <Bar label="In today" value={`${team.in} of ${team.of}`} pct={team.of ? team.in / team.of * 100 : 0} />
               <p className="note">{team.off ? 'Sunday or a holiday, nobody is expected in.' : team.notIn.length ? 'Not yet: ' + team.notIn.join(', ') : 'Everyone is in.'}</p>
             </>}
+            {team && !team.failed && !team.off && team.ids.length > 0 && <button type="button" className="btn o w" disabled={reminding} onClick={() => remind(team.ids)}><Bell size={16} strokeWidth={1.6} />Remind {team.ids.length} {team.ids.length === 1 ? 'person' : 'people'}</button>}
             <button type="button" className="btn o w" onClick={() => navigate('/a/team')}>Open Team</button>
           </Box>
           <WaBillingBanner />

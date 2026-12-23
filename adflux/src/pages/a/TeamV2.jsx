@@ -9,10 +9,11 @@ import AdminPushModal from '../../components/v2/AdminPushModal'
 import LiveFieldMap from '../../components/ops/LiveFieldMap'
 import { fetchTeamTarget, teamTotals } from '../../components/manager/TeamTargetCard'
 import { PeriodPicker } from '../../components/v2/PeriodPicker'
-import { pushToast, toastError, toastSuccess } from '../../components/v2/Toast'
+import { toastSuccess } from '../../components/v2/Toast'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useQuietRefresh from '../../hooks/useQuietRefresh'
+import useRemind from '../../hooks/useRemind'
 import { fetchTeamLeaderboard } from '../../utils/teamLeaderboard'
 import { presetToday, thisMonth } from '../../utils/period'
 import { openWhatsApp } from '../../utils/whatsapp'
@@ -54,7 +55,7 @@ export default function AdminTeamV2() {
       {tab === 'calls' && <CallPick value={userId} onPick={id => nav('/a/team/calls/' + id)} />}
       <MessageSheet open={msg} onClose={() => setMsg(false)} />
       <HrSheet open={more} onClose={() => setMore(false)} title="More for the team" footer={<button type="button" className="btn o" onClick={() => setMore(false)}>Close</button>}>
-        {[['Give leads to others', 'Pick leads and choose the new person', () => nav('/leads')],
+        {[['Give leads to others', 'Pick leads and choose the new person', () => nav('/a/sales')],
           ['Who reports to whom', 'Move people between managers', () => nav('/admin/team-assign')],
           ['Voice notes', 'Notes from sales and telecallers', () => nav('/voice/evening')],
           ['Phone setup', 'Location, alerts and app version for each phone', () => { nav('/a/team/now'); setFix(true) }]].map(([t, d, go]) =>
@@ -85,16 +86,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
   useEffect(() => { setD(null); load() }, [load])
   useQuietRefresh(load)
 
-  const [busy, setBusy] = useState(false), latch = useRef(false)
-  const remind = async (ids) => {
-    if (latch.current) return
-    latch.current = true; setBusy(true)
-    const { data, error: e } = await supabase.rpc('work_send_reminder', { p_users: ids, p_kind: 'morning' })
-    latch.current = false; setBusy(false)
-    if (e) return toastError(e, 'Reminder was not sent. Tap again to retry.')
-    if (data > 0) toastSuccess(`Reminder sent to ${people(data)}`); else pushToast('Nobody was reminded. They may already be in, or on leave.', 'info')
-    load()
-  }
+  const [remind, busy] = useRemind(load)
   const live = useMemo(() => (d?.cards || []).filter(c => !c.tc && c.ping && c.state === 'in').map(c => ({ id: c.id, name: c.name, profile_image_url: c.photo })), [d])
   const pings = useMemo(() => Object.fromEntries((d?.cards || []).filter(c => c.ping).map(c => [c.id, c.ping])), [d])
   const active = useMemo(() => new Set(live.map(u => u.id)), [live])
@@ -108,7 +100,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
     : here.off ? <Hero eb="Off today" n={due.length - notIn.length} unit="working" text="Sunday or a holiday. Nobody is expected in." />
     : notIn.length ? <Hero eb={`Not in yet · ${clock(Date.now())}`} title={notIn.map(p => first(p.name)).join(', ')} text="No check-in and no office time started today." n={notIn.length} unit={notIn.length === 1 ? 'person' : 'people'}>
         <button type="button" className="btn y" disabled={busy} onClick={() => remind(notIn.map(p => p.id))}><Bell size={16} strokeWidth={1.6} />Remind {people(notIn.length)}</button>
-        <button type="button" className="btn o" onClick={() => nav('/leads')}>Give leads to others</button>
+        <button type="button" className="btn o" onClick={() => nav('/a/sales')}>Give leads to others</button>
       </Hero>
     : <Hero eb="Everyone is in" n={due.length} unit={`of ${due.length}`} text="All checked in or started office time." />
   if (error && !d) return <>{hero}{tabs}<Failed retry={load} /></>

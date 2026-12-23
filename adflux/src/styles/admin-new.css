@@ -125,8 +125,14 @@
 .adm-old .in-admin>.head>header>:is(span,nav),.adm-old .in-admin>.head>header>div:nth-of-type(1){display:none!important}
 .adm-old .in-admin>.head>header{padding:0!important;border:0!important;height:auto!important;justify-content:flex-end;gap:12px!important}
 .adm-old .in-admin>.head>main{padding:16px 0!important}
+.adm-old .in-admin .hgrid>div>button.stt{width:100%}
 .adm-old .in-admin .scrim{position:fixed;z-index:1000}
 .adm-old .in-admin .toast{position:fixed;z-index:9999}
 /* the page's own tiles already show these totals */
 .adm-old .cm-list>div>div:nth-child(3):not(:last-child){display:none!important}
 .adm-old .su .govt-master__head,.adm-old .su .govt-master__head+div{display:none!important}
+
+.hrn .adm .me-search{margin-bottom:20px}
+.hrn .adm .me-search>*{max-width:none;width:100%}
+.hrn .adm>.btn.w{width:100%}
+@media (min-width:861px){.hrn .adm>.phone-only{display:none}}
