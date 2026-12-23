@@ -16,6 +16,8 @@ const TOOLS = {
 }
 const LIVE = ['whatsapp_conversations'], HOUR = 3600000
 
+// A board's lead carries location_id, a campaign's lead carries campaign_id.
+const TAGGED = 'campaign_id.not.is.null,location_id.not.is.null'
 async function loadTop() {
   const month = istTodayISO().slice(0, 8) + '01', from = month + 'T00:00:00+05:30', day = new Date(Date.now() - 24 * HOUR).toISOString()
   const n = (t) => supabase.from(t).select('id', { count: 'exact', head: true })
@@ -23,7 +25,7 @@ async function loadTop() {
     supabase.from('whatsapp_conversations').select('id, customer_name, customer_wa_id, last_message_at').eq('last_message_direction', 'in').gte('last_message_at', day).order('last_message_at').limit(500),
     supabase.from('campaigns').select('id, is_active'),
     supabase.from('users').select('id', { count: 'exact', head: true }).eq('is_active', true).eq('team_role', 'telecaller'),
-    n('leads').not('campaign_id', 'is', null).gte('created_at', from),
+    n('leads').or(TAGGED).gte('created_at', from),
     n('campaign_locations').is('client_name', null).eq('is_active', true),
     n('campaign_locations').not('client_name', 'is', null),
     n('campaign_segments'),
@@ -32,7 +34,7 @@ async function loadTop() {
   ])
   for (const x of r) if (x.error) throw x.error
   const [wait, camps, tcs, leads, boards, clients, groups, chats, won] = r, ids = won.data.map(q => q.lead_id)
-  const mine = ids.length ? await supabase.from('leads').select('id').in('id', ids).not('campaign_id', 'is', null) : { data: [] }
+  const mine = ids.length ? await supabase.from('leads').select('id').in('id', ids).or(TAGGED) : { data: [] }
   if (mine.error) throw mine.error
   const from1 = new Set(mine.data.map(l => l.id)), all = chats.data
   // first_response_at is never filled in, so 'answered in 1 hour' cannot be known: count chats where our side wrote last.
@@ -58,10 +60,10 @@ export default function AdminCampaignsV2() {
         <Tiles items={[
           ['Campaigns on', `${d.camps.filter(c => c.is_active).length} of ${d.camps.length}`, 'violet', Megaphone, 'active now', null, () => go('list')],
           ['Telecallers', d.tcs, 'rose', Users, 'can get these leads'],
-          ['Leads this month', d.leads.toLocaleString('en-IN'), 'blue', UserRound, 'from campaigns'],
+          ['Leads this month', d.leads.toLocaleString('en-IN'), 'blue', UserRound, 'campaigns and boards'],
           ['Boards live', d.boards, 'violet', MapPin, 'QR boards', null, () => go('boards')],
           ['Reply rate', d.chats ? Math.round(d.answered / d.chats * 100) + '%' : 'None yet', 'amber', Send, 'new chats this month, we wrote last'],
-          ['Won from campaigns', rs(d.won), 'green', IndianRupee, 'this month'],
+          ['Won from campaigns', rs(d.won), 'green', IndianRupee, 'this month, boards too'],
         ]} />
       </>}
       <Tabs value={tab} onPick={go} items={[['whatsapp', 'WhatsApp', w.length || null], ['list', 'Campaigns', d?.camps.length], ['team', 'Team chats'], ['boards', 'QR boards', d?.boards], ['clients', 'Client QRs', d?.clients], ['send', 'Send to many'], ['groups', 'Groups', d?.groups], ['chatbot', 'Chatbot'], ['setup', 'Set-up']]} />
