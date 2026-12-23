@@ -63,8 +63,10 @@ export function weekNumbers(pays, today = istTodayISO()) {
 }
 
 export async function loadIncentive(raw, monthKeys) {
-  const { data, error } = await supabase.from('monthly_sales_data').select('staff_id, month_year, new_client_revenue, renewal_revenue').in('month_year', monthKeys)
-  if (error) throw error
+  const [data, team] = ok(await Promise.all([
+    supabase.from('monthly_sales_data').select('staff_id, month_year, new_client_revenue, renewal_revenue').in('month_year', monthKeys),
+    supabase.from('users').select('id').in('role', ['sales', 'telecaller']).eq('is_active', true),
+  ]))
   const s = raw.settings
   const rows = raw.profiles.map(p => {
     let inc = 0, hit = false
@@ -75,7 +77,9 @@ export async function loadIncentive(raw, monthKeys) {
     }
     return { uid: p.user_id, inc, hit }
   }).sort((a, b) => b.inc - a.inc)
-  return { total: sum(rows, r => r.inc), above: rows.filter(r => r.hit).length, of: rows.length, top: rows[0]?.inc > 0 ? rows[0] : null }
+  // The total stays the old dashboard's; the head count is the Incentives page's: working sales and telecaller people only.
+  const now = new Set(team.map(u => u.id)), mine = rows.filter(r => now.has(r.uid))
+  return { total: sum(rows, r => r.inc), above: mine.filter(r => r.hit).length, of: mine.length, top: rows[0]?.inc > 0 ? rows[0] : null }
 }
 
 export async function loadTeamDay() {

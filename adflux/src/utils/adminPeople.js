@@ -51,13 +51,14 @@ export async function loadPeopleTop() {
   const today = istTodayISO(), last = prevMonth(today.slice(0, 7)), [y, m] = last.split('-').map(Number)
   const [wait, rest] = await Promise.all([countPeopleWaiting(supabase), Promise.all([
     supabase.from('users').select('id, role').neq('role', 'agency').eq('is_active', true),
-    supabase.from('work_sessions').select('user_id').eq('work_date', today).not('check_in_at', 'is', null),
+    supabase.from('work_sessions').select('user_id, check_in_at').eq('work_date', today).not('check_in_at', 'is', null),
     supabase.from('work_time_entries').select('user_id').gte('started_at', today + 'T00:00:00+05:30'),
     supabase.from('daily_performance').select('user_id, score_pct').gte('work_date', today.slice(0, 8) + '01').lte('work_date', today).eq('is_excluded', false).not('score_pct', 'is', null),
     supabase.rpc('compute_monthly_salaries', { p_year: y, p_month: m }),
     supabase.from('salary_payouts').select('user_id, amount_paid, is_full_payment').eq('month_year', last),
+    supabase.from('leaves').select('user_id, is_half_day').eq('leave_date', today).eq('status', 'approved'),
   ])])
   if (!wait) throw new Error('waiting count failed')
-  const [people, ins, timers, days, sal, paid] = ok(rest)
-  return { people: people.length, inToday: new Set([...ins, ...timers].map(r => r.user_id)).size, wait, score: averageScore(people, days), last, left: leftToPay(sal, paid) }
+  const [people, ins, timers, days, sal, paid, leaves] = ok(rest), day = checkInToday({ users: people, sessions: ins, timers, leaves, sent: [] })
+  return { people: people.length, inToday: day.inn, due: day.of, wait, score: averageScore(people, days), last, left: leftToPay(sal, paid) }
 }

@@ -217,3 +217,29 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .cm-whatsapp div[style*="max-width: 360px"]:has(+div>div:only-child) select{width:220px!important;margin-right:8px}
 .adm-old .cm-whatsapp div[style*="max-width: 360px"]:has(+div>div:only-child) span[style*="max-width: 230px"]{max-width:900px!important}
 }
+/* Operations tabs: one banner per page, so the desk's own banners become plain boxes; white chips, plain tiles */
+.adm-old .in-admin .hero{background:var(--v2-bg-1);border:1px solid var(--v2-line);border-radius:14px;padding:12px 16px;color:var(--v2-ink-0)}
+.adm-old .in-admin .hero::before{display:none}
+.adm-old .in-admin .hero :is(.hv,.heb,.hs,.hu){color:inherit}
+.adm-old .in-admin .hero .hv{font-size:20px}
+.adm-old .in-admin .seg{background:var(--v2-bg-1)}
+.adm-old .in-admin :is(.seg button.on,.chip.on){background:var(--v2-ink-0);border-color:var(--v2-ink-0);color:var(--v2-bg-0)}
+.adm-old .in-admin .hgrid>div:has(>.stt){display:grid}
+.adm-old .in-admin .stt{background:var(--v2-bg-1)}
+/* Tickets: the page already has a title */
+.adm-old .op .lead-root{--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--border:var(--v2-line)}
+.adm-old .op .lead-root select{border-color:var(--v2-line)!important}
+.adm-old .op .lead-root :is(.lead-page-eyebrow,.lead-page-title){display:none}
+.adm-old .op .lead-page-head{justify-content:flex-end;margin-bottom:8px}
+/* Quotes and Leads: every column fits a laptop; smallest text 12 px */
+.adm-old .sl-quotes .v2d-qt td:is(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(4)){max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.adm-old .sl-leads .lead-table :is(th,td){padding-left:6px;padding-right:6px}
+.adm-old .sl-leads .lead-table :is(.name,.company){max-width:160px}
+.adm-old .sl-quotes .v2d-panel>div[style*="10px)"],.adm-old .sl-leads div[style*="font-size: 11px"]{font-size:12px!important}
+/* Set-up lists and People settings: the page's own card colours, white for what is picked */
+.adm-old .su{--surface:var(--v2-bg-1);--surface-1:var(--v2-bg-1);--surface-2:var(--v2-bg-1);--surface-3:var(--v2-line);--border:var(--v2-line)}
+.adm-old .su :is(input:not([type=checkbox]),select,textarea){background:var(--v2-bg-0)!important}
+.adm-old .su.attachments div[style*="fit-content"]>button[style*="--accent"]{background:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important}
+.adm-old .pl-settings{--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--border:var(--v2-line)}
+.adm-old .pl-settings .btn-primary[style*="999px"]{background:var(--v2-ink-0);color:var(--v2-bg-0)}
+.adm-old .pl-settings .inc-tab.active{color:var(--v2-ink-0);border-bottom-color:var(--v2-ink-0)}

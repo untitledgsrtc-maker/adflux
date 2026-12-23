@@ -51,12 +51,12 @@ export default function AdminPeopleV2() {
           ? <Hero eb={`${monthName(d.last)} pay`} title={`${d.left.n} ${d.left.n === 1 ? 'person' : 'people'} still to pay`} text="Salary, incentive and travel together. One Pay button." n={rs(d.left.amount)}>
               <button type="button" className="btn y" onClick={() => nav('/a/people/pay?month=' + d.last)}>Open Monthly pay</button>
             </Hero>
-          : <Hero eb="In today" title={`${d.inToday} of ${d.people} people started work`} text={`${monthName(d.last)} pay is done.`} n={d.inToday} unit={`of ${d.people}`}>
+          : <Hero eb="In today" title={`${d.inToday} of ${d.due} people started work`} text={`${monthName(d.last)} pay is done.`} n={d.inToday} unit={`of ${d.due}`}>
               <button type="button" className="btn y" onClick={() => nav('/a/team')}>Open Team</button>
             </Hero>}
         {tab !== 'pay' && <Tiles items={[
           ['People working', d.people, 'blue', Users, 'can log in now', null, () => go('team')],
-          ['In today', `${d.inToday} of ${d.people}`, 'green', Sun, 'started the day', null, () => nav('/a/team')],
+          ['In today', `${d.inToday} of ${d.due}`, 'green', Sun, 'started the day', null, () => nav('/a/team')],
           ['Waiting for you', d.wait.total, 'violet', CheckCircle2, 'leave, claims, travel days', null, () => go('approvals')],
           ['Average score', d.score == null ? 'None yet' : d.score + '%', 'amber', Gauge, 'sales and telecallers, this month'],
         ]} />}

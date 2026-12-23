@@ -181,7 +181,7 @@ function MoneyTab({ n, period, openQ, nav, inc, names }) {
         <p className="note">Draft, sent and in talks are every open quote. Won and lost follow the period.</p>
       </Box>
       <Box title="Incentive to pay" side="if the month ended today">
-        <Wait v={inc}>{i => <><div className="sc"><b>{rs(i.total)}</b><span>for {i.of} people</span></div><Kv rows={[['Above target', `${i.above} of ${i.of}`], ['Biggest', i.top ? `${first((names || []).find(c => c.id === i.top.uid)?.name) || 'One person'} · ${rs(i.top.inc)}` : 'Nobody yet']]} /></>}</Wait>
+        <Wait v={inc}>{i => <><div className="sc"><b>{rs(i.total)}</b><span>for {i.of} sales staff</span></div><Kv rows={[['Above target', `${i.above} of ${i.of}`], ['Biggest', i.top ? `${first((names || []).find(c => c.id === i.top.uid)?.name) || 'One person'} · ${rs(i.top.inc)}` : 'Nobody yet']]} /></>}</Wait>
         <Go to="/a/people/settings?sub=incentives">Open incentives</Go>
       </Box>
       <Box title="Biggest money to collect" side="top 6">
