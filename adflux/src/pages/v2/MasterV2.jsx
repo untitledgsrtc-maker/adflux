@@ -913,9 +913,10 @@ function CompaniesTab() {
   // Field renderer — shared label+input layout for every company field.
   // Pulls value from rows[i][field], writes via setField, persists on blur.
   // `wide` flag stretches across both columns of the card grid.
-  function Field({ row, field, label, placeholder, wide }) {
+  // A plain function, not a component: a component made here is new on every render, so its box lost the cursor after one letter.
+  function field(row, field, label, wide) {
     return (
-      <div style={{ gridColumn: wide ? '1 / span 2' : 'auto' }}>
+      <div key={field} style={{ gridColumn: wide ? '1 / span 2' : 'auto' }}>
         <label style={{
           display: 'block', fontSize: 12, fontWeight: 700,
           color: 'var(--text-subtle)', textTransform: 'uppercase',
@@ -926,7 +927,6 @@ function CompaniesTab() {
           value={row[field] ?? ''}
           onChange={e => setField(row.id, field, e.target.value)}
           onBlur={() => persist(row.id)}
-          placeholder={placeholder || ''}
           className="govt-input-cell govt-input-cell--wide"
         />
       </div>
@@ -1001,23 +1001,23 @@ function CompaniesTab() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Field row={r} field="name"          label="Legal name"      wide />
-              <Field row={r} field="name_gu"       label="Gujarati name (govt only)" />
-              <Field row={r} field="short_name"    label="Short name (signature line)" />
-              <Field row={r} field="address_line"  label="Address line"    wide />
-              <Field row={r} field="city"          label="City" />
-              <Field row={r} field="state"         label="State" />
-              <Field row={r} field="pincode"       label="Pincode" />
-              <Field row={r} field="phone"         label="Phone" />
-              <Field row={r} field="email"         label="Email"           wide />
-              <Field row={r} field="website"       label="Website"         wide />
+              {field(r, 'name', 'Legal name', true)}
+              {field(r, 'name_gu', 'Gujarati name (govt only)')}
+              {field(r, 'short_name', 'Short name (signature line)')}
+              {field(r, 'address_line', 'Address line', true)}
+              {field(r, 'city', 'City')}
+              {field(r, 'state', 'State')}
+              {field(r, 'pincode', 'Pincode')}
+              {field(r, 'phone', 'Phone')}
+              {field(r, 'email', 'Email', true)}
+              {field(r, 'website', 'Website', true)}
 
               {/* Tax fields */}
               <div style={{ gridColumn: '1 / span 2', borderTop: '1px solid var(--surface-3)', paddingTop: 12, marginTop: 6 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-subtle)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 8 }}>Tax</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <Field row={r} field="gstin" label="GSTIN" />
-                  <Field row={r} field="pan"   label="PAN" />
+                  {field(r, 'gstin', 'GSTIN')}
+                  {field(r, 'pan', 'PAN')}
                 </div>
               </div>
 
@@ -1025,13 +1025,13 @@ function CompaniesTab() {
               <div style={{ gridColumn: '1 / span 2', borderTop: '1px solid var(--surface-3)', paddingTop: 12, marginTop: 6 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-subtle)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 8 }}>Bank</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <Field row={r} field="bank_name"       label="Bank name" />
-                  <Field row={r} field="bank_branch"     label="Branch" />
-                  <Field row={r} field="bank_acc_name"   label="Account holder name" wide />
-                  <Field row={r} field="bank_acc_number" label="Account number" />
-                  <Field row={r} field="bank_ifsc"       label="IFSC" />
-                  <Field row={r} field="bank_micr"       label="MICR (optional)" />
-                  <Field row={r} field="upi_id"          label="UPI ID (optional)" />
+                  {field(r, 'bank_name', 'Bank name')}
+                  {field(r, 'bank_branch', 'Branch')}
+                  {field(r, 'bank_acc_name', 'Account holder name', true)}
+                  {field(r, 'bank_acc_number', 'Account number')}
+                  {field(r, 'bank_ifsc', 'IFSC')}
+                  {field(r, 'bank_micr', 'MICR (optional)')}
+                  {field(r, 'upi_id', 'UPI ID (optional)')}
                 </div>
               </div>
 
