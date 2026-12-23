@@ -3716,7 +3716,7 @@ function DesignationsTab() {
             </div>
             {r.notes && (
               <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                {r.notes}
+                {say(r.notes, String(r.notes).replace(/sales_manager team_role/g, 'Sales Head team'))}
               </div>
             )}
             {status[r.id] && (
