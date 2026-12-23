@@ -487,7 +487,7 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .cm-team .lead-card>button:hover{background:var(--v2-bg-2)!important}
 .adm-old .cm-team .lead-btn{min-height:44px;border:1px solid var(--v2-line);border-radius:12px;background:none}
 .adm-old .su.attachments div[style*="fit-content"]>button{border-radius:999px!important}
-.adm-old .su.attachments button[style*="100, 181, 246"]{border-color:var(--v2-line)!important;background:none!important;color:var(--v2-ink-0)!important}
+.adm-old .su.attachments label[style*="nowrap"]{min-height:44px;box-sizing:border-box;border-color:var(--v2-line)!important;border-radius:12px!important;background:none!important;color:var(--v2-ink-0)!important}
 .adm-old .su:is(.documents,.attachments) :is(span,button)[style*="uppercase"][style*="999px"]{text-transform:none!important;letter-spacing:0!important}
 .adm-old .su.documents .govt-list{border:0;border-radius:0;background:none}
 .adm-old .su.documents .govt-master>div:has(>.govt-list){background:var(--v2-bg-1)}
