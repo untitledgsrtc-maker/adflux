@@ -85,7 +85,7 @@ export default function AdminDashboardV2() {
           <button type="button" className="btn o" onClick={() => nav('/a/sales')}>Open Sales</button>
         </Hero>
         <Box title="Waiting for you" side={wait?.length}>
-          <Wait v={wait}>{l => l.length ? [['money', 'Money'], ['people', 'Leave and travel'], ['track', 'Phone and location']].map(([g, t]) => [g, t, l.filter(i => i.g === g).length]).filter(r => r[2]).map(([g, t, c]) => <button key={g} type="button" className="upr tap" onClick={() => nav('/a/approvals?tab=' + g)}><span className="tx"><b>{t}</b></span><b className="num">{c}</b></button>) : <p className="emp">All clear. Nothing waits for you.</p>}</Wait>
+          <Wait v={wait}>{l => l.length ? [['money', 'Money'], ['people', 'Leave, travel, time'], ['track', 'Phone and location']].map(([g, t]) => [g, t, l.filter(i => i.g === g).length]).filter(r => r[2]).map(([g, t, c]) => <button key={g} type="button" className="upr tap" onClick={() => nav('/a/approvals?tab=' + g)}><span className="tx"><b>{t}</b></span><b className="num">{c}</b></button>) : <p className="emp">All clear. Nothing waits for you.</p>}</Wait>
           <button type="button" className="btn o w" onClick={() => nav('/a/approvals')}><Check size={16} strokeWidth={1.6} />Open Approvals</button>
         </Box>
       </div>

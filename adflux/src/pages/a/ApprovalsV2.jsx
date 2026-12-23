@@ -39,7 +39,7 @@ export default function AdminApprovalsV2() {
       <Tiles items={[
         ['Payments waiting', rs(sum), 'green', IndianRupee, `${pay.length} payment${pay.length === 1 ? '' : 's'}`],
         ['Prices waiting', of('money').length - pay.length, 'amber', FileText, 'quotes below ₹600 a screen'],
-        ['Leave and travel', of('people').length, 'violet', Calendar, 'leave, claims, forgotten time'],
+        ['Leave, travel, time', of('people').length, 'violet', Calendar, 'leave, claims, forgotten time'],
         ['Tracking', of('track').length, 'rose', MapPin, 'locks, location, check-in'],
       ]} />
       <ChangeRequestApprovals />
