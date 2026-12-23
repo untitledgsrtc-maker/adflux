@@ -225,12 +225,14 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .in-admin .seg{background:var(--v2-bg-1)}
 .adm-old .in-admin :is(.seg button.on,.chip.on){background:var(--v2-ink-0);border-color:var(--v2-ink-0);color:var(--v2-bg-0)}
 .adm-old .in-admin .hgrid>div:has(>.stt){display:grid}
-.adm-old .in-admin .stt{background:var(--v2-bg-1)}
+.adm-old .in-admin .stt[class]{background:var(--v2-bg-1)}
+.adm-old .in-admin .stt[class] .stv{color:var(--v2-ink-0);font-size:20px}
+.adm-old .in-admin .btn:not(.pri){background:none;border-color:var(--v2-line);border-radius:12px}
 /* Tickets: the page already has a title */
 .adm-old .op .lead-root{--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--border:var(--v2-line)}
 .adm-old .op .lead-root select{border-color:var(--v2-line)!important}
-.adm-old .op .lead-root :is(.lead-page-eyebrow,.lead-page-title){display:none}
-.adm-old .op .lead-page-head{justify-content:flex-end;margin-bottom:8px}
+.adm-old .op .lead-page-head{display:none}
+.adm-old .op .lead-root button[style*="--surface-3"][style*="flex: 1"]{background:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important}
 /* Quotes and Leads: every column fits a laptop; smallest text 12 px */
 .adm-old .sl-quotes .v2d-qt td:is(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(4)){max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .adm-old .sl-leads .lead-table :is(th,td){padding-left:6px;padding-right:6px}
@@ -243,3 +245,4 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .pl-settings{--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--border:var(--v2-line)}
 .adm-old .pl-settings .btn-primary[style*="999px"]{background:var(--v2-ink-0);color:var(--v2-bg-0)}
 .adm-old .pl-settings .inc-tab.active{color:var(--v2-ink-0);border-bottom-color:var(--v2-ink-0)}
+.adm-old .sl-followups{--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--border:var(--v2-line)}

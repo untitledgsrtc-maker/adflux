@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Check, Clock, Plus, Send, TriangleAlert, Wrench } from 'lucide-react'
 import { setOps2Lang, useOps2Lang } from '../../components/ops2/ui'
+import { setOpsLang } from '../../utils/opsStrings'
 import { ChipRow, Hero, Loading, Old, Page, Tabs, Tiles } from './adminUi'
 
 const Desk = lazy(() => import('../v2/OpsHeadApp'))
@@ -19,9 +20,16 @@ export default function AdminOperationsV2() {
     <Page title="Operations" sub="Screens at bus stands and the technicians who fix them"><div ref={setSlot} /></Page>
     {slot && <Old><div className="op"><Suspense fallback={createPortal(<Loading />, slot)}>
       <Desk nw view={tab} onView={go} top={n => createPortal(<Top n={n} tab={tab} go={go} open={nav} />, slot)} />
-      {tab === 'tickets' && <Tickets />}
+      {tab === 'tickets' && <TicketsIn />}
     </Suspense></div></Old>}
   </>
+}
+
+// Tickets keeps its own language setting and reads it once, so it is set first and redrawn on a change.
+function TicketsIn() {
+  const lang = useOps2Lang()
+  setOpsLang(lang)
+  return <Tickets key={lang} />
 }
 
 function Top({ n, tab, go, open }) {
