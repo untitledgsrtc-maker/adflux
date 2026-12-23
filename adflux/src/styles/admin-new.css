@@ -412,3 +412,23 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .bot-go{display:block;margin-top:12px;font-size:12px;color:var(--v2-ink-2)}
 .adm-old .bot-go select{width:100%;margin-top:6px}
 @media(max-width:860px){.adm-old .bot-2{grid-template-columns:minmax(0,1fr)}}
+/* Team > Calls */
+.hrn .adm .tc-dates{display:flex;flex-wrap:wrap;gap:12px;align-items:center;color:var(--muted);font-size:13px}
+.hrn .adm .tc-dates label{display:flex;align-items:center;gap:8px}
+.hrn .adm .tc-dates .fld{width:auto;margin:0}
+.hrn .adm .tc-find{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+.hrn .adm .tc-find .fld{flex:1 1 220px;max-width:360px;margin:0}
+.hrn .adm .tc-find .fc{margin:0}
+.hrn .adm .tc-ring{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.hrn .adm .tc-ring svg{flex:none}
+.hrn .adm .tc-ring text{font:700 18px var(--display);fill:var(--ink);stroke:none}
+.hrn .adm .tc-ring>div{display:flex;flex-direction:column;gap:4px;flex:1;min-width:140px}
+.hrn .adm .tc-ring button:not(.btn){display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:13px;cursor:pointer}
+.hrn .adm .tc-ring button:not(.btn):hover{border-color:var(--line-2)}
+.hrn .adm .tc-ring button.on{border-color:var(--yellow)}
+.hrn .adm .tc-ring button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.hrn .adm .tc-ring button i{width:10px;height:10px;border-radius:50%}
+.hrn .adm .tc-ring button b{margin-left:auto}
+.hrn .adm .tc-who{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.hrn .adm .tc-acts{display:flex;gap:8px;justify-content:flex-end}
+.hrn .adm .tc-fade{opacity:.6}

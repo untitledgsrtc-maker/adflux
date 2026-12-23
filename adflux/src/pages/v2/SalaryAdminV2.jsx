@@ -91,7 +91,7 @@ function rowFlags(r) {
 // inside PeopleV2 (which renders the shared "People" head once). When
 // embedded, the month picker + CSV export move to a toolbar row above
 // the table.
-export default function SalaryAdminV2({ embedded = false, startMonth }) {
+export default function SalaryAdminV2({ embedded = false, startMonth, chips = false }) {
   const navigate = useNavigate()
   const profile = useAuthStore(s => s.profile)
   const isAdmin = ['admin', 'co_owner', 'accounts'].includes(profile?.role) // Phase 182 — accounts = payroll access
@@ -371,7 +371,7 @@ export default function SalaryAdminV2({ embedded = false, startMonth }) {
       {/* Phase 38 — 4 summary cards. Matches owner-approved
           people_module_mockup.html. Reuses totals + paidMap already
           computed; no extra query. */}
-      {!embedded && !loading && rows.length > 0 && (() => {
+      {(!embedded || chips) && !loading && rows.length > 0 && (() => { /* chips = the new admin People page */
         const totalPaid = Object.values(paidMap).reduce((s, v) => s + Number(v.paid || 0), 0)
         const pending = Math.max(0, totals.net - totalPaid)
         const repsNotFull = rows.filter(r => {
@@ -381,7 +381,7 @@ export default function SalaryAdminV2({ embedded = false, startMonth }) {
         const totalLeaveDays = rows.reduce((s, r) => s + Number(r.leave_days_unpaid || 0), 0)
         const paidPct = totals.net > 0 ? Math.round((totalPaid / totals.net) * 100) : 0
         return (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: chips ? 'repeat(auto-fit, minmax(150px, 1fr))' : 'repeat(4, 1fr)', gap: 14 }}>
             <SummaryCard
               label="Net Payable"
               value={fmtINR(totals.net)}

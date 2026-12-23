@@ -23,7 +23,7 @@ import { Footer, must, useSave } from '../h/CandidateSheets'
 import CoachTeamV2 from '../v2/CoachTeamV2'
 import TeamWorkV2 from '../v2/TeamWorkV2'
 import MyWorkV2 from '../v2/MyWorkV2'
-import CallLogsV2 from '../v2/CallLogsV2'
+import TeamCalls from './TeamCalls'
 import MondayV2 from '../h/MondayV2'
 import { Page, Old, periodText, Loading, Failed, Hero, Tiles, Tabs, ChipRow, Gh, Box, Kv, Bar, Table, rs } from './adminUi'
 
@@ -52,7 +52,7 @@ export default function AdminTeamV2() {
       {tab === 'now'
         ? <Now {...{ nav, period, fix, setFix }} tabs={<Tabs items={TABS} value={tab} onPick={v => nav('/a/team/' + v)} />} />
         : <Tabs items={TABS} value={tab} onPick={v => nav('/a/team/' + v)} />}
-      {tab === 'calls' && <CallPick value={userId} onPick={id => nav('/a/team/calls/' + id)} />}
+      {tab === 'calls' && <TeamCalls userId={userId} onPick={id => nav('/a/team/calls' + (id ? '/' + id : ''))} />}
       <MessageSheet open={msg} onClose={() => setMsg(false)} />
       <HrSheet open={more} onClose={() => setMore(false)} title="More for the team" footer={<button type="button" className="btn o" onClick={() => setMore(false)}>Close</button>}>
         {[['Give leads to others', 'Pick leads and choose the new person', () => nav('/a/sales')],
@@ -65,8 +65,7 @@ export default function AdminTeamV2() {
     {tab === 'evening' && <Old><CoachTeamV2 /></Old>}
     {tab === 'work' && <Old><TeamWorkV2 /></Old>}
     {tab === 'mine' && <Old><MyWorkV2 /></Old>}
-    {tab === 'monday' && <Old><MondayV2 /></Old>}
-    {tab === 'calls' && userId && <Old key={userId}><CallLogsV2 /></Old>}
+    {tab === 'monday' && <Old><MondayV2 Tiles={Tiles} /></Old>}
   </>
 }
 
@@ -193,14 +192,6 @@ function useStaff(on) {
   const [l, setL] = useState()
   useEffect(() => { if (on) supabase.from('users').select('id, name, role, team_role, designation, profile_image_url').eq('is_active', true).neq('role', 'agency').order('name').then(({ data, error }) => setL(error ? null : data)) }, [on])
   return l
-}
-
-function CallPick({ value, onPick }) {
-  const staff = useStaff(true)
-  return <Wait v={staff}>{l => <>
-    <div className="tm-row"><select className="fld tm-sel" aria-label="Whose calls" value={value || ''} onChange={e => e.target.value && onPick(e.target.value)}><option value="">Pick a person</option>{l.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
-    {!value && <div className="lst"><p className="emp">Pick a person to see their calls and recordings.</p></div>}
-  </>}</Wait>
 }
 
 const GROUPS = [['Everyone', () => true], ['Sales', p => p.team_role === 'sales' || p.team_role === 'sales_manager'], ['Telecallers', p => p.team_role === 'telecaller'], ['Office and operations', p => !['sales', 'sales_manager', 'telecaller'].includes(p.team_role)]]

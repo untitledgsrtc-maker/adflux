@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import DateField from '../../components/work/DateField'
 import { useSearchParams } from 'react-router-dom'
-import { Heart, Check, MessageSquare, Plus, X, RotateCw } from 'lucide-react'
+import { Heart, Check, Clock, MessageSquare, Plus, User, Users, X, RotateCw } from 'lucide-react'
 import UserAvatar from '../../components/common/UserAvatar'
 import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
@@ -29,7 +29,8 @@ const longDay = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { 
 const shortDay = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const monthName = (ym) => new Date(ym + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
 
-export default function MondayV2() {
+// Tiles is passed by the admin Team page only: adds the four number tiles, name chips and the All time switch.
+export default function MondayV2({ Tiles }) {
   const me = useAuthStore(s => s.profile)
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'one' ? 'one' : 'thanks'
@@ -84,13 +85,14 @@ export default function MondayV2() {
         {date !== latest && <button type="button" className="btn o" onClick={() => setDate(null)}>Back to this week</button>}
       </div>
       {tab === 'thanks'
-        ? <Thanks d={d} date={date} today={todayThanks} reload={load} />
+        ? <Thanks d={d} date={date} today={todayThanks} reload={load} Tiles={Tiles} />
         : <Ones d={d} people={people} date={date} reload={load} />}
     </HrFrame>
   )
 }
 
-function Thanks({ d, date, today, reload }) {
+function Thanks({ d, date, today, reload, Tiles }) {
+  const [all, setAll] = useState(false)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState([]) // [{ kind: 'user'|'team', id }]
   const [why, setWhy] = useState('')
@@ -105,9 +107,9 @@ function Thanks({ d, date, today, reload }) {
   const ym = istCurrentMonthYM()
   const top = useMemo(() => {
     const c = {}
-    for (const t of d.thanks) if (t.meeting_date.startsWith(ym)) for (const r of t.to) { const k = r.user_id || 'team:' + r.team_role; c[k] = (c[k] || 0) + 1 }
+    for (const t of d.thanks) if (all || t.meeting_date.startsWith(ym)) for (const r of t.to) { const k = r.user_id || 'team:' + r.team_role; c[k] = (c[k] || 0) + 1 }
     return Object.entries(c).map(([k, n]) => ({ k, n, label: k.startsWith('team:') ? TEAMS[teamKey(k.slice(5))] || k.slice(5) : byId[k]?.name || 'Former staff' })).sort((a, b) => b.n - a.n).slice(0, 8)
-  }, [d.thanks, ym, byId])
+  }, [d.thanks, ym, byId, all])
   const since = addDays(istTodayISO(), -28)
   const recent = new Set(d.thanks.filter(t => t.meeting_date >= since).flatMap(t => t.to.map(r => r.user_id)).filter(Boolean))
   const notThanked = d.users.filter(u => !recent.has(u.id))
@@ -129,6 +131,12 @@ function Thanks({ d, date, today, reload }) {
   }
 
   return <>
+    {Tiles && <div className="adm"><Tiles items={[
+      ['Thank-yous this meeting', today.length, 'rose', Heart],
+      ['People thanked', new Set(today.flatMap(t => t.to.map(r => r.user_id || r.team_role))).size, 'green', Users, 'a team counts once'],
+      ['Gave thanks', new Set(today.map(t => t.from_user_id)).size, 'blue', User],
+      ['Not thanked in 4 weeks', notThanked.length, 'amber', Clock],
+    ]} /></div>}
     <div className="two">
       <div className="box"><h3>Add a thank-you</h3>
         <label className="lbl" htmlFor="ty-from" style={{ marginTop: 0, display: 'block' }}>Who is thanking</label>
@@ -137,21 +145,27 @@ function Thanks({ d, date, today, reload }) {
           {d.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
         </select>
         <div className="lbl">Thanks to</div>
-        <div className="chips">
+        {Tiles && <div className="chips">
+          {[...d.users.filter(u => u.id !== from).map(u => ['user', u.id, firstName(u.name)]), ...teams.map(k => ['team', k, TEAMS[k]])].map(([kind, id, l]) =>
+            <button key={kind + id} type="button" className={'chip' + (has(kind, id) ? ' on' : '')} aria-pressed={has(kind, id)} title={label({ kind, id })}
+              onClick={() => has(kind, id) ? setTo(to.filter(p => !(p.kind === kind && p.id === id))) : addTo(kind + ':' + id)}>{l}</button>)}
+        </div>}
+        {!Tiles && <div className="chips">
           {to.map(p => <button key={p.kind + p.id} type="button" className="chip on" aria-label={`Remove ${label(p)}`} onClick={() => setTo(to.filter(x => x !== p))}>{label(p)} <X size={14} strokeWidth={1.6} /></button>)}
           <select className="fld" style={{ width: 'auto', margin: 0 }} aria-label="Add a name or team" value="" onChange={e => addTo(e.target.value)}>
             <option value="">{to.length ? 'Add more' : 'Add a name or team'}</option>
             {teams.filter(k => !has('team', k)).map(k => <option key={k} value={'team:' + k}>{TEAMS[k]}</option>)}
             {d.users.filter(u => u.id !== from && !has('user', u.id)).map(u => <option key={u.id} value={'user:' + u.id}>{u.name}</option>)}
           </select>
-        </div>
+        </div>}
         <label className="lbl" htmlFor="ty-why" style={{ display: 'block' }}>For what</label>
         <input id="ty-why" className="fld" maxLength={200} value={why} onChange={e => { setWhy(e.target.value); s.setErr('') }} placeholder="One line. Example: got the quote out in one day" />
         <p className="err" role="alert">{s.err}</p>
         <button type="button" className="btn y" style={{ width: '100%', marginTop: 6 }} disabled={s.busy} onClick={save}><Heart size={16} strokeWidth={1.6} />{s.busy ? 'Saving…' : 'Add thank-you'}</button>
         <p className="note">One thank-you can name many people. A team counts once.</p>
       </div>
-      <div className="box"><h3>Most thanked<span>{monthName(ym)}</span></h3>
+      <div className="box"><h3>Most thanked<span>{all ? 'All time' : monthName(ym)}</span></h3>
+        {Tiles && <div className="chips" style={{ marginBottom: 12 }}>{[[false, 'This month'], [true, 'All time']].map(([v, l]) => <button key={l} type="button" className={'chip' + (all === v ? ' on' : '')} aria-pressed={all === v} onClick={() => setAll(v)}>{l}</button>)}</div>}
         {top.length ? top.map(x => <div key={x.k} className="pt"><div>{x.label}<b className="num">{x.n}</b></div><i><em style={{ width: `${x.n / top[0].n * 100}%` }} /></i></div>)
           : <p className="note" style={{ marginTop: 0 }}>No thank-yous this month yet.</p>}
       </div>
