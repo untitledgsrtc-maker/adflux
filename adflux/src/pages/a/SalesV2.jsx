@@ -19,7 +19,7 @@ const TOOLS = {
   renewals: lazy(() => import('../v2/RenewalToolsV2')),
 }
 const SHOW = [['', 'All'], ['meetings', 'Meetings'], ['quote_chase', 'Quote follow-ups'], ['payment', 'Payments']]
-const who = (f) => f.lead?.company || f.lead?.name || f.quote?.client_company || f.quote?.client_name || 'No name'
+const who = (f) => (f.lead?.company || f.lead?.name || f.quote?.client_company || f.quote?.client_name || 'No name').replace(/[\s,]+$/, '')
 
 export default function AdminSalesV2() {
   const nav = useNavigate(), { tab: t } = useParams(), tab = TOOLS[t] ? t : 'leads'
@@ -28,7 +28,7 @@ export default function AdminSalesV2() {
     try { const [m, s] = await Promise.all([loadMoney(), loadSalesTop()]); setRaw(m); setTop(s); setError(false) } catch (e) { console.error('[admin sales]', e); setError(true) }
   }, [])
   useEffect(() => { load() }, [load])
-  useQuietRefresh(load)
+  useQuietRefresh(load, ['follow_ups'])
 
   const go = (v) => nav('/a/sales/' + v), today = istTodayISO()
   const m = useMemo(() => raw && moneyNumbers(raw, thisMonth(), 'all'), [raw])
@@ -37,7 +37,7 @@ export default function AdminSalesV2() {
   const Tool = TOOLS[tab]
   return <>
     <Page title="Sales" sub="Leads, quotes, clients, follow-ups and renewals for the whole team"
-      action={(tab === 'quotes' || tab === 'clients') && <button type="button" className="btn o" onClick={() => nav('/quotes/new')}><Plus size={16} strokeWidth={1.6} />New quote</button>}>
+      action={tab === 'quotes' && <button type="button" className="btn o" onClick={() => nav('/quotes/new')}><Plus size={16} strokeWidth={1.6} />New quote</button>}>
       {!m || !top ? (error ? <Failed retry={load} /> : <Loading />) : <>
         {late.length
           ? <Hero eb="Follow-ups late" title={late.slice(0, 3).map(who).join(', ')} text={`Oldest is ${oldest} day${oldest === 1 ? '' : 's'} late. Each one is with a sales person or telecaller.`} n={late.length} unit="late">
@@ -54,7 +54,7 @@ export default function AdminSalesV2() {
       <Tabs value={tab} onPick={go} items={[['leads', 'Leads', top?.leads], ['quotes', 'Quotes', raw?.quotes.length], ['clients', 'Clients', top?.clients], ['followups', 'Follow-ups', top?.fu.length], ['renewals', 'Renewals', top?.ending]]} />
       {tab === 'followups' && top && <LatePeople fu={top.fu} people={top.people} today={today} />}
     </Page>
-    <Old><Suspense fallback={null}><Tool /></Suspense></Old>
+    <Old><div className={'sl-' + tab}><Suspense fallback={null}><Tool /></Suspense></div></Old>
   </>
 }
 
@@ -66,7 +66,7 @@ function LatePeople({ fu, people, today }) {
   const name = (id) => people[id] || 'No one'
   return <>
     <Gh title="By person" n={rows.length} note="tap a person to see only their list" />
-    <Table head={['Person', '>Late', '>Due today', '>Coming up']} empty="No follow-ups are open." rows={rows.map(r => ({
+    <Table head={['Person', '>Late', '>Due today', '>Next 7 days']} empty="No follow-ups are open." rows={rows.map(r => ({
       key: r.id || 'none', onClick: r.id ? () => set('rep', rep === r.id ? '' : r.id) : undefined,
       cells: [<b>{name(r.id)}{rep === r.id ? ' · showing' : ''}</b>, r.late, r.today, r.next],
     }))} />

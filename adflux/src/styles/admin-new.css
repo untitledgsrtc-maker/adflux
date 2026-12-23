@@ -108,7 +108,9 @@
 .adm-old h1,.adm-old h1+.d,.adm-old .hrn>.hd{display:none}
 .adm-old .wk,.adm-old .ofn,.adm-old .ofn>*{max-width:none}
 .adm-old>.v2{max-width:none!important;padding-left:0!important;padding-right:0!important}
-.adm-old .v2d-page-head,.adm-old .lead-page-title{display:none}
-.adm-old .lead-page-head{justify-content:flex-end}
-/* the page has its own green card; the old one becomes a plain summary box */
+/* Sales tabs: the page has its own title and green card, so the list pages drop theirs */
+.adm-old [class^=sl-] .v2d-page-head,.adm-old .sl-leads .lead-page-title{display:none}
+.adm-old .sl-leads .lead-page-head{justify-content:flex-end}
 .adm-old .v2-hero-box{background:var(--v2-bg-1)!important;border-color:var(--v2-line)!important}
+.adm-old :is(.sl-clients,.sl-followups,.sl-renewals) .v2-hero-box,.adm-old .sl-clients .v2d-clients>div:first-child>div:first-child{display:none!important}
+.adm-old .v2d-kpi-l{font-size:12px!important}

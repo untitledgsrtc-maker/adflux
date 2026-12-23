@@ -90,7 +90,7 @@ function rowFlags(r) {
 // inside PeopleV2 (which renders the shared "People" head once). When
 // embedded, the month picker + CSV export move to a toolbar row above
 // the table.
-export default function SalaryAdminV2({ embedded = false }) {
+export default function SalaryAdminV2({ embedded = false, startMonth }) {
   const navigate = useNavigate()
   const profile = useAuthStore(s => s.profile)
   const isAdmin = ['admin', 'co_owner', 'accounts'].includes(profile?.role) // Phase 182 — accounts = payroll access
@@ -99,7 +99,7 @@ export default function SalaryAdminV2({ embedded = false }) {
     if (profile && !isAdmin) navigate('/work')
   }, [profile, isAdmin, navigate])
 
-  const [month, setMonth]   = useState(currentMonthYM())
+  const [month, setMonth]   = useState(startMonth || currentMonthYM())
   const [rows,  setRows]    = useState([])    // [{ user, salary, ... }]
   const [paidMap, setPaidMap] = useState({})  // { user_id: { paid, hasFull } } from salary_payouts
   // Phase 40 — { user_id: { ta_override, da_night, hotel, other } }

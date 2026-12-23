@@ -1,16 +1,17 @@
-// Top numbers of the admin Sales page. Same follow-up rule as FollowUpsV2 (keepInFollowupQueue).
+// Top numbers of the admin Sales page. Same follow-up rule as FollowUpsV2: keepInFollowupQueue, up to 7 days ahead.
 import { supabase } from '../lib/supabase'
 import { fetchAllPages } from './fetchAllPages'
 import { keepInFollowupQueue } from './followups'
 import { istTodayISO } from './istDate'
+import { addDays } from './adminDashboard'
 
 export async function loadSalesTop() {
-  const today = istTodayISO(), in60 = new Date(Date.parse(today + 'T00:00:00Z') + 60 * 86400000).toISOString().slice(0, 10)
+  const today = istTodayISO(), in60 = addDays(today, 60)
   const head = (t) => supabase.from(t).select('id', { count: 'exact', head: true })
   const res = await Promise.all([
     fetchAllPages((f, t) => supabase.from('follow_ups')
       .select('id, follow_up_date, assigned_to, cadence_type, lead:leads ( name, company, stage ), quote:quotes ( client_name, client_company )')
-      .eq('is_done', false).order('follow_up_date').order('id').range(f, t)),
+      .eq('is_done', false).lte('follow_up_date', addDays(today, 7)).order('follow_up_date').order('id').range(f, t)),
     head('leads').not('stage', 'in', '("Won","Lost")'), head('leads'), head('clients'),
     head('quotes').eq('status', 'won').gte('campaign_end_date', today).lte('campaign_end_date', in60),
     supabase.from('users').select('id, name'),
