@@ -92,6 +92,7 @@ export default function HiringV2() {
   const [error, setError] = useState(null)
   const [tab, setTab] = useState(() => { const t = new URLSearchParams(window.location.search).get('tab'); return ['open', 'join', 'rej', 'jobs'].includes(t) ? t : 'open' })
   const [q, setQ] = useState('')
+  const [allUnknown, setAllUnknown] = useState(false)
   const [job, setJob] = useState(null) // job being added / edited
   const [post, setPost] = useState(null) // job whose ready post text is shown
   const [sheet, setSheet] = useState(null) // { kind, id } of the open candidate popup
@@ -105,6 +106,9 @@ export default function HiringV2() {
   const today = istTodayISO()
   const view = useMemo(() => {
     if (!data) return null
+    // Today's phone calls by number, shaped like saved calls so callLine can read them
+    const phoneBy = {}
+    for (const k of data.phoneCalls) { const p = last10(k.client_phone); if (p.length === 10) (phoneBy[p] ||= []).push({ call_at: k.call_at, duration_seconds: k.duration_seconds, outcome: (k.duration_seconds || 0) >= 10 ? null : 'no_answer' }) }
     const rows = data.cands.map(c => {
       const offer = data.offerBy[c.id] || null, calls = data.callsBy[c.id] || []
       const uid = c.converted_user_id || offer?.converted_user_id
@@ -115,7 +119,7 @@ export default function HiringV2() {
       // shortcut: only joins from the last 30 days or later, so people from before training steps existed stay out
       if (uid && step.stage === 'done' && !data.hasRun.has(uid) && (!joinedOn || joinedOn >= addDays(today, -30)))
         step = { ...step, stage: 'joining', status: 'Joined · training not started', tone: 'amber', button: { key: 'joining', label: 'Start training' } }
-      const sub = offer && OPEN.has(step.stage) ? `${rupees(offer.fixed_salary_monthly)} a month${offer.joining_date ? ' · joins ' + shortDate(offer.joining_date) : ''}` : step.stage === 'joining' || step.stage === 'done' ? '' : callLine(calls, c.created_at, today) // joined people: the call line is noise
+      const sub = offer && OPEN.has(step.stage) ? `${rupees(offer.fixed_salary_monthly)} a month${offer.joining_date ? ' · joins ' + shortDate(offer.joining_date) : ''}` : step.stage === 'joining' || step.stage === 'done' ? '' : callLine(calls.some(k => istDay(k.call_at) === today) ? calls : [...calls, ...(phoneBy[last10(c.phone)] || [])], c.created_at, today) // joined people: the call line is noise
       return { c, offer, calls, events: data.eventsBy[c.id] || [], run, step, sub, since: offer?.created_at || c.created_at, joinedOn }
     })
     const mine = rows.filter(r => r.step.mine).sort((a, b) => (b.step.tone === 'rose') - (a.step.tone === 'rose') || Date.parse(a.since) - Date.parse(b.since)) // red (late / sent back) first
@@ -142,7 +146,7 @@ export default function HiringV2() {
       calls: data.phoneCalls.length
         ? { n: data.phoneCalls.length, up: data.phoneCalls.filter(k => k.duration_seconds >= 10).length, min: Math.round(data.phoneCalls.reduce((s, k) => s + (k.duration_seconds || 0), 0) / 60), saved: callsToday.length }
         : { n: callsToday.length, up: callsToday.filter(k => k.outcome !== 'no_answer').length, min: Math.round(callsToday.reduce((s, k) => s + (k.duration_seconds || 0), 0) / 60) },
-      tiles: { toCall: count(['call', 'again']), interviews: count(['interview']), offers: rows.filter(r => r.offer && ['offer', 'owner', 'candidate', 'login'].includes(r.step.stage)).length, joined: rows.filter(isJoined).length },
+      tiles: { toCall: count(['call', 'again']) + unsaved.length, interviews: count(['interview']), offers: rows.filter(r => r.offer && ['offer', 'owner', 'candidate', 'login'].includes(r.step.stage)).length, joined: rows.filter(isJoined).length },
     }
   }, [data, today])
 
@@ -161,8 +165,8 @@ export default function HiringV2() {
   }
 
   const head = { home: true, action: <>
-    <button type="button" className="btn o" onClick={() => setSheet({ kind: 'add', selected: true })}><UserPlus size={16} strokeWidth={1.6} />Add a selected person</button>
-    <button type="button" className="btn o" onClick={() => setSheet({ kind: 'add' })}><Plus size={16} strokeWidth={1.6} />Add candidate</button>
+    <button type="button" className="btn o" onClick={() => setSheet({ kind: 'add', selected: true })}><UserPlus size={16} strokeWidth={1.6} />Add someone already selected</button>
+    <button type="button" className="btn o" onClick={() => setSheet({ kind: 'add' })}><Plus size={16} strokeWidth={1.6} />Add applicant</button>
   </> }
 
   if (error) return (
@@ -191,7 +195,7 @@ export default function HiringV2() {
   const timedToday = mine.filter(r => isTimed(r) && istDay(r.c.next_at) === today).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
   const hhmm = ts => ist({ hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ts)).replace(':00', '').toUpperCase()
   const match = r => !q || `${r.c.name} ${r.c.role_applied || ''} ${r.c.phone || ''}`.toLowerCase().includes(q.toLowerCase())
-  const open = rows.filter(r => OPEN.has(r.step.stage))
+  const open = rows.filter(r => OPEN.has(r.step.stage)), openAll = open
   // one person can have two candidate rows (added twice): show them once, newest row
   const joining = rows.filter(r => r.step.stage === 'joining').sort((a, b) => Date.parse(b.c.created_at || 0) - Date.parse(a.c.created_at || 0))
     .filter((r, i, all) => { const k = String(r.c.phone || '').replace(/\D/g, '').slice(-10) || r.c.id; return all.findIndex(x => (String(x.c.phone || '').replace(/\D/g, '').slice(-10) || x.c.id) === k) === i })
@@ -215,6 +219,18 @@ export default function HiringV2() {
           </div>
           <div className="acts">{btn(first, 'btn y')}<button type="button" className="btn o" onClick={() => open1(first)}>See {first.c.name.split(' ')[0]}</button></div>
         </section>
+      ) : unsaved.length || unknownCalls.length ? (
+        <section className="hero">
+          <span className="eb"><span className="ld" />Finish today's calls</span>
+          <div className="hr1">
+            <div className="tx">
+              <b className="ht">{[unsaved.length && `${unsaved.length} result${unsaved.length === 1 ? '' : 's'} to save`, unknownCalls.length && `${unknownCalls.length} number${unknownCalls.length === 1 ? '' : 's'} to add`].filter(Boolean).join(' · ')}</b>
+              <span className="hc">{unsaved.length ? `Start with ${unsaved[0].r.c.name}: what happened on the call?` : 'Add the people you called as applicants, or leave the ones who were not job calls.'}</span>
+            </div>
+            <span className="hn num">{unsaved.length + unknownCalls.length}</span>
+          </div>
+          {unsaved.length > 0 && <div className="acts"><button type="button" className="btn y" onClick={() => open1(unsaved[0].r, 'call')}><Phone size={16} strokeWidth={1.6} />What happened?</button></div>}
+        </section>
       ) : (
         <section className="hero solo">
           <span className="eb">All caught up</span>
@@ -224,7 +240,7 @@ export default function HiringV2() {
       )}
 
       <div className="st2">
-        {[['Calls today', calls.n, 'green', Phone, `${calls.up} picked up · ${calls.min} min${calls.saved != null ? ` · ${calls.saved} saved` : ''}`], ['To call', tiles.toCall, 'blue', Clock], ['Interviews', tiles.interviews, 'violet', Calendar],
+        {[['Calls today', calls.n, 'green', Phone, `${calls.up} picked up · ${calls.min} min${calls.saved != null ? ` · ${calls.saved} saved` : ''}`], ['To call', tiles.toCall, 'blue', Clock, unknownCalls.length ? `+ ${unknownCalls.length} number${unknownCalls.length === 1 ? '' : 's'} to add` : null], ['Interviews', tiles.interviews, 'violet', Calendar],
           ['Offers out', tiles.offers, 'amber', Send], [`Joined in ${monthName}`, tiles.joined, 'rose', UserPlus]].map(([l, v, c, I, s], i) => (
           <div key={l} className="sti" style={{ '--i': i, '--tc': `var(--${c})`, '--tt': `var(--${c}-t)` }}>
             <span className="it"><I size={18} strokeWidth={1.6} /></span>
@@ -243,6 +259,8 @@ export default function HiringV2() {
       </div>
 
       {tab === 'open' && (() => {
+        const unsavedIds = new Set(q ? [] : unsaved.map(u => u.r.c.id))
+        const mine = view.mine.filter(r => !unsavedIds.has(r.c.id)), open = openAll.filter(r => !unsavedIds.has(r.c.id))
         const isSet = r => isTimed(r) && istDay(r.c.next_at) <= today
         const setToday = mine.filter(r => isSet(r) && match(r)).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
         const yours = mine.filter(r => !isSet(r) && match(r)), notMine = open.filter(r => !r.step.mine && r.step.stage !== 'later' && match(r)), coming = notMine.filter(isTimed), waiting = notMine.filter(r => !isTimed(r)), later = open.filter(r => r.step.stage === 'later' && match(r)).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
@@ -254,24 +272,25 @@ export default function HiringV2() {
             <div className="lst">{unsaved.map(({ x, r }, i) => (
               <div key={r.c.id} className="row td" style={{ '--i': i }}>
                 <UserAvatar className="av2" name={r.c.name} userId={r.c.converted_user_id || r.offer?.converted_user_id} />
-                <div className="tx" onClick={() => open1(r)} role="button" tabIndex={0} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && open1(r)} style={{ cursor: 'pointer' }}><b>{r.c.name}{r.c.role_applied && <small>{r.c.role_applied}</small>}</b><span className="s2">{callLine(x)}</span></div>
+                <div className="tx" onClick={() => open1(r)} role="button" tabIndex={0} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && open1(r)} style={{ cursor: 'pointer' }}><b>{r.c.name}{r.c.role_applied && <small>{r.c.role_applied}</small>}</b><span className="s2">{callLine(x)}{isTimed(r) ? ` · next: ${r.step.status}` : ''}</span></div>
                 <button type="button" className="btn o sm bw" onClick={() => open1(r, 'call')}><Phone size={16} strokeWidth={1.6} />What happened?</button>
               </div>))}</div>
           </section>}
           {!q && unknownCalls.length > 0 && <section className="grp">
             <div className="gh"><h2>Called today, not in your list</h2><span className="c num">{unknownCalls.length}</span><span className="sp" /><span className="gd">new applicant? add them</span></div>
-            <div className="lst">{unknownCalls.map((x, i) => (
+            <div className="lst">{(allUnknown ? unknownCalls : unknownCalls.slice(0, 3)).map((x, i) => (
               <div key={x.phone} className="row td" style={{ '--i': i }}>
                 <span className="av2"><Phone size={16} strokeWidth={1.6} /></span>
                 <div className="tx"><b className="num">{x.phone}</b><span className="s2">{callLine(x)}</span></div>
                 <button type="button" className="btn o sm bw" onClick={() => setSheet({ kind: 'add', phone: x.phone })}><Plus size={16} strokeWidth={1.6} />Add as candidate</button>
               </div>))}</div>
+            {unknownCalls.length > 3 && <button type="button" className="btn o sm" style={{ marginTop: 10 }} onClick={() => setAllUnknown(v => !v)}>{allUnknown ? 'Show fewer' : `Show all ${unknownCalls.length}`}</button>}
           </section>}
           <Group title="At a set time today" note="earliest on top · late in red" rows={setToday} btn={btn} onOpen={open1} late={r => Date.parse(r.c.next_at) < Date.now()} />
           <Group title="Your turn" note="red first · then oldest" rows={yours} btn={btn} onOpen={open1} />
           <Group title="Coming up" note="set time later · nothing to do now" rows={coming} btn={btn} onOpen={open1} />
           <Group title="Waiting on someone else" note="nothing to do now" rows={waiting} btn={btn} onOpen={open1} />
-          <Group title="Later" note="future prospects · back in Your turn a week before the date" rows={later} btn={btn} onOpen={open1} />
+          <Group title="Later" note="future prospects · come back to the top a week before the date" rows={later} btn={btn} onOpen={open1} />
         </> : <p className="emp">{q ? 'No one matches.' : 'No one in the list. Add a candidate to start.'}</p>
       })()}
 
