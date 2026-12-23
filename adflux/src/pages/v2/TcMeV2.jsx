@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, ChevronRight, LogOut, Contact2, FileText, MapPin, GraduationCap } from 'lucide-react'
+import { MessageCircle, Repeat, Briefcase, TrendingUp, Phone, ChevronRight, LogOut, Contact2, FileText, MapPin, GraduationCap, Receipt } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { supabase } from '../../lib/supabase'
 import { istTodayISO, istTodayPlusDays } from '../../utils/istDate'
@@ -25,7 +25,8 @@ const ITEMS = [
 // Sales keep Clients + My Offer (they were on the old sales menu; telecallers dropped them, Phase 809).
 const SALES_EXTRA = [[Contact2, 'Clients', '/clients'], [FileText, 'My Offer', '/my-offer']]
 // Sales trial (design profile()): Today's route after My Calls. No Clients / My Offer (offer opens from My Pay).
-const SALES_NEW = ITEMS.concat([[MapPin, "Today's route", '/s/route']])
+// Travel claims (TA km / DA / hotel / other) live on /my-offer; without this row sales on the new pages could not reach them.
+const SALES_NEW = ITEMS.concat([[MapPin, "Today's route", '/s/route'], [Receipt, 'Travel claims', '/my-offer']])
 
 export default function TcMeV2() {
   const navigate = useNavigate()
