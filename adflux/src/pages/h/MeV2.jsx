@@ -113,7 +113,7 @@ export default function MeV2() {
 
   const monthName = new Date(d.month + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
   const score = d.score?.score != null ? Math.round(d.score.score) : null
-  const lines = [['Calls made', `${d.calls.n} · ${d.calls.up} picked up`], ['Talk time', d.calls.min + ' min'], ['Candidates added', d.added], ['Interviews · offers · joined', `${d.ints} · ${d.offers} · ${d.joined}`]]
+  const lines = [['Calls made', `${d.calls.n} · ${d.calls.up} picked up`], ['Talk time', d.calls.min + ' min'], ['Candidates added', d.added], ['Interviews today', d.ints], ['Offers made today', d.offers], ['Joined today', d.joined]]
   const share = async () => {
     const body = `${me.name} · HR · ${dmy(d.today)}\n` + lines.map(([l, v]) => `${l}: ${v}`).join('\n')
     openExternalUrl('https://wa.me/?text=' + encodeURIComponent(body)) // open first, on the tap
@@ -154,7 +154,8 @@ export default function MeV2() {
           <button type="button" className="btn y" style={{ width: '100%', marginTop: 12 }} onClick={share}><Send size={16} strokeWidth={1.6} />Share evening report</button>
           <p className="note">{d.sharedAt ? `Shared today at ${new Date(d.sharedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}. The owner sees this. ` : ''}The numbers come from the Hiring page. Nothing to type.</p></div>
         <div className="box"><h3>My one-on-one with the owner<span>{last ? 'last ' + dmy(last.meeting_date) : 'not started'}</span></h3>
-          {[['Talk to the owner about', d.ownerAbout.join(', ') || 'nothing yet'], ['Hiring this week', `${d.week.offers} offer${d.week.offers === 1 ? '' : 's'} made · ${d.week.joining} joining`], ['Open issues', d.open]].map(pt)}
+          {[['Talk to the owner about', d.ownerAbout.join(', ') || 'nothing yet'], ['Offers made this week', `${d.week.offers} · ${d.week.joining} joining`]].map(pt)}
+          <div className="pt" role="link" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => navigate('/h/monday?tab=one')} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && navigate('/h/monday?tab=one')}><div>Team issues still open<b>{d.open}</b></div></div>
           <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => setSheet('talk')}><MessageSquare size={16} strokeWidth={1.6} />Save today&apos;s talk</button>
           <p className="note">The list fills itself from notes you marked for the owner.</p></div>
         <div className="box"><h3>My leave</h3>

@@ -265,7 +265,7 @@ export default function PeopleV2() {
           <div className="lst">
             {working.filter(match).map((p, i) => row(p, i, <>
               <span className="s2">Reports to {data.names[p.manager_id] || 'no one'}{p.joined ? ' · joined ' + dmy(p.joined) : ''}</span>
-              <span className="s2">Leave {p.leaveDays} day{p.leaveDays === 1 ? '' : 's'} this year · {paidText(p)} · {p.missing.length ? <span style={{ color: 'var(--rose-t)', fontWeight: 600 }}>{p.missing.length} paper{p.missing.length > 1 ? 's' : ''} missing</span> : 'all papers in'}</span>
+              <span className="s2">Leave {p.leaveDays} day{p.leaveDays === 1 ? '' : 's'} this year {istTodayISO() >= '2027-04-01' ? ` · ${paidText(p)}` : ''} · {p.missing.length ? <span style={{ color: 'var(--rose-t)', fontWeight: 600 }}>{p.missing.length} paper{p.missing.length > 1 ? 's' : ''} missing</span> : 'all papers in'}</span>
             </>))}
             {!working.filter(match).length && <p className="emp">No one matches.</p>}
           </div></section>
