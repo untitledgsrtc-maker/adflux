@@ -150,7 +150,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
     <HrSheet open={fix} onClose={() => setFix(false)} title="Phone setup" footer={<button type="button" className="btn o" onClick={() => setFix(false)}>Close</button>}>
       <p className="note">{bad.length} of {d.phones.length} phones need a fix.</p>
       {[...bad, ...d.phones.filter(p => !badPhone(p))].map(p => <div key={p.user_id} className="upr">
-        <div className="tx"><b>{p.name}</b><span>{phoneText(p)}</span><span>{[[p.brand, p.model].filter(Boolean).join(' '), p.last_upload_at && `last sent ${ago(p.last_upload_at)}`, p.queue_len > 0 && `${p.queue_len} waiting to send`, p.recorder_files_found === 'no' && 'no call recordings'].filter(Boolean).join(' · ')}</span></div>
+        <div className="tx"><b>{p.name}</b><span>{phoneText(p)}</span><br /><span>{[[p.brand, p.model].filter(Boolean).join(' '), p.last_upload_at && `last sent ${ago(p.last_upload_at)}`, p.queue_len > 0 && `${p.queue_len} waiting to send`, p.recorder_files_found === 'no' && 'no call recordings'].filter(Boolean).join(' · ')}</span></div>
         {badPhone(p) ? <button type="button" className="btn o sm" onClick={() => openWhatsApp(d.wa[p.user_id] || '', `Please fix your phone for the Untitled OS app:\n${phoneText(p)}`)}><Send size={16} strokeWidth={1.6} />Send fix steps</button> : <Tag c="green">OK</Tag>}
       </div>)}
     </HrSheet>
