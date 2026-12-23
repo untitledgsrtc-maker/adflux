@@ -171,7 +171,7 @@ export function OfferSheet({ r, onClose, onSaved, onCancelOffer }) {
         <div className="chips" role="group" aria-label="Joining date">
           {joinChoices(today, f.join).map(x => <button key={x} type="button" className={'chip' + (f.join === x ? ' on' : '')} aria-pressed={f.join === x} onClick={() => set('join', x)}>{dmy(x)}</button>)}
         </div>
-        <DateField className="fld" aria-label="Other joining date" min={today} value={f.join} onChange={e => set('join', e.target.value)} />
+        <DateField className="fld" aria-label="Other joining date" value={f.join} onChange={e => set('join', e.target.value)} />
         <label className="lbl" htmlFor="of-mail" style={{ display: 'block' }}>Email for the offer letter</label>
         <input id="of-mail" className="fld" inputMode="email" placeholder="name@gmail.com" value={f.email} onChange={e => set('email', e.target.value)} />
         <details className="dt">
