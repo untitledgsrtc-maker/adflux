@@ -19,6 +19,7 @@ const QuotePrintDoc = lazyWithRetry(() => import('./pages/QuotePrintDoc'))  // A
 import { isSalesNew } from './utils/salesTrial'
 import { canOpenHrNew, isHrNew } from './utils/hrTrial'
 import { isOfficeNew } from './utils/officeTrial'
+import { isAdminNew } from './utils/adminTrial'
 import CheckInGate        from './components/v2/CheckInGate'   // Phase 60
 const ManagerDashboardV2 = lazyWithRetry(() => import('./pages/v2/ManagerDashboardV2')) // Phase 61
 const CoachTeamV2 = lazyWithRetry(() => import('./pages/v2/CoachTeamV2')) // Phase 574
@@ -119,6 +120,7 @@ const HrMondayV2 = lazyWithRetry(() => import('./pages/h/MondayV2'))
 const HrPeopleV2 = lazyWithRetry(() => import('./pages/h/PeopleV2'))
 const HrRolesV2 = lazyWithRetry(() => import('./pages/h/RolesV2'))
 const HrMeV2 = lazyWithRetry(() => import('./pages/h/MeV2'))
+const AdminTodayV2 = lazyWithRetry(() => import('./pages/a/TodayV2'))
 const TcLeaveV2 = lazyWithRetry(() => import('./pages/v2/TcLeaveV2'))
 const TcCallsV2 = lazyWithRetry(() => import('./pages/v2/TcCallsV2'))
 const TcFollowUpsV2 = lazyWithRetry(() => import('./pages/v2/TcFollowUpsV2'))
@@ -460,6 +462,13 @@ function OldMyWork({ children }) {
   return isOfficeNew(profile) ? <Navigate to="/o/today" replace /> : children
 }
 
+// New admin pages (admin_minimal.html): the owner only while built (adminTrial.js).
+function AdminNewOnly({ children }) {
+  const { profile, loading } = useAuth()
+  if (loading) return <LoadingScreen />
+  return isAdminNew(profile) ? children : <Navigate to="/dashboard" replace />
+}
+
 // New HR pages (hr_simple.html): admin / co_owner by link while built; Riya after her check (hrTrial.js).
 function HrNewOnly({ children }) {
   const { profile, loading } = useAuth()
@@ -644,6 +653,7 @@ export default function App() {
           <Route path="/h/people"                  element={<HrNewOnly><ErrorBoundary label="HR People (new)"><HrPeopleV2 /></ErrorBoundary></HrNewOnly>} />
           <Route path="/h/roles"                   element={<HrNewOnly><ErrorBoundary label="HR Roles (new)"><HrRolesV2 /></ErrorBoundary></HrNewOnly>} />
           <Route path="/h/me"                      element={<HrNewOnly><ErrorBoundary label="HR Me (new)"><HrMeV2 /></ErrorBoundary></HrNewOnly>} />
+          <Route path="/a/today"                   element={<AdminNewOnly><ErrorBoundary label="Admin Today (new)"><AdminTodayV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/s/today"                   element={<SalesNewOnly><ErrorBoundary label="Sales Today (new)"><SalesTodayV2 /></ErrorBoundary></SalesNewOnly>} />
           {/* Phase 230 — Operations field app (exec) + Head desk console. */}
           <Route path="/ops"                       element={<RequireOps execToHome><OpsWorkV2 /></RequireOps>} />

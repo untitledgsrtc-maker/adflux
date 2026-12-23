@@ -99,6 +99,7 @@ import { initials } from '../../utils/formatters'
 import '../../styles/v2.css'
 import UserAvatar from '../common/UserAvatar'
 import { isOpsNew } from '../../utils/opsTrial'
+import { isAdminNew } from '../../utils/adminTrial'
 
 /* ─── Nav definitions ─── */
 // PRIVILEGED = admin / owner / co_owner — full access including the
@@ -406,6 +407,29 @@ const MOBILE_NAV_SALES_NEW = [
   { to: '/tc/quotes',    label: 'Quotes',     icon: FileText },
 ]
 
+// New admin pages (admin_minimal.html, Phase 957): owner only (adminTrial.js). The 10-item menu on /a/ paths;
+// items with no new page yet open today's page. On old pages the owner keeps ADMIN_NAV plus a Today link.
+const ADMIN_TODAY_ITEM = { to: '/a/today', label: 'Today (new)', icon: Sun }
+const ADMIN_NEW_NAV = [
+  { to: '/dashboard',         label: 'Dashboard',  icon: LayoutDashboard },
+  { to: '/a/today',           label: 'Today',      icon: Sun },
+  { to: '/pending-approvals', label: 'Approvals',  icon: CheckSquare },
+  { to: '/team-dashboard',    label: 'Team',       icon: Users },
+  { to: '/leads',             label: 'Sales',      icon: Inbox },
+  { to: '/people',            label: 'People',     icon: UserRound },
+  { to: '/finance',           label: 'Money',      icon: IndianRupee },
+  { to: '/campaigns',         label: 'Campaigns',  icon: Megaphone },
+  { to: '/ops-desk',          label: 'Operations', icon: Tv },
+  { to: '/master',            label: 'Set-up',     icon: FileBox },
+]
+// /a/ pages hide the old top bar (no menu button), so Home = the old Dashboard keeps the full menu one tap away.
+const MOBILE_NAV_ADMIN_NEW = [
+  { to: '/dashboard',         label: 'Home',       icon: LayoutDashboard },
+  { to: '/a/today',           label: 'Today',      icon: Sun },
+  { to: '/pending-approvals', label: 'Approve',    icon: CheckSquare },
+  { to: '/people',            label: 'People',     icon: UserRound },
+]
+
 // New HR pages (hr_simple.html, Phase 880): the 6-item menu on /h/ paths, same list on the phone.
 const HR_NEW_NAV = [
   { to: '/h/hiring',    label: 'Hiring',         icon: UserPlus },
@@ -683,9 +707,12 @@ export function V2AppShell() {
   // Telecaller redesign: /tc pages draw their own top bar + incentive card (TcBar, TcTodayV2).
   // Phase 853: sales trial reps get the same single page bar on the new /s and /tc pages (design bar()).
   const onHrNew = location.pathname.startsWith('/h/') && canOpenHrNew(profile)
+  const adminNew = isAdminNew(profile)
+  const onAdminNew = adminNew && location.pathname.startsWith('/a/')
   const onTc = (isTelecaller && location.pathname.startsWith('/tc/'))
     || (isSalesNew(profile) && /^\/(s|tc)\//.test(location.pathname))
     || onHrNew   // Phase 880: the HR pages draw their own top bar (HrFrame)
+    || onAdminNew   // Phase 957: the new admin pages draw their own top bar (HrFrame)
     || (isOfficeNew(profile) && location.pathname.startsWith('/o/'))   // office trial: OfficeTodayV2 draws its own bar
   const isAgency     = profile?.role === 'agency'
   const isHR         = profile?.role === 'hr'   // Phase 109 — HR login
@@ -698,7 +725,8 @@ export function V2AppShell() {
   const isOfficeAdmin = profile?.role === 'office_admin'   // Phase 391
   const baseNav =
     onHrNew        ? (isHrNew(profile) ? HR_NEW_DESK : HR_NEW_NAV) :
-    isPrivileged   ? ADMIN_NAV :
+    onAdminNew     ? ADMIN_NEW_NAV :
+    isPrivileged   ? (adminNew ? [ADMIN_TODAY_ITEM, ...ADMIN_NAV] : ADMIN_NAV) :
     isManager      ? MANAGER_NAV :
     isHR           ? (isHrNew(profile) ? HR_NEW_DESK : HR_NAV) :  // Phase 899: new HR menu on old pages too (only pages with no new home stay)
     isOfficeAdmin  ? OFFICE_ADMIN_NAV :
@@ -715,6 +743,7 @@ export function V2AppShell() {
   // mostly anyway).
   const baseMobileNav =
     onHrNew        ? MOBILE_NAV_HR_NEW :
+    onAdminNew     ? MOBILE_NAV_ADMIN_NEW :
     isPrivileged   ? MOBILE_NAV_ADMIN :
     isManager      ? MOBILE_NAV_MANAGER :
     isHR           ? (isHrNew(profile) ? MOBILE_NAV_HR_NEW : MOBILE_NAV_HR) :  // Phase 898: new-HR trial keeps the new phone menu on old pages (My Work)

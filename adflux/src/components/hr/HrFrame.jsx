@@ -90,7 +90,8 @@ async function loadNotices(uid) {
   return list
 }
 
-export default function HrFrame({ title, sub, home, action, children }) {
+// eye / meTo: the admin Today page reuses this frame (Phase 957); HR pages keep the defaults.
+export default function HrFrame({ title, sub, home, action, children, eye = 'HR console', meTo = '/h/me' }) {
   const navigate = useNavigate()
   const profile = useAuthStore(s => s.profile)
   const uid = profile?.id
@@ -127,12 +128,12 @@ export default function HrFrame({ title, sub, home, action, children }) {
   return (
     <div className="hrn">
       <header className="hd hbar">
-        <button type="button" className="hav" onClick={() => navigate('/h/me')} aria-label="Open Me">
+        <button type="button" className="hav" onClick={() => navigate(meTo)} aria-label="Open Me">
           <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={profile?.id} size={44} />
         </button>
         <div className="who2">
           {home
-            ? <><span className="eye">HR console</span><b>{istGreeting()}, {first}</b></>
+            ? <><span className="eye">{eye}</span><b>{istGreeting()}, {first}</b></>
             : <><b>{title}</b>{sub && <span>{sub}</span>}</>}
         </div>
         {action && <div className="hbtns">{action}</div>}
