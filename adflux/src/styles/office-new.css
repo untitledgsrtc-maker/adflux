@@ -636,6 +636,7 @@ color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
 .ofn .ib{place-content:center}
 .ofn .bar .nb{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#dc2626;color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
 .ofn .hd h1{display:none}
+.ofn:not(:has(.bar)) .hd h1{display:block;font-size:22px} /* pages inside the app frame (Team Work, Team Evening) have no own bar, so keep their name */
 .ofn .hd{min-height:0}
 .ofn .mn{padding-bottom:112px}
 .ofn .mt{left:12px;right:12px;bottom:14px;height:70px;background:var(--bg-2);border:1px solid var(--line);border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.3)}

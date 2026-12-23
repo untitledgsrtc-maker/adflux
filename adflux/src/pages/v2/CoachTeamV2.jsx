@@ -159,7 +159,7 @@ export default function CoachTeamV2() {
         </header>
 
         <section className="hero mgmt solo">
-          <span className="eb">Actions done · 14 days to {day === today ? 'today' : fmtDateShort(day)}</span>
+          <span className="eb">Actions done · 14 days{day === today ? '' : ` to ${fmtDateShort(day)}`}</span>
           <b className="hn num">{avgRate == null ? '–' : `${avgRate}%`} <small>team average · {rows.length} {rows.length === 1 ? 'person' : 'people'}</small></b>
           <span className="hc">{loading ? 'Loading…' : needHelp ? `${needHelp} ${needHelp === 1 ? 'person needs' : 'people need'} help` : 'No one below the line'} · actions are made at 6:45 pm and checked at 11:45 pm</span>
         </section>

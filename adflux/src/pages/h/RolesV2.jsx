@@ -100,7 +100,7 @@ export default function RolesV2() {
   if (!d) return <HrFrame title="Roles and rules" sub={sub}><div className="skel" style={{ height: 120, marginBottom: 16 }} /><div className="skel" style={{ height: 360 }} /></HrFrame>
   const row = ([a, b, later], i) => (
     <div key={a + i} style={{ alignItems: 'flex-start' }}><span style={{ minWidth: 96 }}>{a}</span>
-      <b style={{ fontWeight: 500 }}>{b}{later && <small style={{ display: 'block', color: 'var(--amber-t)', marginTop: 4 }}>{later}</small>}</b></div>
+      <b style={{ fontWeight: 500 }}>{b}{later && <small style={{ display: 'block', color: 'var(--amber-t)', marginTop: 4, fontSize: 12 }}>{later}</small>}</b></div>
   )
   return (
     <HrFrame title="Roles and rules" sub={sub}
