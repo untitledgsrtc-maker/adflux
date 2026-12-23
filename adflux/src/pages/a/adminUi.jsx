@@ -1,4 +1,5 @@
 // Building blocks of the new admin pages (design helpers hd / hero / tiles / tabs / tbl / box / kv / gh). Look: hr-new.css + admin-new.css.
+import { useEffect, useRef } from 'react'
 import { RotateCw } from 'lucide-react'
 import HrFrame from '../../components/hr/HrFrame'
 import { istTodayISO } from '../../utils/istDate'
@@ -49,9 +50,15 @@ export const Tiles = ({ items }) => (
     })}
   </div>
 )
-export const Tabs = ({ items, value, onPick }) => (
-  <div className="tbar"><div className="tabs">{items.map(([v, l, n]) => <button key={v} type="button" className={value === v ? 'on' : ''} aria-pressed={value === v} onClick={() => onPick(v)}>{l}{n ? <span className="num">{n}</span> : null}</button>)}</div></div>
-)
+export function Tabs({ items, value, onPick }) {
+  const bar = useRef(null)
+  // On a phone the row scrolls sideways: bring the open tab into view without moving the page.
+  useEffect(() => {
+    const b = bar.current?.querySelector('.on')
+    if (b) for (const el of [bar.current, bar.current.parentElement]) el.scrollLeft += b.getBoundingClientRect().left - el.getBoundingClientRect().left - 40
+  }, [value])
+  return <div className="tbar"><div className="tabs" ref={bar}>{items.map(([v, l, n]) => <button key={v} type="button" className={value === v ? 'on' : ''} aria-pressed={value === v} onClick={() => onPick(v)}>{l}{n ? <span className="num">{n}</span> : null}</button>)}</div></div>
+}
 export const ChipRow = ({ items, value, onPick, label }) => (
   <div className="fc" role="group" aria-label={label}>{items.map(x => { const [v, l, n] = Array.isArray(x) ? x : [x, x]; return <button key={v} type="button" className={'chip' + (value === v ? ' on' : '')} aria-pressed={value === v} onClick={() => onPick(v)}>{l}{n != null && <span className="num">{n}</span>}</button> })}</div>
 )

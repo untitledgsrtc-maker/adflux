@@ -152,6 +152,8 @@
 .hrn .adm .hero .acts .btn{flex:1 1 130px;min-width:0;white-space:normal;line-height:1.2}
 .hrn .adm .lst>.row{padding:10px 14px}
 .hrn .adm .lst+.gh,.hrn .adm .phone-only+.gh{margin-top:20px}
-.adm-old div:has(>table){overflow-x:auto}
-body:has(.hrn .adm) .v2d-mnav *{letter-spacing:0}
+.adm-old :has(>table){overflow-x:auto}
+.adm-old .in-admin main div>*{min-width:0}
+.adm-old .su div[style*="minmax(420px"]{grid-template-columns:minmax(0,1fr)!important}
+body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 }
