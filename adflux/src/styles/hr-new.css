@@ -643,7 +643,9 @@ from{transform:scale(.3);opacity:.9}to{transform:scale(11);opacity:0}}
 .hrn .hbtns .btn{flex:1;justify-content:center}
 .hrn .hbtns{flex-direction:column}
 .hrn .sti b+small{white-space:normal}
+.hrn .sh input, .hrn .sh select, .hrn .sh textarea{font-size:16px} /* under 16 px makes iPhone zoom the screen on tap */
 }
+.hrn .rr small{font-size:12px}
 .hrn .sti b+small{text-transform:none;letter-spacing:0;font-weight:500}
 @media(min-width:721px){
 .hrn .st2:has(>.sti:nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}

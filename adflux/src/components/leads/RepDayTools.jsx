@@ -368,9 +368,10 @@ export function RequestLeaveModal({ userId, onClose, onSaved }) {
             background: 'var(--accent, #FFE600)', color: 'var(--accent-fg, #0f172a)',
             border: 0, borderRadius: 10,
             fontSize: 14, fontWeight: 700, cursor: 'pointer',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
           }}
         >
-          <Check size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+          <Check size={14} style={{ flex: 'none' }} />
           {saving ? 'Submitting…' : 'Submit request'}
         </button>
       </div>
