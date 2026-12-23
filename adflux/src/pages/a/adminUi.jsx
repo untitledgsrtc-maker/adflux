@@ -1,6 +1,7 @@
 // Building blocks of the new admin pages (design helpers hd / hero / tiles / tabs / tbl / box / kv / gh). Look: hr-new.css + admin-new.css.
 import { RotateCw } from 'lucide-react'
 import HrFrame from '../../components/hr/HrFrame'
+import { istTodayISO } from '../../utils/istDate'
 import { rs } from '../../utils/adminApprovals'
 import '../../styles/admin-new.css'
 
@@ -8,6 +9,13 @@ export { rs }
 export const waitText = (ts) => {
   const h = Math.max(0, Math.floor((Date.now() - Date.parse(ts)) / 3600000)), d = Math.floor(h / 24)
   return !d ? (h ? `${h} hour${h === 1 ? '' : 's'}` : 'under an hour') : `${d} day${d === 1 ? '' : 's'}`
+}
+
+// "today" instead of "23 Dec – 23 Dec, 2026"
+export const periodText = (p) => {
+  const t = istTodayISO(), next = (d) => new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10)
+  if (p.endIso !== next(p.startIso)) return p.label
+  return p.startIso === t ? 'today' : p.endIso === t ? 'yesterday' : new Date(p.startIso + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
 
 export function Page({ title, sub, action, children }) {

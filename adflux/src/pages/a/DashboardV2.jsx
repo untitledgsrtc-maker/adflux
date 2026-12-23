@@ -147,7 +147,7 @@ function TargetBox({ rows }) {
           <p className="note">{t.perDay ? `${rs(t.perDay)} needed each working day, ${plural(t.daysLeft, 'day')} left. ` : ''}{t.achieved >= t.shouldBe ? 'On pace.' : `${rs(t.shouldBe - t.achieved)} behind.`}</p>
           {[...l].sort((a, b) => b.achieved - a.achieved).map(r => <Bar key={r.user_id} label={first(r.name)} value={`${rs(r.achieved)} of ${rs(r.target)}`} pct={pc(Number(r.achieved), Number(r.target))} />)}
         </div>
-      }) : <p className="emp">No sales team set up yet.</p>}</Wait>
+      }) : <p className="emp">No Sales Head right now, so there is no team target to show.</p>}</Wait>
     </Box>
   )
 }

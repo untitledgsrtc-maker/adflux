@@ -2,7 +2,6 @@
 // same rules as the old TeamDashboardV2, so both pages show the same number on the same day.
 import { supabase } from '../lib/supabase'
 import { fetchAllPages } from './fetchAllPages'
-import { istTodayISO } from './istDate'
 import { thisMonth } from './period'
 import { isSystemClose, keepInFollowupQueue } from './followups'
 import { applyPendingOutcomeFilters, applyResolvedCallFilters, excludeResolvedSiblings, PENDING_CLOSED_STAGES } from '../hooks/usePendingOutcomes'
@@ -57,12 +56,15 @@ export async function loadTeam(period) {
   const day = period.startIso, m = thisMonth(), at = (d) => d + 'T00:00:00+05:30'
   const [bundle, wonRows, phones, wa, none] = await Promise.all([
     supabase.rpc('team_dashboard_bundle', { p_start_of_day: at(day), p_end_of_day: at(period.endIso), p_period_start: day, p_period_end: period.endIso, p_today: day, p_cb_floor: minus(day, 7), p_month_start: m.startIso, p_month_end: m.endIso }).then(r => { if (r.error) throw r.error; return r.data }),
-    supabase.from('quotes').select('total_amount').eq('status', 'won').gte('won_at', at(day)).lt('won_at', at(period.endIso)).then(ok),
+    supabase.from('quotes').select('created_by, total_amount, won_at').eq('status', 'won').gte('won_at', at(day < m.startIso ? day : m.startIso)).lt('won_at', at(m.endIso)).then(ok),
     supabase.from('device_health_status').select('user_id, name, status, fix_text, brand, model, last_upload_at, queue_len, recorder_files_found').order('name').then(ok),
     supabase.from('users').select('id, whatsapp_number').eq('is_active', true).then(ok),
     noOutcome().catch(() => ({})),
   ])
   const num10 = Object.fromEntries(wa.map(u => [u.id, u.whatsapp_number]))
-  const cards = teamCards(bundle, Date.now()).map(c => ({ ...c, wa: num10[c.id], none: none[c.id] || 0 }))
-  return { cards, phones, wa: num10, leads: num(bundle.new_leads_count), won: wonRows.reduce((s, q) => s + num(q.total_amount), 0), wonN: wonRows.length, today: day === istTodayISO() }
+  // month wins by won date: the bundle's month_won goes by updated_at, so an old win edited this month would count again
+  const inRange = (q, a, b) => Date.parse(q.won_at) >= Date.parse(at(a)) && Date.parse(q.won_at) < Date.parse(at(b))
+  const won = wonRows.filter(q => inRange(q, day, period.endIso))
+  const cards = teamCards({ ...bundle, month_won: wonRows.filter(q => inRange(q, m.startIso, m.endIso)) }, Date.now()).map(c => ({ ...c, wa: num10[c.id], none: none[c.id] || 0 }))
+  return { cards, phones, wa: num10, leads: num(bundle.new_leads_count), won: won.reduce((s, q) => s + num(q.total_amount), 0), wonN: won.length }
 }

@@ -24,7 +24,7 @@ import TeamWorkV2 from '../v2/TeamWorkV2'
 import MyWorkV2 from '../v2/MyWorkV2'
 import CallLogsV2 from '../v2/CallLogsV2'
 import MondayV2 from '../h/MondayV2'
-import { Page, Old, Loading, Failed, Hero, Tiles, Tabs, ChipRow, Gh, Box, Kv, Bar, Table, rs } from './adminUi'
+import { Page, Old, periodText, Loading, Failed, Hero, Tiles, Tabs, ChipRow, Gh, Box, Kv, Bar, Table, rs } from './adminUi'
 
 const TABS = [['now', 'Now'], ['evening', 'Evening'], ['work', 'Office work'], ['mine', 'My work'], ['monday', 'Monday meeting'], ['calls', 'Calls']]
 const ROLE = { sales: 'Sales', sales_manager: 'Sales Head', telecaller: 'Telecaller' }
@@ -116,7 +116,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
 
   const ids = new Set(d.cards.map(c => c.id)), cards = d.cards.filter(c => keep(c.id)), inn = d.cards.filter(c => c.state === 'in').length, notCheck = d.cards.filter(c => c.state === 'not').length
   const office = (here?.list || []).filter(p => !ids.has(p.id) && keep(p.id))
-  const bad = d.phones.filter(badPhone), per = period.label
+  const bad = d.phones.filter(badPhone), per = periodText(period)
   return <>
     {error && <Failed retry={load} />}
     {hero}
@@ -145,7 +145,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
           {live.length ? <LiveFieldMap users={live} pingByUser={pings} activeIds={active} height={220} /> : <p className="emp">Nobody is sending a location right now.</p>}
           <p className="note">Tap a photo to see who it is. Telecallers and office staff are not on the map.</p>
         </Box>
-        <Box title="Sales target" side="this month"><Wait v={target}>{r => { const t = r.length ? teamTotals(r) : null; return t ? <><div className="sc"><b>{t.pct}%</b><span>{rs(t.achieved)} of {rs(t.target)}</span></div><Bar label="Collected" value={`${t.daysLeft} days left`} pct={t.pct} /></> : <p className="emp">No sales team set up yet.</p> }}</Wait></Box>
+        <Box title="Sales target" side="this month"><Wait v={target}>{r => { const t = r.length ? teamTotals(r) : null; return t ? <><div className="sc"><b>{t.pct}%</b><span>{rs(t.achieved)} of {rs(t.target)}</span></div><Bar label="Collected" value={`${t.daysLeft} days left`} pct={t.pct} /></> : <p className="emp">No Sales Head right now, so there is no team target to show.</p> }}</Wait></Box>
         <Box title="Top 5 this month" side="by money collected"><Wait v={top}>{l => { const t = [...l].filter(r => r.wonPaidAmt > 0).sort((a, b) => b.wonPaidAmt - a.wonPaidAmt).slice(0, 5); return t.length ? <Kv rows={t.map(r => [r.name, rs(r.wonPaidAmt)])} /> : <p className="emp">No paid quotes this month yet.</p> }}</Wait></Box>
         <Box title="Phone set-up" side={`${d.phones.length} phones`}>
           {bad.slice(0, 5).map(p => <div key={p.user_id} className="upr"><div className="tx"><b>{p.name}</b><span>{phoneText(p)}</span></div><Tag c={p.status === 'needs_fix' ? 'red' : 'amber'}>Fix</Tag></div>)}
