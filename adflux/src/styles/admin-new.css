@@ -272,3 +272,37 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .su.designations>*{min-width:0}
 .adm-old .su.gsrtc .govt-table{min-width:760px}
 }
+/* Follow-ups: a quiet group name, then one box of slim rows with the buttons on the right (design); phones keep the stacked rows */
+.adm-old .sl-followups details{border:0!important;background:none!important;border-radius:0!important;margin-bottom:20px}
+.adm-old .sl-followups summary{padding:0 0 10px!important;text-transform:none!important;letter-spacing:0!important}
+.adm-old .sl-followups summary>span:first-of-type{flex:none!important}
+.adm-old .sl-followups :is(details,section)>div:last-of-type{gap:0!important;padding:0!important;border:1px solid var(--v2-line);border-radius:14px;background:var(--v2-bg-1);overflow:hidden}
+.adm-old .sl-followups :is(details,section) .lead-card{border:0;border-radius:0;background:none;box-shadow:none}
+.adm-old .sl-followups .lead-card+.lead-card{border-top:1px solid var(--v2-line)}
+.adm-old .sl-followups .lead-card .lead-btn{border-radius:12px;min-height:44px}
+@media(min-width:901px){
+.adm-old .sl-followups :is(details,section) .lead-card{flex-direction:row!important;align-items:center;gap:16px!important;padding:12px 16px!important}
+.adm-old .sl-followups :is(details,section) .lead-card>div:first-child{flex:1;min-width:0}
+.adm-old .sl-followups :is(details,section) .lead-card>div+div{flex-wrap:nowrap!important}
+.adm-old .sl-followups .lead-card .lead-btn{flex:none!important;min-width:0!important}
+}
+/* Renewals: white picked chip, plain boxes, outlined Renew */
+.adm-old .sl-renewals button[style*="--accent-fg"]{background:var(--v2-ink-0)!important;border-color:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important}
+.adm-old .sl-renewals .v2d-rt-kpi::before{display:none}
+.adm-old .sl-renewals .v2d-rt-kpi-v{font-size:20px}
+.adm-old .sl-renewals .v2d-btn--primary{background:none!important;color:var(--v2-ink-0);border:1px solid var(--v2-line);border-radius:12px;min-height:38px}
+.adm-old .sl-renewals .v2d-btn--primary:hover{background:var(--v2-bg-2)!important}
+/* Profitability: white picked chip, and the month chart in the same card colours as the table */
+.adm-old .pl-profit{--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--border:var(--v2-line)}
+.adm-old .pl-profit button[style*="--accent-fg"]{background:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important}
+/* WhatsApp list: calm tags, outlined Refresh; on a computer one line per chat with its tags on the right */
+.adm-old .cm-whatsapp span[style*="text-transform: uppercase"][style*="border-radius: 999px"]{text-transform:none!important;letter-spacing:0!important;font-weight:600!important}
+.adm-old .cm-whatsapp div[style*="max-width: 360px"]>div:first-child span[style*="--v2-tint-yellow"]{background:var(--v2-bg-2)!important;color:var(--v2-ink-1)!important}
+.adm-old .cm-whatsapp>div>div:first-child>div>button{background:none!important;min-height:44px;border-radius:12px!important}
+@media(min-width:861px){
+.adm-old .cm-whatsapp div[style*="max-width: 360px"]:has(+div>div:only-child) button[style*="text-align: left"]{align-items:center!important}
+.adm-old .cm-whatsapp div[style*="max-width: 360px"]:has(+div>div:only-child) button[style*="text-align: left"]>span:last-child{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center}
+.adm-old .cm-whatsapp div[style*="max-width: 360px"]:has(+div>div:only-child) button[style*="text-align: left"]>span:last-child>span:last-child{grid-column:2;grid-row:1/3;margin:0!important;min-width:190px;justify-content:flex-end}
+}
+/* Operations: ages in the page's own font */
+.adm-old .in-admin .mono{font-family:var(--v2-display);font-size:inherit}
