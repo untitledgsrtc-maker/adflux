@@ -143,6 +143,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
   }, [profile, canApprove, navigate])
 
   const [users, setUsers]       = useState([])
+  const [otherNames, setOtherNames] = useState({})   // names for rows whose person is not in the active list (left / other role)
   const [rows, setRows]         = useState([])
   // Phase 803.1 - ?user=<id> (from Approvals "Check days") opens that person's days; default = All team (Phase 225)
   const [fUser, setFUser]       = useState(() => new URLSearchParams(window.location.search).get('user') || 'ALL')
@@ -215,6 +216,11 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
     setLoading(false)
     if (error) { setErr(error.message); return }
     setRows(data || [])
+    const missing = [...new Set((data || []).map(r => r.user_id))].filter(id => !users.some(u => u.id === id) && !otherNames[id])
+    if (missing.length) {
+      const { data: more } = await supabase.from('users').select('id, name').in('id', missing)
+      if (more?.length) setOtherNames(o => ({ ...o, ...Object.fromEntries(more.map(u => [u.id, u.name])) }))
+    }
   }
   useEffect(() => { loadRows() }, [fUser, fMonth]) // eslint-disable-line
 
@@ -993,7 +999,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
                     {fUser === 'ALL' && (
                       <td data-label="Rep" style={tdStyle}>
                         <span style={{ fontWeight: 600, color: 'var(--v2-ink-0)' }}>
-                          {users.find(u => u.id === r.user_id)?.name || '—'}
+                          {users.find(u => u.id === r.user_id)?.name || otherNames[r.user_id] || '—'}
                         </span>
                       </td>
                     )}
