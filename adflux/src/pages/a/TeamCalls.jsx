@@ -16,7 +16,7 @@ import { Bar, Box, ChipRow, Failed, Kv, Loading, Table, Tiles } from './adminUi'
 const RANGES = [['today', 'Today'], ['yday', 'Yesterday'], ['week', 'Last 7 days'], ['month', 'This month'], ['pick', 'Pick dates']]
 const TYPES = [['outgoing', 'Outgoing', 'blue'], ['incoming', 'Incoming', 'green'], ['missed', 'Missed', 'rose']]
 const COLS = 'id, user_id, call_at, direction, duration_seconds, client_phone, lead_id, notes, recording_url, lead:lead_id(id, name)'
-const PAGE = 1000, MAX = 10 // shortcut: newest 10,000 calls at most, move the counts to the database if a month ever passes that
+const PAGE = 1000, MAX = 40 // shortcut: newest 40,000 rows at most (Dec 2026 had about 10,000 by the 23rd, taps included), move the counts to the database past that
 const first = (n) => (n || '').split(' ')[0]
 const when = (iso) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', ...(istDayOf(iso) === istTodayISO() ? {} : { day: 'numeric', month: 'short' }) })
 
@@ -99,7 +99,7 @@ export default function TeamCalls({ userId, onPick }) {
           ] }
         })} />
       {list.length > show && <button type="button" className="btn o w" onClick={() => setShow(show + 200)}>Show more · {list.length - show} left</button>}
-      {d.cut && <p className="note">Only the newest 10,000 calls are counted. Pick fewer days for the full count.</p>}
+      {d.cut && <p className="note">Only the newest 40,000 rows are counted. Pick fewer days for the full count.</p>}
       <p className="note">Faded rows: the person tapped Call but no call was made. They are kept as proof and never count.</p>
     </>}
     <CallSheet call={open} who={open && name(open.user_id)} onClose={() => setOpen(null)} onLead={id => nav('/leads/' + id)} />
@@ -154,6 +154,7 @@ function CallSheet({ call, who, onClose, onLead }) {
       <RecordingPlayer key={id} path={call.recording_url} />
       <div className="lbl">What the call was about</div>
       {note === undefined ? <div className="skel" style={{ height: 60 }} /> : note === null ? <p className="err">Could not load the AI note.</p>
+        : !note.call_id && !(call.duration_seconds >= 30) ? <p className="note">No AI note. Calls under 30 seconds do not get one.</p>
         : <CallInsightNote key={id} callId={id} durationSeconds={call.duration_seconds} note={note.call_id ? note : undefined} onChanged={read} canWrite />}
       <p className="note">Written by AI from the recording. A pointer only, never used for pay.</p>
     </>}
