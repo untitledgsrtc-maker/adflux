@@ -48,7 +48,7 @@ export default function AdminSalesV2() {
           ['Open leads', top.openLeads.toLocaleString('en-IN'), 'blue', UserRound, 'not won, not lost', null, () => go('leads')],
           ['Open quotes', rs(m.open), 'violet', FileText, `sent and in talks · ${m.openN}`, null, () => go('quotes')],
           ['Won this month', rs(m.won), 'green', Check, `${m.wonN} quotes · by the day won`],
-          ['To collect', rs(m.owe), 'amber', Clock, 'same number as Dashboard', null, () => nav('/finance')],
+          ['To collect', rs(m.owe), 'amber', Clock, 'same number as Dashboard', null, () => nav('/a/money/collect')],
         ]} />
       </>}
       <Tabs value={tab} onPick={go} items={[['leads', 'Leads', top?.leads], ['quotes', 'Quotes', raw?.quotes.length], ['clients', 'Clients', top?.clients], ['followups', 'Follow-ups', top?.fu.length], ['renewals', 'Renewals', top?.ending]]} />

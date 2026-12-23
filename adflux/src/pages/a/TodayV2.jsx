@@ -111,14 +111,14 @@ export default function AdminTodayV2() {
         <div className="md">
           <Box title="Money" side="collected">
             <Kv rows={[['Today', rs(money.today)], ['This week', rs(money.week)], ['This month', rs(money.month)]]} />
-            <button type="button" className="btn o w" onClick={() => navigate('/finance')}>Open Money</button>
+            <button type="button" className="btn o w" onClick={() => navigate('/a/money')}>Open Money</button>
           </Box>
           <Box title="Team now" side="today">
             {!team ? <div className="skel" style={{ height: 40 }} /> : team.failed ? <p className="err">Could not load who is in.</p> : <>
               <Bar label="In today" value={`${team.in} of ${team.of}`} pct={team.of ? team.in / team.of * 100 : 0} />
               <p className="note">{team.off ? 'Sunday or a holiday, nobody is expected in.' : team.notIn.length ? 'Not yet: ' + team.notIn.join(', ') : 'Everyone is in.'}</p>
             </>}
-            <button type="button" className="btn o w" onClick={() => navigate('/team-dashboard')}>Open Team</button>
+            <button type="button" className="btn o w" onClick={() => navigate('/a/team')}>Open Team</button>
           </Box>
           <WaBillingBanner />
           <AiKeyBanner />

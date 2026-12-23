@@ -17,6 +17,7 @@ import UserAvatar from '../common/UserAvatar'
 import { toastError, toastSuccess } from '../v2/Toast'
 import { istCurrentMonthYM, taLastClosedDate } from '../../utils/istDate'
 import { prevMonthStart, groupLeaves } from '../../utils/peopleWaiting'
+import { peopleLink } from '../../utils/peopleLink'
 
 const SCORED = ['sales', 'telecaller']
 const OPS = ['operation_executive', 'operation_head']   // Phase 535: their travel is paid by hand, never in salary
@@ -199,7 +200,7 @@ export default function ApprovalsQueue({ mode = 'waiting' }) {
                         {busy === r.key ? <Loader2 size={14} strokeWidth={1.6} className="aq-spin" /> : <Check size={14} strokeWidth={1.6} />} Approve
                       </button>
                       {r.type === 'days'
-                        ? <button type="button" className="aq-no" onClick={() => navigate(`/people?tab=approvals&sub=ta&user=${r.user_id}`)}>Check days</button>
+                        ? <button type="button" className="aq-no" onClick={() => navigate(peopleLink('approvals', { sub: 'ta', user: r.user_id }))}>Check days</button>
                         : <button type="button" className="aq-no" disabled={!!busy} onClick={() => setRejecting(r)}>Reject</button>}
                     </>
                   ) : (

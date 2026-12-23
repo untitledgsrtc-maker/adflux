@@ -35,6 +35,7 @@ function fmtINR(n) {
 
 // Phase 47.9 — IST current month YYYY-MM via shared util.
 import { istCurrentMonthYM } from '../../utils/istDate'
+import { peopleLink } from '../../utils/peopleLink'
 function currentMonthYM() { return istCurrentMonthYM() }
 function shiftMonth(ym, d) {
   const [y, m] = ym.split('-').map(Number)
@@ -451,7 +452,7 @@ export default function SalaryAdminV2({ embedded = false, startMonth }) {
           // Phase 803.1 - waiting items are this month's and last month's; older months do not show the note
           waiting={month >= shiftMonth(currentMonthYM(), -1) ? waiting : 0}
           onOpen={id => navigate(`/people/${id}`)}
-          onApprovals={() => navigate('/people?tab=approvals')}
+          onApprovals={() => navigate(peopleLink('approvals'))}
           onPay={r => setPayoutTarget({ user_id: r.user.id, name: r.user.name, computed: Number(r.net_payable || 0) })}
         />
       ) : (

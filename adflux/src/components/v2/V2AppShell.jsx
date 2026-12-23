@@ -88,7 +88,7 @@ import {
   TrendingUp, UserCircle2, UserPlus, Contact2, MapPin, Tv, FileBox,
   Inbox, Sparkles, Phone, Sun, Mic, Clock as ClockIcon, Wallet, Megaphone, MessageCircle,
   IndianRupee, GraduationCap, Activity, Gauge, Briefcase,
-  ClipboardList, Lightbulb, Calculator, HeartHandshake, UserRound, List as ListIcon,
+  ClipboardList, Lightbulb, Calculator, HeartHandshake, UserRound, List as ListIcon, MoreHorizontal,
 } from 'lucide-react'
 import { isSalesNew } from '../../utils/salesTrial'
 import { isOfficeNew } from '../../utils/officeTrial'
@@ -408,26 +408,27 @@ const MOBILE_NAV_SALES_NEW = [
 ]
 
 // New admin pages (admin_minimal.html, Phase 957): owner only (adminTrial.js). The 10-item menu on /a/ paths;
-// items with no new page yet open today's page. On old pages the owner keeps ADMIN_NAV plus a Today link.
+// On old pages the owner keeps ADMIN_NAV plus a Today link.
 const ADMIN_TODAY_ITEM = { to: '/a/today', label: 'Today (new)', icon: Sun }
 const ADMIN_NEW_NAV = [
-  { to: '/dashboard',         label: 'Dashboard',  icon: LayoutDashboard },
+  { to: '/a/dashboard',       label: 'Dashboard',  icon: LayoutDashboard },
   { to: '/a/today',           label: 'Today',      icon: Sun },
-  { to: '/pending-approvals', label: 'Approvals',  icon: CheckSquare },
-  { to: '/team-dashboard',    label: 'Team',       icon: Users },
-  { to: '/leads',             label: 'Sales',      icon: Inbox },
-  { to: '/people',            label: 'People',     icon: UserRound },
-  { to: '/finance',           label: 'Money',      icon: IndianRupee },
-  { to: '/campaigns',         label: 'Campaigns',  icon: Megaphone },
-  { to: '/ops-desk',          label: 'Operations', icon: Tv },
-  { to: '/master',            label: 'Set-up',     icon: FileBox },
+  { to: '/a/approvals',       label: 'Approvals',  icon: CheckSquare },
+  { to: '/a/team',            label: 'Team',       icon: Users },
+  { to: '/a/sales',           label: 'Sales',      icon: Inbox },
+  { to: '/a/people',          label: 'People',     icon: UserRound },
+  { to: '/a/money',           label: 'Money',      icon: IndianRupee },
+  { to: '/a/campaigns',       label: 'Campaigns',  icon: Megaphone },
+  { to: '/a/operations',      label: 'Operations', icon: Tv },
+  { to: '/a/setup',           label: 'Set-up',     icon: FileBox },
 ]
-// /a/ pages hide the old top bar (no menu button), so Home = the old Dashboard keeps the full menu one tap away.
+// /a/ pages hide the old top bar (no menu button); More lists the other pages and the old Dashboard (full old menu).
 const MOBILE_NAV_ADMIN_NEW = [
-  { to: '/dashboard',         label: 'Home',       icon: LayoutDashboard },
+  { to: '/a/dashboard',       label: 'Dashboard',  icon: LayoutDashboard },
   { to: '/a/today',           label: 'Today',      icon: Sun },
-  { to: '/pending-approvals', label: 'Approve',    icon: CheckSquare },
-  { to: '/people',            label: 'People',     icon: UserRound },
+  { to: '/a/approvals',       label: 'Approve',    icon: CheckSquare },
+  { to: '/a/people',          label: 'People',     icon: UserRound },
+  { to: '/a/more',            label: 'More',       icon: MoreHorizontal },
 ]
 
 // New HR pages (hr_simple.html, Phase 880): the 6-item menu on /h/ paths, same list on the phone.
@@ -799,9 +800,10 @@ export function V2AppShell() {
       // Phase 783 - locked apps (Phase 748) wait on Pending Approvals too; they were missing from the badge.
       supabase.from('app_locks').select('id', { count: 'exact', head: true }).is('unlocked_at', null),
     ]).then(([p, q, w, k]) => {
+      const money = (p.count || 0) + (q.count || 0) + (k.count || 0), people = w?.total || 0
       if (alive) setNavBadges(b => ({ ...b,
-        '/pending-approvals': (p.count || 0) + (q.count || 0) + (k.count || 0),
-        '/people': w?.total || 0,
+        '/pending-approvals': money, '/a/approvals': money,
+        '/people': people, '/a/people': people,
       }))
     })
     return () => { alive = false }

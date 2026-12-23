@@ -114,3 +114,12 @@
 .adm-old .v2-hero-box{background:var(--v2-bg-1)!important;border-color:var(--v2-line)!important}
 .adm-old :is(.sl-clients,.sl-followups,.sl-renewals) .v2-hero-box,.adm-old .sl-clients .v2d-clients>div:first-child>div:first-child{display:none!important}
 .adm-old .v2d-kpi-l{font-size:12px!important}
+/* Money, Campaigns, Operations, Set-up: the old tool's own title and tab row give way to the new page's */
+.adm-old :is(.mo-partners,.mo-cost) .v2d-page-kicker,.adm-old :is(.mo-partners,.mo-cost) .v2d-page-sub{display:none}
+.adm-old .cm>div{padding:0 0 60px!important;max-width:none!important}
+.adm-old .cm>div>div:first-child>div:first-child,.adm-old .cm>div>div:nth-child(2){display:none!important}
+.adm-old .cm>div>div:first-child{justify-content:flex-end;margin-bottom:16px}
+.adm-old .in-admin header>:is(span,nav),.adm-old .in-admin header>div:nth-of-type(1){display:none!important}
+.adm-old .in-admin header{padding:0!important;border:0!important;height:auto!important;justify-content:flex-end;gap:12px!important}
+.adm-old .in-admin main{padding:16px 0!important}
+.adm-old .su .govt-master__head,.adm-old .su .govt-master__head+div{display:none!important}

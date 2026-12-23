@@ -81,8 +81,8 @@ export default function AdminDashboardV2() {
       {price > 0 && <div className="ban"><AlertTriangle size={18} strokeWidth={1.6} /><span>{price === 1 ? '1 quote price is' : `${price} quote prices are`} below the lowest rate and waiting for you.</span><button type="button" className="btn o sm" onClick={() => nav('/a/approvals')}>Open Approvals</button></div>}
       <div className="dg h">
         <Hero eb={`Collected · ${period.label}`} title={n.target ? `${rs(n.got)} of ${rs(n.target)} target` : rs(n.got)} text={n.target ? heroText : 'No target set. Counts approved payments only.'} n={n.target ? Math.round(n.got / n.target * 100) : '0'} unit="%">
-          <button type="button" className="btn y" onClick={() => nav('/finance')}><IndianRupee size={16} strokeWidth={1.6} />Open Money</button>
-          <button type="button" className="btn o" onClick={() => nav('/leads')}>Open Sales</button>
+          <button type="button" className="btn y" onClick={() => nav('/a/money/collect')}><IndianRupee size={16} strokeWidth={1.6} />Open Money</button>
+          <button type="button" className="btn o" onClick={() => nav('/a/sales')}>Open Sales</button>
         </Hero>
         <Box title="Waiting for you" side={wait?.length}>
           <Wait v={wait}>{l => l.length ? [['money', 'Money'], ['people', 'Leave and travel'], ['track', 'Phone and location']].map(([g, t]) => [g, t, l.filter(i => i.g === g).length]).filter(r => r[2]).map(([g, t, c]) => <button key={g} type="button" className="upr tap" onClick={() => nav('/a/approvals?tab=' + g)}><span className="tx"><b>{t}</b></span><b className="num">{c}</b></button>) : <p className="emp">All clear. Nothing waits for you.</p>}</Wait>
@@ -112,7 +112,7 @@ export default function AdminDashboardV2() {
             <div className="d-names">{live.slice(0, 5).map(u => <button key={u.id} type="button" className="d-pill" onClick={() => nav('/admin/gps/' + u.id)}>{first(u.name)}</button>)}{live.length > 5 && <span className="note">+{live.length - 5} more</span>}</div>
           </> : <p className="emp">Nobody is sending a location right now.</p>}</Wait>
           <p className="note">Sent a location in the last hour and not checked out.</p>
-          <Go to="/team-dashboard">Open map</Go>
+          <Go to="/a/team">Open map</Go>
         </Box>
         <TargetBox rows={x.target} />
       </div>
@@ -120,11 +120,11 @@ export default function AdminDashboardV2() {
         <HeadBox />
         <Box title="Screens" side="operations">
           <Wait v={x.screens}>{s => <><div className="sc"><b>{s.off}</b><span>of {s.total} off</span></div><p className="note">{s.off ? `${plural(s.stations, 'station')} ${s.stations === 1 ? 'has' : 'have'} a screen off.${s.oldest ? ` Oldest: ${s.oldest.name}, ${plural(s.oldest.days, 'day')}.` : ''}` : 'Every screen is on.'}</p></>}</Wait>
-          <Go to="/ops-desk">Open Operations</Go>
+          <Go to="/a/operations">Open Operations</Go>
         </Box>
         <Box title="To pay out" side="this month">
-          <Wait v={x.pay}>{p => <Kv rows={[['Salaries', rs(p.salaries)], ['Agency commission', rs(p.agency)], ['Vishal share', <button key="v" type="button" className="lnk" onClick={() => nav('/finance')}>See in Money</button>]]} />}</Wait>
-          <Go to="/people?tab=salary">Open Monthly pay</Go>
+          <Wait v={x.pay}>{p => <Kv rows={[['Salaries', rs(p.salaries)], ['Agency commission', rs(p.agency)], ['Vishal share', <button key="v" type="button" className="lnk" onClick={() => nav('/a/money/collect')}>See in Money</button>]]} />}</Wait>
+          <Go to="/a/people/pay">Open Monthly pay</Go>
         </Box>
       </div>
       <Tabs items={[['money', 'Money'], ['team', 'Team'], ['pipe', 'Pipeline']]} value={tab} onPick={setTab} />
@@ -169,7 +169,7 @@ function MoneyTab({ n, period, openQ, nav, inc, names }) {
       <Box title="Cash to collect by age" side={`${n.old45} over 45 days`}>
         <div className="sc"><b>{rs(n.ages.reduce((a, b) => a + b, 0))}</b><span>won, not fully paid</span></div>
         <Rows max={big} items={[['Under 30 days', n.ages[0], 'green', rs(n.ages[0])], ['30 to 60 days', n.ages[1], 'amber', rs(n.ages[1])], ['Over 60 days', n.ages[2], 'rose', rs(n.ages[2])]]} />
-        <Go to="/finance">Chase</Go>
+        <Go to="/a/money">Chase</Go>
       </Box>
       <Box title="Won and received" side="last 6 months · ₹ lakh">
         <div className="bars">{six.map(m => <div key={m.m}><em>{lakh(m.won)} · {lakh(m.got)}</em><div className="pair"><i className="today" style={{ height: m.won / top * 100 + '%' }} /><i className="full" style={{ height: m.got / top * 100 + '%' }} /></div><span>{mon(m.m)}</span></div>)}</div>
@@ -182,17 +182,17 @@ function MoneyTab({ n, period, openQ, nav, inc, names }) {
       </Box>
       <Box title="Incentive to pay" side="if the month ended today">
         <Wait v={inc}>{i => <><div className="sc"><b>{rs(i.total)}</b><span>for {i.of} people</span></div><Kv rows={[['Above target', `${i.above} of ${i.of}`], ['Biggest', i.top ? `${first((names || []).find(c => c.id === i.top.uid)?.name) || 'One person'} · ${rs(i.top.inc)}` : 'Nobody yet']]} /></>}</Wait>
-        <Go to="/people?tab=incentives">Open incentives</Go>
+        <Go to="/a/people/settings?sub=incentives">Open incentives</Go>
       </Box>
       <Box title="Biggest money to collect" side="top 6">
         {n.due.slice(0, 6).map(q => <button key={q.id} type="button" className="upr tap" onClick={() => openQ(q)}><span className="tx"><b>{who(q)} {q.segment === 'GOVERNMENT' && <Tag c="violet">Govt</Tag>}</b><span>{q.quote_number} · {first(q.sales_person_name)} · {plural(q.age, 'day')}</span></span><b className="num">{rs(q.bal)}</b></button>)}
         {!n.due.length && <p className="emp">Nothing to collect.</p>}
-        <Go to="/finance">Open all</Go>
+        <Go to="/a/money">Open all</Go>
       </Box>
       <Box title="Campaigns ending in 30 days" side={`renewal worth ${rs(n.ending.reduce((s, q) => s + Number(q.total_amount || 0), 0))}`}>
         {n.ending.slice(0, 6).map(q => { const d = daysTo(q.campaign_end_date); return <button key={q.id} type="button" className="upr tap" onClick={() => openQ(q)}><span className="tx"><b>{who(q)} · {rs(q.total_amount)}</b><span>Ends {d ? `in ${plural(d, 'day')}` : 'today'} · {first(q.sales_person_name)}</span></span><Tag c={d <= 3 ? 'red' : d <= 14 ? 'amber' : 'grey'}>{d ? plural(d, 'day') : 'Today'}</Tag></button> })}
         {!n.ending.length && <p className="emp">No campaign ends in the next 30 days.</p>}
-        <Go to="/renewal-tools">Open Renewals · {n.ending.length}</Go>
+        <Go to="/a/sales/renewals">Open Renewals · {n.ending.length}</Go>
       </Box>
     </div>
     <section className="grp"><Gh title="Won but not paid for 60 days or more" note="chase these first" />
@@ -222,7 +222,7 @@ function TeamTab({ x, period, hour, load }) {
         <Bar label="Evening report" value={`${shared} of ${c.length}`} pct={pc(shared, c.length)} />
         {hour < 19 && <p className="note">Opens at 7 PM.</p>}
         {not.length > 0 && <div className="two" style={{ marginTop: 12 }}>{pick.length > 0 && <button type="button" className="btn y" disabled={busy} onClick={() => remind(pick)}><Bell size={16} strokeWidth={1.6} />Remind {pick.length} picked</button>}<button type="button" className="btn o" disabled={busy} onClick={() => remind(not.map(p => p.id))}><Bell size={16} strokeWidth={1.6} />Remind all not yet</button></div>}
-      </>}</Wait><Go to="/team-work">Open Team work</Go></Box>
+      </>}</Wait><Go to="/a/team/work">Open Team work</Go></Box>
       <Box title="Morning brief" side="today 9:30 AM"><Wait v={x.brief}>{b => <><div className="sc"><b>{b}</b><span>{b === 1 ? 'person' : 'people'} sent</span></div><p className="note">{b ? 'This counts what was sent. The app is not told whether each phone showed it.' : 'Nothing sent yet today.'}</p></>}</Wait></Box>
     </div>
     <section className="grp"><Gh title="Sales and telecallers today" note={`${rows.filter(r => r.inn).length} of ${rows.length} in`} />
@@ -238,9 +238,9 @@ function PipeTab({ n, raw, period, openQ, nav, today, d }) {
   const funnel = useMemo(() => d && leadFunnel(d.fresh, raw), [d, raw])
   return <>
     <div className="dg c2">
-      <Box title="Leads now, by stage" side="all open and closed"><Wait v={d}>{p => <Rows max={Math.max(...p.stages.map(s => s.n))} items={p.stages.map(s => [STAGE[s.s][0], s.n, STAGE[s.s][1], s.n.toLocaleString('en-IN') + (s.worth ? ' · ' + rs(s.worth) : '')])} />}</Wait><Go to="/leads">Open leads</Go></Box>
+      <Box title="Leads now, by stage" side="all open and closed"><Wait v={d}>{p => <Rows max={Math.max(...p.stages.map(s => s.n))} items={p.stages.map(s => [STAGE[s.s][0], s.n, STAGE[s.s][1], s.n.toLocaleString('en-IN') + (s.worth ? ' · ' + rs(s.worth) : '')])} />}</Wait><Go to="/a/sales">Open leads</Go></Box>
       <Box title="Leads to money" side={period.label}><Wait v={d}>{() => <Rows max={funnel[0][1]} items={funnel} />}</Wait><p className="note">Counts leads added in this period only.</p></Box>
-      <Box title="Hot leads" side="this week"><Wait v={d}>{p => p.hot.length ? p.hot.map(l => <div key={l.id} className="upr"><div className="tx"><b>{l.company || l.name}</b><span>{l.n} updates in 7 days</span></div><button type="button" className="btn o sm" onClick={() => nav('/leads/' + l.id)}>Open</button></div>) : <p className="emp">No busy leads this week.</p>}</Wait><Go to="/leads">All leads</Go></Box>
+      <Box title="Hot leads" side="this week"><Wait v={d}>{p => p.hot.length ? p.hot.map(l => <div key={l.id} className="upr"><div className="tx"><b>{l.company || l.name}</b><span>{l.n} updates in 7 days</span></div><button type="button" className="btn o sm" onClick={() => nav('/leads/' + l.id)}>Open</button></div>) : <p className="emp">No busy leads this week.</p>}</Wait><Go to="/a/sales">All leads</Go></Box>
       <Box title="Where leads come from" side="last 90 days"><Wait v={d}>{p => <Table head={['From', '>Leads', '>Won', '>Won %']} rows={[...p.sources].sort((a, b) => b.total - a.total).slice(0, 8).map(r => { const w = r.total ? Math.round(r.won / r.total * 100) : 0; return { key: r.source || 'none', cells: [<b key="s">{r.source || 'Not set'}</b>, r.total, r.won, <Tag key="t" c={w >= 15 ? 'green' : 'grey'}>{w}%</Tag>] } })} />}</Wait><p className="note">Green = 15% or more of leads won. All sides.</p></Box>
     </div>
     <section className="grp"><Gh title="Campaigns running now" n={n.running.length} />
@@ -258,5 +258,5 @@ function HiringNote({ nav }) {
     Promise.all([supabase.from('hr_candidates').select('id', { count: 'exact', head: true }).eq('stage', 'applied'), supabase.from('hr_offers').select('id', { count: 'exact', head: true }).eq('status', 'accepted').is('converted_user_id', null)])
       .then(([a, b]) => { if (!a.error && !b.error) setT(`${plural(a.count, 'candidate')} waiting for a call, ${plural(b.count, 'offer')} accepted with no login yet. `) })
   }, [])
-  return <p className="note">Hiring: {t}<button type="button" className="lnk" style={{ fontSize: 12 }} onClick={() => nav('/h/hiring')}>Open HR</button></p>
+  return <p className="note">Hiring: {t}<button type="button" className="lnk" style={{ fontSize: 12 }} onClick={() => nav('/a/people/hiring')}>Open HR</button></p>
 }

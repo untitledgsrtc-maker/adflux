@@ -43,15 +43,16 @@ const MEDIA = [['OTHER_MEDIA', 'Other Media'], ['LED_OTHER', 'LED Cities'], ['GS
 const MIX_COLORS = ['var(--success, #10B981)', 'var(--blue, #3B82F6)', 'var(--purple, #c084fc)', 'var(--accent, #FFE600)', 'var(--warning, #F59E0B)', 'var(--danger, #EF4444)']
 
 /* ── page shell ── */
-export default function FinanceV2() {
+// view / onView / onPnl: used only by the new admin Money page (/a/money), which draws its own title, tabs and profit card.
+export default function FinanceV2({ view, onView, onPnl }) {
   const profile = useAuthStore(s => s.profile)
   const canView = ['admin', 'co_owner', 'accounts'].includes(profile?.role)
   const [sp, setSp] = useSearchParams()
   // Phase 537: accounts does not see profit (Owner P&L) or Rev split; she lands on Accounts Home.
   const isAccounts = profile?.role === 'accounts'
-  const wanted = sp.get('tab') || (isAccounts ? 'home' : 'pnl')
+  const wanted = view || sp.get('tab') || (isAccounts ? 'home' : 'pnl')
   const tab = isAccounts && (wanted === 'pnl' || wanted === 'revsplit') ? 'home' : wanted
-  const setTab = (t) => { const n = new URLSearchParams(sp); n.set('tab', t); setSp(n, { replace: true }) }
+  const setTab = onView || ((t) => { const n = new URLSearchParams(sp); n.set('tab', t); setSp(n, { replace: true }) })
 
   if (!canView) return <div className="v2d-page"><Card>Finance is for admin + accounts only.</Card></div>
 
@@ -67,7 +68,7 @@ export default function FinanceV2() {
 
   return (
     <div className="v2d-page">
-      <div className="v2d-page-head">
+      {!view && <><div className="v2d-page-head">
         <div>
           <div className="v2d-page-kicker">Untitled Group · Consolidated</div>
           <h1 className="v2d-page-title">Finance</h1>
@@ -88,9 +89,9 @@ export default function FinanceV2() {
             </button>
           )
         })}
-      </div>
+      </div></>}
 
-      {tab === 'pnl' && <PnlTab />}
+      {tab === 'pnl' && <PnlTab onPnl={onPnl} />}
       {tab === 'home' && <HomeTab onReview={() => setTab('register')} />}
       {tab === 'reconcile' && <ReconcileTab />}
       {tab === 'tasks' && <TasksTab />}
@@ -140,7 +141,7 @@ const selStyle = { background: 'var(--surface-2, #334155)', border: '1px solid v
 const Dot = ({ c }) => <span style={{ width: 9, height: 9, borderRadius: 9, background: c, display: 'inline-block' }} />
 
 /* ── P&L dashboard ── */
-function PnlTab() {
+function PnlTab({ onPnl }) {
   // Same filter row as /quotes (date range + All/Private/Government + Reset). Media filter is not here yet:
   // finance_pnl_summary has no media parameter.
   const [range, setRange] = useState(() => presetToRange('all'))
@@ -162,6 +163,7 @@ function PnlTab() {
       .then(({ data, error }) => { if (!alive) return; if (error) setErr(error.message); else setD(data || {}); setLoading(false) })
     return () => { alive = false }
   }, [seg, mediaKey, range.from, range.to, refreshKey])
+  useEffect(() => { if (d && onPnl) onPnl(d, range.label) }, [d]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const filterBar = (
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
@@ -220,7 +222,7 @@ function PnlTab() {
           <RefreshCw size={14} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} /> Refresh
         </button>
       </div>
-      {/* hero */}
+      {!onPnl && <>{/* hero */}
       <div style={{ position: 'relative', overflow: 'hidden', border: '1px solid var(--border-strong, #475569)', borderRadius: 20, padding: '24px 26px',
         background: 'radial-gradient(480px 220px at 92% -10%, rgba(255,230,0,.16), transparent 60%), linear-gradient(160deg,#10192e,#0c1424)' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
@@ -243,6 +245,7 @@ function PnlTab() {
         <Kpi label="Net Cash" value={fmtINR(netCash)} sub="in − out (money position)" Icon={IndianRupee} color={netCash >= 0 ? 'var(--accent, #FFE600)' : 'var(--danger)'} tint="var(--accent-soft, rgba(255,230,0,.14))" />
       </div>
 
+      </>}
       {/* Phase 286.3 — Profit Statement + Money In + Money Out in ONE row
           (owner ask 2026-08-10). Responsive: 3 cols on desktop, wraps narrow.
           Income lines from revenue_mix; expense lines reconcile to `cost`. */}

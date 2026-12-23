@@ -38,7 +38,8 @@ const StatPill = ({ s }) => <Pill tone={STAT[s][1]} icon={STAT[s][2]}>{STAT[s][0
 const SrcTag = ({ s }) => <span className="row mu sm" style={{ gap: 6 }}><Ic n={SRC[s][1]} s={16} />{SRC[s][0]}</span>
 
 // nw = the new head desk at /ops-desk (batch 4): Today / Faults / Stations / Team / Reports. /ops-command passes nothing and is unchanged.
-export default function OpsHeadApp({ nw = false }) {
+// view / onView: the new admin Operations page (/a/operations) draws the title and tabs itself.
+export default function OpsHeadApp({ nw = false, view, onView }) {
   const { profile } = useAuth()
   const uid = profile?.id
   const owner = profile?.role === 'admin' || profile?.role === 'co_owner'
@@ -48,7 +49,8 @@ export default function OpsHeadApp({ nw = false }) {
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
   const [d, setD] = useState({ techs: [], depots: [], screens: [], tickets: [], names: {}, phones: {}, cockpit: {}, fr: null, appr: { leaves: [], ta: [] }, issues: {} })
-  const [tab, setTab] = useState(nw ? 'today' : 'network')
+  const [ownTab, setOwnTab] = useState(nw ? 'today' : 'network')
+  const tab = view || ownTab, setTab = onView || setOwnTab
   const [panel, setPanel] = useState(null)
   const onHours = isOnHours()
 
@@ -159,7 +161,7 @@ export default function OpsHeadApp({ nw = false }) {
   const now = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
   return (
-    <div className="ox ox-head" style={{ overflowY: 'auto' }}>
+    <div className={'ox ox-head' + (view ? ' in-admin' : '')} style={{ overflowY: 'auto' }}>
       <div className="head">
         <header className="row" style={{ padding: '0 28px', height: 68, borderBottom: '1px solid var(--bd)', gap: 24, flexWrap: 'wrap' }}>
           <span className="row" style={{ gap: 10, fontWeight: 600, fontSize: 17 }}><span className="logo">A</span>Operations</span>

@@ -18,6 +18,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { toastError, toastSuccess } from '../v2/Toast'
 import { istCurrentMonthYM } from '../../utils/istDate'
+import { peopleLink } from '../../utils/peopleLink'
 
 const inr = n => '₹' + new Intl.NumberFormat('en-IN').format(Math.round(Number(n) || 0))
 
@@ -64,7 +65,7 @@ export default function SettingsOverview() {
           rows={[['Base (always paid)', '70%'], ['Variable (by score)', '30%'], ['No variable below', '50% score'], ['Full variable from', '75% score'], ['Leave cut per day', `salary ÷ ${d.divisor}`], ['Sales and telecaller', 'salary ÷ 26']]}
           foot="Fixed in the pay engine. A change needs your sign-off, starts from a month you pick, and never moves months already paid." />
         <Card title="Incentive"
-          action={<button type="button" className="so-btn" onClick={() => navigate('/people?tab=settings&sub=incentives')}><Pencil size={14} strokeWidth={1.6} /> Edit</button>}
+          action={<button type="button" className="so-btn" onClick={() => navigate(peopleLink('settings', { sub: 'incentives' }))}><Pencil size={14} strokeWidth={1.6} /> Edit</button>}
           rows={inc ? [
             ['Sales target', `${inc.default_multiplier} × salary`],
             ['Incentive starts after', '2 × salary'],

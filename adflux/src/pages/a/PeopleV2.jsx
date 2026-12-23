@@ -45,7 +45,7 @@ export default function AdminPeopleV2() {
   const month = tab === 'pay' && /^\d{4}-\d\d$/.test(q.get('month') || '') ? q.get('month') : undefined
   return <>
     <Page title="People" sub={`${d ? d.people + ' people' : 'Your team'} · Untitled Adflux and Untitled Advertising`}>
-      {!d ? (error ? <Failed retry={load} /> : <Loading />) : <>
+      {tab !== 'hiring' && (!d ? (error ? <Failed retry={load} /> : <Loading />) : <>
         {d.left.n
           ? <Hero eb={`${monthName(d.last)} pay`} title={`${d.left.n} ${d.left.n === 1 ? 'person' : 'people'} still to pay`} text="Salary, incentive and travel together. One Pay button." n={rs(d.left.amount)}>
               <button type="button" className="btn y" onClick={() => nav('/a/people/pay?month=' + d.last)}>Open Monthly pay</button>
@@ -59,7 +59,7 @@ export default function AdminPeopleV2() {
           ['Waiting for you', d.wait.total, 'violet', CheckCircle2, 'leave, claims, travel days', null, () => go('approvals')],
           ['Average score', d.score == null ? 'None yet' : d.score + '%', 'amber', Gauge, 'sales and telecallers, this month'],
         ]} />}
-      </>}
+      </>)}
       <Tabs value={tab} onPick={v => go(v)} items={[['team', 'Team', d?.people], ['pay', 'Monthly pay'], ['approvals', 'Approvals', d?.wait.total], ['profit', 'Profitability'], ['settings', 'Settings'], ['hiring', 'Hiring']]} />
       {subs && <ChipRow label="Show" value={sub} onPick={v => go(tab, v)} items={subs.map(([v, l, n]) => [v, n ? `${l} ${n}` : l])} />}
     </Page>

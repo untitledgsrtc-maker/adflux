@@ -75,13 +75,13 @@ const MEDIA_FILTERS = [
   { segment: 'GOVERNMENT', media_type: 'GSRTC_LED', label: 'Govt — GSRTC LED' },
 ]
 
-export default function MasterV2() {
+export default function MasterV2({ only }) {   // only = one tab, opened from the new admin Set-up page
   const navigate = useNavigate()
   const profile = useAuthStore(s => s.profile)
   // Phase 11i — owner role removed; admin + co_owner is the privileged set.
   const isAuthorized = ['admin', 'co_owner'].includes(profile?.role)
 
-  const [activeTab, setActiveTab] = useState('attachments')
+  const [activeTab, setActiveTab] = useState(only || 'attachments')
 
   // Bounce non-privileged users back to dashboard. Belt and suspenders;
   // the sidebar entry should already be hidden for them.

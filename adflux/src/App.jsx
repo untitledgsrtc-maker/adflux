@@ -126,6 +126,11 @@ const AdminDashboardV2 = lazyWithRetry(() => import('./pages/a/DashboardV2'))
 const AdminTeamV2 = lazyWithRetry(() => import('./pages/a/TeamV2'))
 const AdminSalesV2 = lazyWithRetry(() => import('./pages/a/SalesV2'))
 const AdminPeopleV2 = lazyWithRetry(() => import('./pages/a/PeopleV2'))
+const AdminMoneyV2 = lazyWithRetry(() => import('./pages/a/MoneyV2'))
+const AdminCampaignsV2 = lazyWithRetry(() => import('./pages/a/CampaignsV2'))
+const AdminOperationsV2 = lazyWithRetry(() => import('./pages/a/OperationsV2'))
+const AdminSetupV2 = lazyWithRetry(() => import('./pages/a/SetupV2'))
+const AdminMoreV2 = lazyWithRetry(() => import('./pages/a/MoreV2'))
 const TcLeaveV2 = lazyWithRetry(() => import('./pages/v2/TcLeaveV2'))
 const TcCallsV2 = lazyWithRetry(() => import('./pages/v2/TcCallsV2'))
 const TcFollowUpsV2 = lazyWithRetry(() => import('./pages/v2/TcFollowUpsV2'))
@@ -665,6 +670,15 @@ export default function App() {
           <Route path="/a/team/:tab/:userId" element={<AdminNewOnly><ErrorBoundary label="Admin Team (new)"><AdminTeamV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/people" element={<AdminNewOnly><ErrorBoundary label="Admin People (new)"><AdminPeopleV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/people/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin People (new)"><AdminPeopleV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/money" element={<AdminNewOnly><ErrorBoundary label="Admin Money (new)"><AdminMoneyV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/money/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Money (new)"><AdminMoneyV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/campaigns" element={<AdminNewOnly><ErrorBoundary label="Admin Campaigns (new)"><AdminCampaignsV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/campaigns/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Campaigns (new)"><AdminCampaignsV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/operations" element={<AdminNewOnly><ErrorBoundary label="Admin Operations (new)"><AdminOperationsV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/operations/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Operations (new)"><AdminOperationsV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/setup" element={<AdminNewOnly><ErrorBoundary label="Admin Setup (new)"><AdminSetupV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/setup/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Setup (new)"><AdminSetupV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/more" element={<AdminNewOnly><ErrorBoundary label="Admin More (new)"><AdminMoreV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/sales" element={<AdminNewOnly><ErrorBoundary label="Admin Sales (new)"><AdminSalesV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/sales/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Sales (new)"><AdminSalesV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/approvals"               element={<AdminNewOnly><ErrorBoundary label="Admin Approvals (new)"><AdminApprovalsV2 /></ErrorBoundary></AdminNewOnly>} />
