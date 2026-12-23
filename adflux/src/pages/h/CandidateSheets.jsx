@@ -352,8 +352,8 @@ function useDupData(cands) {
 const DUP_WORD = { user: 'already in the team', candidate: 'already in your list', offer: 'already has an offer' }
 
 // HS4 Add candidate.
-export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenId }) {
-  const [f, setF] = useState({ name: '', phone: '', role: roles[0] || '', source: 'Work India', ref: '', now: 'Not called yet' })
+export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenId, selected = false, phone: phone0 = '' }) {
+  const [f, setF] = useState({ name: '', phone: phone0, role: '', source: 'Work India', ref: '', now: selected ? 'Already selected' : 'Not called yet' })
   const [when, setWhen] = useState(null)
   const [file, setFile] = useState(null)
   const s = useSave()
@@ -362,11 +362,12 @@ export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenI
   const twin = !dup && sameName(f.name, f.phone, cands)[0]
   const set = k => v => setF(x => ({ ...x, [k]: v?.target ? v.target.value : v }))
   const savedId = useRef(null) // a retry after a failed resume upload does not add the person twice
-  const close = () => savedId.current ? onSaved() : onClose() // person already saved: reload the list
+  const close = () => savedId.current ? onSaved(savedId.current, f.now === 'Already selected') : onClose() // person already saved: reload the list
   const save = () => s.run(async () => {
     const phone = cleanMobile(f.phone)
     if (!f.name.trim()) throw 'Write the name.'
     if (!phone) throw 'Phone needs a 10 digit mobile number.'
+    if (!f.role) throw 'Pick the role.'
     if (!savedId.current) {
       const d2 = findDuplicate(f.phone, dupData.ready ? dupData : await dupData.load())
       if (d2) throw `${d2.name} has this number, ${DUP_WORD[d2.kind]}.`
@@ -385,11 +386,12 @@ export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenI
       savedId.current = data.id
     }
     if (file) await uploadResume(savedId.current, file, null)
-    toastSuccess(f.now === 'Already selected' ? `${f.name.trim()} added · fill the offer next` : `${f.name.trim()} added`); onSaved()
+    toastSuccess(f.now === 'Already selected' ? `${f.name.trim()} added · now fill the offer` : `${f.name.trim()} added`); onSaved(savedId.current, f.now === 'Already selected')
   })
   return (
-    <HrSheet open onClose={() => !s.busy && close()} title="Add candidate" footer={<Footer busy={s.busy} onCancel={close} onSave={save} label="Add" />}>
-      <button type="button" className="btn o" style={{ width: '100%', marginBottom: 10 }} onClick={onMany}><List size={16} strokeWidth={1.6} />Add many at once</button>
+    <HrSheet open onClose={() => !s.busy && close()} title={selected ? 'Add a selected person' : 'Add candidate'} footer={<Footer busy={s.busy} onCancel={close} onSave={save} label={selected ? 'Add and fill the offer' : 'Add'} />}>
+      {selected && <p className="note">For someone already chosen. No calls or interview. Next you fill the offer, the owner approves the pay, then you make the login.</p>}
+      {!selected && <button type="button" className="btn o" style={{ width: '100%', marginBottom: 10 }} onClick={onMany}><List size={16} strokeWidth={1.6} />Add many at once</button>}
       <label className="btn o" style={{ width: '100%', cursor: 'pointer' }}>
         <Upload size={16} strokeWidth={1.6} />{file ? `Resume: ${file.name}` : 'Attach resume'}
         <input type="file" accept=".pdf,.doc,.docx,image/*" hidden onChange={e => setFile(e.target.files?.[0] || null)} />
@@ -408,10 +410,10 @@ export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenI
           {[...new Set(team)].map(n => <option key={n}>{n}</option>)}<option>Owner</option><option>Someone outside</option>
         </select>
       </>}
-      <div className="lbl">Where is this person now?</div>
-      <Chips label="Where now" options={['Not called yet', 'Telephonic interview', 'Coming for interview', 'Already selected']} value={f.now} onPick={set('now')} />
+      {!selected && <><div className="lbl">Where is this person now?</div>
+      <Chips label="Where now" options={['Not called yet', 'Telephonic interview', 'Coming for interview', 'Already selected']} value={f.now} onPick={set('now')} /></>}
       {(f.now === 'Coming for interview' || f.now === 'Telephonic interview') && <WhenPick onChange={setWhen} />}
-      {f.now === 'Already selected' && <p className="note">Skips calls and interview. Fill the offer, the owner approves it, then make the login straight away.</p>}
+      {!selected && f.now === 'Already selected' && <p className="note">Skips calls and interview. Fill the offer, the owner approves it, then make the login straight away.</p>}
       <p className="err" role="alert">{s.err}</p>
     </HrSheet>
   )
@@ -420,7 +422,7 @@ export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenI
 // HS5 Add many: Excel (name / phone / role columns) or a pasted list. Only clean, new numbers are saved, in one insert.
 export function AddManySheet({ cands, roles, onClose, onSaved }) {
   const [text, setText] = useState('')
-  const [role, setRole] = useState(roles[0] || '')
+  const [role, setRole] = useState('')
   const [source, setSource] = useState('Work India')
   const [other, setOther] = useState('')
   const [now, setNow] = useState('Not called yet')

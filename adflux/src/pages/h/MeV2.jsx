@@ -154,7 +154,7 @@ export default function MeV2() {
           <button type="button" className="btn y" style={{ width: '100%', marginTop: 12 }} onClick={share}><Send size={16} strokeWidth={1.6} />Share evening report</button>
           <p className="note">{d.sharedAt ? `Shared today at ${new Date(d.sharedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}. The owner sees this. ` : ''}The numbers come from the Hiring page. Nothing to type.</p></div>
         <div className="box"><h3>My one-on-one with the owner<span>{last ? 'last ' + dmy(last.meeting_date) : 'not started'}</span></h3>
-          {[['Talk to the owner about', d.ownerAbout.join(', ') || 'nothing yet'], ['Hiring this week', `${d.week.offers} offer${d.week.offers === 1 ? '' : 's'} out · ${d.week.joining} joining`], ['Open issues', d.open]].map(pt)}
+          {[['Talk to the owner about', d.ownerAbout.join(', ') || 'nothing yet'], ['Hiring this week', `${d.week.offers} offer${d.week.offers === 1 ? '' : 's'} made · ${d.week.joining} joining`], ['Open issues', d.open]].map(pt)}
           <button type="button" className="btn o" style={{ width: '100%', marginTop: 12 }} onClick={() => setSheet('talk')}><MessageSquare size={16} strokeWidth={1.6} />Save today&apos;s talk</button>
           <p className="note">The list fills itself from notes you marked for the owner.</p></div>
         <div className="box"><h3>My leave</h3>

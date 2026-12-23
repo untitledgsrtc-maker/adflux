@@ -26,6 +26,7 @@ const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN')
 const shortDate = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const ago = (d, today) => { const a = daysAgoText(d + 'T06:00:00Z', today); return a === 'today' ? 'today' : a + ' ago' }
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10)
+const last10 = (p) => String(p || '').replace(/\D/g, '').slice(-10)
 const sameRole = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase()
 
 async function loadAll() {
@@ -36,9 +37,9 @@ async function loadAll() {
     supabase.from('hr_candidate_calls').select('candidate_id, call_at, duration_seconds, outcome').order('call_at', { ascending: false }).limit(5000),
     supabase.from('hr_jobs').select('*').order('created_at', { ascending: false }).limit(500),
     supabase.from('designations').select('name, auth_role').eq('is_active', true).order('display_order'),
-    supabase.from('users').select('name').eq('is_active', true).order('name').limit(500),
+    supabase.from('users').select('name, whatsapp_number').eq('is_active', true).order('name').limit(500),
     // Her phone's own call log (APK), so calls made outside the app's Call popup count too.
-    supabase.from('call_logs').select('duration_seconds').eq('user_id', me).eq('direction', 'outgoing').gte('call_at', istTodayISO() + 'T00:00:00+05:30').limit(2000),
+    supabase.from('call_logs').select('duration_seconds, client_phone, call_at').eq('user_id', me).eq('direction', 'outgoing').gte('call_at', istTodayISO() + 'T00:00:00+05:30').limit(2000),
     supabase.from('hr_candidate_events').select('candidate_id, kind, at_time, note, created_at').order('created_at', { ascending: false }).limit(5000),
   ])
   const err = cr.error || or.error || kr.error || jr.error || dr.error || ur.error || pc.error // events: story lines only, never blank the page
@@ -83,7 +84,7 @@ async function loadAll() {
     }
   }
   const roles = dr.data.filter(d => !['admin', 'co_owner'].includes(d.auth_role)).map(d => d.name)
-  return { cands: cr.data, offerBy, callsBy, eventsBy, runBy, joinedBy, hasRun, jobs: jr.data, phoneCalls: pc.data, roles, team: ur.data.map(u => u.name).filter(Boolean) }
+  return { cands: cr.data, offerBy, callsBy, eventsBy, runBy, joinedBy, hasRun, jobs: jr.data, phoneCalls: pc.data, roles, team: ur.data.map(u => u.name).filter(Boolean), teamPhones: new Set(ur.data.map(u => last10(u.whatsapp_number)).filter(Boolean)) }
 }
 
 export default function HiringV2() {
@@ -127,8 +128,16 @@ export default function HiringV2() {
       const joined = rows.filter(r => (r.step.stage === 'joining' || r.step.stage === 'done') && sameRole(r.c.role_applied, j.title) && r.joinedOn && r.joinedOn >= istDay(j.created_at)).length
       return { ...j, inList, joined }
     }).filter(j => j.is_open && j.joined < j.need)
+    // Her phone's calls today matched to the list: numbers not in it (Add) and candidates with no result saved (What happened?)
+    const byPhone = {}
+    for (const k of data.phoneCalls) { const p = last10(k.client_phone); if (p.length < 10) continue; const x = (byPhone[p] ||= { phone: p, n: 0, secs: 0, last: k.call_at }); x.n++; x.secs += k.duration_seconds || 0; if (k.call_at > x.last) x.last = k.call_at }
+    const rowByPhone = {}
+    for (const r of rows) { const p = last10(r.c.phone); if (p && (!rowByPhone[p] || Date.parse(r.c.created_at) > Date.parse(rowByPhone[p].c.created_at))) rowByPhone[p] = r }
+    const phoneList = Object.values(byPhone).sort((a, b) => Date.parse(b.last) - Date.parse(a.last))
+    const unknownCalls = phoneList.filter(x => !rowByPhone[x.phone] && !data.teamPhones.has(x.phone))
+    const unsaved = phoneList.map(x => ({ x, r: rowByPhone[x.phone] })).filter(({ r }) => r && OPEN.has(r.step.stage) && !r.calls.some(k => istDay(k.call_at) === today))
     return {
-      rows, mine, jobs,
+      rows, mine, jobs, unknownCalls, unsaved,
       // Phone log when the phone sends one (APK); else only the calls saved here.
       calls: data.phoneCalls.length
         ? { n: data.phoneCalls.length, up: data.phoneCalls.filter(k => k.duration_seconds >= 10).length, min: Math.round(data.phoneCalls.reduce((s, k) => s + (k.duration_seconds || 0), 0) / 60), saved: callsToday.length }
@@ -151,7 +160,10 @@ export default function HiringV2() {
     return <button type="button" className={cls} onClick={() => act(r)}><I size={16} strokeWidth={1.6} />{b.label}</button>
   }
 
-  const head = { home: true, action: <button type="button" className="btn o" onClick={() => setSheet({ kind: 'add' })}><Plus size={16} strokeWidth={1.6} />Add candidate</button> }
+  const head = { home: true, action: <>
+    <button type="button" className="btn o" onClick={() => setSheet({ kind: 'add', selected: true })}><UserPlus size={16} strokeWidth={1.6} />Add a selected person</button>
+    <button type="button" className="btn o" onClick={() => setSheet({ kind: 'add' })}><Plus size={16} strokeWidth={1.6} />Add candidate</button>
+  </> }
 
   if (error) return (
     <HrFrame {...head}>
@@ -167,7 +179,7 @@ export default function HiringV2() {
     </HrFrame>
   )
 
-  const { rows, mine, tiles, calls, jobs } = view
+  const { rows, mine, tiles, calls, jobs, unknownCalls, unsaved } = view
   const bringBack = async (r) => {
     const { error } = await supabase.from('hr_candidates').update({ stage: 'applied', reject_reason: null, rejected_at: null, rejected_by: null, next_at: null }).eq('id', r.c.id)
     if (error) return toastError(error, 'Could not bring back.')
@@ -190,7 +202,9 @@ export default function HiringV2() {
     <HrFrame {...head}>
       {first ? (
         <section className="hero">
-          <span className="eb"><span className="ld" />Do this first · {daysAgoText(first.since, today) === 'today' ? 'added today' : `waiting ${daysAgoText(first.since, today)}`}</span>
+          <span className="eb"><span className="ld" />Do this first · {isTimed(first) && Date.parse(first.c.next_at) <= Date.now()
+            ? `${first.c.stage === 'interview' ? 'interview' : 'call-back'} was ${daysAgoText(first.c.next_at, today) === 'today' ? 'today' : daysAgoText(first.c.next_at, today) + ' ago'} · result not saved`
+            : daysAgoText(first.since, today) === 'today' ? 'added today' : `waiting ${daysAgoText(first.since, today)}`}</span>
           <div className="hr1">
             <div className="tx">
               <b className="ht">{first.c.name}{first.c.role_applied ? ` · ${first.c.role_applied}` : ''}</b>
@@ -231,10 +245,31 @@ export default function HiringV2() {
       {tab === 'open' && (() => {
         const isSet = r => isTimed(r) && istDay(r.c.next_at) <= today
         const setToday = mine.filter(r => isSet(r) && match(r)).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
-        const yours = mine.filter(r => !isSet(r) && match(r)), waiting = open.filter(r => !r.step.mine && r.step.stage !== 'later' && match(r)), later = open.filter(r => r.step.stage === 'later' && match(r)).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
-        return setToday.length || yours.length || waiting.length || later.length ? <>
+        const yours = mine.filter(r => !isSet(r) && match(r)), notMine = open.filter(r => !r.step.mine && r.step.stage !== 'later' && match(r)), coming = notMine.filter(isTimed), waiting = notMine.filter(r => !isTimed(r)), later = open.filter(r => r.step.stage === 'later' && match(r)).sort((a, b) => Date.parse(a.c.next_at) - Date.parse(b.c.next_at))
+        const fmtT = ts => ist({ hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ts)).toUpperCase()
+        const callLine = x => `${x.n} call${x.n === 1 ? '' : 's'} today · last ${fmtT(x.last)}${x.secs >= 10 ? ` · talked ${Math.max(1, Math.round(x.secs / 60))} min` : ' · not picked up'}`
+        return setToday.length || yours.length || notMine.length || later.length || (!q && (unsaved.length || unknownCalls.length)) ? <>
+          {!q && unsaved.length > 0 && <section className="grp">
+            <div className="gh"><h2>Called today, result not saved</h2><span className="c num">{unsaved.length}</span><span className="sp" /><span className="gd">from your phone</span></div>
+            <div className="lst">{unsaved.map(({ x, r }, i) => (
+              <div key={r.c.id} className="row td" style={{ '--i': i }}>
+                <UserAvatar className="av2" name={r.c.name} userId={r.c.converted_user_id || r.offer?.converted_user_id} />
+                <div className="tx" onClick={() => open1(r)} role="button" tabIndex={0} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && open1(r)} style={{ cursor: 'pointer' }}><b>{r.c.name}{r.c.role_applied && <small>{r.c.role_applied}</small>}</b><span className="s2">{callLine(x)}</span></div>
+                <button type="button" className="btn o sm bw" onClick={() => open1(r, 'call')}><Phone size={16} strokeWidth={1.6} />What happened?</button>
+              </div>))}</div>
+          </section>}
+          {!q && unknownCalls.length > 0 && <section className="grp">
+            <div className="gh"><h2>Called today, not in your list</h2><span className="c num">{unknownCalls.length}</span><span className="sp" /><span className="gd">new applicant? add them</span></div>
+            <div className="lst">{unknownCalls.map((x, i) => (
+              <div key={x.phone} className="row td" style={{ '--i': i }}>
+                <span className="av2"><Phone size={16} strokeWidth={1.6} /></span>
+                <div className="tx"><b className="num">{x.phone}</b><span className="s2">{callLine(x)}</span></div>
+                <button type="button" className="btn o sm bw" onClick={() => setSheet({ kind: 'add', phone: x.phone })}><Plus size={16} strokeWidth={1.6} />Add as candidate</button>
+              </div>))}</div>
+          </section>}
           <Group title="At a set time today" note="earliest on top · late in red" rows={setToday} btn={btn} onOpen={open1} late={r => Date.parse(r.c.next_at) < Date.now()} />
           <Group title="Your turn" note="red first · then oldest" rows={yours} btn={btn} onOpen={open1} />
+          <Group title="Coming up" note="set time later · nothing to do now" rows={coming} btn={btn} onOpen={open1} />
           <Group title="Waiting on someone else" note="nothing to do now" rows={waiting} btn={btn} onOpen={open1} />
           <Group title="Later" note="future prospects · back in Your turn a week before the date" rows={later} btn={btn} onOpen={open1} />
         </> : <p className="emp">{q ? 'No one matches.' : 'No one in the list. Add a candidate to start.'}</p>
@@ -278,7 +313,8 @@ export default function HiringV2() {
       {(() => {
         const r = sheet?.id && rows.find(x => x.c.id === sheet.id)
         const p = { r, onClose: () => setSheet(null), onSaved: saved, onCancelOffer: x => open1(x, 'cancel') }
-        if (sheet?.kind === 'add') return <AddSheet cands={data.cands} roles={data.roles} team={data.team} onClose={() => setSheet(null)} onSaved={saved} onMany={() => setSheet({ kind: 'many' })} onOpenId={id => setSheet({ kind: 'file', id })} />
+        if (sheet?.kind === 'add') return <AddSheet key={`${sheet.selected ? 's' : 'a'}${sheet.phone || ''}`} selected={!!sheet.selected} phone={sheet.phone || ''} cands={data.cands} roles={data.roles} team={data.team} onClose={() => setSheet(null)}
+          onSaved={async (id, isSelected) => { if (!isSelected || !id) return saved(); setSheet(null); await load(); setSheet({ kind: 'offer', id }) }} onMany={() => setSheet({ kind: 'many' })} onOpenId={id => setSheet({ kind: 'file', id })} />
         if (sheet?.kind === 'train') return <TrainingStepsSheet onClose={() => setSheet(null)} />
         if (sheet?.kind === 'many') return <AddManySheet cands={data.cands} roles={data.roles} onClose={() => setSheet(null)} onSaved={saved} />
         if (!r) return null
