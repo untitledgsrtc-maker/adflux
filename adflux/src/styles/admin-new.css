@@ -267,3 +267,8 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .su.wa_templates div[style*="align-items: center"][style*="margin-bottom: 8px"]{flex-wrap:wrap}
 .adm-old .su.wa_templates div[style*="margin-bottom: 8px"]>input[style*="flex: 1"]{flex:1 1 100%!important}
 }
+.adm-old .su.holidays button[aria-pressed="true"],.adm-old .su.holidays div[style*="gap: 8px"][style*="margin-bottom: 10px"]>button[style*="--accent)"]{background:var(--v2-ink-0)!important;border-color:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important}
+@media(max-width:760px){
+.adm-old .su.designations>*{min-width:0}
+.adm-old .su.gsrtc .govt-table{min-width:760px}
+}
