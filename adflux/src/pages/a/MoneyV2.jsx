@@ -46,11 +46,11 @@ export default function AdminMoneyV2() {
       {!m || !pnl ? (error ? <Failed retry={load} /> : <Loading />) : tab === 'collect'
         ? <Hero eb="To collect · now" title={due.length ? `Oldest is ${due[0].client_company || due[0].client_name} · ${due[0].age} days` : 'Nothing to collect'} text={`${due.length} won quotes not fully paid`} n={rs(due.reduce((s, q) => s + q.bal, 0))} />
         : <>
-          <Hero eb={`Profit · ${pnl.label}`} title="Income minus costs" text={`Income ${rs(income)} · Costs ${rs(cost)}`} n={rs(profit)} />
+          <Hero eb={`Profit · ${pnl.label}`} bad={profit < 0} title={profit < 0 ? 'Costs are more than income' : 'Income minus costs'} text={`Income ${rs(income)} · Costs ${rs(cost)}`} n={rs(profit)} />
           <Tiles items={[
             ['Income', rs(income), 'blue', TrendingUp, 'won deals, before GST'],
             ['Costs', rs(cost), 'rose', TrendingDown, 'media, salary, office'],
-            ['Profit', rs(profit), 'green', IndianRupee, income ? `${Math.round(profit / income * 100)}% of income` : 'no income yet'],
+            ['Profit', rs(profit), profit < 0 ? 'rose' : 'green', IndianRupee, income ? `${Math.round(profit / income * 100)}% of income` : 'no income yet'],
             ['Cash in minus out', rs(cash), 'violet', Wallet, 'from the bank'],
           ]} />
         </>}

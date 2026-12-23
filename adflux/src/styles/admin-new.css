@@ -119,7 +119,14 @@
 .adm-old .cm>div{padding:0 0 60px!important;max-width:none!important}
 .adm-old .cm>div>div:first-child>div:first-child,.adm-old .cm>div>div:nth-child(2){display:none!important}
 .adm-old .cm>div>div:first-child{justify-content:flex-end;margin-bottom:16px}
-.adm-old .in-admin header>:is(span,nav),.adm-old .in-admin header>div:nth-of-type(1){display:none!important}
-.adm-old .in-admin header{padding:0!important;border:0!important;height:auto!important;justify-content:flex-end;gap:12px!important}
-.adm-old .in-admin main{padding:16px 0!important}
+/* the ops desk is a full-screen page of its own: here it sits under the new title, and only its own top row is trimmed */
+.adm-old .ox.in-admin{position:static;z-index:auto;overflow:visible!important;background:none}
+.adm-old .in-admin>.head{min-height:0;background:none;position:static}
+.adm-old .in-admin>.head>header>:is(span,nav),.adm-old .in-admin>.head>header>div:nth-of-type(1){display:none!important}
+.adm-old .in-admin>.head>header{padding:0!important;border:0!important;height:auto!important;justify-content:flex-end;gap:12px!important}
+.adm-old .in-admin>.head>main{padding:16px 0!important}
+.adm-old .in-admin .scrim{position:fixed;z-index:1000}
+.adm-old .in-admin .toast{position:fixed;z-index:9999}
+/* the page's own tiles already show these totals */
+.adm-old .cm-list>div>div:nth-child(3):not(:last-child){display:none!important}
 .adm-old .su .govt-master__head,.adm-old .su .govt-master__head+div{display:none!important}

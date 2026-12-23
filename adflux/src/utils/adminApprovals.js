@@ -9,7 +9,7 @@ import { PRICE_FLOOR } from './quotePriceGate'
 import { durationShort } from './quoteDuration'
 import { fmtTimeIST, istHourOf } from './workUtils'
 
-export const rs = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN')
+export const rs = (n) => { const v = Math.round(Number(n) || 0); return (v < 0 ? '−₹' : '₹') + Math.abs(v).toLocaleString('en-IN') }
 export const dayText = (d) => d ? new Date(d.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : ''
 export const shortDay = (iso) => iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) : ''
 const at = (iso) => iso ? `${shortDay(iso)} ${fmtTimeIST(iso)}` : 'still off'

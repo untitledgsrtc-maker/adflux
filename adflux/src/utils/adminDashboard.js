@@ -27,15 +27,15 @@ export function moneyNumbers(raw, p, seg, today = istTodayISO(), now = Date.now(
   const quotes = raw.quotes.filter(q => inSeg(seg, q.segment)), ids = new Set(quotes.map(q => q.id))
   const pays = seg === 'all' ? raw.pays : raw.pays.filter(x => ids.has(x.quote_id))
   const inP = (d) => (d || '') >= p.startIso && (d || '') < p.endIso
-  const paid = {}, final = new Set()
-  for (const x of pays) { paid[x.quote_id] = (paid[x.quote_id] || 0) + num(x.amount_received); if (x.is_final_payment) final.add(x.quote_id) }
+  const paid = {}
+  for (const x of pays) paid[x.quote_id] = (paid[x.quote_id] || 0) + num(x.amount_received)
   const bal = (q) => Math.max(0, num(q.total_amount) - (paid[q.id] || 0))
   const touched = (q) => q.updated_at || q.created_at || ''
   const won = quotes.filter(q => q.status === 'won'), wonP = won.filter(q => inP(wonDate(q)))
   const open = quotes.filter(q => q.status === 'sent' || q.status === 'negotiating')
-  const owed = quotes.filter(q => q.status !== 'lost' && (q.status === 'won' || paid[q.id] > 0))
   const cut45 = new Date(now - 45 * DAY).toISOString()
-  const due = won.filter(q => !final.has(q.id) && bal(q) > 0).map(q => ({ ...q, bal: bal(q), age: Math.max(0, Math.floor((now - Date.parse(touched(q))) / DAY)) })).sort((a, b) => b.bal - a.bal)
+  // 'To collect' is one number everywhere: won and not fully paid, like Finance > Accounts (a 'final' payment can still leave a balance).
+  const due = won.filter(q => bal(q) > 0).map(q => ({ ...q, bal: bal(q), age: Math.max(0, Math.floor((now - Date.parse(touched(q))) / DAY)) })).sort((a, b) => b.bal - a.bal)
   const months = Array.from({ length: 6 }, (_, i) => { const [y, m] = today.split('-').map(Number); return new Date(Date.UTC(y, m - 6 + i, 1)).toISOString().slice(0, 7) })
   const six = months.map(m => ({ m, won: sum(won.filter(q => wonDate(q).slice(0, 7) === m), q => num(q.total_amount)), got: sum(pays.filter(x => (x.payment_date || '').slice(0, 7) === m), x => num(x.amount_received)) }))
   const mult = num(raw.settings.default_multiplier ?? 5)
@@ -46,7 +46,7 @@ export function moneyNumbers(raw, p, seg, today = istTodayISO(), now = Date.now(
     target: sum(raw.profiles, x => num(x.monthly_salary) * num(x.sales_multiplier ?? mult)),
     won: sum(wonP, q => num(q.total_amount)), wonN: wonP.length,
     open: sum(open, q => num(q.total_amount)), openN: open.length,
-    owe: sum(owed, bal), old45: won.filter(q => touched(q) <= cut45 && (paid[q.id] || 0) < num(q.total_amount)).length,
+    owe: sum(due, q => q.bal), old45: won.filter(q => touched(q) <= cut45 && (paid[q.id] || 0) < num(q.total_amount)).length,
     stages: [count('draft'), count('sent'), count('negotiating'), wonP.length, quotes.filter(q => q.status === 'lost' && inP(q.updated_at)).length],
     due, ages: [due.filter(q => q.age < 30), due.filter(q => q.age >= 30 && q.age < 60), due.filter(q => q.age >= 60)].map(l => sum(l, q => q.bal)),
     six, ending: won.filter(q => q.campaign_end_date >= today && q.campaign_end_date <= addDays(today, 30)).sort((a, b) => a.campaign_end_date.localeCompare(b.campaign_end_date)),
