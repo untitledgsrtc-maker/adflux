@@ -112,7 +112,8 @@ export default function TeamWorkV2() {
     const rep = q[7].data
     if (!rep || !rep.by_person) { setIsHead(false); setLoading(false); return }   // not a head
     setIsHead(true)
-    setMembers(q[0].data || []); setUsers(q[1].data || []); setProjects(q[2].data || [])
+    const offIds = new Set((q[1].data || []).filter((u) => u.is_active === false).map((u) => u.id)) // people who left: login switched off
+    setMembers((q[0].data || []).filter((m) => !offIds.has(m.user_id))); setUsers(q[1].data || []); setProjects(q[2].data || [])
     setRunning(q[3].data || []); setPending(q[4].data || []); setClaims(q[11]?.data || []); setParts(q[5].data || [])
     setTemplates(q[6].data || []); setReport(rep); setCost(q[8].data)
     const m = {}; (q[9].data?.by_task || []).forEach((t) => { m[t.task_id] = t }); setCostMap(m)

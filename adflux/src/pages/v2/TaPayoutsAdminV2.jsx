@@ -552,9 +552,8 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
             <h1 className="v2d-page-title">TA Claims</h1>
             <div className="v2d-page-sub">
               Bike TA is worked out from each rep's GPS (₹3/km, max 200 km a day). DA and
-              hotel are added only when a rep sends a claim and you approve it (capped at the
-              city's limit). Approve before finance pays out.
-              {hrViewOnly && <> <b>View only for HR: Accounts (Diya) approves and pays travel claims.</b></>}
+              hotel are added only when a rep sends a claim{hrViewOnly ? <> (capped at the city's limit). <b>View only. Diya in Accounts approves and pays travel claims.</b></> : <> and you approve it (capped at the
+              city's limit). Approve before finance pays out.</>}
             </div>
           </div>
         </div>
@@ -983,7 +982,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
                   <th style={{ ...thStyle, textAlign: 'right' }}>Hotel</th>
                   <th style={{ ...thStyle, textAlign: 'right' }}>Total</th>
                   <th style={thStyle}>Status</th>
-                  <th style={{ ...thStyle, width: 190, textAlign: 'right' }}>Actions</th>
+                  {!hrViewOnly && <th style={{ ...thStyle, width: 190, textAlign: 'right' }}>Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -1067,8 +1066,8 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
                     <td data-label="Status" style={tdStyle}>
                       <span style={statusChipStyle(r.status)}>{r.status}</span>
                     </td>
-                    <td data-label="Actions" style={{ ...tdStyle, textAlign: 'right' }}>
-                      {!hrViewOnly && <div onClick={e => e.stopPropagation()} style={{ display: 'inline-flex', gap: 4 }}>
+                    {!hrViewOnly && <td data-label="Actions" style={{ ...tdStyle, textAlign: 'right' }}>
+                      {<div onClick={e => e.stopPropagation()} style={{ display: 'inline-flex', gap: 4 }}>
                         {r.status === 'pending' && (
                           <>
                             <button
@@ -1101,7 +1100,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
                           >Re-open</button>
                         )}
                       </div>}
-                    </td>
+                    </td>}
                   </tr>
                 ))}
               </tbody>

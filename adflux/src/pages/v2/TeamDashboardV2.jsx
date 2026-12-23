@@ -23,7 +23,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isSystemClose, keepInFollowupQueue } from '../../utils/followups'
 import { useNavigate } from 'react-router-dom'
-import { Users as UsersIcon, MapPin, Mic, Loader2, MessageCircle } from 'lucide-react'
+import { Users as UsersIcon, MapPin, Loader2, MessageCircle } from 'lucide-react'
 import { openWhatsApp } from '../../utils/whatsapp'
 import { Loader } from '@googlemaps/js-api-loader'
 import { supabase } from '../../lib/supabase'
@@ -1627,7 +1627,7 @@ export default function TeamDashboardV2() {
                   {statusKind === 'in_field' && (
                     <Pill tone="success" title="Checked in + GPS ping within last 90 min">
                       <span className="lead-live-dot" style={{ marginRight: 5, width: 6, height: 6 }} />
-                      in field
+                      {isTC ? 'working' : 'in field'}
                     </Pill>
                   )}
                   {statusKind === 'idle' && (
@@ -2022,28 +2022,6 @@ export default function TeamDashboardV2() {
 
       <div style={{ height: 16 }} />
 
-      {/* Live voice feed — Phase 21a: voice is live (Phase 20). The
-          live-streaming roll-up of voice_logs across the team is a
-          Sprint C item once we have meaningful volume. For now this
-          card just confirms the feature is deployed. */}
-      <div className="lead-card">
-        <div className="lead-card-head">
-          <div>
-            <div className="lead-card-title">
-              <span className="voice-pill" style={{ marginRight: 8 }}>
-                <Mic size={10} style={{ marginRight: 4 }} /> live
-              </span>
-              Live voice feed · all reps
-            </div>
-            <div className="lead-card-sub">
-              Auto-classified · transcripts on each lead's timeline
-            </div>
-          </div>
-        </div>
-        <div className="lead-card-pad" style={{ color: 'var(--text-muted)', fontSize: 12, lineHeight: 1.6 }}>
-          Voice logging is deployed. Reps record from any lead detail page or <b style={{ color: 'var(--text)' }}>/voice</b>. Whisper transcribes, Claude classifies (call/whatsapp/meeting · positive/neutral/negative), and the result lands as a lead activity. A roll-up of recent voice logs across the whole team will surface here once usage builds up.
-        </div>
-      </div>
       {/* Phase 725 - whose phone is set up wrong; last on the page, collapsed (Phase 799.3) */}
       {isPrivileged && <PhoneHealthCard />}
       {/* Phase 103.E — admin compose-push to a rep (opened from the Push pill) */}
