@@ -52,10 +52,10 @@ function useFullOffer(id) {
   return { ...st, reload: load }
 }
 
-function Loading({ err, onRetry }) {
+function Loading({ err, onRetry, text }) {
   return err
     ? <><p className="err" role="alert">Could not load the offer. {err.message}</p><button type="button" className="btn o" onClick={onRetry}>Retry</button></>
-    : <><div className="skel" style={{ height: 60, marginBottom: 12 }} /><div className="skel" style={{ height: 160 }} /></>
+    : <>{text && <p className="gd" role="status">{text}</p>}<div className="skel" style={{ height: 60, marginBottom: 12 }} /><div className="skel" style={{ height: 160 }} /></>
 }
 
 async function copyText(text, what) {
@@ -696,7 +696,7 @@ export function JoiningSheet({ r, onClose, onSaved }) {
         <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={onSaved}>Done</button>
       </>}>
       <p className="gd">{r.c.role_applied || 'No role'} · {joined ? (joined > today ? 'joins ' : 'joined ') + dmy(joined) : 'joining date not set'}</p>
-      {err ? <Loading err={err} onRetry={load} /> : !st || !jobs ? <Loading /> : <>{st.none ? <>
+      {err ? <Loading err={err} onRetry={load} /> : !st || !jobs ? <Loading text="Loading the training steps and joining jobs…" /> : <>{st.none ? <>
         <p className="emp">Training has not started for {fn}.</p>
         {uid && <button type="button" className="btn o" disabled={s.busy} onClick={start}>Start training</button>}
       </> : <>

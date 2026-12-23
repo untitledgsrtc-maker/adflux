@@ -140,6 +140,7 @@ export default function HiringV2() {
     const phoneList = Object.values(byPhone).sort((a, b) => Date.parse(b.last) - Date.parse(a.last))
     const unknownCalls = phoneList.filter(x => !rowByPhone[x.phone] && !data.teamPhones.has(x.phone))
     const unsaved = phoneList.map(x => ({ x, r: rowByPhone[x.phone] })).filter(({ r }) => r && OPEN.has(r.step.stage) && !r.calls.some(k => istDay(k.call_at) === today))
+    for (const u of unsaved) u.r.phoneToday = u.x // the file shows the call and asks What happened?
     return {
       rows, mine, jobs, unknownCalls, unsaved,
       // Phone log when the phone sends one (APK); else only the calls saved here.

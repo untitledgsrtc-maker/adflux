@@ -365,7 +365,7 @@ export function ProbationSheet({ p, me, onClose, onSaved, onLetGo }) {
   const [d, setD] = useState('')
   const s = useSave()
   const save = () => s.run(async () => {
-    if (d === 'End here') return onLetGo()
+    if (d === 'Let go') return onLetGo()
     if (!until) throw 'Pick the day probation ends.'
     const row = { user_id: p.id, probation_until: d === 'Extend 1 month' ? addMonths(until, 1) : until, updated_by: me.id, updated_at: new Date().toISOString() }
     if (d === 'Confirm as permanent') row.probation_decision = 'confirmed'
@@ -379,9 +379,9 @@ export function ProbationSheet({ p, me, onClose, onSaved, onLetGo }) {
       <p style={{ color: 'var(--muted)', marginTop: 0 }}>{p.designation || p.role}{p.joined ? ' · joined ' + dmy(p.joined) : ''}</p>
       <label className="lbl" htmlFor="pr-until" style={{ display: 'block' }}>Probation ends on</label>
       <DateField id="pr-until" className="fld" value={until} onChange={e => { setUntil(e.target.value); s.setErr('') }} />
-      {p.probation_until && <><div className="lbl">Decision</div><Chips label="Decision" options={['Confirm as permanent', 'Extend 1 month', 'End here']} value={d} onPick={setD} /></>}
+      {p.probation_until && <><div className="lbl">Decision</div><Chips label="Decision" options={['Confirm as permanent', 'Extend 1 month', 'Let go']} value={d} onPick={setD} /></>}
       <p className="err" role="alert">{s.err}</p>
-      <p className="note">The owner sees your decision.</p>
+      <p className="note">{d === 'Let go' ? 'Save opens Person is leaving, where you set the last day.' : 'The owner sees your decision.'}</p>
     </HrSheet>
   )
 }

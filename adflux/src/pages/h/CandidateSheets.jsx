@@ -226,6 +226,7 @@ export function CandidateFile({ r, roles, twins = [], onClose, onSaved, onOpen, 
   const story = [
     [r.c.created_at, `Added from ${r.c.source || 'the list'}${r.c.referred_by ? ' · sent by ' + r.c.referred_by : ''}`],
     ...r.calls.map(k => [k.call_at, `Call · ${OUTCOME_TEXT[k.outcome] || 'saved'}${k.duration_seconds ? ' · ' + Math.max(1, Math.round(k.duration_seconds / 60)) + ' min' : ''}`]),
+    ...(r.phoneToday ? [[r.phoneToday.last, `Called from your phone · ${r.phoneToday.secs >= 10 ? Math.max(1, Math.round(r.phoneToday.secs / 60)) + ' min' : 'not picked up'} · result not saved`]] : []),
     ...(r.events || []).map(e => [e.created_at, eventText(e)]),
     ...(r.offer ? [[r.offer.created_at, 'Offer made']] : []),
     ...(r.c.rejected_at ? [[r.c.rejected_at, `Not selected · ${r.c.reject_reason || ''}`]] : []),
@@ -282,7 +283,7 @@ export function CandidateFile({ r, roles, twins = [], onClose, onSaved, onOpen, 
         ? <><button type="button" className="btn o" disabled={s.busy} onClick={() => setStep(null)}>Back</button><button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={saveStep}><Check size={16} strokeWidth={1.6} />{s.busy ? 'Saving…' : 'Save step'}</button></>
         : edit
         ? <><button type="button" className="btn o" disabled={s.busy} onClick={() => setEdit(null)}>Back</button><button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={saveEdit}><Check size={16} strokeWidth={1.6} />Save details</button></>
-        : <><button type="button" className="btn o" disabled={s.busy} onClick={saveNotes}>Save notes</button>{r.step.button && <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={() => onOpen(r)}>{r.step.button.label}</button>}</>}>
+        : <><button type="button" className="btn o" disabled={s.busy} onClick={saveNotes}>Save notes</button>{r.phoneToday ? <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={() => onOpen(r, 'call')}>What happened?</button> : r.step.button && <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={() => onOpen(r)}>{r.step.button.label}</button>}</>}>
       {step ? <>
         <p className="gd">Now: {r.step.status}</p>
         <div className="lbl">Move to</div>
@@ -389,7 +390,7 @@ export function AddSheet({ cands, roles, team, onClose, onSaved, onMany, onOpenI
     toastSuccess(f.now === 'Already selected' ? `${f.name.trim()} added · now fill the offer` : `${f.name.trim()} added`); onSaved(savedId.current, f.now === 'Already selected')
   })
   return (
-    <HrSheet open onClose={() => !s.busy && close()} title={selected ? 'Add a selected person' : 'Add candidate'} footer={<Footer busy={s.busy} onCancel={close} onSave={save} label={selected ? 'Add and fill the offer' : 'Add'} />}>
+    <HrSheet open onClose={() => !s.busy && close()} title={selected ? 'Add someone already selected' : 'Add applicant'} footer={<Footer busy={s.busy} onCancel={close} onSave={save} label={selected ? 'Add and fill the offer' : 'Add'} />}>
       {selected && <p className="note">For someone already chosen. No calls or interview. Next you fill the offer, the owner approves the pay, then you make the login.</p>}
       {!selected && <button type="button" className="btn o" style={{ width: '100%', marginBottom: 10 }} onClick={onMany}><List size={16} strokeWidth={1.6} />Add many at once</button>}
       <label className="btn o" style={{ width: '100%', cursor: 'pointer' }}>
