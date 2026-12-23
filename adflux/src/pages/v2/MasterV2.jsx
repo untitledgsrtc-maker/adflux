@@ -18,7 +18,7 @@
 // filters at navigation time; we double-check here for direct URL
 // hits.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Paperclip, UserCheck, Tv, FileText, Upload, Loader2, Plus, Trash2,
@@ -74,6 +74,13 @@ const MEDIA_FILTERS = [
   { segment: 'GOVERNMENT', media_type: 'AUTO_HOOD', label: 'Govt — Auto Hood' },
   { segment: 'GOVERNMENT', media_type: 'GSRTC_LED', label: 'Govt — GSRTC LED' },
 ]
+
+// Plain words for the new admin Set-up page (only = set). The old /master page keeps its own words.
+const PlainWords = createContext(false)
+const useSay = () => { const plain = useContext(PlainWords); return (old, simple) => plain ? simple : old }
+const PLAIN = { GOVERNMENT: 'Government', PRIVATE: 'Private', AUTO_HOOD: 'Auto hood', GSRTC_LED: 'GSRTC LED', LED_OTHER: 'City LED screens', HOARDING: 'Hoarding', MALL: 'Mall', CINEMA: 'Cinema', DIGITAL: 'Digital', OTHER: 'Other', OTHER_MEDIA: 'Other media',
+  gu: 'Gujarati', en: 'English', co_owner: 'Co-owner', ops_execution: 'Operations', hr: 'HR', sales_manager: 'Sales Head' }
+const plainWord = (v) => PLAIN[v] || String(v || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())
 
 export default function MasterV2({ only }) {   // only = one tab, opened from the new admin Set-up page
   const navigate = useNavigate()
@@ -140,6 +147,7 @@ export default function MasterV2({ only }) {   // only = one tab, opened from th
         })}
       </div>
 
+      <PlainWords.Provider value={!!only}>
       {activeTab === 'attachments' && <AttachmentsTab />}
       {activeTab === 'companies'   && <CompaniesTab />}
       {activeTab === 'signers'     && <SignersTab />}
@@ -154,6 +162,7 @@ export default function MasterV2({ only }) {   // only = one tab, opened from th
       {activeTab === 'holidays'    && <HolidaysTab />}
       {activeTab === 'documents'   && <DocumentsTab />}
       {activeTab === 'maintenance' && <MaintenanceTab noWon={!!only} />}
+      </PlainWords.Provider>
 
       <style>{`@keyframes spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }`}</style>
     </div>
@@ -799,6 +808,7 @@ function AssetUploader({ row, field, label, kind, accept, onUpload, onClear }) {
    (private) read from this table on every render — edits take effect
    immediately on next page load. */
 function CompaniesTab() {
+  const say = useSay()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState(null)
@@ -989,7 +999,7 @@ function CompaniesTab() {
                   fontWeight: 700, textTransform: 'uppercase',
                   marginBottom: 2,
                 }}>
-                  {r.segment} segment
+                  {say(`${r.segment} segment`, plainWord(r.segment))}
                 </div>
                 <div style={{ fontWeight: 700, color: 'var(--text)', fontSize: 16 }}>
                   {r.name || 'Unnamed company'}
@@ -1109,6 +1119,7 @@ function CompaniesTab() {
    ════════════════════════════════════════════════════════════════════ */
 
 function SignersTab() {
+  const say = useSay()
   // Phase 11l — read the logged-in admin profile so we can hide the
   // self-row's Remove button (admin can't accidentally remove
   // themselves and lose signing access).
@@ -1383,7 +1394,7 @@ function SignersTab() {
               <span style={{
                 fontSize: 12, fontWeight: 700, textTransform: 'uppercase',
                 letterSpacing: '.06em', color: 'var(--text-muted)',
-              }}>{u.role}</span>
+              }}>{say(u.role, plainWord(u.role))}</span>
               <input
                 type="text"
                 value={u.signature_title || ''}
@@ -1437,10 +1448,11 @@ function SignersTab() {
       )}
 
       <p style={{ marginTop: 14, fontSize: 12, color: 'var(--text-subtle)', maxWidth: 720 }}>
-        <strong>How it works:</strong> these are the users who can sign proposals (roles:
+        <strong>How it works:</strong> {say(<>these are the users who can sign proposals (roles:
         admin / owner / co_owner). The signature_title (e.g. "CEO") and default mobile show
         up on the Gujarati letter when this user is the assigned signer. Per-proposal mobile
-        override still wins over the default — see the proposal detail page.
+        override still wins over the default — see the proposal detail page.</>,
+          <>these people can sign government proposals. The title (for example "CEO") and mobile number are printed on the letter they sign. A mobile number typed on one proposal is used for that proposal only.</>)}
       </p>
     </>
   )
@@ -1459,14 +1471,15 @@ function SignersTab() {
 // just editing a database row. Master.Media surfaces what exists +
 // who to talk to.
 function MediaTab() {
+  const say = useSay()
   const navigate = useNavigate()
   const MEDIA = [
     {
       segment:    'GOVERNMENT',
       media_type: 'AUTO_HOOD',
       label:      'Government — Auto Hood',
-      description: 'DAVP-rated auto rickshaw hood advertising. 33 districts. Per-district allocation.',
-      manage_at:  '/auto-districts',
+      description: say('DAVP-rated auto rickshaw hood advertising. 33 districts. Per-district allocation.', 'Auto rickshaw hoods at government (DAVP) rates. 33 districts, each with its share of autos.'),
+      manage_at:  say('/auto-districts', '/a/setup/auto'),
       manage_label: 'Manage districts + DAVP rates',
       wizard_at:  '/quotes/new/government/auto-hood',
     },
@@ -1474,8 +1487,8 @@ function MediaTab() {
       segment:    'GOVERNMENT',
       media_type: 'GSRTC_LED',
       label:      'Government — GSRTC LED',
-      description: 'DAVP-rated LED screens at 20 GSRTC bus stations across Gujarat. Per-station daily-spots / days override.',
-      manage_at:  '/gsrtc-stations',
+      description: say('DAVP-rated LED screens at 20 GSRTC bus stations across Gujarat. Per-station daily-spots / days override.', 'LED screens at 20 GSRTC bus stations at government (DAVP) rates. Spots and days can be changed for each station.'),
+      manage_at:  say('/gsrtc-stations', '/a/setup/gsrtc'),
       manage_label: 'Manage stations + DAVP rates',
       wizard_at:  '/quotes/new/government/gsrtc-led',
     },
@@ -1483,8 +1496,8 @@ function MediaTab() {
       segment:    'PRIVATE',
       media_type: 'LED_OTHER',
       label:      'Private — LED + other media',
-      description: 'Private clients across LED screens, hoardings, mall, cinema, auto, digital. Per-city pricing.',
-      manage_at:  '/cities',
+      description: say('Private clients across LED screens, hoardings, mall, cinema, auto, digital. Per-city pricing.', 'LED screens, hoardings, mall, cinema, auto and digital for private clients. Price for each city.'),
+      manage_at:  say('/cities', '/a/setup/cities'),
       manage_label: 'Manage cities + rates',
       wizard_at:  '/quotes/new/private',
     },
@@ -1506,7 +1519,7 @@ function MediaTab() {
             <div style={{ flex: 1, minWidth: 260 }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{m.label}</div>
               <div style={{ fontSize: 12, color: 'var(--text-subtle)', textTransform: 'uppercase', letterSpacing: '.06em', marginTop: 2 }}>
-                {m.segment} · {m.media_type}
+                {say(`${m.segment} · ${m.media_type}`, plainWord(m.segment))}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.45 }}>
                 {m.description}
@@ -1543,11 +1556,12 @@ function MediaTab() {
         ))}
       </div>
       <p style={{ marginTop: 14, fontSize: 12, color: 'var(--text-subtle)', maxWidth: 720 }}>
-        <strong>Why I can't add new media types here:</strong> each media type has its own
+        {say(<><strong>Why I can't add new media types here:</strong> each media type has its own
         wizard, its own renderer template, and a per-row config (districts / stations /
         cities). Adding a new one is a code change, not a database row. If you want a new
         media type — e.g. "Auto Body Wrap" or "Mall LED" — open a build request and we'll
-        add the wizard + master page + renderer in one sprint.
+        add the wizard + master page + renderer in one sprint.</>,
+          <>A new kind of media cannot be added here, because each one has its own quote form and letter. For other media, use Other media list and Media prices in Set-up.</>)}
       </p>
     </>
   )
@@ -1569,6 +1583,7 @@ function MediaTab() {
 // This means editing is a 2-step explicit promotion, never a
 // silent in-place change.
 function DocumentsTab() {
+  const say = useSay()
   const [tpls, setTpls] = useState([])
   const [loading, setLoading] = useState(true)
   const [editingId, setEditingId] = useState(null)
@@ -1678,7 +1693,7 @@ function DocumentsTab() {
     }
     if (!(await confirmDialog({
       title: 'Delete template version?',
-      message: `Delete v${t.version} of ${t.segment} — ${t.media_type} (${t.language}). This cannot be undone.`,
+      message: `Delete v${t.version} of ${say(`${t.segment} — ${t.media_type} (${t.language})`, `${plainWord(t.segment)}, ${plainWord(t.media_type)}, ${plainWord(t.language)}`)}. This cannot be undone.`,
       confirmLabel: 'Delete',
       danger: true,
     }))) return
@@ -1741,7 +1756,7 @@ function DocumentsTab() {
   async function activateVersion(t) {
     if (!(await confirmDialog({
       title: `Activate v${t.version}?`,
-      message: `Activate v${t.version} for ${t.segment} — ${t.media_type} (${t.language}). This will retire all other versions of this template. Existing locked proposal PDFs are NOT changed (they're snapshots).`,
+      message: `Activate v${t.version} for ${say(`${t.segment} — ${t.media_type} (${t.language})`, `${plainWord(t.segment)}, ${plainWord(t.media_type)}, ${plainWord(t.language)}`)}. This will retire all other versions of this template. Existing locked proposal PDFs are NOT changed (they're snapshots).`,
       confirmLabel: 'Activate',
     }))) return
     setSaving(true)
@@ -1770,7 +1785,7 @@ function DocumentsTab() {
       setStatusError(`Could not activate: ${actErr.message}`)
       return
     }
-    setStatusMsg(`v${t.version} is now active for ${t.segment} — ${t.media_type}.`)
+    setStatusMsg(`v${t.version} is now active for ${say(`${t.segment} — ${t.media_type}`, `${plainWord(t.segment)}, ${plainWord(t.media_type)}`)}.`)
     setTimeout(() => setStatusMsg(''), 4000)
     load()
   }
@@ -1832,13 +1847,16 @@ function DocumentsTab() {
               <option value="GOVERNMENT">Government</option>
               <option value="PRIVATE">Private</option>
             </select>
-            <input
+            {say(<input
               type="text"
               value={newMedia}
               onChange={e => setNewMedia(e.target.value.toUpperCase())}
               placeholder="Media type (e.g. AUTO_HOOD)"
               className="govt-input-cell govt-input-cell--wide"
-            />
+            />,
+            <select value={newMedia} onChange={e => setNewMedia(e.target.value)} aria-label="Media" className="govt-input-cell govt-input-cell--wide">
+              {['AUTO_HOOD', 'GSRTC_LED', 'LED_OTHER', 'HOARDING', 'MALL', 'CINEMA', 'DIGITAL', 'OTHER', 'OTHER_MEDIA'].map(k => <option key={k} value={k}>{plainWord(k)}</option>)}
+            </select>)}
             <select value={newLanguage} onChange={e => setNewLanguage(e.target.value)} className="govt-input-cell govt-input-cell--wide">
               <option value="gu">Gujarati (gu)</option>
               <option value="en">English (en)</option>
@@ -1909,10 +1927,10 @@ function DocumentsTab() {
             }}>
               <div>
                 <div style={{ fontWeight: 700, color: 'var(--text)', fontSize: 14 }}>
-                  {segment} — {media_type}
+                  {say(`${segment} — ${media_type}`, `${plainWord(segment)}, ${plainWord(media_type)}`)}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-subtle)' }}>
-                  Language: {language} · {versions.length} version{versions.length === 1 ? '' : 's'}
+                  {say(`Language: ${language}`, plainWord(language))} · {versions.length} version{versions.length === 1 ? '' : 's'}
                 </div>
               </div>
             </div>
@@ -2003,7 +2021,7 @@ function DocumentsTab() {
           }}>
             <div>
               <div style={{ fontSize: 12, color: 'var(--text-subtle)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 4 }}>
-                {editBuf.segment} — {editBuf.media_type} · {editBuf.language} · editing v{editBuf.version}
+                {say(`${editBuf.segment} — ${editBuf.media_type} · ${editBuf.language}`, `${plainWord(editBuf.segment)} · ${plainWord(editBuf.media_type)} · ${plainWord(editBuf.language)}`)} · editing v{editBuf.version}
               </div>
               <div style={{ fontWeight: 700, color: 'var(--text)', fontSize: 16 }}>
                 Edit template
@@ -2247,6 +2265,7 @@ function PerformanceTab() {
 }
 
 function MessageTemplatesTab() {
+  const say = useSay()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState(null)
@@ -2332,6 +2351,7 @@ function MessageTemplatesTab() {
 }
 
 function TemplateEditor({ row, stageMeta, busy, status, onSave, onToggleActive }) {
+  const say = useSay()
   const [body, setBody] = useState(row.body || '')
   const dirty = body !== (row.body || '')
   return (
@@ -2352,7 +2372,7 @@ function TemplateEditor({ row, stageMeta, busy, status, onSave, onToggleActive }
             )}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-            {stageMeta.desc} · <span className="mono">stage = {row.stage}</span>
+            {say(<>{stageMeta.desc} · <span className="mono">stage = {row.stage}</span></>, stageMeta.desc)}
           </div>
         </div>
         <button className="lead-btn lead-btn-sm" onClick={onToggleActive}>
@@ -3100,6 +3120,7 @@ function FieldBlock({ label, children }) {
    PHASE 47.1 — WhatsApp 1-click templates (TC + sales rep-picked)
    ════════════════════════════════════════════════════════════════════ */
 function WhatsAppTemplatesTab() {
+  const say = useSay()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState(null)
@@ -3171,7 +3192,7 @@ function WhatsAppTemplatesTab() {
       <div style={{ marginBottom: 16 }}>
         <h3 style={{ margin: '0 0 4px', fontSize: 16, color: 'var(--text)' }}>WhatsApp Templates</h3>
         <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
-          1-click message blasts for reps. Placeholders: <code>{'{name} {company} {phone} {city} {rep_name} {company_name}'}</code>
+          {say('1-click message blasts for reps. Placeholders:', 'Ready messages the team sends with one tap. These words fill in by themselves:')} <code>{'{name} {company} {phone} {city} {rep_name} {company_name}'}</code>
         </p>
       </div>
 
@@ -3274,6 +3295,7 @@ function WhatsAppTemplatesTab() {
    PHASE 47.2 — Call scripts (TC Next Call hero panel + sales)
    ════════════════════════════════════════════════════════════════════ */
 function CallScriptsTab() {
+  const say = useSay()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState(null)
@@ -3350,7 +3372,7 @@ function CallScriptsTab() {
       <div style={{ marginBottom: 16 }}>
         <h3 style={{ margin: '0 0 4px', fontSize: 16, color: 'var(--text)' }}>Call Scripts</h3>
         <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
-          Shown to TC on Next Call hero. Matches lead by segment (Private/Government); falls back to generic (no segment). Placeholders: <code>{'{name} {company} {phone} {city} {rep_name} {company_name}'}</code>
+          {say('Shown to TC on Next Call hero. Matches lead by segment (Private/Government); falls back to generic (no segment). Placeholders:', 'Telecallers see the script on their next-call card. A Private or Government script is used first, then the one marked Any. These words fill in by themselves:')} <code>{'{name} {company} {phone} {city} {rep_name} {company_name}'}</code>
         </p>
       </div>
 
@@ -3493,6 +3515,7 @@ const TEAM_ROLES = [
 ]
 
 function DesignationsTab() {
+  const say = useSay()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState(null)
@@ -3580,7 +3603,7 @@ function DesignationsTab() {
       <div style={{ marginBottom: 16 }}>
         <h3 style={{ margin: '0 0 4px', fontSize: 16, color: 'var(--text)' }}>Designations</h3>
         <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
-          Master roster of roles. Each new hire picks one designation in the Create User wizard — auth role, team role, incentive flag, daily targets and expense flags auto-fill from the row below. Salary is typed per person (HR enters it for every hire and offer); there is no salary rate card here.
+          {say('Master roster of roles. Each new hire picks one designation in the Create User wizard — auth role, team role, incentive flag, daily targets and expense flags auto-fill from the row below. Salary is typed per person (HR enters it for every hire and offer); there is no salary rate card here.', 'Pick a job title when you add a person. Their login, team, incentive, daily targets and travel money fill in from here. Salary is typed for each person.')}
         </p>
       </div>
 
@@ -3592,8 +3615,8 @@ function DesignationsTab() {
       }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr) auto', gap: 8, marginBottom: 8 }}>
           <DesIn label="Name" v={draft.name} onChange={v => setDraft(d => ({ ...d, name: v }))} placeholder="e.g. Senior Designer" />
-          <DesSel label="Auth role" v={draft.auth_role} onChange={v => setDraft(d => ({ ...d, auth_role: v }))} options={AUTH_ROLES.map(o => [o.v, o.label])} />
-          <DesSel label="Team role" v={draft.team_role} onChange={v => setDraft(d => ({ ...d, team_role: v }))} options={TEAM_ROLES.map(t => [t, t])} />
+          <DesSel label={say('Auth role', 'Login')} v={draft.auth_role} onChange={v => setDraft(d => ({ ...d, auth_role: v }))} options={AUTH_ROLES.map(o => [o.v, o.label])} />
+          <DesSel label={say('Team role', 'Team')} v={draft.team_role} onChange={v => setDraft(d => ({ ...d, team_role: v }))} options={TEAM_ROLES.map(t => [t, say(t, plainWord(t))])} />
           <div>
             <label style={{ fontSize: 12, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.08em', display: 'block', marginBottom: 3 }}>Salary</label>
             <div style={{ ...inputBase, width: '100%', color: 'var(--text-muted)', background: 'transparent', borderStyle: 'dashed' }}>Typed per person</div>
@@ -3652,7 +3675,7 @@ function DesignationsTab() {
                 defaultValue={r.auth_role}
                 onBlur={e => e.target.value !== r.auth_role && saveField(r, 'auth_role', e.target.value)}
                 style={inputBase}
-                title="Auth role"
+                title={say('Auth role', 'Login')}
               >
                 {AUTH_ROLES.map(o => <option key={o.v} value={o.v}>{o.label}</option>)}
               </select>
@@ -3660,9 +3683,9 @@ function DesignationsTab() {
                 defaultValue={r.team_role}
                 onBlur={e => e.target.value !== r.team_role && saveField(r, 'team_role', e.target.value)}
                 style={inputBase}
-                title="Team role"
+                title={say('Team role', 'Team')}
               >
-                {TEAM_ROLES.map(t => <option key={t} value={t}>{t}</option>)}
+                {TEAM_ROLES.map(t => <option key={t} value={t}>{say(t, plainWord(t))}</option>)}
               </select>
               <div
                 style={{ ...inputBase, color: 'var(--text-muted)', background: 'transparent', borderStyle: 'dashed' }}
@@ -3780,6 +3803,7 @@ function NumIn({ label, v, onSave }) {
  * ───────────────────────────────────────────────────────────── */
 
 function MaintenanceTab({ noWon }) {   // noWon: the new Set-up page never offers deleting won government files (owner, 13 Dec 2026)
+  const say = useSay()
   // Phase 81.5.2 — three cleanup operations share one busy lock so
   // only one storage scan runs at a time. busyKey holds the running
   // op's name; results stored per-key.
@@ -3849,9 +3873,9 @@ function MaintenanceTab({ noWon }) {   // noWon: the new Set-up page never offer
   async function purgeLegacyQuotePdfs() {
     if (busyKey) return
     const ok = await confirmDialog({
-      title:        'Purge legacy quote PDFs?',
-      message:      'Deletes all PDF versions under the old folder-per-quote layout in quote-pdfs. New flat-path files (1 per quote) are kept. This cannot be undone.',
-      confirmLabel: 'Purge legacy',
+      title:        say('Purge legacy quote PDFs?', 'Delete old quote PDFs?'),
+      message:      say('Deletes all PDF versions under the old folder-per-quote layout in quote-pdfs. New flat-path files (1 per quote) are kept. This cannot be undone.', 'Deletes quote PDFs saved the old way, one for every WhatsApp send. PDFs saved the new way, one per quote, are kept. This cannot be undone.'),
+      confirmLabel: say('Purge legacy', 'Delete'),
       danger:       true,
     })
     if (!ok) return
@@ -3862,7 +3886,7 @@ function MaintenanceTab({ noWon }) {   // noWon: the new Set-up page never offer
         filter: () => true,   // every folder file is legacy
       })
       setResults(prev => ({ ...prev, legacy_pdfs: { ok: true, ...r, ts: timestamp() } }))
-      toastSuccess(`Purged ${r.deleted} legacy PDF${r.deleted === 1 ? '' : 's'}${r.failed > 0 ? ` (${r.failed} failed)` : ''}.`)
+      toastSuccess(`${say('Purged', 'Deleted')} ${r.deleted} ${say('legacy', 'old')} PDF${r.deleted === 1 ? '' : 's'}${r.failed > 0 ? ` (${r.failed} failed)` : ''}.`)
     } catch (e) {
       setResults(prev => ({ ...prev, legacy_pdfs: { ok: false, message: e?.message || String(e) } }))
       toastError(e, 'Cleanup failed.')
@@ -3876,9 +3900,9 @@ function MaintenanceTab({ noWon }) {   // noWon: the new Set-up page never offer
   async function purgeGovtCombinedPdfs() {
     if (busyKey) return
     const ok = await confirmDialog({
-      title:        'Purge govt combined PDFs?',
-      message:      'Deletes every quote-attachments/<id>/99-combined.pdf file. Master attachments + per-proposal OC/PO uploads are kept. Reps can regenerate Combined PDF on demand.',
-      confirmLabel: 'Purge combined',
+      title:        say('Purge govt combined PDFs?', 'Delete joined government PDFs?'),
+      message:      say('Deletes every quote-attachments/<id>/99-combined.pdf file. Master attachments + per-proposal OC/PO uploads are kept. Reps can regenerate Combined PDF on demand.', 'Deletes the joined PDF (letter and attachments in one file) of every government proposal. The attachments, OC copies and purchase orders are kept. The joined PDF can be made again any time.'),
+      confirmLabel: say('Purge combined', 'Delete'),
       danger:       true,
     })
     if (!ok) return
@@ -3889,7 +3913,7 @@ function MaintenanceTab({ noWon }) {   // noWon: the new Set-up page never offer
         filter: (folder, f) => folder !== '_master' && f.name === '99-combined.pdf',
       })
       setResults(prev => ({ ...prev, combined_pdfs: { ok: true, ...r, ts: timestamp() } }))
-      toastSuccess(`Purged ${r.deleted} combined PDF${r.deleted === 1 ? '' : 's'}${r.failed > 0 ? ` (${r.failed} failed)` : ''}.`)
+      toastSuccess(`${say('Purged', 'Deleted')} ${r.deleted} ${say('combined', 'joined')} PDF${r.deleted === 1 ? '' : 's'}${r.failed > 0 ? ` (${r.failed} failed)` : ''}.`)
     } catch (e) {
       setResults(prev => ({ ...prev, combined_pdfs: { ok: false, message: e?.message || String(e) } }))
       toastError(e, 'Cleanup failed.')
@@ -3979,20 +4003,22 @@ function MaintenanceTab({ noWon }) {   // noWon: the new Set-up page never offer
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 720 }}>
       <CleanupCard
-        title="Purge legacy quote PDFs"
-        body={<>Pre-Phase-81.5 quote PDFs were stored as <code style={codeChip}>quote-pdfs/&lt;ref&gt;/&lt;timestamp&gt;.pdf</code> — every WhatsApp send produced a new file. New code writes a single <code style={codeChip}>quote-pdfs/&lt;ref&gt;.pdf</code> per quote and overwrites on every regen. This removes the old folder-layout files. Flat-path files kept.</>}
-        ctaLabel="Purge legacy PDFs"
+        title={say('Purge legacy quote PDFs', 'Old quote PDFs')}
+        body={say(<>Pre-Phase-81.5 quote PDFs were stored as <code style={codeChip}>quote-pdfs/&lt;ref&gt;/&lt;timestamp&gt;.pdf</code> — every WhatsApp send produced a new file. New code writes a single <code style={codeChip}>quote-pdfs/&lt;ref&gt;.pdf</code> per quote and overwrites on every regen. This removes the old folder-layout files. Flat-path files kept.</>,
+          <>Earlier, every WhatsApp send saved a new copy of the quote PDF. This deletes all those old copies. PDFs saved the new way, one per quote, are kept.</>)}
+        ctaLabel={say('Purge legacy PDFs', 'Delete old PDFs')}
         onClick={purgeLegacyQuotePdfs}
         busy={busyKey === 'legacy_pdfs'}
         disabled={!!busyKey}
         progress={busyKey === 'legacy_pdfs' ? progress : null}
         result={results.legacy_pdfs}
-        resultNoun="legacy file"
+        resultNoun={say('legacy file', 'old file')}
       />
       <CleanupCard
-        title="Purge govt combined PDFs"
-        body={<>Government proposal "Combined PDF" output (locked cover + merged attachments) is stored at <code style={codeChip}>quote-attachments/&lt;quote_id&gt;/99-combined.pdf</code>. This removes those output snapshots only. Master defaults + per-proposal OC/PO uploads are KEPT. Reps regenerate the combined PDF on demand.</>}
-        ctaLabel="Purge combined PDFs"
+        title={say('Purge govt combined PDFs', 'Joined government PDFs')}
+        body={say(<>Government proposal "Combined PDF" output (locked cover + merged attachments) is stored at <code style={codeChip}>quote-attachments/&lt;quote_id&gt;/99-combined.pdf</code>. This removes those output snapshots only. Master defaults + per-proposal OC/PO uploads are KEPT. Reps regenerate the combined PDF on demand.</>,
+          <>The letter and its attachments joined into one file. This deletes only the joined files. The attachments, OC copies and purchase orders are kept, and the joined PDF can be made again any time.</>)}
+        ctaLabel={say('Purge combined PDFs', 'Delete joined PDFs')}
         onClick={purgeGovtCombinedPdfs}
         busy={busyKey === 'combined_pdfs'}
         disabled={!!busyKey}
