@@ -167,7 +167,7 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .hrn .adm.tm-side>.box{margin:0 0 16px}
 .hrn .adm .fc.wrap{flex-wrap:wrap;overflow:visible;margin-bottom:0}
 .hrn .adm.tm-side .pt{margin-bottom:10px}
-@media(max-width:1240px){.pl-split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1300px){.pl-split{grid-template-columns:minmax(0,1fr)}}
 /* old lists in the new look: white active chips, outlined buttons, calm table heads, readable text */
 .adm-old :is(.tt-seg,.v2d-tab-row,.lead-filter-tabs){background:none;border:0;padding:0;gap:8px;border-radius:0;display:flex;flex-wrap:wrap;width:auto}
 .adm-old :is(.tt-seg button,.v2d-tab-pill,.lead-filter-tab,.tt-chip){min-height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--v2-line);color:var(--v2-ink-1);background:none;font-size:13px;font-weight:600;letter-spacing:0;display:inline-flex;align-items:center;gap:6px}
@@ -187,7 +187,19 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .sl-leads button[title^="Open "]>div:first-child,.adm-old .sl-leads button[title$=" leads"]>div:first-child{background:var(--v2-green)!important;box-shadow:none!important}
 .adm-old .sl-leads button:is([title^="Open "],[title$=" leads"]):last-child>div:first-child{background:var(--v2-blue)!important}
 /* Add person sits on the search line */
-@media(min-width:861px){.adm-old .pl-team .v2d-team{position:relative}.adm-old .pl-team .tm-add{position:absolute;right:0;top:0}}
+@media(min-width:861px){.adm-old .pl-team .v2d-team{position:relative}.adm-old .pl-team .tm-add{position:absolute;right:0;top:0}
+/* keep room for Add person, so it never covers the Working now / Left chips */
+.adm-old .pl-team .tm-add+div{padding-right:146px}.adm-old .pl-team .tm-add+div>.v2d-search{flex-basis:180px!important}}
+/* small laptop: HR boxes stay on the right and the list stays a table (the shared table turns into phone rows at 760px) */
+@media(min-width:1301px){@container (max-width:760px){
+.adm-old .pl-team .tt-row{grid-template-columns:1.6fr 1fr 1.5fr 1.1fr .9fr 52px;gap:8px;padding:6px 12px}
+.adm-old .pl-team .tt-h{display:grid;font-size:12px;letter-spacing:.02em}
+.adm-old .pl-team .tt-h>*{white-space:normal}
+.adm-old .pl-team .tt-row>span:nth-child(2){display:inline-flex;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.adm-old .pl-team .tt-row>span:nth-child(2) svg{display:none}
+.adm-old .pl-team .tt-row>span:nth-child(5),.adm-old .pl-team .tt-t>span:nth-child(3),.adm-old .pl-team .tt-t>span:nth-child(4){display:block}
+.adm-old .pl-team .tt-bar{width:44px}
+}}
 .adm-old .pl-team .tt-t{background:none}
 /* WhatsApp: the list uses the full width until a chat is opened */
 @media(min-width:861px){
