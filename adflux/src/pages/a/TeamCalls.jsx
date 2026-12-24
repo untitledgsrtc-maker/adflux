@@ -144,6 +144,8 @@ function CallSheet({ call, who, onClose, onLead }) {
     const { data, error } = await supabase.from('call_insights')
       .select('call_id, status, summary, client_said, objections, offer_explained, next_step, coaching, worth_listening, transcript, error, customer_mood, mood_reason, service_score, complaint, complaint_text')
       .eq('call_id', id).maybeSingle()
+    // the saved error is the provider's raw reply; say the common one in plain words
+    if (/insufficient_quota|no credits/i.test(data?.error || '')) data.error = 'the OpenAI account has no credit left. Add credit, then tap Write AI note.'
     setNote(error ? null : data || {})
   }, [id])
   useEffect(() => { setNote(undefined); read() }, [read])

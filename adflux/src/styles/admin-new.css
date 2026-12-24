@@ -552,3 +552,7 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old label>svg,.adm-old label>span>svg{display:inline-block;vertical-align:-2px}
 .adm-old .md-b>.fg+.fg{margin-top:12px}
 .adm-old .md-b>.fg+label{margin-top:8px!important}
+/* Old pop-ups: the save button beside Cancel is the yellow one */
+.adm-old [class^=sl-] .v2d-btn-ghost+.v2d-cta{background:var(--v2-yellow);color:var(--accent-fg);border-color:transparent}
+.hrn .adm .fc{scrollbar-width:none}.hrn .adm .fc::-webkit-scrollbar{display:none}
+.adm-old .md-b>.fg+p{margin-top:4px!important}
