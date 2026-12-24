@@ -775,3 +775,16 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .wk-glass .wk-row>.wk-input[type=search],.adm-old .wk-glass .wk-row>select.wk-input{flex:1 1 100%;width:100%!important;max-width:none!important}
 .adm-old .wk-glass .wk-seg{margin-top:12px}
 }
+/* Phase 963.56 phone check: "Earned" tag was dark on dark; readable chart labels; full district names; taller row buttons */
+.adm-old .staff-table span[style*="--accent-soft"][style*="--accent-fg"]{color:var(--v2-yellow)!important}
+.adm-old svg[viewBox="0 0 150 150"] text:last-child{font-size:12px;letter-spacing:0}
+.adm-old svg[viewBox="0 0 560 200"] text{font-size:12px}
+.adm-old .su.auto td.num{white-space:nowrap}
+@media(max-width:860px){
+.adm-old div:has(>svg[viewBox="0 0 560 200"]){overflow-x:auto}
+.adm-old svg[viewBox="0 0 560 200"]{min-width:560px}
+.adm-old .su.auto .govt-master{overflow-x:auto}
+.adm-old .su.auto .govt-table{min-width:540px}
+.adm-old :is(.staff-table,.govt-table,.qr-row) td button,.adm-old td select{min-height:36px!important}
+.adm-old .sl-followups .lead-root>details{margin-top:20px}
+}
