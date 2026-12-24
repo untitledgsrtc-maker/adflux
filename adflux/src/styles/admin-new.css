@@ -622,3 +622,21 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .emb-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:0 0 16px}
 .adm-old .ofn{background:transparent}
 @media(max-width:860px){.adm-old .emb-acts>.btn{flex:1 1 auto}}
+
+/* Phase 963.44: government proposal, New lead, New quote and the quote steps when opened from the new admin. Look only; the letter itself reads none of these. */
+.adm-in :is(.v2d-wiz,.v2d-create-other){--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--border:var(--v2-line);--border-strong:var(--v2-line-2)}
+.adm-in .v2d-create-other .v2d-page-kicker{display:none}
+.adm-in .v2d-create-other .v2d-page-title{font-size:22px;font-weight:600;letter-spacing:0}
+.adm-in :is(.govt-master,.govt-chooser,.govt-wiz,.lead-root:has(>.lead-page-head)){max-width:none!important;margin:0!important;padding:0;--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--border:var(--v2-line);--border-strong:var(--v2-line-2)}
+.adm-in .govt-chooser__head{text-align:left;margin-bottom:20px}
+.adm-in .govt-chooser__sub{margin:4px 0 0;max-width:none}
+.adm-in :is(.govt-chooser__kicker,.govt-wiz__kicker,.govt-master__kicker,.lead-page-eyebrow){display:none}
+.adm-in :is(.govt-chooser__title,.govt-wiz__title,.govt-master__title,.lead-page-title){font-family:var(--font-display);font-size:22px;font-weight:600;letter-spacing:0;margin:0}
+.adm-in .govt-chip{background:none;border:1px solid var(--border-strong);color:var(--text-muted)}
+.adm-in :is(.govt-wiz__btn,.govt-wiz__back,.lead-root:has(>.lead-page-head) .lead-btn){min-height:44px;height:auto;padding:0 16px;border-radius:var(--v2-r-sm);font-size:14px;font-weight:600}
+.adm-in :is(.govt-wiz__btn:not(.govt-wiz__btn--primary),.govt-wiz__back,.lead-root:has(>.lead-page-head) .lead-btn:not(.lead-btn-primary)){background:none;border:1px solid var(--border-strong);color:var(--text)}
+.adm-in :is(.govt-wiz__btn:not(.govt-wiz__btn--primary),.govt-wiz__back,.lead-root:has(>.lead-page-head) .lead-btn:not(.lead-btn-primary)):hover:not(:disabled){background:var(--surface-2)}
+.adm-in .lead-root:has(>.lead-page-head) :is(.lead-chip,.lead-radio-grp .opt){min-height:44px;background:none;border:1px solid var(--border-strong);color:var(--text)}
+.adm-in .lead-root:has(>.lead-page-head) :is(.lead-chip.on,.lead-chip.active,.lead-chip[aria-pressed=true],.lead-radio-grp .opt.on){background:var(--text);border-color:var(--text);color:var(--bg)}
+.adm-in .lead-root:has(>.lead-page-head) .lead-inp{min-height:44px}
+@media(max-width:719px){.adm-in .govt-master__head>div:last-child{width:100%}.adm-in .govt-master__head .govt-wiz__btn{flex:1 1 40%;justify-content:center}}
