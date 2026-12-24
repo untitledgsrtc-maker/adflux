@@ -148,7 +148,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
       </div>
     </div>
     <HrSheet open={bigMap} onClose={() => setBigMap(false)} title="Live map" footer={<button type="button" className="btn o" onClick={() => setBigMap(false)}>Close</button>}>
-      <LiveFieldMap users={live} pingByUser={pings} activeIds={active} height="min(60vh, 520px)" /><MapKey />
+      <BigMap users={live} pingByUser={pings} activeIds={active} /><MapKey />
       <p className="note">Tap a photo to see who it is. Telecallers and office staff are not on the map.</p>
     </HrSheet>
     <AdminPushModal target={alertTo} onClose={() => setAlertTo(null)} />
@@ -160,6 +160,15 @@ function Now({ nav, period, fix, setFix, tabs }) {
       </div>)}
     </HrSheet>
   </>
+}
+
+// LiveFieldMap centres itself on Vadodara up to 0.8 s after it opens. Here everyone is known at once, so the pins wait
+// for that: then the map fits all of them, and the photos have loaded.
+const NOBODY = new Set()
+function BigMap({ activeIds, ...rest }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setReady(true), 1500); return () => clearTimeout(t) }, [])
+  return <LiveFieldMap {...rest} activeIds={ready ? activeIds : NOBODY} height="min(60vh, 520px)" />
 }
 
 // ring colours of LiveFieldMap
