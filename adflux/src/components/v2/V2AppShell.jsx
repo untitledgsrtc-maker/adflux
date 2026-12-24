@@ -1190,7 +1190,7 @@ export function V2AppShell() {
           </div>
         )}
 
-        <div className="v2d-content">
+        <div className={`v2d-content${adminInner ? ' adm-in' : ''}`}>
           {/* Phase 180 — in-app APK update banner. Native-only + dismissible;
               inert on web and until a newer app_version row is published. */}
           <AppUpdateBanner />

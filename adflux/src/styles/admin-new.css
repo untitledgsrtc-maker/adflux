@@ -560,3 +560,59 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .hrn .adm .bars em{white-space:nowrap}
 .adm-old .fc{scrollbar-width:none}.adm-old .fc::-webkit-scrollbar{display:none}
 @media(max-width:760px){.hrn .adm .sti small:not(.s),.hrn .adm .row .tx b,.hrn:has(.adm) .who2 b{white-space:normal}}
+
+/* Phase 963.42 - inside of the lead and quote pages when opened from the new admin (.adm-in is set by the shell for the owner only). Look only. */
+.adm-in :is(.lead-root:has(>.lead-hero-card),.page:has(>.qd-head)){max-width:none;padding-left:0;padding-right:0;padding-top:0;--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--border:var(--v2-line);--border-strong:var(--v2-line-2)}
+.adm-in .lead-root:has(>.lead-hero-card) :is(.lead-hero-card,.lead-detail-body .lead-card),.adm-in .page:has(>.qd-head) :is(.card,.ps-card){border:1px solid var(--border);border-radius:var(--v2-r);background:var(--surface);box-shadow:none}
+.adm-in .lead-detail-body .lead-card-title,.adm-in .page:has(>.qd-head) :is(.card-t,.ps-title){font-family:var(--font-sans);font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted)}
+.adm-in .lead-detail-body .lead-card-head,.adm-in .page:has(>.qd-head) .card-h{border-bottom:0;padding-bottom:4px}
+.adm-in .lead-hero-actions .lead-btn,.adm-in .page>.qd-head :is(.qd-head>.btn,.qd-head>div>.btn){min-height:44px;height:auto;width:auto!important;padding:0 16px;border-radius:var(--v2-r-sm);font-size:14px;font-weight:600}
+.adm-in .lead-hero-actions .lead-btn:not(.lead-btn-primary),.adm-in .page>.qd-head :is(.qd-head>.btn,.qd-head>div>.btn){background:none;border:1px solid var(--border-strong)}
+.adm-in .page>.qd-head :is(.qd-head>.btn,.qd-head>div>.btn):not([style*="--red"]){color:var(--text)}
+.adm-in .lead-hero-actions .lead-btn:not(.lead-btn-primary):hover,.adm-in .page>.qd-head :is(.qd-head>.btn,.qd-head>div>.btn):hover:not(:disabled){background:var(--surface-2)}
+/* lead */
+.adm-in .lead-hero-top a[href^="tel:"]{background:none!important;border:1px solid var(--border-strong)!important;color:var(--text)!important;box-shadow:none!important}
+.adm-in .lead-hero-value-num.has-val{color:var(--text)}
+.adm-in .lead-hero-actions-grid{display:flex!important;flex-wrap:wrap;gap:8px!important;width:auto;margin:0}
+.adm-in .lead-detail-body{align-items:start}
+.adm-in .lead-root:has(>.lead-hero-card) .lead-detail-body .lead-card .lead-card{border:0;border-top:1px solid var(--border);border-radius:0}
+.adm-in .lead-detail-body .lead-card .lead-card>.lead-card-head .lead-card-sub{margin:0;white-space:nowrap}
+.adm-in .lead-detail-body .lead-card .lead-card>.lead-card-head .lead-card-sub>svg{display:inline;margin-left:10px}
+.adm-in .lead-detail-body .tl-icon{border-radius:999px;background:var(--surface-2);color:var(--text)}
+.adm-in .lead-detail-body .lead-card-body{gap:0!important;padding:0 18px 8px}
+.adm-in .lead-detail-body .lead-card-body>*{background:none!important;border:0!important;border-radius:0!important;padding:12px 0!important}
+.adm-in .lead-detail-body .lead-card-body>*+*{border-top:1px solid var(--border)!important}
+.adm-in .lead-hero-actions>.lead-btn{margin:0!important}
+@media(min-width:1100px){
+/* score and follow-ups on top, details on the right, the timeline under them */
+.adm-in .lead-detail-body{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(6,auto) 1fr}
+.adm-in .lead-detail-body>.lead-card{grid-column:1/3;grid-row:2/-1}
+.adm-in .lead-detail-body>div:not(.lead-card){display:contents!important}
+.adm-in .lead-detail-body>div:not(.lead-card)>*{grid-column:3}
+.adm-in .lead-detail-body>div:not(.lead-card)>:nth-child(1){grid-column:1;grid-row:1}
+.adm-in .lead-detail-body>div:not(.lead-card)>:nth-child(2){grid-row:1/3}
+.adm-in .lead-detail-body>div:not(.lead-card)>:nth-child(3){grid-column:2;grid-row:1}
+}
+/* quote */
+.adm-in .page:has(>.qd-head)>.card [style*="--font-display"]{font-weight:600;letter-spacing:0!important}
+.adm-in .page>.qd-head~div .btn-y{min-height:44px;border-radius:var(--v2-r-sm)}
+.adm-in .page:has(>.qd-head)>.card [style*="var(--y)"]{color:var(--text)!important}
+.adm-in .page>.qd-head~div[style*="padding: 5px"]{background:none!important;border:0!important;padding:0!important;gap:8px!important}
+.adm-in .page>.qd-head~div[style*="padding: 5px"]>button{flex:none!important;min-height:44px;padding:0 14px!important;border-radius:999px!important;border:1px solid var(--border-strong)!important;background:none!important;color:var(--text)!important;font-size:13px!important;font-weight:600!important}
+.adm-in .page>.qd-head~div[style*="padding: 5px"]>button[style*="var(--y)"]{background:var(--text)!important;border-color:var(--text)!important;color:var(--bg)!important}
+.adm-in .page>.qd-head~div:has(>.card+.card){display:grid!important;gap:16px!important;grid-template-columns:minmax(0,1fr)}
+.adm-in .page>.qd-head~div:has(>.card+.card)>*{order:4}
+.adm-in .page>.qd-head~div:has(>.card+.card)>.card:nth-child(2){order:1}
+.adm-in .page>.qd-head~div:has(>.card+.card)>.ps-card{order:2}
+.adm-in .page>.qd-head~div:has(>.card+.card)>.card:first-child{order:3}
+@media(min-width:1360px){
+.adm-in .page>.qd-head~div:has(>.card+.card){grid-template-columns:minmax(0,2fr) minmax(0,1fr);grid-template-rows:auto 1fr}
+.adm-in .page>.qd-head~div:has(>.card+.card)>*{grid-column:1/-1}
+.adm-in .page>.qd-head~div:has(>.card+.card)>.card:nth-child(2){grid-column:1;grid-row:1/3}
+.adm-in .page>.qd-head~div:has(>.card+.card)>.ps-card{grid-column:2;grid-row:1}
+.adm-in .page>.qd-head~div:has(>.card+.card)>.card:first-child{grid-column:2;grid-row:2}
+}
+@media(max-width:719px){.adm-in .lead-hero-actions-grid{width:100%}.adm-in .lead-hero-actions-grid .lead-btn{flex:1 1 40%}.adm-in .page>.qd-head :is(.qd-head>.btn,.qd-head>div>.btn){flex:1 1 auto;justify-content:center}.adm-in .page>.qd-head>.btn:first-child{flex:none}
+.adm-in .lead-hero-actions>.lead-btn{flex:1 1 100%;justify-content:center}
+.adm-in .page:has(>.qd-head)>.card>div>div+div[style*="right"]{width:100%;text-align:left!important}
+.adm-in .page:has(>.qd-head)>.card [style*="top: 110%"]{right:auto!important;left:0}}
