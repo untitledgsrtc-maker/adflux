@@ -881,9 +881,18 @@ export function V2AppShell() {
     return [...arr, ...extra]
   }
   // Phase 574 — Team Evening is admin + sales manager only; co_owner shares ADMIN_NAV but is govt-scoped (section 42).
-  const nav = withOnboarding(withTeam(withSalesHeadApprovals(
+  // Phase 955 - office new-page people on another role's menu (Dixita, Diya, Riya) get My hours like office staff:
+  // My hours + Me replace the old My profile page (same hours, calendar, photo), or come right after My Work when there is none.
+  const withOfficeHours = (arr) => {
+    if (isStaff || !isOfficeNew(profile) || arr.some((n) => n.to === '/o/hours')) return arr
+    const add = [{ to: '/o/hours', label: 'My hours', icon: ClockIcon }, { to: '/o/me', label: 'Me', icon: UserRound }].filter((x) => !arr.some((n) => n.label === x.label))   // Riya's HR menu keeps its own Me
+    const rest = arr.filter((n) => n.to !== '/work-profile')
+    const i = arr.some((n) => n.to === '/work-profile') ? arr.findIndex((n) => n.to === '/work-profile') - 1 : rest.findIndex((n) => n.to === '/my-work')
+    return i < -1 || (i === -1 && !arr.some((n) => n.to === '/work-profile')) ? arr : [...rest.slice(0, i + 1), ...add, ...rest.slice(i + 1)]
+  }
+  const nav = withOfficeHours(withOnboarding(withTeam(withSalesHeadApprovals(
     baseNav.filter((n) => (n.to !== '/coach' || profile?.role === 'admin' || profile?.role === 'hr' || profile?.team_role === 'sales_manager')
-      && (n.to !== '/admin/lead-cost' || profile?.role === 'admin')))))
+      && (n.to !== '/admin/lead-cost' || profile?.role === 'admin'))))))
   const mobileNav = withTeam(baseMobileNav)
 
   // Topbar search — commits to the shared quote-filter store and
