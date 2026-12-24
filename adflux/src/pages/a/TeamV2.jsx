@@ -26,7 +26,7 @@ import MyWorkV2 from '../v2/MyWorkV2'
 import OfficeTodayV2 from '../o/OfficeTodayV2'
 import OfficeHoursV2 from '../o/OfficeHoursV2'
 import TeamCalls from './TeamCalls'
-import WorkOverview from './WorkOverview'
+import { workUi } from './WorkNew'
 import MondayV2 from '../h/MondayV2'
 import { VOICE_TYPING } from '../../utils/voiceTyping'
 import { Page, Old, periodText, Loading, Failed, Hero, Tiles, Tabs, ChipRow, Gh, Box, Kv, Bar, Ring, Table, rs } from './adminUi'
@@ -68,7 +68,7 @@ export default function AdminTeamV2() {
       </HrSheet>
     </Page>
     {tab === 'evening' && <Old><CoachTeamV2 plain /></Old>}
-    {tab === 'work' && <Old><TeamWorkV2 Overview={WorkOverview} /></Old>}
+    {tab === 'work' && <Old><TeamWorkV2 ui={workUi} /></Old>}
     {tab === 'mine' && <Mine />}
     {tab === 'monday' && <Old><MondayV2 Tiles={Tiles} /></Old>}
   </>

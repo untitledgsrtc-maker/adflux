@@ -1,7 +1,7 @@
 // src/pages/v2/TeamWorkV2.jsx - Phase 365. The head / admin view of the Work module:
 // Overview, Tasks board, People (live timers + who is on the timeclock), Clients, Timeline,
 // Hours & cost (cost = admin + accounts only), Approvals (added-later time).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Plus, Loader2, Check, X, AlertTriangle, Repeat, Pencil, GitMerge, Archive, ArchiveRestore, Building2, Calendar } from 'lucide-react'
 import '../../styles/work.css'
@@ -31,8 +31,13 @@ const TABS = [['people', 'People'], ['timeline', 'Timeline'], ['hours', 'Hours a
   ['approvals', 'Approvals'], ['activity', 'Activity'], ['insights', 'Insights'], ['setup', 'Setup']]
 const RANGES = [['today', 'Today'], ['yesterday', 'Yesterday'], ['7', 'Past 7 days'], ['30', 'Past 30 days'], ['custom', 'Pick a date']]
 
-// Overview: a component from the owner's new Team page only; adds the design's Overview tab in front
-export default function TeamWorkV2({ Overview }) {
+// Owner's new Team page only (pages/a/WorkNew.jsx passes `ui`): its tab order and its own Overview, tiles, hours and client cards.
+// Everyone else gets no `ui`, so NewUi is null and the page below is unchanged.
+const NEW_TABS = [['overview', 'Overview'], ['tasks', 'Tasks'], ['people', 'People'], ['timeline', 'Timeline'], ['hours', 'Hours and cost'], ['clients', 'Clients'],
+  ['calendar', 'Calendar'], ['activity', 'Activity'], ['insights', 'Insights'], ['approvals', 'Approvals'], ['setup', 'Repeating tasks']]
+const NewUi = createContext(null)
+
+export default function TeamWorkV2({ ui }) {
   const { profile, loading: authLoading } = useAuth()
   const uid = profile?.id
   const role = profile?.role
@@ -43,7 +48,7 @@ export default function TeamWorkV2({ Overview }) {
   const viewOnly = role === 'hr'
   const today = istTodayISO()
 
-  const [tab, setTab] = useState(Overview ? 'overview' : 'people')
+  const [tab, setTab] = useState(ui ? 'overview' : 'people')
   const [range, setRange] = useState('today')
   const [custom, setCustom] = useState(today)
   const [loading, setLoading] = useState(true)
@@ -69,6 +74,7 @@ export default function TeamWorkV2({ Overview }) {
   const [fClient, setFClient] = useState('')
   const [postponing, setPostponing] = useState(null)   // item being postponed (Postpone box)
   const [onlyLate, setOnlyLate] = useState(false)   // Phase 515: board shows only overdue open tasks
+  const [onlyStatus, setOnlyStatus] = useState('')   // owner's new page: a tile shows one column
   const [showLater, setShowLater] = useState(false)   // Tasks board: also show open tasks due after the chosen range
   const [busy, setBusy] = useState(false)
   const latch = useRef(false)
@@ -168,6 +174,7 @@ export default function TeamWorkV2({ Overview }) {
   const runBy = useMemo(() => { const m = {}; running.forEach((r) => { m[r.user_id] = r }); return m }, [running])
   const taskCostByTask = costMap
 
+  const isStuck = (p) => p.status === 'in_process' && !!p.created_at && Date.parse(p.created_at) < Date.parse(dayStartISO(addDaysISO(today, -2))) && !recentPartIds.has(p.id) && !running.some((r) => r.part_id === p.id)
   const items = useMemo(() => {
     const total = {}, done = {}
     parts.forEach((p) => { total[p.task_id] = (total[p.task_id] || 0) + 1; if (p.status === 'finished') done[p.task_id] = (done[p.task_id] || 0) + 1 })
@@ -186,7 +193,7 @@ export default function TeamWorkV2({ Overview }) {
       return showLater || p.status === 'in_process' || !d || d <= addDaysISO(to, 2) || isNewPart(p)
     }
     return parts
-      .filter((p) => inRange(p) && (!taskQ.trim() || (p.task?.title || '').toLowerCase().includes(taskQ.trim().toLowerCase()) || (p.label || '').toLowerCase().includes(taskQ.trim().toLowerCase())) && (!fPerson || p.assignee_id === fPerson) && (!fClient || p.task?.project_id === fClient) && (!onlyLate || (p.status !== 'finished' && p.status !== 'postponed' && dueState(p.due_date || p.task?.due_date, p.status).cls === 'bad')))
+      .filter((p) => inRange(p) && (!taskQ.trim() || (p.task?.title || '').toLowerCase().includes(taskQ.trim().toLowerCase()) || (p.label || '').toLowerCase().includes(taskQ.trim().toLowerCase())) && (!fPerson || p.assignee_id === fPerson) && (!fClient || p.task?.project_id === fClient) && (ui || !onlyLate || (p.status !== 'finished' && p.status !== 'postponed' && dueState(p.due_date || p.task?.due_date, p.status).cls === 'bad')))
       .map((p) => ({
         postponedUntil: p.postponed_until, postponeCount: p.postpone_count || 0,
         postponedBy: [...(p.postponed_by_users || []).map((id) => nameOf(id)), p.postponed_by_client ? `${p.postponed_by_client} (client)` : ''].filter(Boolean).join(', '),
@@ -194,9 +201,9 @@ export default function TeamWorkV2({ Overview }) {
         urgent: !!p.task?.is_urgent, client: projName(p.task?.project_id), due: p.due_date || p.task?.due_date, dueTime: p.due_time, assigneeId: p.assignee_id,
         assigneeName: nameOf(p.assignee_id), assigneePhoto: users.find((u) => u.id === p.assignee_id)?.profile_image_url || null, partsTotal: total[p.task_id] || 1, partsDone: done[p.task_id] || 0,
         seconds: taskCostByTask[p.task_id]?.seconds ?? p.seconds, cost: taskCostByTask[p.task_id]?.cost ?? null,
-        stuck: p.status === 'in_process' && !!p.created_at && Date.parse(p.created_at) < Date.parse(dayStartISO(addDaysISO(today, -2))) && !recentPartIds.has(p.id) && !running.some((r) => r.part_id === p.id),
+        stuck: isStuck(p),
       }))
-  }, [parts, fPerson, fClient, projName, nameOf, taskCostByTask, users, from, to, showLater, today, onlyLate, taskQ, recentPartIds, running])
+  }, [parts, fPerson, fClient, projName, nameOf, taskCostByTask, users, from, to, showLater, today, onlyLate, ui, taskQ, recentPartIds, running])
   const laterCount = useMemo(() => showLater ? 0 : parts.filter((p) => p.status !== 'finished' && p.status !== 'postponed' && p.status !== 'in_process' && (p.due_date || p.task?.due_date) > addDaysISO(to, 2) && !(!p.task?.is_auto && p.created_at && new Date(p.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) === today) && (!fPerson || p.assignee_id === fPerson) && (!fClient || p.task?.project_id === fClient)).length, [parts, to, today, showLater, fPerson, fClient])
 
   if (authLoading || !uid) return null
@@ -209,51 +216,70 @@ export default function TeamWorkV2({ Overview }) {
     if (p.task_id && p.task?.project_id) taskClient[p.task_id] = projName(p.task.project_id)
     if (p.task_id && p.assignee_id) { const a = (taskPeople[p.task_id] = taskPeople[p.task_id] || []); if (!a.includes(p.assignee_id)) a.push(p.assignee_id) }
   })
-  const lateOnBoard = items.filter((i) => i.status !== 'finished' && i.status !== 'postponed' && dueState(i.due, i.status).cls === 'bad').length   // Phase 521: same filtered list the board shows
+  const isLateItem = (i) => i.status !== 'finished' && i.status !== 'postponed' && dueState(i.due, i.status).cls === 'bad'
+  const boardItems = ui ? items.filter((i) => (!onlyLate || isLateItem(i)) && (!onlyStatus || i.status === onlyStatus)) : items
+  const pickStatus = (k) => { setOnlyLate(false); setOnlyStatus((v) => (v === k ? '' : k)) }
+  const pickLate = () => { setOnlyStatus(''); setOnlyLate((v) => !v) }
+  const lateOnBoard = items.filter(isLateItem).length   // Phase 521: same filtered list the board shows
   const isTodayRange = from === today && to === today
   const memberIds = members.map((m) => m.user_id)
   const firedToday = parts.filter((p) => p.task?.template_id && p.task?.created_at >= dayStartISO(today))
 
-  return (
-    <div className="wk wk-glass" ref={pageRef}>
-      {isHead && !loading && <div className="ofn" style={{ background: 'transparent' }}>
-        <TeamTop teamSecs={(report?.by_person || []).reduce((t, x) => t + Number(x.seconds || 0), 0)} members={members} running={running} parts={parts} users={users} uid={uid} pending={pending} shares={shares}
-          viewOnly={viewOnly} canSend={['admin', 'co_owner', 'hr'].includes(role)} busy={busy} setBusy={setBusy} latch={latch}
-          onApprove={() => setTab('approvals')} onNewTask={() => setNewTask(true)} />
-      </div>}
-      {tab !== 'insights' && (
+  const openTasks = (client = '') => { setFClient(client); setFPerson(''); setTaskQ(''); setOnlyLate(false); setOnlyStatus(''); setShowLater(true); setTab('tasks') }
+  const laterBtn = (laterCount > 0 || showLater) && (
+    <button className="wk-btn o sm" onClick={() => setShowLater((v) => !v)}>
+      {showLater ? 'Hide later tasks' : `Show ${laterCount} later task${laterCount === 1 ? '' : 's'}`}
+    </button>
+  )
+  const datesRow = tab !== 'insights' && (
         <div className="wk-row" style={{ justifyContent: 'flex-start', flexWrap: 'wrap', marginBottom: 14 }}>
-          <span className="wk-eyb">Filters</span>
+          {!ui && <span className="wk-eyb">Filters</span>}
           <div className="wk-tabs" style={{ margin: 0 }}>
-            {RANGES.filter(([k]) => k !== 'custom').map(([k, l]) => <button key={k} className={`wk-tab${range === k ? ' on' : ''}`} onClick={() => setRange(k)}>{l}</button>)}
+            {RANGES.filter(([k]) => ui || k !== 'custom').map(([k, l]) => <button key={k} className={`wk-tab${range === k ? ' on' : ''}`} onClick={() => setRange(k)}>{l}</button>)}
           </div>
-          <button className={`wk-btn ${range === 'custom' ? 'y' : 'o'}`} onClick={() => setRange('custom')}><Calendar size={16} aria-hidden="true" /> Pick a date</button>
+          {!ui && <button className={`wk-btn ${range === 'custom' ? 'y' : 'o'}`} onClick={() => setRange('custom')}><Calendar size={16} aria-hidden="true" /> Pick a date</button>}
           {range === 'custom' && <DateField className="wk-input" style={{ width: 170 }} value={custom} max={today} onChange={(e) => setCustom(e.target.value)} aria-label="Pick a date" />}
         </div>
-      )}
+      )
+  const tabsRow = (
+    <div className="wk-tabs" role="tablist" style={{ width: '100%', display: 'flex', overflowX: 'auto' }}>
+      {(ui ? NEW_TABS : TABS).filter(([k]) => (k !== 'insights' || isAdmin) && !(viewOnly && k === 'activity')   /* Phase 673: HR approves forgotten time again */).map(([k, l]) => (
+        <button key={k} role="tab" aria-selected={tab === k} className={`wk-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>
+          {l}{k === 'approvals' && pending.length > 0 && <span className="wk-cnt">{pending.length}</span>}
+        </button>
+      ))}
+    </div>
+  )
+  const top = (neat) => (
+    <TeamTop neat={neat} teamSecs={(report?.by_person || []).reduce((t, x) => t + Number(x.seconds || 0), 0)} members={members} running={running} parts={parts} users={users} uid={uid} pending={pending} shares={shares}
+          viewOnly={viewOnly} canSend={['admin', 'co_owner', 'hr'].includes(role)} busy={busy} setBusy={setBusy} latch={latch}
+          onApprove={() => setTab('approvals')} onNewTask={() => setNewTask(true)} />
+  )
 
-      <div className="wk-tabs" role="tablist" style={{ width: '100%', display: 'flex', overflowX: 'auto' }}>
-        {(Overview ? [['overview', 'Overview'], ...TABS] : TABS).filter(([k]) => (k !== 'insights' || isAdmin) && !(viewOnly && k === 'activity')   /* Phase 673: HR approves forgotten time again */).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={`wk-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>
-            {l}{k === 'approvals' && pending.length > 0 && <span className="wk-cnt">{pending.length}</span>}
-          </button>
-        ))}
-      </div>
+  return (
+    <NewUi.Provider value={ui || null}>
+    <div className="wk wk-glass" ref={pageRef}>
+      {!ui && isHead && !loading && <div className="ofn" style={{ background: 'transparent' }}>{top()}</div>}
+      {!ui && datesRow}
+      {tabsRow}
+      {ui && <div className="wk-bar2">{datesRow}{isHead && !loading && top('actions')}</div>}
+      {ui && tab === 'overview' && isHead && !loading && top('report')}
 
       {err && <div className="wk-err" role="alert"><span>{err}</span><button className="wk-btn g sm" onClick={load}>Retry</button></div>}
       {loading && !err && <div className="wk-empty"><Loader2 className="spin" size={26} aria-hidden="true" /></div>}
 
-      {!loading && !err && Overview && tab === 'overview' && (
-        <Overview {...{ pending, parts, items, running, memberIds, templates, firedToday, nameOf, photoOf, projName, now, busy, rpc, setTab, setOpenTask }} />
+      {!loading && !err && ui && tab === 'overview' && (
+        <ui.Overview {...{ stuckParts: parts.filter(isStuck), openTasks, report, from, to, today, rangeLabel: isTodayRange ? 'today' : rangeLabel, pending, parts, items, running, memberIds, templates, firedToday, nameOf, photoOf, projName, now, busy, rpc, setTab, setOpenTask }} />
       )}
 
-      {!loading && !err && tab === 'setup' && (
+      {!loading && !err && (tab === 'setup' || tab === 'clients') && (
         <div style={{ display: 'grid', gap: 24 }}>
-          {!viewOnly && (
-            <ClientsTab projects={projects} report={report} cost={cost} canCost={canCost} parts={parts} nameOf={nameOf}
+          {!viewOnly && (!ui || tab === 'clients') && (
+            <ClientsTab projects={projects} report={report} cost={cost} canCost={canCost} parts={parts} nameOf={nameOf} onOpenTasks={openTasks}
               onAdd={async (n) => { try { await addProject(n); toastSuccess('Client added.') } catch (e) { toastError(e, 'Could not add.') } }}
               onUpdate={(id, name, active, merge) => rpc('work_update_project', { p_id: id, p_name: name, p_active: active, p_merge_into: merge || null })} />
           )}
+          {tab === 'setup' && <>
           <RepeatingTasksCard templates={templates} users={users} today={today} nameOf={nameOf} photoOf={photoOf} projName={projName} viewOnly={viewOnly} onChanged={load} />
           <div className="wk-card flush">
             <div className="wk-ch"><div><h3><span className="wk-tile"><Repeat size={16} aria-hidden="true" /></span>Fired this morning</h3><div className="wk-csub">Repeating tasks</div></div></div>
@@ -270,6 +296,7 @@ export default function TeamWorkV2({ Overview }) {
               </div>
             )}
           </div>
+          </>}
         </div>
       )}
       {!loading && !err && tab === 'calendar' && <WorkCalendar uid={uid} isHead defaultScope="all" nameOf={nameOf} onOpen={setOpenTask} />}
@@ -277,31 +304,33 @@ export default function TeamWorkV2({ Overview }) {
       {!loading && !err && tab === 'tasks' && (
         <>
           <HeroSegs eyebrow="Board · filtered" segs={[
-            ['In process', String(items.filter((i) => i.status === 'in_process').length), items.some((i) => i.stuck) ? `${items.filter((i) => i.stuck).length} with no time in 2 days` : 'Being worked on'],
-            ['Assigned', String(items.filter((i) => i.status === 'assigned').length), 'Not started'],
-            ['Overdue', String(lateOnBoard), onlyLate ? 'Showing overdue only' : 'Tap to filter', () => setOnlyLate((v) => !v), onlyLate],
+            ['In process', String(items.filter((i) => i.status === 'in_process').length), items.some((i) => i.stuck) ? `${items.filter((i) => i.stuck).length} with no time in 2 days` : 'Being worked on', ui && (() => pickStatus('in_process')), onlyStatus === 'in_process'],
+            ['Assigned', String(items.filter((i) => i.status === 'assigned').length), 'Not started', ui && (() => pickStatus('assigned')), onlyStatus === 'assigned'],
+            ['Overdue', String(lateOnBoard), ui ? 'Past the due date' : onlyLate ? 'Showing overdue only' : 'Tap to filter', pickLate, onlyLate],
+            ...(ui ? [['Finished', to < addDaysISO(today, -7) ? '-' : String(items.filter((i) => i.status === 'finished').length), to < addDaysISO(today, -7) ? 'Not kept for this old date' : from < addDaysISO(today, -7) ? 'Last 7 days only' : 'In these dates', () => pickStatus('finished'), onlyStatus === 'finished']] : []),
           ]} />
+          {ui && (onlyLate || onlyStatus) && (
+            <div className="wk-only">Showing {onlyLate ? 'overdue' : { in_process: 'in process', assigned: 'assigned', finished: 'finished' }[onlyStatus]} only
+              <button className="wk-btn o sm" onClick={() => { setOnlyLate(false); setOnlyStatus('') }}>Show all</button></div>
+          )}
           <div className="wk-row" style={{ justifyContent: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
             <input className="wk-input" style={{ width: 220 }} type="search" placeholder="Search tasks" value={taskQ} onChange={(e) => setTaskQ(e.target.value)} aria-label="Search tasks by name" />
             <select className="wk-input" style={{ width: 220 }} value={fPerson} onChange={(e) => setFPerson(e.target.value)} aria-label="Filter by person">
               <option value="">All people</option>{memberIds.map((id) => <option key={id} value={id}>{nameOf(id)}</option>)}
             </select>
             <select className="wk-input" style={{ width: 240 }} value={fClient} onChange={(e) => setFClient(e.target.value)} aria-label="Filter by client">
-              <option value="">All clients</option>{activeProjects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <option value="">All clients</option>{(ui ? projects.filter((p) => p.is_active || p.id === fClient) : activeProjects).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <span className="wk-sm">{canCost ? '₹ Cost shows for admin and accounts only · ' : ''}{items.filter((i) => i.status !== 'finished' && i.status !== 'postponed').length} open · {lateOnBoard} overdue</span>
-            <button className={`wk-btn sm ${onlyLate ? 'y' : 'o'}`} aria-pressed={onlyLate} onClick={() => setOnlyLate((v) => !v)}>
+            {!ui && <span className="wk-sm">{canCost ? '₹ Cost shows for admin and accounts only · ' : ''}{items.filter((i) => i.status !== 'finished' && i.status !== 'postponed').length} open · {lateOnBoard} overdue</span>}
+            <button className={ui ? `wk-chip${onlyLate ? ' on' : ''}` : `wk-btn sm ${onlyLate ? 'y' : 'o'}`} aria-pressed={onlyLate} onClick={pickLate}>
               <AlertTriangle size={14} aria-hidden="true" /> {onlyLate ? 'Showing overdue only' : `Overdue only (${lateOnBoard})`}
             </button>
-            {(laterCount > 0 || showLater) && (
-              <button className="wk-btn o sm" onClick={() => setShowLater((v) => !v)}>
-                {showLater ? 'Hide later tasks' : `Show ${laterCount} later task${laterCount === 1 ? '' : 's'}`}
-              </button>
-            )}
+            {!ui && laterBtn}
           </div>
-          {!viewOnly && <div className="wk-sm" style={{ marginTop: 8 }}>Drag a card to change its status. A task with several people finishes when every part is finished.</div>}
-          <WorkBoard items={items} uid={uid} showCost={canCost} readOnly={viewOnly} actForAll onMove={(id, to2) => rpc('work_move_part', { p_part: id, p_to: to2 })}
+          {!ui && !viewOnly && <div className="wk-sm" style={{ marginTop: 8 }}>Drag a card to change its status. A task with several people finishes when every part is finished.</div>}
+          <WorkBoard neat={!!ui} only={onlyStatus} items={boardItems} uid={uid} showCost={canCost} readOnly={viewOnly} actForAll onMove={(id, to2) => rpc('work_move_part', { p_part: id, p_to: to2 })}
             onStart={(it) => rpc('work_move_part', { p_part: it.id, p_to: 'in_process' })} onFinish={(it) => rpc('work_move_part', { p_part: it.id, p_to: 'finished' })} onOpen={setOpenTask} onPostpone={(it) => setPostponing(it)} />
+          {ui && <div className="wk-under">{laterBtn}<span className="wk-sm">Drag a card to change its status. A task with several people finishes when every part is finished. Cost shows for admin and accounts only.</span></div>}
         </>
       )}
 
@@ -351,6 +380,7 @@ export default function TeamWorkV2({ Overview }) {
         return (
           <>
             <HeroSegs eyebrow="Waiting for you" segs={[['Requests', `${pending.length} ${pending.length === 1 ? 'request' : 'requests'}`, pending.length ? `Forgotten time, ${fmtDur(total)} in total` : 'Forgotten time']]} />
+            {ui && pending.some(flagged) && <div className="wk-dup"><AlertTriangle size={18} strokeWidth={1.6} aria-hidden="true" /><span><b>{pending.filter(flagged).length} need a closer look.</b> Early-morning starts or repeat idle claims are never ticked by &quot;Select all&quot;.</span></div>}
             <div className="wk-card flush">
               <div className="wk-ch"><h3><span className="wk-tile" style={{ background: 'rgba(16,185,129,.14)', color: 'var(--success)' }}><Check size={16} aria-hidden="true" /></span>Forgotten-time requests</h3>
                 {pending.length > 1 && (
@@ -407,10 +437,13 @@ export default function TeamWorkV2({ Overview }) {
           onClose={() => setOpenTask(null)} onChanged={load} />
       )}
     </div>
+    </NewUi.Provider>
   )
 }
 
 function HeroSegs({ eyebrow, segs, live, action, ring }) {
+  const ui = useContext(NewUi)
+  if (ui) return <ui.Segs eyebrow={eyebrow} segs={segs} />
   const body = (
     <>
       <span className="wk-row" style={{ alignItems: 'center' }}><span className="wk-grp">{live && <span className="wk-ldot" aria-hidden="true" />}<span className="wk-eyb">{eyebrow}</span></span>{action}</span>
@@ -442,7 +475,8 @@ function HeroSegs({ eyebrow, segs, live, action, ring }) {
   )
 }
 
-function ClientsTab({ projects, report, cost, canCost, parts, nameOf, onAdd, onUpdate }) {
+function ClientsTab({ projects, report, cost, canCost, parts, nameOf, onAdd, onUpdate, onOpenTasks }) {
+  const ui = useContext(NewUi)
   const [q, setQ] = useState('')
   const [name, setName] = useState('')
   const [adding, setAdding] = useState(false)
@@ -500,10 +534,10 @@ function ClientsTab({ projects, report, cost, canCost, parts, nameOf, onAdd, onU
     <div>
       <HeroSegs eyebrow="Clients worked on" segs={[['Clients', String(workedCount), `In the selected dates${dup ? ' · 1 possible duplicate' : ''}`]]} />
       {dup && (
-        <div className="wk-grp" style={{ padding: 16, borderRadius: 14, background: 'rgba(59,130,246,.12)', marginBottom: 14, gap: 12 }}>
+        <div className={ui ? 'wk-dup' : 'wk-grp'} style={ui ? undefined : { padding: 16, borderRadius: 14, background: 'rgba(59,130,246,.12)', marginBottom: 14, gap: 12 }}>
           <span className="wk-tile" style={{ background: 'rgba(59,130,246,.18)', color: 'var(--blue, #60a5fa)' }}><GitMerge size={16} aria-hidden="true" /></span>
           <div style={{ flex: 1, minWidth: 200 }}><b style={{ fontWeight: 500 }}>Possible duplicate:</b> {dup[0].name} and {dup[1].name}</div>
-          <button className="wk-btn sm" onClick={() => onUpdate(dup[1].id, dup[1].name, true, dup[0].id)}><GitMerge size={14} aria-hidden="true" /> Merge</button>
+          <button className="wk-btn sm" onClick={async () => { if (ui && !(await confirmDialog({ title: `Merge ${dup[1].name}?`, message: `All tasks and hours of ${dup[1].name} move into ${dup[0].name}. ${dup[1].name} is then removed.`, confirmLabel: 'Yes, merge' }))) return; onUpdate(dup[1].id, dup[1].name, true, dup[0].id) }}><GitMerge size={14} aria-hidden="true" /> Merge</button>
           <button className="wk-btn o sm" onClick={() => setNotSame((x) => [...x, dup.map((d) => d.id).sort().join('|')])}>Not the same</button>
         </div>
       )}
@@ -522,7 +556,10 @@ function ClientsTab({ projects, report, cost, canCost, parts, nameOf, onAdd, onU
             <button className="wk-btn y sm" disabled={!name.trim()} onClick={doAdd}>Add</button>
           </div>
         )}
-        <div className="wk-pg">
+        {ui ? (
+          <ui.Clients {...{ rows: rows.slice(0, 300), stats, hours, costBy, canCost, nameOf, onOpen: onOpenTasks, onArchive: (p) => onUpdate(p.id, p.name, !p.is_active, null),
+            onEdit: (p, mode) => { setEdit({ ...p, mode }); setEn(p.name); setMerge('') } }} />
+        ) : <div className="wk-pg">
           {rows.slice(0, 300).map((p) => {
             const st = stats[p.id] || { tasks: new Set(), done: new Set(), open: 0, late: 0, due: null, people: [] }
             const total = st.tasks.size, done = st.done.size
@@ -565,7 +602,7 @@ function ClientsTab({ projects, report, cost, canCost, parts, nameOf, onAdd, onU
             )
           })}
           {rows.length === 0 && <div className="wk-empty" style={{ gridColumn: '1 / -1' }}>No clients with time or open tasks in these dates.</div>}
-        </div>
+        </div>}
         {!searching && hiddenCount > 0 && (
           <div className="wk-sm" style={{ padding: '12px 20px', borderTop: '1px solid var(--border)' }}>
             <button className="wk-btn g sm" onClick={() => setShowAll((v) => !v)}>{showAll ? 'Show only clients with work' : `Show all clients (${projects.length})`}</button>
@@ -575,16 +612,16 @@ function ClientsTab({ projects, report, cost, canCost, parts, nameOf, onAdd, onU
       {edit && (
         <div className="wk-modal-back" onClick={() => setEdit(null)}>
           <div className="wk-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Edit client">
-            <b style={{ fontSize: 20 }}>Edit client</b>
-            <div className="wk-field"><label>Name</label><input className="wk-input" value={en} maxLength={80} onChange={(e) => setEn(e.target.value)} /></div>
+            <b style={{ fontSize: 20 }}>{edit.mode === 'merge' ? `Merge ${edit.name}` : 'Edit client'}</b>
+            {edit.mode !== 'merge' && <><div className="wk-field"><label>Name</label><input className="wk-input" value={en} maxLength={80} onChange={(e) => setEn(e.target.value)} /></div>
             <button className="wk-btn y" style={{ marginTop: 12 }} onClick={async () => { await onUpdate(edit.id, en, edit.is_active, null); setEdit(null) }}>Save name</button>
-            <button className="wk-btn o" style={{ marginTop: 10, marginLeft: 8 }} onClick={async () => { await onUpdate(edit.id, edit.name, !edit.is_active, null); setEdit(null) }}>{edit.is_active ? 'Archive' : 'Bring back'}</button>
-            <div className="wk-field"><label>Merge into another client (moves all hours and tasks, then removes this one)</label>
+            <button className="wk-btn o" style={{ marginTop: 10, marginLeft: 8 }} onClick={async () => { await onUpdate(edit.id, edit.name, !edit.is_active, null); setEdit(null) }}>{edit.is_active ? 'Archive' : 'Bring back'}</button></>}
+            {edit.mode !== 'name' && <><div className="wk-field"><label>Merge into another client (moves all hours and tasks, then removes this one)</label>
               <select className="wk-input" value={merge} onChange={(e) => setMerge(e.target.value)}>
                 <option value="">Pick the client to keep</option>
                 {projects.filter((p) => p.id !== edit.id && p.is_active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select></div>
-            <button className="wk-btn o" disabled={!merge} onClick={async () => { await onUpdate(edit.id, edit.name, true, merge); setEdit(null) }}>Merge</button>
+            <button className="wk-btn o" disabled={!merge} onClick={async () => { await onUpdate(edit.id, edit.name, true, merge); setEdit(null) }}>Merge</button></>}
           </div>
         </div>
       )}
@@ -685,7 +722,7 @@ function TimelineTab({ photoOf, memberIds, nameOf, byPerson, from, to, projName 
                       {dayList.map((d) => {
                         const v = per[d] || 0
                         return <span key={d} title={`${fmtDateShort(d)} - ${v ? fmtDur(v) : 'no time'}`}
-                          style={{ height: v ? `${Math.max(12, Math.min(100, v / (9 * 3600) * 100))}%` : 2, background: v ? 'var(--accent)' : 'var(--border)', borderRadius: 3, opacity: v ? 1 : .6 }} />
+                          style={{ height: v ? `${Math.max(12, Math.min(100, v / (9 * 3600) * 100))}%` : 2, background: v ? 'var(--w-day, var(--accent))' : 'var(--border)', borderRadius: 3, opacity: v ? 1 : .6 }} />
                       })}
                     </div>
                     <span className="wk-num" style={{ textAlign: 'right' }}>{tot ? fmtDur(tot) : '-'}</span>
@@ -718,6 +755,8 @@ function TimelineTab({ photoOf, memberIds, nameOf, byPerson, from, to, projName 
 }
 
 function HoursTab({ report, cost, canCost, projName, nameOf, taskTitles, taskClient, taskPeople, users, rangeLabel, onOpen }) {
+  const ui = useContext(NewUi)
+  if (ui) return <ui.Hours {...{ report, cost, canCost, projName, nameOf, taskTitles, taskClient, taskPeople, users, rangeLabel, onOpen }} />
   const proj = [...(report?.by_project || [])].sort((a, b) => b.seconds - a.seconds)
   const totalSecs = proj.reduce((t, p) => t + Number(p.seconds || 0), 0) || 1
   const costBy = {}; (cost?.by_project || []).forEach((p) => { costBy[p.project_id] = p })

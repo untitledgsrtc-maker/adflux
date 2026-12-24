@@ -670,3 +670,100 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old [class^=mo-] svg[style*="vertical-align"]{display:inline-block!important}
 @media(max-width:860px){.adm-old .mo-home div[style*="font-size: 25px"]{font-size:19px!important}}
 @media(max-width:860px){.adm-old .mo-partners .lead-modal-body>div[style*="repeat(3, 1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}.adm-old .mo-partners .lead-modal-body>div[style*="repeat(3, 1fr)"]>:first-child{grid-column:1/-1}}
+
+/* Phase 963.51 - Team > Office work: every inside tab and popup to the design (.wk-glass inside .adm-old = the owner's page only) */
+.adm-old .wk-glass{--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--surface-3:var(--v2-bg-2);--border:var(--v2-line);--border-strong:var(--v2-line-2);--bg:var(--v2-bg-0);--w-card:var(--v2-bg-1);--w-raised:var(--v2-bg-2);--w-bd:var(--v2-line);--w-bd2:var(--v2-line-2);--w-hov:var(--v2-bg-2);--w-soft:var(--v2-line);--w-day:var(--v2-green);max-width:none;padding:0 0 24px}
+.adm-old .wk-glass :is(.wk-card,.wk-in-card,.wk-in-k,.wk-hero){background:var(--v2-bg-1);border:1px solid var(--v2-line);border-radius:var(--v2-r);box-shadow:none;color:var(--v2-ink-0);animation:none;opacity:1;transform:none}
+.adm-old .wk-glass .wk-card:hover{transform:none;box-shadow:none;border-color:var(--v2-line)}
+.adm-old .wk-glass .wk-hero::after{display:none}
+.adm-old .wk-glass .wk-hero :is(.wk-eyb,.wk-hs,.wk-sm){color:var(--v2-ink-2)!important}
+.adm-old .wk-glass .wk-hero .wk-num{color:var(--v2-ink-0)!important;font-size:22px!important}
+/* titles */
+.adm-old .wk-glass .wk-ch{padding:16px 16px 0;border:0;flex-wrap:wrap}
+.adm-old .wk-glass :is(.wk-ch h3,.wk-in-card h3){font:700 12px var(--v2-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--v2-ink-2)}
+.adm-old .wk-glass .wk-ch .wk-tile{display:none}
+.adm-old .wk-glass .wk-in-card p{font-size:13px}
+.adm-old .wk-glass .wk-tile{background:var(--v2-bg-2);color:var(--v2-ink-1)}
+/* tabs, dates, actions */
+.adm-old .wk-glass .wk-tab{min-height:44px;transition:none}
+.adm-old .wk-glass .wk-tab:hover{transform:none}
+.adm-old .wk-glass .wk-tab .wk-cnt{background:var(--v2-rose);color:var(--v2-ink-0)}
+.wk-bar2{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 16px}
+.wk-bar2>.wk-row{margin:0!important}
+.wk-bar2>.hrn{margin-left:auto}
+.wk-acts{display:flex;flex-wrap:wrap;gap:8px}
+/* buttons, fields, chips, switches */
+.adm-old .wk-glass .wk-btn{min-height:44px;border-radius:var(--v2-r-sm);padding:0 14px;box-shadow:none;transition:background .15s}
+.adm-old .wk-glass .wk-btn:hover{transform:none}
+.adm-old .wk-glass .wk-btn:is(.g,.o,:not(.y)){background:none;border:1px solid var(--v2-line-2);color:var(--v2-ink-0)}
+.adm-old .wk-glass .wk-btn:not(.y):hover:not(:disabled){background:var(--v2-bg-2);filter:none}
+.adm-old .wk-glass :is(.wk-list,.wk-tk) .wk-btn.y{background:none;border:1px solid var(--v2-line-2);color:var(--v2-ink-0)}
+.adm-old .wk-glass :is(.wk-ch .wk-grp>.wk-btn.y,.wk-modal .wk-btn.y){background:var(--v2-yellow);border:0;color:var(--accent-fg)}
+.adm-old .wk-glass .wk-input{height:44px;border-radius:var(--v2-r-sm);background-color:var(--v2-bg-1);border-color:var(--v2-line-2)}
+.adm-old .wk-glass textarea.wk-input{height:auto}
+.adm-old .wk-glass .wk-chip{min-height:44px;padding:0 14px;border-color:var(--v2-line-2);color:var(--v2-ink-1)}
+.adm-old .wk-glass :is(.wk-chip.on,.wk-chip[style*="--accent"],.wk-seg button.on,.wk-in-seg button.on){background:var(--v2-ink-0)!important;border-color:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important}
+.adm-old .wk-glass :is(.wk-seg,.wk-in-seg){background:none;border:0;padding:0;gap:8px;flex-wrap:wrap}
+.adm-old .wk-glass :is(.wk-seg,.wk-in-seg) button{height:auto;min-height:44px;padding:0 14px;border:1px solid var(--v2-line);border-radius:999px;color:var(--v2-ink-1)}
+.adm-old .wk-glass .wk-sw.on{background:var(--v2-green);border-color:var(--v2-green)}
+.adm-old .wk-glass input[type=checkbox]{accent-color:var(--v2-ink-0)!important}
+/* small new parts */
+.adm-old .wk-glass .sti{text-align:left}
+.adm-old .wk-glass .sti[aria-pressed=true]{border-color:var(--v2-ink-0)}
+.adm-old .wk-glass .ld-ring{background:conic-gradient(var(--green) calc(var(--p)*1%),var(--line-2) 0)}
+.wk-line{flex-wrap:wrap;margin:0 0 12px!important}
+.wk-only{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 16px;margin-bottom:12px;border:1px solid var(--v2-line);border-radius:var(--v2-r);background:var(--v2-bg-1);font-size:14px}
+.wk-dup{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 16px;margin-bottom:16px;border-radius:var(--v2-r);border:1px solid color-mix(in srgb,var(--v2-amber) 45%,transparent);background:color-mix(in srgb,var(--v2-amber) 12%,transparent);font-size:14px}
+.wk-dup>span:not(.wk-tile){flex:1;min-width:200px}
+.wk-dup>.wk-tile{background:none!important;color:var(--v2-amber)!important;width:20px;height:20px}
+.wk-under{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:16px}
+.wk-sec{margin-top:16px}
+.hrn .adm .wk-ov{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:16px}
+.wk-ov p{flex:1;min-width:200px;margin:0}
+.wk-faces{display:inline-flex}.wk-faces>*+*{margin-left:-8px}
+.wk-clh{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.wk-clh .tx{flex:1;min-width:0}
+.wk-clh .tx b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-clh .tx span{font-size:12px;color:var(--v2-ink-2)}
+.wk-cli{flex:none;width:36px;height:36px;border-radius:var(--v2-r-sm);display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff}
+.hrn .adm .wk-cl .ld-ring{width:48px;height:48px}.hrn .adm .wk-cl .ld-ring b{width:38px;height:38px;font-size:12px}
+.wk-cl .wk-acts{margin-top:auto;padding-top:12px}
+.wk-cl .kv b{text-align:right}
+/* Tasks board */
+.adm-old .wk-glass .wk-board{gap:12px;margin-top:16px}
+.adm-old .wk-glass .wk-board.one{grid-template-columns:1fr}
+.adm-old .wk-glass .wk-col{border-radius:var(--v2-r);padding:12px;min-height:200px}
+.adm-old .wk-glass .wk-col>.wk-row:first-child b{font:700 12px var(--v2-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--v2-ink-2)}
+.adm-old .wk-glass .wk-col>.wk-row:first-child .wk-dot,.adm-old .wk-glass .wk-col>.wk-bar{display:none}
+.adm-old .wk-glass .wk-cnt{background:none;color:var(--v2-ink-2);font-family:var(--v2-display)}
+.adm-old .wk-glass .wk-tk{background:none;border:1px solid var(--v2-line);box-shadow:none;padding:12px;border-radius:var(--v2-r-sm)}
+.adm-old .wk-glass .wk-tk:hover{border-color:var(--v2-line-2)}
+.adm-old .wk-glass .wk-tk div[style*="font-weight: 500"]{font-weight:700!important}
+.adm-old .wk-glass .wk-tk>.wk-row:last-child{justify-content:flex-start}
+.adm-old .wk-glass .wk-tk .wk-btn{padding:0 12px;font-size:13px}
+.adm-old .wk-glass :is(.wk-pills,.wk-tk>.wk-row):empty{display:none}
+/* Clients list head, calendar, tables */
+.adm-old .wk-glass .wk-card.flush:has(>.hrn){background:none;border:0;padding:0}
+.adm-old .wk-glass .wk-card.flush:has(>.hrn)>.wk-ch{padding:0 0 12px}
+.adm-old .wk-glass .wk-card.flush:has(>.hrn)>.wk-ch>h3{display:none}
+.adm-old .wk-glass .wk-card.flush:has(>.hrn)>.wk-sm{padding:0!important;border:0!important}
+.adm-old .wk-glass .wk-card.flush:has(>.hrn)>.wk-sm>.wk-btn{width:100%}
+.adm-old .wk-glass .wkc-cell{background:none;border-radius:var(--v2-r-sm)}
+.adm-old .wk-glass .wkc-cell.off{background:var(--v2-bg-2)}
+.adm-old .wk-glass .wkc-item{background:none;border-radius:var(--v2-r-sm)}
+.adm-old .wk-glass .wk-table th{background:none}
+/* popups: a centred box, a bottom sheet on the phone */
+.adm-old .wk-glass .wk-modal-back{justify-content:center;align-items:center;padding:16px}
+.adm-old .wk-glass .wk-modal{width:min(560px,100%);height:auto;max-height:86vh;border:1px solid var(--v2-line-2);border-radius:20px;background:var(--v2-bg-1)}
+.adm-old .wk-glass .wk-modal .wk-title{font-size:18px}
+.adm-old .wk-glass .wk-modal .wk-part{border-radius:var(--v2-r-sm)}
+@media(max-width:860px){
+.adm-old .wk-glass .wk-modal-back{align-items:flex-end;padding:0}
+.adm-old .wk-glass .wk-modal{border-radius:20px 20px 0 0;border-bottom:0}
+.adm-old .wk-glass .wk-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.wk-bar2>.wk-row{width:100%;min-width:0}
+.wk-bar2>.wk-row>.wk-tabs{width:100%}
+.wk-bar2>.hrn,.wk-bar2 .wk-acts{width:100%}
+.wk-bar2 .wk-acts>.btn{flex:1 1 40%}
+.wk-cl .wk-acts>.btn{flex:1 1 40%}
+}

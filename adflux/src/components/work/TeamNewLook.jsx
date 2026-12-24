@@ -3,7 +3,7 @@
 // (work_nudge_part, work_send_reminder, work_reassign_part, work_stop_person_timer, work_set_member). HR = view only.
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bell, Check, Plus, Send, Trash2 } from 'lucide-react'
+import { Bell, Check, Clock, Plus, Send, Trash2 } from 'lucide-react'
 import '../../styles/office-new.css'
 import { supabase } from '../../lib/supabase'
 import { toastError, toastSuccess } from '../v2/Toast'
@@ -43,7 +43,8 @@ async function nudgeMany(list) {
   return { ok, skipped, firstErr }
 }
 
-export function TeamTop({ teamSecs, members, running, parts, users, uid, pending, shares, viewOnly, canSend, busy, setBusy, latch, onApprove, onNewTask }) {
+// neat (owner's new Team page): 'actions' = only the buttons, 'report' = only the day report line
+export function TeamTop({ neat, teamSecs, members, running, parts, users, uid, pending, shares, viewOnly, canSend, busy, setBusy, latch, onApprove, onNewTask }) {
   const late = parts.filter(isLatePart)
   const lateTo = late.filter((p) => remindable(p, users, uid))
   const latePeople = new Set(late.map((p) => p.assignee_id)).size
@@ -67,13 +68,25 @@ export function TeamTop({ teamSecs, members, running, parts, users, uid, pending
     if (error) toastError(error, 'Could not send.'); else toastSuccess(`Reminder sent to ${data} ${data === 1 ? 'person' : 'people'}.`)
   })
 
+  const lateBtn = !viewOnly && lateTo.length > 0 && <button type="button" className="btn o" disabled={busy} onClick={remindLate}><Bell size={18} strokeWidth={1.6} aria-hidden="true" />Remind all late ({lateTo.length})</button>
+  const newBtn = !viewOnly && <button type="button" className="btn o" onClick={onNewTask}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />New task</button>
+  const report = (
+    <div className="ban" style={{ borderColor: 'var(--line)', background: 'var(--card)' }}>
+      <Send size={18} strokeWidth={1.6} aria-hidden="true" />
+      <span><b>Day report: {ids.filter((id) => shared.has(id)).length} of {ids.length} shared.</b> {notYet.length ? `Not yet: ${notYet.map(first).join(', ')}` : 'Everyone has shared.'}</span>
+      <span className="sp" style={{ flex: 1 }} />
+      {canSend && notYet.length > 0 && <button type="button" className="btn o" disabled={busy} onClick={remindReport}>Remind {notYet.length}</button>}
+    </div>
+  )
+  if (neat) return <div className="hrn"><div className="adm">{neat === 'report' ? report : <div className="wk-acts">{lateBtn}<Link className="btn o" to="/a/team/mine"><Clock size={18} strokeWidth={1.6} aria-hidden="true" />My work</Link>{newBtn}</div>}</div></div>
+
   return (
     <>
       <header className="hd">
         <div><h1>Team</h1><div className="d">For heads · who is on what right now</div></div>
         <div className="sp" />
-        {!viewOnly && lateTo.length > 0 && <button type="button" className="btn o" disabled={busy} onClick={remindLate}><Bell size={18} strokeWidth={1.6} aria-hidden="true" />Remind all late ({lateTo.length})</button>}
-        {!viewOnly && <button type="button" className="btn o" onClick={onNewTask}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />New task</button>}
+        {lateBtn}
+        {newBtn}
         <button type="button" className="btn y" onClick={onApprove}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Time to approve ({pending.length})</button>
       </header>
       <section className="hero mgmt solo">
@@ -84,12 +97,7 @@ export function TeamTop({ teamSecs, members, running, parts, users, uid, pending
           {' · '}{pending.length ? `${pending.length} time ${pending.length === 1 ? 'entry' : 'entries'} waiting for you` : 'no time entries waiting'}
         </span>
       </section>
-      <div className="ban" style={{ borderColor: 'var(--line)', background: 'var(--card)' }}>
-        <Send size={18} strokeWidth={1.6} aria-hidden="true" />
-        <span><b>Day report: {ids.filter((id) => shared.has(id)).length} of {ids.length} shared.</b> {notYet.length ? `Not yet: ${notYet.map(first).join(', ')}` : 'Everyone has shared.'}</span>
-        <span className="sp" style={{ flex: 1 }} />
-        {canSend && notYet.length > 0 && <button type="button" className="btn o" disabled={busy} onClick={remindReport}>Remind {notYet.length}</button>}
-      </div>
+      {report}
     </>
   )
 }

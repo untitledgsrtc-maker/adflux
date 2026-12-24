@@ -28,7 +28,8 @@ function duePill(it) {
   return { cls: 'ok', Icon: Check, text: `On track, ${short}` }
 }
 
-export default function WorkBoard({ items, onMove, onOpen, onStart, onFinish, onPostpone, uid, runningPartId = null, showCost, actForAll, readOnly = false, emptyText = 'Drop a task here' }) {
+export default function WorkBoard({ items, onMove, onOpen, onStart, onFinish, onPostpone, uid, runningPartId = null, showCost, actForAll, readOnly = false, emptyText = 'Drop a task here', neat = false, only = '' }) {   // neat, only: owner's new Team page (Postpone button, one column at a time)
+  const pad = neat ? '8px 0 0' : '8px 0 0 24px'
   const [drag, setDrag] = useState(null)
   const [over, setOver] = useState('')
   const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 860px)').matches)
@@ -43,7 +44,7 @@ export default function WorkBoard({ items, onMove, onOpen, onStart, onFinish, on
 
   return (
     <>
-      {phone && (
+      {phone && !only && (
         <div className="wk-seg" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 4, marginBottom: 12, borderRadius: 16 }}>
           {COLS.map((c) => (
             <button key={c.key} style={{ minWidth: 0, whiteSpace: 'nowrap' }} className={col === c.key ? 'on' : ''} onClick={() => setCol(c.key)}>
@@ -52,8 +53,8 @@ export default function WorkBoard({ items, onMove, onOpen, onStart, onFinish, on
           ))}
         </div>
       )}
-      <div className="wk-board">
-        {COLS.filter((c) => !phone || c.key === col).map((c) => {
+      <div className={`wk-board${only ? ' one' : ''}`}>
+        {COLS.filter((c) => (only ? c.key === only : !phone || c.key === col)).map((c) => {
           const rows = items.filter((i) => i.status === c.key).sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0))
           return (
             <div
@@ -98,27 +99,31 @@ export default function WorkBoard({ items, onMove, onOpen, onStart, onFinish, on
                     onClick={() => onOpen(it.taskId)}
                   >
                     <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                      <GripVertical size={16} className="wk-mu" aria-hidden="true" style={{ marginTop: 2, flex: 'none' }} />
+                      {neat ? <UserAvatar className="wk-av" name={it.assigneeName} url={it.assigneePhoto} userId={it.assigneeId} size={32} />
+                        : <GripVertical size={16} className="wk-mu" aria-hidden="true" style={{ marginTop: 2, flex: 'none' }} />}
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontWeight: 500 }}>{it.title}</div>
                         {it.label && <div className="wk-sm">{it.label}</div>}
+                        {neat && <div className="wk-sm">{[it.client, (it.assigneeName || '').split(' ')[0], dp.text.replace('On track, ', 'due ').replace('Overdue, ', 'was due ')].filter(Boolean).join(' · ')}</div>}
                       </div>
                     </div>
-                    <div className="wk-grp" style={{ gap: 8, margin: '8px 0 0 24px', flexWrap: 'nowrap' }}>
+                    {!neat && <div className="wk-grp" style={{ gap: 8, margin: pad, flexWrap: 'nowrap' }}>
                       <span className="wk-dot" style={{ background: clientColor(it.client), width: 8, height: 8 }} aria-hidden="true" />
                       <span className="wk-sm">{it.client || 'No client'}</span>
-                    </div>
-                    <div style={{ margin: '8px 0 0 24px' }}>
-                      <span className={`wk-pill ${dp.cls}`}><Pi size={13} aria-hidden="true" /> {dp.text}</span>
+                    </div>}
+                    <div className="wk-pills" style={{ margin: pad }}>
+                      {!neat && <span className={`wk-pill ${dp.cls}`}><Pi size={13} aria-hidden="true" /> {dp.text}</span>}
+                      {neat && dp.cls === 'bad' && <span className="wk-pill bad">Late</span>}
+                      {neat && it.urgent && it.status !== 'finished' && <span className="wk-pill bad">Urgent</span>}
                       {it.stuck && <span className="wk-pill warn" style={{ marginLeft: 6 }} title="In process, but no time logged on it for 2 days">No time in 2 days</span>}
                     </div>
                     {it.status === 'postponed' && (
-                      <div className="wk-sm" style={{ margin: '8px 0 0 24px' }}>
+                      <div className="wk-sm" style={{ margin: pad }}>
                         Asked by {it.postponedBy || 'someone'}{it.postponeCount > 1 ? ` · postponed ${it.postponeCount} times` : ''}
                       </div>
                     )}
                     {it.partsTotal > 1 && (
-                      <div className="wk-sm" style={{ margin: '8px 0 0 24px' }}>{it.partsDone} of {it.partsTotal} people done</div>
+                      <div className="wk-sm" style={{ margin: pad }}>{it.partsDone} of {it.partsTotal} people done</div>
                     )}
                     {showCost && it.status === 'finished' && it.cost != null && (
                       <div className="wk-row" style={{ marginTop: 10, padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2)' }}>
@@ -127,7 +132,7 @@ export default function WorkBoard({ items, onMove, onOpen, onStart, onFinish, on
                       </div>
                     )}
                     <div className="wk-row" style={{ marginTop: 12, flexWrap: 'wrap', gap: 8 }}>
-                      <UserAvatar className="wk-av" name={it.assigneeName} url={it.assigneePhoto} userId={it.assigneeId} />
+                      {!neat && <UserAvatar className="wk-av" name={it.assigneeName} url={it.assigneePhoto} userId={it.assigneeId} />}
                       {mine && it.status === 'assigned' && onStart && (
                         <button className="wk-btn g sm" onClick={(e) => { e.stopPropagation(); onStart(it) }}>
                           <Play size={14} aria-hidden="true" /> Start
@@ -152,6 +157,9 @@ export default function WorkBoard({ items, onMove, onOpen, onStart, onFinish, on
                         <button className="wk-btn g sm" onClick={(e) => { e.stopPropagation(); onFinish(it) }}>
                           <Check size={14} aria-hidden="true" /> Finish
                         </button>
+                      )}
+                      {neat && mine && onPostpone && (it.status === 'assigned' || it.status === 'in_process') && (
+                        <button className="wk-btn o sm" onClick={(e) => { e.stopPropagation(); onPostpone(it) }}>Postpone</button>
                       )}
                     </div>
                   </div>
