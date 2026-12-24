@@ -26,6 +26,7 @@ import MyWorkV2 from '../v2/MyWorkV2'
 import TeamCalls from './TeamCalls'
 import WorkOverview from './WorkOverview'
 import MondayV2 from '../h/MondayV2'
+import { VOICE_TYPING } from '../../utils/voiceTyping'
 import { Page, Old, periodText, Loading, Failed, Hero, Tiles, Tabs, ChipRow, Gh, Box, Kv, Bar, Ring, Table, rs } from './adminUi'
 
 const TABS = [['now', 'Now'], ['evening', 'Evening'], ['work', 'Office work'], ['mine', 'My work'], ['monday', 'Monday meeting'], ['calls', 'Calls']]
@@ -58,7 +59,7 @@ export default function AdminTeamV2() {
       <HrSheet open={more} onClose={() => setMore(false)} title="More for the team" footer={<button type="button" className="btn o" onClick={() => setMore(false)}>Close</button>}>
         {[['Give leads to others', 'Pick leads and choose the new person', () => nav('/a/sales')],
           ['Who reports to whom', 'Move people between managers', () => nav('/a/people/settings?sub=assign')],
-          ['Voice notes', 'Notes from sales and telecallers', () => nav('/voice/evening')],
+          ...(VOICE_TYPING ? [['Voice notes', 'Notes from sales and telecallers', () => nav('/voice/evening')]] : []),
           ['Phone setup', 'Location, alerts and app version for each phone', () => { nav('/a/team/now'); setFix(true) }]].map(([t, d, go]) =>
           <button key={t} type="button" className="upr tap" onClick={() => { setMore(false); go() }}><span className="tx"><b>{t}</b><span>{d}</span></span><ChevronRight size={16} strokeWidth={1.6} /></button>)}
       </HrSheet>

@@ -89,6 +89,7 @@ import useGpsLock from '../../hooks/useGpsLock'
 import OffsiteCheckinPrompt from '../../components/work/OffsiteCheckinPrompt'
 import { fenceErrorKind } from '../../utils/checkinFence'
 import { hasNativeCollector } from '../../utils/nativeCollector'
+import { VOICE_TYPING } from '../../utils/voiceTyping'
 
 const TODAY = () => new Date().toISOString().slice(0, 10)
 
@@ -814,7 +815,7 @@ export default function WorkV2() {
     const hasText = !!(planText && planText.trim())
     const hasNumeric = (Number(plannedCalls) > 0) || (Number(plannedLeads) > 0)
     if (!hasMeeting && !hasText && !hasNumeric) {
-      setError('Please add your plan first — tap the mic and speak it, or fill at least one meeting / call target.')
+      setError(`Please add your plan first — ${VOICE_TYPING ? 'tap the mic and speak it, or ' : ''}fill at least one meeting / call target.`)
       return
     }
     // Truth 3d — abort check-in when the plan save failed (submitPlan set
@@ -1678,11 +1679,11 @@ function PlanTodayBlock(props) {
             <span>Plan today</span>
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
-            Speak in Gujarati / Hindi / English, or fill the form below.
+            {VOICE_TYPING ? 'Speak in Gujarati / Hindi / English, or fill the form below.' : 'Fill the form below.'}
           </div>
         </div>
         <div style={{ padding: '14px 16px 16px' }}>
-          <div style={{
+          {VOICE_TYPING && <div style={{
             display: 'flex', alignItems: 'center', gap: 12,
             padding: '12px 14px',
             background: 'var(--accent-soft, rgba(255,230,0,0.14))',
@@ -1720,7 +1721,7 @@ function PlanTodayBlock(props) {
                 Gujarati / Hindi / English — AI fills meetings + calls below.
               </div>
             </div>
-          </div>
+          </div>}
 
           <label className="lead-fld-label">Planned meetings</label>
           {plannedMeetings.map((m, i) => (
@@ -1810,7 +1811,7 @@ function PlanTodayBlock(props) {
               style={{ resize: 'vertical', minHeight: 90 }}
             />
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
-              Optional. Use the mic above, or type. We'll turn it into a checklist.
+              Optional. {VOICE_TYPING ? 'Use the mic above, or type' : 'Type it here'}. We'll turn it into a checklist.
             </div>
           </div>
         </div>

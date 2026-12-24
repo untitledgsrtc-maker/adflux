@@ -18,6 +18,7 @@
 import { useRef, useState, useEffect } from 'react'
 import { Mic, Square, Loader2, RefreshCw, Check, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { VOICE_TYPING } from '../../utils/voiceTyping'
 
 const RECORDING_MAX_MS = 60_000  // 60s cap
 
@@ -191,7 +192,7 @@ export default function VoiceInput({
             style={{ flex: 1 }}
           />
         )}
-        <button
+        {VOICE_TYPING && <button
           type="button"
           onClick={state === 'recording' ? stopRecording : startRecording}
           disabled={disabled || state === 'sending' || state === 'confirm'}
@@ -216,7 +217,7 @@ export default function VoiceInput({
             : state === 'recording'
               ? <Square size={14} />
               : <Mic size={16} />}
-        </button>
+        </button>}
       </div>
 
       {/* Phase 33C — transcript confirm strip. Shown for 3s after

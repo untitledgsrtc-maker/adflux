@@ -67,6 +67,7 @@ import { Modal, ActionButton } from '../../components/v2/primitives'
 // only; no productive button is gated this phase.
 import GpsOffBanner from '../../components/work/GpsOffBanner'
 import useGpsLock from '../../hooks/useGpsLock'
+import { VOICE_TYPING } from '../../utils/voiceTyping'
 
 const ACTIVITY_ICON = {
   call:          Phone,
@@ -1329,18 +1330,18 @@ export default function LeadDetailV2() {
                 </a>
               )
             })()}
-            <button className="lead-btn lead-btn-sm" onClick={() => setActivityType('meeting')}>
+            <button className="lead-btn lead-btn-sm" style={VOICE_TYPING ? undefined : { gridColumn: '1 / -1' }} onClick={() => setActivityType('meeting')}>
               <Calendar size={13} /> <span>Meeting</span>
             </button>
             {/* Phase 33P (owner mockup) — Voice restored to primary 4.
                 Note moved into the More drawer below. */}
-            <button
+            {VOICE_TYPING && <button
               className="lead-btn lead-btn-sm"
               onClick={() => navigate(`/voice?lead=${lead.id}`, { state: { lead: lead.id } })}
               title="Voice log (Gujarati / Hindi / English)"
             >
               <Mic size={13} /> <span>Voice</span>
-            </button>
+            </button>}
           </div>
 
           {/* Phase 33P — More toggle as its own full-width row below

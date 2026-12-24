@@ -27,6 +27,7 @@ import { Phone, Loader2, CheckCircle2, X, Calendar, MessageSquare, Pencil } from
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import VoiceInput from '../voice/VoiceInput'
+import { VOICE_TYPING } from '../../utils/voiceTyping'
 import { toastError, toastSuccess } from '../v2/Toast'
 // Phase 56c — auto-fetch real call duration from Android CallLog
 // after the modal save. No-op on web.
@@ -814,7 +815,7 @@ export default function PostCallOutcomeModal({
               How did the call go?
             </div>
             <div className="lead-card-sub">
-              {lead.name || lead.company || 'Lead'} · speak or type the outcome
+              {lead.name || lead.company || 'Lead'} · {VOICE_TYPING ? 'speak or type' : 'type'} the outcome
             </div>
           </div>
           <button className="lead-btn lead-btn-sm" onClick={onClose} disabled={saving} aria-label="Close">
@@ -887,7 +888,7 @@ export default function PostCallOutcomeModal({
               onChange={handleVoiceNotes}
               disabled={saving}
               languageHint=""
-              placeholder="Type or speak what they said…"
+              placeholder={VOICE_TYPING ? 'Type or speak what they said…' : 'Type what they said…'}
             />
           </div>
 

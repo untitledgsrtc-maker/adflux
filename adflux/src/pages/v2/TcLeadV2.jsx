@@ -35,6 +35,7 @@ import { placeOf } from '../../components/sales/MeetingSheets'
 import { timeOptions, time12 } from '../../components/tc/TcOutcomeSheet'
 import { snoozeDate } from '../../utils/tcFollowUpActions'
 import VoiceInput from '../../components/voice/VoiceInput'
+import { VOICE_TYPING } from '../../utils/voiceTyping'
 import { buildLeadEmailDraft } from '../../utils/leadEmailDraft'
 import { shareEmailDirect } from '../../utils/shareDirect'
 import { downloadToCache } from '../../utils/downloadToCache'
@@ -616,7 +617,7 @@ export default function TcLeadV2() {
       <>
         <Modal open={noteDraft != null} onClose={() => !busy && setNoteDraft(null)} title="Note" size="sm">
           {noteDraft != null && <div className="tcn tcl-sheet">
-            <VoiceInput multiline rows={4} value={noteDraft} onChange={setNoteDraft} placeholder="What did they say? You can also speak." />
+            <VoiceInput multiline rows={4} value={noteDraft} onChange={setNoteDraft} placeholder={VOICE_TYPING ? 'What did they say? You can also speak.' : 'What did they say?'} />
             {sheetErr && <p className="tcl-err" role="alert">{sheetErr}</p>}
             <button type="button" className="cta" disabled={busy} onClick={saveNote}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Save note'}</button>
           </div>}

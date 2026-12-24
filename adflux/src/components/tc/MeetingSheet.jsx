@@ -25,6 +25,7 @@ import TcSheet from './TcSheet'
 import WhatsAppPromptModal from '../leads/WhatsAppPromptModal'
 import MeetingLocationBlock from '../leads/MeetingLocationBlock'
 import VoiceInput from '../voice/VoiceInput'
+import { VOICE_TYPING } from '../../utils/voiceTyping'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import { toastError, toastSuccess, pushToast } from '../v2/Toast'
@@ -383,7 +384,7 @@ export default function MeetingSheet({ lead: startLead = null, booking: startBoo
   // owner 19 Dec 2026 (Kirti): the note sits at the end of each answer, not behind a small link
   const noteBox = <>
     <label className="fl">Note <span style={{ color: 'var(--tcn-muted)' }}>· optional</span></label>
-    <VoiceInput value={note} onChange={setNote} multiline rows={3} placeholder="What did they say? You can also speak." />
+    <VoiceInput value={note} onChange={setNote} multiline rows={3} placeholder={VOICE_TYPING ? 'What did they say? You can also speak.' : 'What did they say?'} />
   </>
   const gpsLine = (
     // one fixed-height line in every state, so the buttons above never move when the location arrives
