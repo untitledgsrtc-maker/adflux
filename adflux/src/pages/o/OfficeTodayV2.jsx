@@ -18,7 +18,7 @@ import OfficeSheet from '../../components/office/OfficeSheet'
 import OfficeJobSheet from '../../components/office/OfficeJobSheet'
 import OfficeAskSheet from '../../components/office/OfficeAskSheet'
 import OfficeReportSheet from '../../components/office/OfficeReportSheet'
-import { ShotPick, saveFinishShot } from '../../components/office/FinishShot'
+import { ShotPick, saveFinishShot, uploadFinishShot } from '../../components/office/FinishShot'
 import OfficeUrgentAlert from '../../components/office/OfficeUrgentAlert'
 import ThanksPicker from '../../components/work/ThanksPicker'
 import TaskDetailModal from '../../components/work/TaskDetailModal'
@@ -97,7 +97,7 @@ export default function OfficeTodayV2() {
       supabase.from('work_time_entries').select('*').eq('user_id', uid).is('ended_at', null).maybeSingle(),
       supabase.from('work_time_entries').select('*').eq('user_id', uid).gte('started_at', dayStartISO(today)).order('started_at'),
       supabase.from('work_task_parts')
-        .select('id,task_id,assignee_id,due_date,due_time,created_at,status,finished_at,finish_note,seconds,postponed_until,task:work_tasks(id,title,project_id,created_by,due_date,is_auto,is_urgent,template_id)')
+        .select('id,task_id,assignee_id,due_date,due_time,created_at,status,finished_at,finish_note,seconds,postponed_until,task:work_tasks(id,title,project_id,created_by,due_date,is_auto,is_urgent,template_id,needs_proof)')
         .eq('assignee_id', uid).or(`status.neq.finished,finished_at.gte.${dayStartISO(addDaysISO(today, -2))}`).limit(300),
       // Asked by me: parts she gave other people (open, or finished today), not her newest tasks (her repeat copies filled those)
       supabase.from('work_task_parts')
@@ -216,7 +216,7 @@ export default function OfficeTodayV2() {
   const partSecs = useMemo(() => { const m = {}; entries.forEach((e) => { if (e.part_id && e.ended_at && e.status === 'approved') m[e.part_id] = (m[e.part_id] || 0) + Math.max(0, (new Date(e.ended_at) - new Date(e.started_at)) / 1000 - (e.break_seconds || 0)) }); return m }, [entries])
   const items = useMemo(() => parts.map((p) => ({
     id: p.id, taskId: p.task_id, status: p.status, title: (p.task?.title || 'Job').replace(QREF, '') || 'Job', quote: (p.task?.title || '').match(QREF)?.[1] || '', client: projName(p.task?.project_id),
-    by: p.task?.created_by && p.task.created_by !== uid ? nameOf(p.task.created_by) : '', urgent: !!p.task?.is_urgent, auto: !!p.task?.is_auto, repeat: !!p.task?.template_id,
+    by: p.task?.created_by && p.task.created_by !== uid ? nameOf(p.task.created_by) : '', urgent: !!p.task?.is_urgent, proof: !!p.task?.needs_proof, auto: !!p.task?.is_auto, repeat: !!p.task?.template_id,
     due: p.due_date || p.task?.due_date, dueTime: p.due_time, postponedUntil: p.postponed_until, finishedAt: p.finished_at, finishNote: p.finish_note,
     seconds: p.status === 'finished' ? (p.seconds || 0) : (partSecs[p.id] || 0), cm: extra.cm[p.task_id] || 0,
     createdDay: p.created_at ? new Date(p.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : null,
@@ -427,11 +427,13 @@ export default function OfficeTodayV2() {
         onReopen={async () => { const ok = await rpc('work_move_part', { p_part: reopen.id, p_to: 'in_process' }, reopenMsg(reopen, today)); if (ok) setReopen(null) }} />}
       {doneAsk && <DoneSheet item={doneAsk} busy={busy} onClose={() => setDoneAsk(null)}
         onSave={async (note, shot) => {
-          const ok = await rpc('work_finish_part', { p_part: doneAsk.id, p_note: note }, doneAsk.by ? `Done. ${doneAsk.by.split(' ')[0]} can see it.` : 'Done.')
+          let img = null   // a proof task (Phase 952) uploads first, so the finish carries the picture
+          if (doneAsk.proof) { try { img = await uploadFinishShot(uid, doneAsk.id, shot) } catch (e) { toastError(e, 'The screenshot did not save. Try again.'); return } }
+          const ok = await rpc('work_finish_part', { p_part: doneAsk.id, p_note: note, p_image: img }, doneAsk.by ? `Done. ${doneAsk.by.split(' ')[0]} can see it.` : 'Done.')
           if (!ok) return
           const part = doneAsk.id; setDoneAsk(null)
           // the job is finished either way; a failed picture only says so
-          if (shot) saveFinishShot(uid, part, shot).then(() => load(), (e) => toastError(e, 'Finished, but the screenshot did not save. Add it from the job.'))
+          if (shot && !img) saveFinishShot(uid, part, shot).then(() => load(), (e) => toastError(e, 'Finished, but the screenshot did not save. Add it from the job.'))
         }} />}
       {openTask && <OfficeJobSheet taskId={openTask} uid={uid} users={users} nameOf={nameOf} projName={projName} runId={running?.part_id}
         onStart={(id) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: id })} onPause={() => rpc('work_clock_stop', {}, 'Paused')}
@@ -715,7 +717,11 @@ function DoneSheet({ item, busy, onClose, onSave }) {
   const [v, setV] = useState('')
   const [err, setErr] = useState('')
   const [shot, setShot] = useState(null)
-  const save = () => { if (v.trim().length < 5) return setErr('Write one line, 5 letters or more.'); setErr(''); onSave(v.trim(), shot) }
+  const save = () => {
+    if (v.trim().length < 5) return setErr('Write one line, 5 letters or more.')
+    if (item.proof && !shot) return setErr(`${item.by ? item.by.split(' ')[0] : 'The person who gave this'} asked for a screenshot. Add one to finish.`)
+    setErr(''); onSave(v.trim(), shot)
+  }
   return (
     <OfficeSheet title="What did you do?" onClose={onClose} foot={<>
       <button type="button" className="btn o" onClick={onClose}>Cancel</button>
@@ -724,7 +730,7 @@ function DoneSheet({ item, busy, onClose, onSave }) {
       <input className="fld" autoFocus maxLength={120} value={v} onChange={(e) => setV(e.target.value)} aria-label="What you did"
         placeholder="One line. Like: 3 sizes sent on WhatsApp" style={{ marginTop: 12 }} onKeyDown={(e) => { if (e.key === 'Enter') save() }} />
       {err && <div className="err" role="alert">{err}</div>}
-      <ShotPick file={shot} setFile={setShot} disabled={busy} />
+      <ShotPick file={shot} setFile={setShot} disabled={busy} needed={item.proof} />
       <p className="note">{item.by ? `${item.by.split(' ')[0]} sees this line${shot ? ' and the screenshot' : ''}. The line also goes in your day report.` : `Your head can see this line${shot ? ' and the screenshot' : ''}. It also goes in your day report.`}</p>
     </OfficeSheet>
   )

@@ -16,17 +16,23 @@ async function toJpeg(file) {
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Could not read the picture'))), 'image/jpeg', 0.85))
 }
 
+// Upload only; returns the path (Phase 952: a proof task passes it to work_finish_part). Throws on failure.
+export async function uploadFinishShot(uid, partId, file) {
+  const path = `${uid}/${partId}-${Date.now()}.jpg`
+  const { error } = await supabase.storage.from('work-done').upload(path, await toJpeg(file), { contentType: 'image/jpeg' })
+  if (error) throw error
+  return path
+}
+
 // Upload, then attach it to her finished part. Throws on failure.
 export async function saveFinishShot(uid, partId, file) {
-  const path = `${uid}/${partId}-${Date.now()}.jpg`
-  const { error: upErr } = await supabase.storage.from('work-done').upload(path, await toJpeg(file), { contentType: 'image/jpeg' })
-  if (upErr) throw upErr
+  const path = await uploadFinishShot(uid, partId, file)
   const { error } = await supabase.rpc('work_set_finish_image', { p_part: partId, p_path: path })
   if (error) { supabase.storage.from('work-done').remove([path]).catch(() => {}); throw error }
 }
 
 // Paste / choose box with a preview. Ctrl+V works anywhere while the box is on screen.
-export function ShotPick({ file, setFile, disabled }) {
+export function ShotPick({ file, setFile, disabled, needed }) {
   const input = useRef(null)
   const [url, setUrl] = useState('')
   const [err, setErr] = useState('')
@@ -55,7 +61,7 @@ export function ShotPick({ file, setFile, disabled }) {
               style={{ position: 'absolute', top: 6, right: 6, width: 44, height: 44, background: 'var(--bg)', borderRadius: 999 }}><X size={18} strokeWidth={1.6} /></button>
           </div>
         : <button type="button" className="btn o" style={{ width: '100%' }} disabled={disabled} onClick={() => input.current?.click()}>
-            <ImagePlus size={18} strokeWidth={1.6} aria-hidden="true" />Screenshot (optional): press Ctrl+V or choose</button>}
+            <ImagePlus size={18} strokeWidth={1.6} aria-hidden="true" />Screenshot{needed ? ' (needed)' : ' (optional)'}: press Ctrl+V or choose</button>}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { take(e.target.files?.[0]); e.target.value = '' }} />
       {err && <div className="err" role="alert">{err}</div>}
     </div>

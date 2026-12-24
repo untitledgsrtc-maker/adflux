@@ -29,6 +29,7 @@ export default function NewTaskModal({ projects, users, meId, onClose, onCreated
   const [maxRuns, setMaxRuns] = useState(10)
   const [monthDay, setMonthDay] = useState(1)
   const [urgent, setUrgent] = useState(false)
+  const [proof, setProof] = useState(false)   // Phase 952: they must attach a screenshot to finish
   const [busy, setBusy] = useState(false)
   const latch = useRef(false)
 
@@ -93,6 +94,7 @@ export default function NewTaskModal({ projects, users, meId, onClose, onCreated
           p_due_time: due && dueTime ? dueTime : null,
           p_steps: steps.split('\n').map((s) => s.trim()).filter(Boolean),
           p_urgent: urgent,
+          p_needs_proof: proof,
         })
         if (error) throw error
         toastSuccess('Task assigned.')
@@ -161,6 +163,9 @@ export default function NewTaskModal({ projects, users, meId, onClose, onCreated
             <button type="button" role="switch" aria-checked={urgent} className={`wk-urg${urgent ? ' on' : ''}`} onClick={() => setUrgent((v) => !v)}>
               <span className="wk-urg-dot" aria-hidden="true" /> Urgent <span className="wk-sm">{urgent ? 'shows first, in red' : 'tap if it must be done first'}</span>
             </button>
+            <label style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 8, minHeight: 44, cursor: 'pointer' }}>
+              <input type="checkbox" checked={proof} onChange={(e) => setProof(e.target.checked)} style={{ width: 20, height: 20 }} />
+              Ask for proof <span className="wk-sm">a screenshot is needed to finish</span></label>
           </div>
         )}
         <div className="wk-field"><label htmlFor="nt-time">Due time (optional)</label>

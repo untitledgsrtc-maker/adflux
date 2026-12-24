@@ -32,6 +32,7 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
   const [times, setTimes] = useState(10)
   const [endDate, setEndDate] = useState(`${Number(today.slice(0, 4)) + (today.slice(5, 7) > '03' ? 1 : 0)}-03-31`)   // design default: end of the year, 31 Mar
   const [urgent, setUrgent] = useState(false)
+  const [proof, setProof] = useState(false)   // Phase 952: they must attach a screenshot to finish
   const [steps, setSteps] = useState('')   // checklist, one step per line (same as the old Ask form)
   const stepList = steps.split('\n').map((x) => x.trim()).filter(Boolean)
   const [err, setErr] = useState('')
@@ -67,7 +68,7 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
       if (repeat === 'once') {
         const { error } = await supabase.rpc('work_create_task', {
           p_title: title.trim(), p_project: project || null, p_note: null, p_due: day,
-          p_parts: tos.map((id) => ({ assignee: id, label: '', due: null })), p_due_time: time || null, p_steps: stepList, p_urgent: urgent,
+          p_parts: tos.map((id) => ({ assignee: id, label: '', due: null })), p_due_time: time || null, p_steps: stepList, p_urgent: urgent, p_needs_proof: proof && !me,
         })
         if (error) throw error
         toastSuccess(me ? 'Added to your list.' : `Sent to ${names(tos)} · due ${day === today ? 'today' : fmtDay(day, today)}.`)
@@ -131,6 +132,8 @@ export default function OfficeAskSheet({ users, projects, meId, daily, to: start
       </>}
       {repeat === 'once' && <label style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 12, minHeight: 44, cursor: 'pointer' }}>
         <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} style={{ width: 20, height: 20 }} />Urgent</label>}
+      {repeat === 'once' && !me && <label style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, cursor: 'pointer' }}>
+        <input type="checkbox" checked={proof} onChange={(e) => setProof(e.target.checked)} style={{ width: 20, height: 20 }} />Ask for proof (a screenshot to finish)</label>}
       <div className="err" role="alert">{err}</div>
       <p className="note">{me ? 'It goes on your list.' : 'They get a message. Finished on time by the due time counts for their score.'}</p>
     </OfficeSheet>
