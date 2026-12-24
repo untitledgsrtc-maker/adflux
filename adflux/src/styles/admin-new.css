@@ -646,3 +646,16 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 /* Leads: the bar for ticked leads sat at the far end of the list (sticky does not work inside this frame), so pin it to the screen. */
 .adm-old .lead-root>[style*="position: sticky"]{position:fixed!important;right:24px;bottom:24px!important;z-index:39;margin:0!important}
 @media(max-width:860px){.adm-old .lead-root>[style*="position: sticky"]{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;border-radius:14px!important}}
+
+/* Phase 963.49 - one look for every page opened from the new admin: card colours, square buttons, no purple boxes or side stripes. Money tabs left alone (owner). */
+.adm-in,.adm-old :is(.pl-pay,.pl-approvals,.sl-leads){--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--surface-3:var(--v2-bg-2);--border:var(--v2-line);--border-strong:var(--v2-line-2)}
+.adm-in :is(.lead-btn,.v2d-cta,.v2d-ghost,.btn-y),.adm-old .pl-approvals :is(.lead-btn,.v2d-cta,.v2d-ghost){min-height:44px;border-radius:var(--v2-r-sm)!important;box-shadow:none}
+.adm-in .v2d-tab-pill{min-height:44px}
+.adm-in :is(.lead-ai-card,.voice-card){background:var(--surface);border-color:var(--border);box-shadow:none}
+.adm-in .v2d-offer-hero{border-left:1px solid var(--border)!important}
+.adm-in .lead-stage-col::before{display:none}
+.adm-in .m-screen{background:none;border:0;padding:0!important}
+.adm-in .v2d-page-head .v2d-page-kicker{display:none}
+.adm-in .v2d-page-title{font-size:22px;font-weight:600;letter-spacing:0;text-align:left}
+.adm-in .v2d-page-head:has(>.v2d-page-title){display:block}
+.adm-in .lead-ai-icon{background:var(--surface-2);color:var(--text)}
