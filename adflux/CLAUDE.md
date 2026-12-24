@@ -22709,3 +22709,5 @@ Owner: "still many page has old UI". Every page was scored by colour (old = slat
 ## 963.50 · Money tabs get the new look (25-12-2026)
 
 Owner: "Yes, Money too" (ends "Leave Money as is" for the LOOK only; money maths and the bank import date fault stay as they are). `admin-new.css` only, scoped `.adm-old [class^=mo-]` (owner only): new card colours, 44 px square action buttons, white active filter instead of yellow, plain table heads, card-title icons back beside the title, smaller Accounts tile numbers on phone. /finance for accounts staff is unchanged.
+
+963.50.1: agency Commission payout popup, the 3 amount boxes no longer run past the edge on phone.

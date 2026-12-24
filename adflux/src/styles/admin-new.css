@@ -669,3 +669,4 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old [class^=mo-] th{background:none!important}
 .adm-old [class^=mo-] svg[style*="vertical-align"]{display:inline-block!important}
 @media(max-width:860px){.adm-old .mo-home div[style*="font-size: 25px"]{font-size:19px!important}}
+@media(max-width:860px){.adm-old .mo-partners .lead-modal-body>div[style*="repeat(3, 1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}.adm-old .mo-partners .lead-modal-body>div[style*="repeat(3, 1fr)"]>:first-child{grid-column:1/-1}}
