@@ -523,6 +523,7 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .pl-settings div[style*="1fr 200px 220px"]>:last-child{grid-column:1/-1;min-width:0}
 .adm-old .pl-settings div[style*="1fr 200px 220px"] select{min-width:0;min-height:44px}
 .adm-old .su.companies div[style*="1fr 1fr"][style*="gap: 14px"]{grid-template-columns:minmax(0,1fr)!important}
+.adm-old .mo-partners div[style*="repeat(4, 1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 .adm-old .su.performance .lead-table{display:table;min-width:620px}
 .adm-old .su.performance .lead-table thead{display:table-header-group}
 .adm-old .su.performance .lead-table tbody{display:table-row-group}
