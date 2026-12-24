@@ -57,7 +57,7 @@ export default function AdminTeamV2() {
       <MessageSheet open={msg} onClose={() => setMsg(false)} />
       <HrSheet open={more} onClose={() => setMore(false)} title="More for the team" footer={<button type="button" className="btn o" onClick={() => setMore(false)}>Close</button>}>
         {[['Give leads to others', 'Pick leads and choose the new person', () => nav('/a/sales')],
-          ['Who reports to whom', 'Move people between managers', () => nav('/admin/team-assign')],
+          ['Who reports to whom', 'Move people between managers', () => nav('/a/people/settings?sub=assign')],
           ['Voice notes', 'Notes from sales and telecallers', () => nav('/voice/evening')],
           ['Phone setup', 'Location, alerts and app version for each phone', () => { nav('/a/team/now'); setFix(true) }]].map(([t, d, go]) =>
           <button key={t} type="button" className="upr tap" onClick={() => { setMore(false); go() }}><span className="tx"><b>{t}</b><span>{d}</span></span><ChevronRight size={16} strokeWidth={1.6} /></button>)}
@@ -177,7 +177,7 @@ const MapKey = () => <div className="tm-key">{[['green', 'Seen in 5 min'], ['amb
 const Tile = ({ label, value, tone, onClick }) => <button type="button" className="tm-ti" onClick={onClick}><b className={'num' + (tone ? ' ' + tone : '')}>{value}</b>{label}</button>
 
 function Card({ c, onLeave, per, nav, onAlert }) {
-  const leads = `/leads?rep=${c.id}`, fus = `/follow-ups?rep=${c.id}`, track = `/admin/gps/${c.id}`, calls = `/a/team/calls/${c.id}`
+  const leads = `/a/sales/leads?rep=${c.id}`, fus = `/a/sales/followups?rep=${c.id}`, track = `/admin/gps/${c.id}`, calls = `/a/team/calls/${c.id}`
   const rate = c.calls ? Math.round(c.conn / c.calls * 100) : null
   const pct = c.tc ? c.calls / c.callT * 100 : c.meet / c.meetT * 100
   const tag = c.state === 'in' ? [c.tc ? 'Working' : 'In the field', 'green'] : c.state === 'out' ? ['Out ' + clock(c.outAt), 'grey'] : onLeave ? ['On leave', 'grey'] : ['Not in', 'amber']
@@ -194,7 +194,7 @@ function Card({ c, onLeave, per, nav, onAlert }) {
         {c.tc ? <><Tile label={`Calls · ${c.conn} connected`} value={`${c.calls} of ${c.callT}`} onClick={() => nav(calls)} /><Tile label="Late follow-ups" value={c.late} tone={c.late && 'bad'} onClick={() => nav(fus)} /><Tile label="Qualified" value={c.qual} onClick={() => nav(leads + '&stage=working')} />
           <Tile label="Follow-ups today" value={`${c.fuDone} of ${c.fuAll}`} onClick={() => nav(fus)} /><Tile label="Connect rate" value={rate == null ? '—' : rate + '%'} onClick={() => nav(track)} /><Tile label="Call-backs due" value={c.back} onClick={() => nav(fus)} /></>
           : <><Tile label="Meetings" value={`${c.meet} of ${c.meetT}`} onClick={() => nav(track)} /><Tile label="New leads" value={`${c.leads} of ${c.leadT}`} onClick={() => nav(leads)} /><Tile label="Late follow-ups" value={c.late} tone={c.late && 'bad'} onClick={() => nav(fus)} />
-          <Tile label="Follow-ups today" value={`${c.fuDone} of ${c.fuAll}`} onClick={() => nav(fus)} /><Tile label="Quote chase" value={c.qChase} onClick={() => nav(`/quotes?rep=${c.id}&status=sent`)} /><Tile label="Payment chase" value={c.pChase} onClick={() => nav(`/quotes?rep=${c.id}&status=won`)} /></>}
+          <Tile label="Follow-ups today" value={`${c.fuDone} of ${c.fuAll}`} onClick={() => nav(fus)} /><Tile label="Quote chase" value={c.qChase} onClick={() => nav(`/a/sales/quotes?rep=${c.id}&status=sent`)} /><Tile label="Payment chase" value={c.pChase} onClick={() => nav(`/a/sales/quotes?rep=${c.id}&status=won`)} /></>}
       </div>
       <div className="tm-pills">{!c.tc && <Tag c={c.gps ? 'green' : 'red'}>{c.gps ? 'GPS on' : 'GPS off'}</Tag>}<Tag c={c.online ? 'green' : 'red'}>{c.online ? 'Online' : 'Offline'}</Tag>
         <button type="button" className={'tag tm-tap t-' + (c.alerts ? 'green' : 'red')} onClick={onAlert} title={`Send an alert to ${c.name}`}>{c.alerts ? 'Alerts on' : 'Alerts off'}</button>

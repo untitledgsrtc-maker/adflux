@@ -549,3 +549,4 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 }
 .adm-old :is(.op,.op-log) label>svg{display:inline-block}
 .adm-old .op-log button[style*="margin-left: auto"]{white-space:nowrap;flex:none}
+@media(max-width:760px){.adm-old .note>.link[style*="min-height: 32px"]{min-height:40px!important}}
