@@ -130,7 +130,7 @@ function Service({ notes, mood, onMood }) {
   if (!notes) return <p className="err">Could not load the AI notes.</p>
   const sc = notes.map(n => n.service_score).filter(v => v != null), avg = sc.reduce((x, y) => x + y, 0) / sc.length
   const bad = notes.filter(n => n.complaint)
-  if (!sc.length) return <p className="note">No recorded call has an AI note in these days.</p>
+  if (!sc.length) return <p className="note">{notes.length ? `${notes.length} AI ${notes.length === 1 ? 'note' : 'notes'} in these days, none with a service score.` : 'No recorded call has an AI note in these days.'}</p>
   return <>
     <Bar label={`Score · ${sc.length} recorded ${sc.length === 1 ? 'call' : 'calls'}`} value={`${avg.toFixed(1)} / 5`} pct={avg / 5 * 100} />
     <div className="fc wrap">{[['unhappy', 'Unhappy customers', notes.filter(n => n.customer_mood === 'unhappy').length], ['complaint', 'Complaints', bad.length]].map(([k, l, n]) =>

@@ -22677,3 +22677,7 @@ Eight read-only checks compared every old admin page with its new one. Owner onl
 - Today "To collect" = won quotes only, the same rule as Dashboard and Money.
 - Admin-logged ops faults go to the station's own technician, not to the admin.
 Not done, needs the owner's yes: login landing on the new Today, signer switch (Promote / Remove never changes `signing_authority`), Monday page additions shared with HR.
+
+## 963.44 · Remaining old-looking inner pages in the new admin look (24-12-2026)
+
+Owner only (`.adm-in`, admin-new.css, look only): government proposal, New lead, New quote chooser, private and Other media quote forms, government quote steps. On /h/ pages the owner now keeps the admin menu (HR logins unchanged, guardian PASS). "See the bill" links removed (nothing in the app fills `receipt_url`, and it is a storage path, not a web address). Team Calls says how many AI notes exist when none has a score. Checked live, view only, at computer and 390 px. OpenAI credit works again from 24 Dec 20:09 IST; 173 calls of 21-24 Dec had failed before that and are not retried by themselves.

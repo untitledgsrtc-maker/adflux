@@ -640,3 +640,4 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-in .lead-root:has(>.lead-page-head) :is(.lead-chip.on,.lead-chip.active,.lead-chip[aria-pressed=true],.lead-radio-grp .opt.on){background:var(--text);border-color:var(--text);color:var(--bg)}
 .adm-in .lead-root:has(>.lead-page-head) .lead-inp{min-height:44px}
 @media(max-width:719px){.adm-in .govt-master__head>div:last-child{width:100%}.adm-in .govt-master__head .govt-wiz__btn{flex:1 1 40%;justify-content:center}}
+@media(min-width:1100px){.adm-in .lead-root:has(>.lead-page-head) .lead-card-pad[style*="grid"]{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
