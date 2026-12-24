@@ -547,6 +547,8 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old :is([class^="sl-"],[class^="mo-"],[class*="cm-"],[class^="pl-"]) :is(button,select):not(td *,th *,[role="switch"],[title*=" leads"]){min-height:40px}
 .adm-old :is([class^="sl-"],[class^="mo-"],[class*="cm-"],[class^="pl-"]) :is(input[type="date"],input[type="month"]):not(td *){min-height:40px}
 }
-.adm-old :is(.op,.op-log) label>svg{display:inline-block}
 .adm-old .op-log button[style*="margin-left: auto"]{white-space:nowrap;flex:none}
 @media(max-width:760px){.adm-old .note>.link[style*="min-height: 32px"]{min-height:40px!important}}
+.adm-old label>svg,.adm-old label>span>svg{display:inline-block;vertical-align:-2px}
+.adm-old .md-b>.fg+.fg{margin-top:12px}
+.adm-old .md-b>.fg+label{margin-top:8px!important}
