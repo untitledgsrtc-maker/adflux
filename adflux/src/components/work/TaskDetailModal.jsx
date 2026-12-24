@@ -133,7 +133,8 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
         {data && (
           <>
             <div className="wk-row" style={{ marginTop: 10, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
-              <span className={`wk-pill ${task.status === 'finished' ? 'ok' : dueState(task.due_date, task.status).cls}`}>{STATUS_LABEL[task.status]}</span>
+              {(() => { const held = task.status !== 'finished' && data.parts.length > 0 && data.parts.every((p) => p.status === 'finished' || p.status === 'postponed')   // every open part postponed: not late
+                return <span className={`wk-pill ${task.status === 'finished' ? 'ok' : held ? 'warn' : dueState(task.due_date, task.status).cls}`}>{held ? STATUS_LABEL.postponed : STATUS_LABEL[task.status]}</span> })()}
               {task.is_urgent && <span className="wk-pill bad">Urgent</span>}
               {canEdit && task.status !== 'finished' && (
                 <button className="wk-btn o sm" disabled={busy} onClick={() => run(() => rpc('work_set_urgent', { p_task: task.id, p_urgent: !task.is_urgent }))}>{task.is_urgent ? 'Not urgent' : 'Mark urgent'}</button>

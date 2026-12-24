@@ -37,7 +37,7 @@ export default function OfficeMonthCal({ uid, today, projName }) {
   useEffect(() => { setParts(null); load() }, [load])
 
   const byDay = useMemo(() => { const m = {}; for (const p of parts || []) (m[p.due_date] ||= []).push(p); return m }, [parts])
-  const late = (p) => p.status !== 'finished' && p.due_date < today
+  const late = (p) => p.status !== 'finished' && p.status !== 'postponed' && p.due_date < today   // postponed has its own new day, never late
   const sunday = (d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 0
   const go = (n) => setCur((c) => { const t = c.m + n; return { y: c.y + Math.floor(t / 12), m: ((t % 12) + 12) % 12 } })
   const title = new Date(Date.UTC(cur.y, cur.m, 1)).toLocaleDateString('en-IN', { timeZone: 'UTC', month: 'long', year: 'numeric' })
