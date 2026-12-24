@@ -26,7 +26,8 @@ import { CacheableResponsePlugin } from 'workbox-cacheable-response'
 // ─── PRECACHE ───────────────────────────────────────────────────────
 // vite-plugin-pwa injects the build manifest here. Without it the
 // app shell would not be cached offline.
-precacheAndRoute(self.__WB_MANIFEST || [])
+// directoryIndex off: '/' must reach freshShellFirst below, not the saved index.html (blank page after a deploy).
+precacheAndRoute(self.__WB_MANIFEST || [], { directoryIndex: null })
 
 // SPA navigation fallback — any unknown route falls back to
 // /index.html (the React Router root). Lets reps land on /work,

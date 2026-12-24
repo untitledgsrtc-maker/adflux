@@ -22685,3 +22685,9 @@ Owner only (`.adm-in`, admin-new.css, look only): government proposal, New lead,
 ## 963.45 · Owner's login lands on the new admin dashboard (24-12-2026)
 
 Owner yes. App.jsx RootRedirect: `isAdminNew` (owner id only) -> `/a/dashboard`. The old dashboard stays at `/dashboard` (More > Old dashboard). Everyone else lands as before.
+
+## 963.46 · Blank page at app.untitledad.in after a deploy (24-12-2026)
+
+Published 25-12-2026 for all staff, owner yes.
+
+Workbox mapped "/" to the SAVED index.html before Phase 870's network-first rule could run, so a phone or PC with an older copy opened "/" blank until the new helper finished installing (seen live 24 Dec; /login and /work were fine). `public/sw.js`: `precacheAndRoute(..., { directoryIndex: null })`. Tested on a local build: before = stale copy at "/", after = newest page, server off = saved copy still opens. Guardian PASS. Side effect: `/led/` and `/investor/` WITH a trailing slash no longer open offline (links use no slash).
