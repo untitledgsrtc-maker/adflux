@@ -1,4 +1,5 @@
 // The owner's look for Team > Office work (design admin_minimal.html). TeamWorkV2 keeps the data and every save; these only draw.
+import { People } from '../../components/work/Face'
 import { AlertTriangle, Archive, ArchiveRestore, Check, FileText, FolderOpen, GitMerge, Pencil, Play } from 'lucide-react'
 import UserAvatar from '../../components/common/UserAvatar'
 import { clientColor, fmtDateShort, fmtDur, initialsOf } from '../../utils/workUtils'
@@ -56,7 +57,7 @@ function Clients({ rows, stats, hours, costBy, canCost, nameOf, onOpen, onEdit, 
       <div className="wk-clh"><span className="wk-cli" style={{ background: clientColor(p.name) }} aria-hidden="true">{initialsOf(p.name)}</span>
         <div className="tx"><b title={p.name}>{p.name}</b><span>{s.due ? `Next due ${fmtDateShort(s.due)}` : 'Nothing open'} · {done} of {total} tasks done</span></div>
         <span className={`wk-pill ${tone}`}>{tag}</span><Ring pct={total ? Math.round(done / total * 100) : 0} label="Tasks done" /></div>
-      <Kv rows={[['People', s.people.length ? s.people.map(id => nameOf(id).split(' ')[0]).join(', ') : 'No one now'], ['Hours', fmtDur(hours[p.id]?.seconds || 0)], ...(canCost ? [['Cost', costBy[p.id] ? rs(costBy[p.id].cost) : '-']] : [])]} />
+      <Kv rows={[['People', s.people.length ? <People ids={s.people} nameOf={nameOf} /> : 'No one now'], ['Hours', fmtDur(hours[p.id]?.seconds || 0)], ...(canCost ? [['Cost', costBy[p.id] ? rs(costBy[p.id].cost) : '-']] : [])]} />
       <div className="wk-acts">
         <button type="button" className="btn o sm" onClick={() => onOpen(p.id)}><FolderOpen />Open</button>
         <button type="button" className="btn o sm" onClick={() => onEdit(p, 'name')}><Pencil />Edit name</button>

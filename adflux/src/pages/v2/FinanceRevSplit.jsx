@@ -3,6 +3,7 @@
 // - commission (dept expense) - vendor costing - TDS withheld, same as the owner's sheet. Tick the deals to
 // include; totals, the split and the Excel export follow the ticks. Phase 580: the only write is a partner
 // payout record (PartnerPayouts / partner_payouts, admin only); deals it covers show "Settled".
+import { Face } from '../../components/work/Face'
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { Loader2, Download, RefreshCw, FileText } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -33,6 +34,9 @@ async function pagedQuotes() {
   }
   return all
 }
+
+// photo ids for the two partners named below
+const PARTNER_ID = { VISHAL: '5e6690aa-7fce-4503-9101-28520930fd51', BRIJESH: 'f912a6fa-a4be-495d-89ad-54f0bb5b3961' }
 
 export default function FinanceRevSplit() {
   const [deals, setDeals] = useState([])
@@ -181,7 +185,7 @@ export default function FinanceRevSplit() {
         {[['VISHAL', v, vShare], ['BRIJESH', 100 - v, bShare]].map(([n, pct, amt], i) => (
           <div key={n} style={{ background: 'rgba(255,255,255,.07)', border: '1px solid rgba(255,255,255,.14)', borderRadius: 14, padding: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ fontSize: 12, letterSpacing: '.1em', color: '#a7c4c0', fontWeight: 700 }}>{n}</span>
+              <span style={{ fontSize: 12, letterSpacing: '.1em', color: '#a7c4c0', fontWeight: 700 }}><Face id={PARTNER_ID[n]} name={n} size={28} />{n}</span>
               {i === 0
                 ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#fff', fontSize: 13 }}>
                     <input type="number" min="0" max="100" value={vishal} onChange={e => setVishal(e.target.value)} aria-label="Vishal share percent"

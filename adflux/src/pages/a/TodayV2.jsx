@@ -1,7 +1,7 @@
 // Admin Today (design admin_minimal.html today()): one oldest-first list of everything waiting for the owner,
 // 4 numbers, money / team / needs-fixing boxes. Approve, reject and Later work here (ApprovalRows).
 // Numbers copy AdminDashboardDesktop (collected today, % of target, to collect) and HR People (in today), so both agree.
-import { People } from '../../components/work/Face'
+import { Face, People } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Bell, Check, Clock, IndianRupee, LayoutGrid, Users } from 'lucide-react'
@@ -89,7 +89,7 @@ export default function AdminTodayV2() {
     <Page title="Today" sub={`${dateLine} · ${items.length ? `${items.length} thing${items.length === 1 ? '' : 's'} to do, oldest first` : 'nothing waiting'}`}>
       {error && <Failed retry={load} />}
       {f
-        ? <Hero eb={`Do this first · waiting ${waitText(f.since)}`} title={`${f.kind} · ${f.who}${f.amt ? ' · ' + rs(f.amt) : ''}`} text={f.w || f.line} n="1" unit={`of ${items.length}`}>
+        ? <Hero eb={`Do this first · waiting ${waitText(f.since)}`} face={f.g !== 'money' && <Face id={f.uid} name={f.who} size={32} />} title={`${f.kind} · ${f.who}${f.amt ? ' · ' + rs(f.amt) : ''}`} text={f.w || f.line} n="1" unit={`of ${items.length}`}>
           {f.open ? <button type="button" className="btn y" onClick={() => navigate(f.open)}><ArrowRight size={16} strokeWidth={1.6} />{f.openLabel}</button>
             : <button type="button" className="btn y" onClick={() => askOne(f, true)}><Check size={16} strokeWidth={1.6} />{f.yes}</button>}
           {items.length > 1 && <button type="button" className="btn o" onClick={() => moveLater(f.key)}><Clock size={16} strokeWidth={1.6} />Later</button>}

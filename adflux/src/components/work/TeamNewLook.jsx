@@ -10,14 +10,13 @@ import { toastError, toastSuccess } from '../v2/Toast'
 import { confirmDialog } from '../v2/ConfirmDialog'
 import { fmtDur, fmtClock, dayStartISO, addDaysISO, dueState, fmtDateShort } from '../../utils/workUtils'
 import UserAvatar from '../common/UserAvatar'
-import { Face, People } from './Face'
+import { Face, People, pretty } from './Face'
 import OfficeSheet from '../office/OfficeSheet'
 import { OnTimeCell, paidOnTime } from './OnTimeScoreCard'
 
 const open = (p) => p.status !== 'finished' && p.status !== 'postponed'
 const dueOf = (p) => p.due_date || p.task?.due_date
 export const isLatePart = (p) => open(p) && dueState(dueOf(p), p.status).cls === 'bad'
-const pretty = (n) => (n && n === n.toUpperCase() ? n.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : n || '')
 // Department dot (design DEP): creative violet, accounts green, HR / office admin rose, everyone else blue.
 const dept = (u) => {
   const d = `${u?.designation || ''} ${u?.role || ''}`.toLowerCase()

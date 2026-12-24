@@ -38,12 +38,12 @@ export const Old = ({ children }) => <div className="adm-old">{children}</div>
 export const Loading = () => <div role="status" aria-label="Loading"><div className="skel" style={{ height: 150, marginBottom: 20 }} /><div className="skel" style={{ height: 300 }} /></div>
 export const Failed = ({ retry }) => <div className="ban bad" role="alert"><span>Could not load. Check the internet and try again.</span><button type="button" className="btn o sm" onClick={retry}><RotateCw size={16} strokeWidth={1.6} />Try again</button></div>
 
-export function Hero({ eb, title, text, n, unit, bad, children }) {
+export function Hero({ eb, face, title, text, n, unit, bad, children }) {
   return (
     <section className={'hero ' + (bad ? 'loss' : 'mgmt') + (title ? '' : ' solo')}>
       <span className="eb"><span className="ld" />{eb}</span>
       {title
-        ? <div className="hr1"><div className="tx"><b className="ht">{title}</b><span className="hc">{text}</span></div><span className="hn num">{n}{unit && <small> {unit}</small>}</span></div>
+        ? <div className="hr1"><div className="tx"><b className="ht">{face}{title}</b><span className="hc">{text}</span></div><span className="hn num">{n}{unit && <small> {unit}</small>}</span></div>
         : <><b className="hn num">{n}{unit && <small> {unit}</small>}</b><span className="hc">{text}</span></>}
       {children && <div className="acts">{children}</div>}
     </section>

@@ -1,5 +1,6 @@
 // HR Hiring (design hr_simple.html hire(), checklist H1-H12): one list, one status line, one button per person.
 // Every button opens a popup here: call / interview / add / not selected (CandidateSheets), offer / link / login / joining (OfferSheets).
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import DateField from '../../components/work/DateField'
 import { Phone, Clock, Calendar, Send, UserPlus, Plus, List, User, MessageSquare, Briefcase, RotateCw, Copy, Check, CalendarClock } from 'lucide-react'
@@ -214,7 +215,7 @@ export default function HiringV2({ embedded }) {
             : daysAgoText(first.since, today) === 'today' ? 'added today' : `waiting ${daysAgoText(first.since, today)}`}</span>
           <div className="hr1">
             <div className="tx">
-              <b className="ht">{first.c.name}{first.c.role_applied ? ` · ${first.c.role_applied}` : ''}</b>
+              <b className="ht"><Face id={first.c.converted_user_id || first.offer?.converted_user_id} name={first.c.name} size={32} />{first.c.name}{first.c.role_applied ? ` · ${first.c.role_applied}` : ''}</b>
               <span className="hc">{first.step.status} · {first.sub}</span>
               {timedToday.length > 0 && !(isTimed(first) && istDay(first.c.next_at) === today) && <span className="hc" style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}><Clock size={14} strokeWidth={1.6} />Fixed time today: {timedToday.map(r => `${hhmm(r.c.next_at)} ${r.c.name.split(' ')[0]}`).join(' · ')}</span>}
             </div>

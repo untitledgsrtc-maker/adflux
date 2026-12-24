@@ -22711,3 +22711,7 @@ Owner: "still many page has old UI". Every page was scored by colour (old = slat
 Owner: "Yes, Money too" (ends "Leave Money as is" for the LOOK only; money maths and the bank import date fault stay as they are). `admin-new.css` only, scoped `.adm-old [class^=mo-]` (owner only): new card colours, 44 px square action buttons, white active filter instead of yellow, plain table heads, card-title icons back beside the title, smaller Accounts tile numbers on phone. /finance for accounts staff is unchanged.
 
 963.50.1: agency Commission payout popup, the 3 amount boxes no longer run past the edge on phone.
+
+## 963.51-963.53 · Office work redesigned, staff photos beside every name on /a/ (25-12-2026)
+
+963.51: `/a/team/work` had only new colours, the old layout stayed on its inside tabs; now rebuilt to `admin_minimal.html` (WorkNew.jsx, WorkOverview.jsx), only when TeamWorkV2 gets `ui`. 963.52-53: `src/components/work/Face.jsx`: `<Face id name size />` draws the person's photo ONLY under `/a/` (NewUi context set in App.jsx `AdminNewOnly`), so shared pages (Leads, Quotes, Clients, Travel, Leave, Monday...) are unchanged for other staff; `People` = photo + first name list. RULE: any new spot under /a/ that shows a staff name gets a Face. LESSON: a page is not "redesigned" until every inside tab is opened and compared with the design, and every staff name has a photo. Guardian PASS (LeadsV2, QuotesV2). Known: OpsHeadApp "Waiting for approval" shows initials (`ops_pending_approvals` returns no user_id, needs SQL).

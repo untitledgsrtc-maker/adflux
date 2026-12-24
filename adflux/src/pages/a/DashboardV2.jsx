@@ -186,12 +186,12 @@ function MoneyTab({ n, period, openQ, nav, inc, names }) {
         <Go to="/a/people/settings?sub=incentives">Open incentives</Go>
       </Box>
       <Box title="Biggest money to collect" side="top 6">
-        {n.due.slice(0, 6).map(q => <button key={q.id} type="button" className="upr tap" onClick={() => openQ(q)}><span className="tx"><b>{who(q)} {q.segment === 'GOVERNMENT' && <Tag c="violet">Govt</Tag>}</b><span><Face id={q.created_by} name={q.sales_person_name} size={20} />{q.quote_number} · {first(q.sales_person_name)} · {plural(q.age, 'day')}</span></span><b className="num">{rs(q.bal)}</b></button>)}
+        {n.due.slice(0, 6).map(q => <button key={q.id} type="button" className="upr tap" onClick={() => openQ(q)}><span className="tx"><b>{who(q)} {q.segment === 'GOVERNMENT' && <Tag c="violet">Govt</Tag>}</b><span>{q.quote_number} · <Face id={q.created_by} name={q.sales_person_name} size={20} />{first(q.sales_person_name)} · {plural(q.age, 'day')}</span></span><b className="num">{rs(q.bal)}</b></button>)}
         {!n.due.length && <p className="emp">Nothing to collect.</p>}
         <Go to="/a/money/collect">Open all</Go>
       </Box>
       <Box title="Campaigns ending in 30 days" side={`renewal worth ${rs(n.ending.reduce((s, q) => s + Number(q.total_amount || 0), 0))}`}>
-        {n.ending.slice(0, 6).map(q => { const d = daysTo(q.campaign_end_date); return <button key={q.id} type="button" className="upr tap" onClick={() => openQ(q)}><span className="tx"><b>{who(q)} · {rs(q.total_amount)}</b><span><Face id={q.created_by} name={q.sales_person_name} size={20} />Ends {d ? `in ${plural(d, 'day')}` : 'today'} · {first(q.sales_person_name)}</span></span><Tag c={d <= 3 ? 'red' : d <= 14 ? 'amber' : 'grey'}>{d ? plural(d, 'day') : 'Today'}</Tag></button> })}
+        {n.ending.slice(0, 6).map(q => { const d = daysTo(q.campaign_end_date); return <button key={q.id} type="button" className="upr tap" onClick={() => openQ(q)}><span className="tx"><b>{who(q)} · {rs(q.total_amount)}</b><span>Ends {d ? `in ${plural(d, 'day')}` : 'today'} · <Face id={q.created_by} name={q.sales_person_name} size={20} />{first(q.sales_person_name)}</span></span><Tag c={d <= 3 ? 'red' : d <= 14 ? 'amber' : 'grey'}>{d ? plural(d, 'day') : 'Today'}</Tag></button> })}
         {!n.ending.length && <p className="emp">No campaign ends in the next 30 days.</p>}
         <Go to="/a/sales/renewals">Open Renewals · {n.ending.length}</Go>
       </Box>
