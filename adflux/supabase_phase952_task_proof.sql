@@ -126,3 +126,9 @@ SELECT
   pg_get_functiondef('public.work_finish_part(uuid,text,text)'::regprocedure) LIKE '%SHOT_NEEDED%' AS finish_rule,
   (SELECT count(*) = 1 FROM pg_proc WHERE proname = 'work_finish_part') AND (SELECT count(*) = 1 FROM pg_proc WHERE proname = 'work_create_task') AS one_each,
   has_function_privilege('authenticated', 'public.work_finish_part(uuid,text,text)', 'EXECUTE') AS can_run;
+
+-- Phase 952.1 (fix, 24 Dec 2026): work_tasks is read by staff through column grants; the new column needs one,
+-- or every page that selects it gets "permission denied for table work_tasks".
+GRANT SELECT (needs_proof) ON public.work_tasks TO authenticated;
+-- VERIFY: true
+SELECT has_column_privilege('authenticated', 'public.work_tasks', 'needs_proof', 'SELECT') AS staff_can_read;
