@@ -11,6 +11,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Loader2, MapPin, Phone, ChevronRight, Camera, Check, Wrench, Clock, Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
+import { isAdminNew } from '../../utils/adminTrial'
 import { t, getOpsLang, setOpsLang } from '../../utils/opsStrings'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
@@ -253,7 +254,7 @@ export default function OpsTicketsV2({ rowButtons = false } = {}) {
       const rows = screenIds.map(sid => ({
         type: 'fault', source: 'manual', status: 'in_progress',
         depot_id: sheet.depotId, screen_id: sid,
-        created_by: uid, assigned_to: uid,   // exec INSERT policy needs created_by=auth.uid(); read/update need assigned_to=auth.uid()
+        created_by: uid, assigned_to: isAdminNew(profile) ? depots.find(d => d.id === sheet.depotId)?.assigned_to || null : uid,   // admin logs it for the station's technician; exec INSERT policy needs created_by=auth.uid(); read/update need assigned_to=auth.uid()
         issue_type_id: preset ? preset.id : null,
         cause, notes: notes.trim() || null, photo_path,
       }))

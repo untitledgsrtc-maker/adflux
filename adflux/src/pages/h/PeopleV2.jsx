@@ -162,7 +162,7 @@ export default function PeopleV2() {
   const [error, setError] = useState(null)
   const [tab, setTab] = useState('on')
   const [q, setQ] = useState('')
-  const [sheet, setSheet] = useState(null) // { kind, id, back?, why? }
+  const [sheet, setSheet] = useState(() => { const id = new URLSearchParams(window.location.search).get('person'); return id ? { kind: 'file', id } : null }) // { kind, id, back?, why? }
   const loaded = useRef(false)
 
   const load = useCallback(async () => {

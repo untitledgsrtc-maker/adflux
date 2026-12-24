@@ -11,7 +11,7 @@ import { supabase } from '../../lib/supabase'
 import { istDayOf, istTodayISO, istTodayPlusDays } from '../../utils/istDate'
 import { cleanPhone } from '../../utils/phone'
 import { callStats, cleanCalls, findCalls, isTap, secText, typeOf } from '../../utils/teamCalls'
-import { Bar, Box, ChipRow, Failed, Kv, Loading, Table, Tiles } from './adminUi'
+import { Bar, Box, ChipRow, Failed, Loading, Table, Tiles } from './adminUi'
 
 const RANGES = [['today', 'Today'], ['yday', 'Yesterday'], ['week', 'Last 7 days'], ['month', 'This month'], ['pick', 'Pick dates']]
 const TYPES = [['outgoing', 'Outgoing', 'blue'], ['incoming', 'Incoming', 'green'], ['missed', 'Missed', 'rose']]
@@ -39,7 +39,7 @@ async function readCalls(from, to) {
 export default function TeamCalls({ userId, onPick }) {
   const nav = useNavigate(), today = istTodayISO()
   const [range, setRange] = useState('today'), [from, setFrom] = useState(today), [to, setTo] = useState(today)
-  const [d, setD] = useState(null), [error, setError] = useState(false), [type, setType] = useState('all'), [q, setQ] = useState(''), [show, setShow] = useState(100), [open, setOpen] = useState(null)
+  const [d, setD] = useState(null), [error, setError] = useState(false), [type, setType] = useState('all'), [q, setQ] = useState(''), [show, setShow] = useState(100), [open, setOpen] = useState(null), [mood, setMood] = useState('')
   const [a, b] = range === 'pick' ? [from, to] : { today: [today, today], yday: [istTodayPlusDays(-1), istTodayPlusDays(-1)], week: [istTodayPlusDays(-6), today], month: [today.slice(0, 8) + '01', today] }[range]
   const wrong = !a || !b || a > b, seq = useRef(0)
   const load = useCallback(async () => {
@@ -52,7 +52,8 @@ export default function TeamCalls({ userId, onPick }) {
   useQuietRefresh(load)
 
   const mine = useMemo(() => (d?.rows || []).filter(r => !userId || r.user_id === userId), [d, userId])
-  const list = useMemo(() => findCalls(mine, type, q), [mine, type, q])
+  const note = useMemo(() => new Map((d?.notes || []).map(n => [n.call_id, n])), [d])
+  const list = useMemo(() => findCalls(mine, type, q).filter(r => !mood || (mood === 'complaint' ? note.get(r.id)?.complaint : note.get(r.id)?.customer_mood === 'unhappy')), [mine, type, q, mood, note])
   const name = (id) => d?.users.get(id)?.name || 'Former staff'
   const who = d ? [...new Set([...d.rows.map(r => r.user_id), userId].filter(Boolean))].sort((x, y) => name(x).localeCompare(name(y))) : []
   const s = callStats(mine), notes = d?.notes?.filter(n => !userId || n.user_id === userId)
@@ -76,7 +77,7 @@ export default function TeamCalls({ userId, onPick }) {
       ]} />
       <div className="dg c2">
         <Box title="Calls by type" side="tap a part to filter"><Ring s={s} type={type} onPick={pickType} onClear={() => setType('all')} /></Box>
-        <Box title="Service score" side="from AI notes on recorded calls"><Service notes={notes} /></Box>
+        <Box title="Service score" side="from AI notes on recorded calls"><Service notes={notes} mood={mood} onMood={v => { setMood(mood === v ? '' : v); setShow(100) }} /></Box>
       </div>
       <div className="tc-find">
         <input className="fld" type="search" placeholder="Search name or phone" aria-label="Search name or phone" value={q} onChange={e => { setQ(e.target.value); setShow(100) }} />
@@ -90,7 +91,7 @@ export default function TeamCalls({ userId, onPick }) {
             <span className={'tc-who ' + (fade || '')}><UserAvatar name={name(r.user_id)} url={d.users.get(r.user_id)?.profile_image_url} size={28} />{first(name(r.user_id))}</span>,
             r.lead_id ? <Link className={'link ' + (fade || '')} to={`/leads/${r.lead_id}`}>{r.lead?.name || 'Open lead'}</Link> : <span className="tc-fade">No lead</span>,
             !r.client_phone ? '' : r.lead_id ? <Link className={'link ' + (fade || '')} to={`/leads/${r.lead_id}`}>{r.client_phone}</Link> : <a className="link" href={`tel:+${cleanPhone(r.client_phone)}`}>{r.client_phone}</a>,
-            <span className={'tag t-' + (tap ? 'grey' : t[2] === 'rose' ? 'red' : t[2])}>{tap ? 'Tap only' : t[1]}</span>,
+            <><span className={'tag t-' + (tap ? 'grey' : t[2] === 'rose' ? 'red' : t[2])}>{tap ? 'Tap only' : t[1]}</span>{note.get(r.id)?.complaint ? <> <span className="tag t-red">Complaint</span></> : note.get(r.id)?.customer_mood === 'unhappy' && <> <span className="tag t-amber">Unhappy</span></>}</>,
             tap || t[0] === 'missed' ? '' : secText(r.duration_seconds),
             <span className="tc-acts">
               {r.recording_url && <button type="button" className="btn o sm" onClick={() => setOpen(r)}><Play size={16} strokeWidth={1.6} />Play</button>}
@@ -125,14 +126,15 @@ function Ring({ s, type, onPick, onClear }) {
   </div>
 }
 
-function Service({ notes }) {
+function Service({ notes, mood, onMood }) {
   if (!notes) return <p className="err">Could not load the AI notes.</p>
   const sc = notes.map(n => n.service_score).filter(v => v != null), avg = sc.reduce((x, y) => x + y, 0) / sc.length
   const bad = notes.filter(n => n.complaint)
   if (!sc.length) return <p className="note">No recorded call has an AI note in these days.</p>
   return <>
     <Bar label={`Score · ${sc.length} recorded ${sc.length === 1 ? 'call' : 'calls'}`} value={`${avg.toFixed(1)} / 5`} pct={avg / 5 * 100} />
-    <Kv rows={[['Unhappy customers', notes.filter(n => n.customer_mood === 'unhappy').length], ['Complaints', bad.length]]} />
+    <div className="fc wrap">{[['unhappy', 'Unhappy customers', notes.filter(n => n.customer_mood === 'unhappy').length], ['complaint', 'Complaints', bad.length]].map(([k, l, n]) =>
+      <button key={k} type="button" className={'chip' + (mood === k ? ' on' : '')} aria-pressed={mood === k} onClick={() => onMood(k)}>{l}<span className="num">{n}</span></button>)}</div>
     {bad[0]?.complaint_text && <p className="note">{bad[0].complaint_text}</p>}
   </>
 }

@@ -87,7 +87,7 @@ async function loadAll() {
   return { cands: cr.data, offerBy, callsBy, eventsBy, runBy, joinedBy, hasRun, jobs: jr.data, phoneCalls: pc.data, roles, team: ur.data.map(u => u.name).filter(Boolean), teamPhones: new Set(ur.data.map(u => last10(u.whatsapp_number)).filter(Boolean)) }
 }
 
-export default function HiringV2() {
+export default function HiringV2({ embedded }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [tab, setTab] = useState(() => { const t = new URLSearchParams(window.location.search).get('tab'); return ['open', 'join', 'rej', 'jobs'].includes(t) ? t : 'open' })
@@ -95,7 +95,7 @@ export default function HiringV2() {
   const [allUnknown, setAllUnknown] = useState(false)
   const [job, setJob] = useState(null) // job being added / edited
   const [post, setPost] = useState(null) // job whose ready post text is shown
-  const [sheet, setSheet] = useState(null) // { kind, id } of the open candidate popup
+  const [sheet, setSheet] = useState(() => new URLSearchParams(window.location.search).get('add') === 'selected' ? { kind: 'add', selected: true } : null) // { kind, id } of the open candidate popup
 
   const load = useCallback(async () => {
     try { setData(await loadAll()); setError(null) } catch (e) { setError(e) }
@@ -205,6 +205,8 @@ export default function HiringV2() {
 
   return (
     <HrFrame {...head}>
+      {/* inside admin People the bar above is hidden, so its two buttons sit here */}
+      {embedded && <div className="emb-acts">{head.action}</div>}
       {first ? (
         <section className="hero">
           <span className="eb"><span className="ld" />Do this first · {isTimed(first) && Date.parse(first.c.next_at) <= Date.now()

@@ -19,7 +19,7 @@ export const toMin = (txt, pm) => {
   return ((h % 12) + (pm ? 12 : 0)) * 60 + mi
 }
 
-export default function OfficeForgotSheet({ projects, onClose, onSent }) {
+export default function OfficeForgotSheet({ own, projects, onClose, onSent }) {
   const today = istTodayISO()
   const days = Array.from({ length: 7 }, (_, k) => addDaysISO(today, -k))
   const [day, setDay] = useState(today)
@@ -56,7 +56,7 @@ export default function OfficeForgotSheet({ projects, onClose, onSent }) {
         ...(early ? { p_early_ok: true } : {}),
       })
       if (error) throw error
-      toastSuccess('Sent to your head. See it in My requests.')
+      toastSuccess(own ? 'Sent for approval. See it in My requests.' : 'Sent to your head. See it in My requests.')
       onSent()
     } catch (e) { toastError(e, 'Could not send.') } finally { latch.current = false; setBusy(false) }
   }
@@ -83,7 +83,7 @@ export default function OfficeForgotSheet({ projects, onClose, onSent }) {
       <div className="lbl">What</div>
       <input className="fld" value={label} maxLength={80} placeholder="Client call, meeting..." aria-label="What" onChange={(e) => setLabel(e.target.value)} />
       <div className="err" role="alert">{err}</div>
-      <p className="note">Up to 12 hours, last 7 days. Your head approves it. It stays in My requests on the My hours page.</p>
+      <p className="note">Up to 12 hours, last 7 days. {own ? 'It goes to Approvals.' : 'Your head approves it.'} It stays in My requests on the My hours page.</p>
     </OfficeSheet>
   )
 }

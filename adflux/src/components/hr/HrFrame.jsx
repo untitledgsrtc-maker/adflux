@@ -11,6 +11,7 @@ import UserAvatar from '../common/UserAvatar'
 import HrSheet from './HrSheet'
 import { istGreeting } from '../../utils/hrRules'
 import { istTodayISO } from '../../utils/istDate'
+import { loadAdminNotices } from '../../utils/adminNotices'
 import '../../styles/hr-new.css'
 
 const ago = (ts) => {
@@ -95,6 +96,7 @@ export default function HrFrame({ title, sub, home, action, children, eye = 'HR 
   const navigate = useNavigate()
   const profile = useAuthStore(s => s.profile)
   const uid = profile?.id
+  const admin = eye === 'Admin' // the owner's new pages: more notices, own addresses, Clear all
   const first = (profile?.name || '').split(' ')[0]
   const [msgs, setMsgs] = useState([])
   const [notices, setNotices] = useState([])
@@ -105,10 +107,14 @@ export default function HrFrame({ title, sub, home, action, children, eye = 'HR 
     if (!uid) return
     let alive = true
     setSeen(readSet(`hrMsgSeen:${uid}`))
-    loadHrMessages().then(m => { if (alive) setMsgs(m) })
-    loadNotices(uid).then(n => { if (alive) setNotices(n) })
-    return () => { alive = false }
-  }, [uid])
+    const read = () => {
+      loadHrMessages().then(m => { if (alive) setMsgs(admin ? m.map(x => ({ ...x, to: x.to === '/h/people' ? '/a/people/team' : '/a/people/hiring' })) : m) })
+      Promise.all([loadNotices(uid), admin ? loadAdminNotices(uid).catch(e => { console.warn('[admin bell]', e?.message); return [] }) : []]).then(([a, b]) => { if (alive) setNotices([...a, ...b]) })
+    }
+    read()
+    const t = admin ? setInterval(() => { if (!document.hidden) read() }, 60000) : null // same minute as the old bell
+    return () => { alive = false; clearInterval(t) }
+  }, [uid, admin])
   const live = notices.filter(n => !dismissed.has(`${n.kind}:${n.id}`))
   const unread = msgs.filter(m => !seen.has(m.k)).length + live.length
   const openMsgs = () => {
@@ -118,6 +124,9 @@ export default function HrFrame({ title, sub, home, action, children, eye = 'HR 
   const pickNotice = (n) => {
     const s = readSet(DISMISS_KEY); s.add(`${n.kind}:${n.id}`); writeSet(DISMISS_KEY, s); setDismissed(s)
     setOpen(false); navigate(n.to)
+  }
+  const clearAll = () => {
+    const s = readSet(DISMISS_KEY); live.forEach(n => s.add(`${n.kind}:${n.id}`)); writeSet(DISMISS_KEY, s); setDismissed(s)
   }
   const row = (key, text, line, onClick, i) => (
     <button key={key} type="button" className="row" style={{ width: '100%', textAlign: 'left', '--i': i }} onClick={onClick}>
@@ -143,7 +152,7 @@ export default function HrFrame({ title, sub, home, action, children, eye = 'HR 
       </header>
       {children}
       <HrSheet open={open} onClose={() => setOpen(false)} title="Messages"
-        footer={<button type="button" className="btn o" onClick={() => setOpen(false)}>Close</button>}>
+        footer={<>{admin && live.length > 0 && <button type="button" className="btn o" onClick={clearAll}>Clear all</button>}<button type="button" className="btn o" onClick={() => setOpen(false)}>Close</button></>}>
         {msgs.length || live.length ? <div className="lst">
           {live.map((n, i) => row(`${n.kind}:${n.id}`, n.title, n.sub, () => pickNotice(n), i))}
           {msgs.map((m, i) => row(m.k, m.t, ago(m.at), () => { setOpen(false); navigate(m.to) }, live.length + i))}

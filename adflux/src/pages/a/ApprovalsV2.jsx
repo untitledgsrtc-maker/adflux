@@ -28,7 +28,7 @@ export default function AdminApprovalsV2() {
   const pay = items.filter(x => x.kind === 'Payment'), sum = pay.reduce((s, x) => s + x.amt, 0), first = pay[0]
   // no tab in the address: open the first one that has something
   const tab = TAB.includes(params.get('tab')) ? params.get('tab') : ['money', 'people', 'track'].find(g => of(g).length) || 'money'
-  const list = tab === 'done' ? [] : of(tab), clean = list.filter(x => !x.w && !x.open && x.kind !== 'App locked')
+  const list = tab === 'done' ? [] : of(tab), clean = list.filter(x => !x.w && !x.open && !['App locked', 'Quote price'].includes(x.kind) && (x.kind !== 'Payment' || x.row.proof_path)) // a price or a payment without proof is looked at one by one
   const askOne = (x, yes) => setAsk({ x, yes })
   return (
     <Page title="Approvals" sub={SUB} action={refresh}>
@@ -39,7 +39,7 @@ export default function AdminApprovalsV2() {
       <Tiles items={[
         ['Payments waiting', rs(sum), 'green', IndianRupee, `${pay.length} payment${pay.length === 1 ? '' : 's'}`],
         ['Prices waiting', of('money').length - pay.length, 'amber', FileText, 'quotes below ₹600 a screen'],
-        ['Leave, travel, time', of('people').length, 'violet', Calendar, 'leave, claims, forgotten time'],
+        ['Leave, travel, time', of('people').length, 'violet', Calendar, 'leave, claims, offers, time'],
         ['Tracking', of('track').length, 'rose', MapPin, 'locks, location, check-in'],
       ]} />
       <ChangeRequestApprovals />

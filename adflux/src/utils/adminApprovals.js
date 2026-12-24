@@ -31,7 +31,7 @@ const claimAmt = (c) => c.kind === 'ta_override' ? `${c.claim_km || 0} km` : rs(
 
 // Item: { key, g: money|people|track, kind, c: tag colour, uid, who, title, amt, line, since, w: warning, to+toLabel, lines, maps, row, yes, no, open }
 export async function loadApprovals() {
-  const [pp, qp, lk, go, no, oc, ml, lv, wt, tr, td, us] = (await Promise.all([
+  const [pp, qp, lk, go, no, oc, ml, lv, wt, tr, td, of, us] = (await Promise.all([
     fetchPendingApprovals(),
     supabase.from('quote_price_approvals').select('id, quote_id, requested_by, min_rate, floor_rate, status, created_at').eq('status', 'pending').order('created_at').limit(200),
     supabase.from('app_locks').select('id, user_id, locked_at, off_count, detail').is('unlocked_at', null),
@@ -43,6 +43,7 @@ export async function loadApprovals() {
     supabase.from('work_time_entries').select('id, user_id, task_label, note, started_at, ended_at, created_at').eq('status', 'pending').limit(200),
     supabase.from('ta_da_requests').select('id, user_id, claim_date, kind, claim_km, claim_amount, city, reason, created_at').eq('status', 'pending').limit(500),
     supabase.from('daily_ta').select('user_id, ta_date').eq('status', 'pending').gt('total_amount', 0).gte('ta_date', prevMonthStart()).lte('ta_date', taLastClosedDate()).limit(1000),
+    supabase.from('hr_offers').select('id, candidate_name, position, fixed_salary_monthly, updated_at').eq('status', 'pending_approval').limit(100),
     supabase.from('users').select('id, name'),
   ])).map(ok)
   const name = Object.fromEntries(us.map(u => [u.id, u.name])), who = (id) => name[id] || 'Someone'
@@ -77,6 +78,7 @@ export async function loadApprovals() {
     ...groupLeaves(lv).map(g => ({ key: 'l' + g.ids[0], g: 'people', kind: 'Leave', c: 't-violet', uid: g.user_id, who: who(g.user_id), row: g, since: g.created_at, yes: 'Approve', no: 'Reject', line: leaveLine(g) })),
     ...tr.map(x => ({ key: 'c' + x.id, g: 'people', kind: 'Travel claim', c: 't-blue', uid: x.user_id, who: who(x.user_id), eff: claimAmt(x), row: x, since: x.created_at, yes: 'Approve', no: 'Reject', line: [CLAIM[x.kind] || cap(x.kind), dayText(x.claim_date), x.city, x.reason].filter(Boolean).join(' · ') })),
     ...Object.entries(days).map(([uid, ds]) => ({ key: 'd' + uid, g: 'people', kind: 'Travel days', c: 't-blue', uid, who: who(uid), eff: `${ds.length} day${ds.length === 1 ? '' : 's'} to check`, since: ds.sort()[0] + 'T00:00:00+05:30', line: `Oldest ${dayText(ds[0])}`, open: `/a/people/approvals?sub=ta&user=${uid}`, openLabel: 'Check days' })),
+    ...of.map(x => ({ key: 'f' + x.id, g: 'people', kind: 'Offer', c: 't-violet', who: x.candidate_name, eff: x.position || 'Job offer', since: x.updated_at, line: `${rs(x.fixed_salary_monthly)} a month · job offer waiting for your yes`, open: '/hr/offers?offer=' + x.id, openLabel: 'Check offer' })),
     ...wt.map(x => { const early = istHourOf(x.started_at) < 7; return { key: 't' + x.id, g: 'people', kind: 'Forgotten time', c: 't-grey', uid: x.user_id, who: who(x.user_id), row: x, since: x.created_at, yes: 'Approve', no: 'Reject',
       line: `${dayText(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(x.started_at)))} · ${fmtTimeIST(x.started_at)} to ${x.ended_at ? fmtTimeIST(x.ended_at) : 'no end'}${x.task_label || x.note ? ` · ${x.task_label || x.note}` : ''}`,
       w: early ? `Starts at ${fmtTimeIST(x.started_at)}. Check it was not meant as PM.` : null } }),

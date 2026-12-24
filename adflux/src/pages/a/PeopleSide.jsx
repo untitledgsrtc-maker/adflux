@@ -11,7 +11,7 @@ import { istTodayISO } from '../../utils/istDate'
 import UserAvatar from '../../components/common/UserAvatar'
 import { Bar, Box, Failed, waitText } from './adminUi'
 
-const BTN = { Leave: ['Approve', 'waiting'], 'Travel claim': ['Check claim', 'ta'], 'Travel days': ['Check days', 'ta'], 'Forgotten time': ['Open', null] }
+const BTN = { Leave: ['Check leave', 'leave'], 'Travel claim': ['Check claim', 'ta'], 'Travel days': ['Check days', 'ta'], 'Forgotten time': ['Open', null] }
 const LIVE = ['leaves', 'ta_da_requests', 'hr_offers', 'work_sessions']
 
 async function load() {
@@ -44,13 +44,13 @@ export default function PeopleSide() {
       {todo.length ? (all ? todo : todo.slice(0, 4)).map(x => { const [label, sub] = BTN[x.kind] || ['Open', null]; return (
         <div key={x.key} className="upr"><UserAvatar name={x.who} url={d.photo[x.uid]} style={{ width: 32, height: 32, borderRadius: '50%', flex: 'none' }} />
           <div className="tx"><b>{x.who}</b><span>{x.kind} · {waitText(x.since)}</span></div>
-          <button type="button" className="btn o sm" onClick={() => nav(sub ? '/a/people/approvals?sub=' + sub : '/a/approvals')}>{label}</button></div>) })
+          <button type="button" className="btn o sm" onClick={() => nav(x.open || (sub ? '/a/people/approvals?sub=' + sub : '/a/approvals?tab=people'))}>{x.openLabel || label}</button></div>) })
         : <p className="emp"><CheckCircle2 size={16} strokeWidth={1.6} /> All caught up. Nothing waiting.</p>}
       {todo.length > 4 && <button type="button" className="btn o sm w" onClick={() => setAll(v => !v)}>{all ? 'Show less' : `Show all ${todo.length}`}</button>}
     </Box>
     <Box title="Hiring" side="offers">
       <div className="fc wrap">{d.steps.map(([l, n]) => <button key={l} type="button" className="chip" onClick={() => nav('/a/people/hiring')}>{l}<span className="num">{n}</span></button>)}</div>
-      <button type="button" className="btn o w" onClick={() => nav('/a/people/hiring')}><Send size={16} strokeWidth={1.6} />Send an offer</button>
+      <button type="button" className="btn o w" onClick={() => nav('/a/people/hiring?add=selected')}><Send size={16} strokeWidth={1.6} />Send an offer</button>
     </Box>
     <Box title="Check-in" side="today">
       <Bar label="Started work" value={`${day.inn} of ${day.of}`} pct={pct(day.inn)} />

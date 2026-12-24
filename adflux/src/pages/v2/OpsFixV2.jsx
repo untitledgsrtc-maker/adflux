@@ -14,6 +14,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Loader2, ArrowLeft, Phone, WifiOff, Wifi, Check, Camera, AlertTriangle, Clock, Wrench } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
+import { isAdminNew } from '../../utils/adminTrial'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { t, getOpsLang, setOpsLang, numL } from '../../utils/opsStrings'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
@@ -292,7 +293,7 @@ export default function OpsFixV2() {
   if (loading) return <div className="lead-root" style={{ textAlign: 'center', paddingTop: 60 }}><Loader2 size={30} style={{ color: 'var(--text-muted)', animation: 'spin 1s linear infinite' }} /></div>
   if (err || !depot) return (
     <div className="lead-root">
-      <button className="lead-btn" onClick={() => nav('/ops-home')} style={{ marginBottom: 12 }}><ArrowLeft size={16} /> {t('go_home', lang)}</button>
+      <button className="lead-btn" onClick={() => nav(isAdminNew(profile) ? '/a/operations/tickets' : '/ops-home')} style={{ marginBottom: 12 }}><ArrowLeft size={16} /> {t('go_home', lang)}</button>
       <div style={{ background: 'var(--danger-soft)', border: '1px solid var(--danger)', color: 'var(--danger)', borderRadius: 12, padding: '12px 16px', fontSize: 13 }}>
         {err || t('no_depot', lang)} <button className="lead-btn" onClick={() => { setErr(''); load() }} style={{ marginLeft: 10 }}>{t('retry', lang)}</button>
       </div>
@@ -309,7 +310,7 @@ export default function OpsFixV2() {
     <div className="lead-root">
       {/* header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-        <button onClick={() => nav('/ops-home')} aria-label={t('go_home', lang)} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 4, color: 'var(--text)', flexShrink: 0 }}><ArrowLeft size={24} /></button>
+        <button onClick={() => nav(isAdminNew(profile) ? '/a/operations/tickets' : '/ops-home')} aria-label={t('go_home', lang)} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 4, color: 'var(--text)', flexShrink: 0 }}><ArrowLeft size={24} /></button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 20, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{depot.name}</div>
           <div style={{ fontSize: 13.5, color: offScreens.length || proc.length ? 'var(--danger)' : 'var(--success)', display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}>

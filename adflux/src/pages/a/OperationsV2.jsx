@@ -14,6 +14,8 @@ const LogForm = lazy(() => import('../v2/OpsLogV2'))
 const VIEWS = ['today', 'faults', 'tickets', 'stations', 'team', 'reports']
 const STATIONS = '/a/operations/stations' // the design has no Stations tab; the page opens from More
 const LOG = '/a/operations/log' // the same Log issue form, inside the new page
+// The desk's More list points at the old pages; here each opens its new page. My Performance is for technicians.
+const MORE = { '/dashboard': '/a/dashboard', '/ops-log': LOG, '/ops-tickets': '/a/operations/tickets', '/my-work': '/a/team/mine', '/calls': '/a/team/calls' }
 const days = (min) => min >= 2880 ? `${Math.floor(min / 1440)} days` : min >= 120 ? `${Math.floor(min / 60)} hours` : `${min} minutes`
 
 export default function AdminOperationsV2() {
@@ -55,7 +57,7 @@ function Top({ n, tab, go, open }) {
   return <>
     <div className="acts-top">
       <ChipRow label="Language" value={lang} onPick={setOps2Lang} items={[['en', 'English'], ['gu', 'Gujarati']]} />
-      <select className="fld" aria-label="More pages" value={tab === 'stations' ? STATIONS : ''} onChange={e => e.target.value && open(e.target.value)}>{[n.more[0], [STATIONS, 'Stations'], ...n.more.slice(1)].map(([v, l]) => <option key={l} value={v === '/ops-log' ? LOG : v}>{l}</option>)}</select>
+      <select className="fld" aria-label="More pages" value={tab === 'stations' ? STATIONS : ''} onChange={e => e.target.value && open(e.target.value)}>{[n.more[0], [STATIONS, 'Stations'], ...n.more.slice(1).filter(([v]) => v !== '/ops-performance')].map(([v, l]) => <option key={l} value={MORE[v] || v}>{l}</option>)}</select>
       <button type="button" className="btn o" onClick={() => open(LOG)}><Plus size={16} strokeWidth={1.6} />Log issue</button>
       <button type="button" className="btn o" onClick={n.give}><Send size={16} strokeWidth={1.6} />Give work</button>
     </div>
@@ -66,8 +68,8 @@ function Top({ n, tab, go, open }) {
           {w && <button type="button" className="btn y" onClick={n.openWorst}><Send size={16} strokeWidth={1.6} />Give to technician</button>}
         </Hero>}
     <Tiles items={[
-      ['In process', n.work, 'blue', Wrench, 'technician started'],
-      ['Fixed today', n.fixed, 'violet', Check, 'marked fixed'],
+      ['In process', n.work, 'blue', Wrench, 'technician started', null, () => go('faults')],
+      ['Fixed today', n.fixed, 'violet', Check, 'marked fixed', null, () => go('faults')],
       ['Average fix time', !n.fixHours ? 'None yet' : n.fixHours >= 48 ? `${Math.round(n.fixHours / 24)} days` : `${n.fixHours} hours`, 'amber', Clock, 'per screen, this month'],
       ['Still open', n.open, 'rose', TriangleAlert, off, null, () => go('faults')],
     ]} />

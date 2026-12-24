@@ -34,7 +34,7 @@ export default function AdminMoneyV2() {
   useQuietRefresh(load)
   // The Profit tab has its own date, side and media filters: the card on top follows them.
   const onPnl = useCallback((d, label) => setPnl({ d, label, picked: true }), [])
-  const go = (v) => { if (v !== 'profit') setPnl(x => x && { ...x, picked: false }); nav('/a/money/' + v) }
+  const go = (v) => { if (v !== 'profit') setPnl(x => x && { ...x, picked: false }); nav('/a/money/' + v); load() }
   const m = useMemo(() => raw && moneyNumbers(raw, thisMonth(), 'all'), [raw])
   const due = useMemo(() => m ? [...m.due].sort((a, b) => b.age - a.age) : [], [m])
 
@@ -59,7 +59,7 @@ export default function AdminMoneyV2() {
     </Page>
     {tab !== 'collect' && <Old><div className={'mo-' + tab}><Suspense fallback={null}>
       {fin && <Finance view={fin} onView={v => go(Object.keys(FIN).find(k => FIN[k] === v))} onPnl={onPnl} />}
-      {tab === 'partners' && <><Split /><Agency /></>}
+      {tab === 'partners' && <><Split /><div className="hrn"><div className="adm"><Gh title="Agency payouts" note="commission to outside agencies" /></div></div><Agency /></>}
       {tab === 'cost' && <Cost />}
     </Suspense></div></Old>}
   </>

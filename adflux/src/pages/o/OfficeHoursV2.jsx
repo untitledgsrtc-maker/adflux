@@ -22,7 +22,8 @@ import OfficeUrgentAlert from '../../components/office/OfficeUrgentAlert'
 const WEEK_TARGET = 48 * 3600   // 8 h x 6 working days (owner 13 Dec 2026: full points at 8 h a day)
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-export default function OfficeHoursV2() {
+// embedded = the My hours chip of the new admin Team page (own title, bell and photo are left out)
+export default function OfficeHoursV2({ embedded = false }) {
   const { profile } = useAuth()
   const navigate = useNavigate()
   const uid = profile?.id
@@ -67,17 +68,17 @@ export default function OfficeHoursV2() {
   if (!uid) return null
   return (
     <div className="ofn">
-      <OfficeUrgentAlert />
+      {!embedded && <OfficeUrgentAlert />}
       <div className="mn enter">
-      <div className="bar">
+      {!embedded && <div className="bar">
         <button type="button" className="av2" onClick={() => navigate('/o/me')} aria-label="Open my profile">
           <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={44} />
         </button>
         <div className="who"><span className="eye">{profile?.designation || 'Office team'}</span><b>My hours</b></div>
         <NotificationPanel />
-      </div>
+      </div>}
       <header className="hd">
-        <div><h1>My hours</h1><div className="d">This week</div></div>
+        <div>{!embedded && <h1>My hours</h1>}<div className="d">This week</div></div>
         <div className="sp" />
         <button type="button" className="btn y" onClick={() => setForgot(true)}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />Add forgotten time</button>
       </header>
@@ -89,7 +90,7 @@ export default function OfficeHoursV2() {
         <section className="hero solo">
           <span className="eb">Hours this week</span>
           <b className="hn num">{fmtDur(weekSecs)} <small>of 48h</small></b>
-          <span className="hc">Today {fmtDur(todaySecs)} so far · {lunchRan ? 'lunch hour counted today (you were working)' : 'lunch 1-2 PM not counted'} · {waiting} waiting for your head&apos;s OK</span>
+          <span className="hc">Today {fmtDur(todaySecs)} so far · {lunchRan ? 'lunch hour counted today (you were working)' : 'lunch 1-2 PM not counted'} · {waiting} waiting for {embedded ? '' : <>your head&apos;s </>}OK</span>
         </section>
 
         <div className="ds">
@@ -129,13 +130,13 @@ export default function OfficeHoursV2() {
               <span>{fmtDay(dayOf(e.started_at), today)} · {fmtTime12(e.started_at)} to {e.ended_at ? fmtTime12(e.ended_at) : '-'}{e.note ? ` · ${e.note}` : ''}</span></div>
             <span className={`tag ${e.status === 'approved' ? 't-green' : e.status === 'declined' ? 't-red' : 't-amber'}`}>{e.status === 'approved' ? 'Approved' : e.status === 'declined' ? 'Declined' : 'Waiting'}</span>
           </div>)}
-          <p className="note">Time for any of the last 7 days shows here until your head decides, and after.</p>
+          <p className="note">Time for any of the last 7 days shows here until {embedded ? 'it is decided' : 'your head decides'}, and after.</p>
         </div>
       </>}
 
       </div>
 
-      {forgot && <OfficeForgotSheet projects={projects} onClose={() => setForgot(false)} onSent={() => { setForgot(false); load() }} />}
+      {forgot && <OfficeForgotSheet own={embedded} projects={projects} onClose={() => setForgot(false)} onSent={() => { setForgot(false); load() }} />}
     </div>
   )
 }

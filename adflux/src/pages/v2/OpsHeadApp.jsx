@@ -12,6 +12,7 @@ import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { istTodayISO } from '../../utils/istDate'
 import { isOnHours } from '../../utils/opsHours'
 import { estVariable } from '../../utils/opsPay'
+import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { dialPhone } from '../../utils/openExternal'
 import { openWhatsAppShare } from '../../utils/whatsappSummary'
 import '../../components/ops2/ops2.css'
@@ -184,10 +185,10 @@ export default function OpsHeadApp({ nw = false, view, onView, top }) {
           {tab === 'today' && <Network nw bare={!!top} {...{ faults, live, needs, stations, openF, openS, go: setTab, onHours, offN, totalScr, cp, sc, d, apprN, techName }} />}
           {tab === 'stations' && <Stations {...{ stations, d, techName, onHours, show, reload: load }} />}
           {tab === 'faults' && <Faults {...{ faults, openF, techList, techName }} />}
-          {tab === 'team' && <Team {...{ cp, d, stations, live, isAdmin, show, load }} />}
-          {tab === 'reports' && <Reports {...{ d, cp, stations, isAdmin, onHours, totalScr, offN, show }} />}
+          {tab === 'team' && <Team {...{ cp, d, stations, live, isAdmin, show, load, own: !!top }} />}
+          {tab === 'reports' && <Reports {...{ d, cp, stations, isAdmin, onHours, totalScr, offN, show, own: !!top }} />}
         </main>
-        {panel?.k === 'f' && <FaultPanel f={panel.f} stations={stById} d={d} techList={techList} techName={techName} onClose={() => setPanel(null)} openScr={openScr} show={show} reload={load} />}
+        {panel?.k === 'f' && <FaultPanel own={!!top} f={panel.f} stations={stById} d={d} techList={techList} techName={techName} onClose={() => setPanel(null)} openScr={openScr} show={show} reload={load} />}
         {panel?.k === 's' && <StationPanel s={panel.s} onClose={() => setPanel(null)} openScr={openScr} techName={techName} onHours={onHours} />}
         {panel?.k === 'scr' && <ScreenPanel s={panel.s} n={panel.n} onClose={() => setPanel(null)} />}
         {panel?.k === 'give' && <GiveWork onClose={() => setPanel(null)} show={show} reload={load} />}
@@ -198,6 +199,7 @@ export default function OpsHeadApp({ nw = false, view, onView, top }) {
 }
 
 function Network({ nw, bare, faults, live, needs, stations, openF, openS, go, onHours, offN, totalScr, cp, sc, d, apprN, techName }) {
+  const [all, setAll] = useState(false)
   const upToday = sc.total ? Math.round(((sc.online || 0) / Math.max(1, (sc.online || 0) + (sc.offline || 0))) * 1000) / 10 : 0
   const upMonth = Number(cp.uptime_month || 0)
   const fixedN = faults.filter(f => f.status === 'fixed').length
@@ -224,9 +226,10 @@ function Network({ nw, bare, faults, live, needs, stations, openF, openS, go, on
         <div style={sp(3)}><StatTile icon="warn" tone="da" label="Still open" value={live.filter(f => f.status === 'open' || f.status === 'cant').length} sub={`${stOff} station${stOff === 1 ? '' : 's'}`} onClick={() => go('faults')} /></div></>}
         <div style={sp(7)}>
           <Card title="Needs you" icon="alert" tone="da" sub={<span className="num">{rows.length}</span>} pad={false}>
-            {rows.length ? <div className="list">{rows.slice(0, 8).map(([t, i, l, h, s, f, g], k) => <button key={k} className="nrow" onClick={() => f ? openF(f) : go(g)}>
+            {rows.length ? <div className="list">{rows.slice(0, bare && all ? undefined : 8).map(([t, i, l, h, s, f, g], k) => <button key={k} className="nrow" onClick={() => f ? openF(f) : go(g)}>
               <Tile n={i} tone={t} s={40} /><div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}><div style={{ fontWeight: 600 }}>{h}</div><div className="mu sm">{s}</div></div><Pill tone={t}>{l}</Pill>{bare && f ? <span className="btn sm">Give to</span> : <Ic n="cr" style={{ color: 'var(--mu)' }} />}</button>)}</div>
               : <div className="mu" style={{ padding: 28, textAlign: 'center' }}>Nothing needs you right now.</div>}
+            {bare && rows.length > 8 && <div style={{ padding: 12 }}><Btn sm kind="gh" onClick={() => setAll(v => !v)}>{all ? 'Show less' : `Show all ${rows.length}`}</Btn></div>}
           </Card>
         </div>
         <div style={sp(5)}>
@@ -288,21 +291,22 @@ function Faults({ faults, openF, techList, techName }) {
   )
 }
 
-function Team({ cp, d, live, isAdmin, show, load }) {
+function Team({ cp, d, live, isAdmin, show, load, own }) {
   const lb = cp.leaderboard || []
   const pay = {}; (cp.payroll || []).forEach(p => { pay[p.name] = p })
-  const [busy, setBusy] = useState(null)
+  const [busy, setBusy] = useState(null), [rej, setRej] = useState(null), [why, setWhy] = useState('')
   const decide = async (kind, id, action) => {
+    if (own && action === 'reject' && rej !== id) { setRej(id); setWhy(''); return } // admin page: write why first
     setBusy(id)
     try {
       const fn = kind === 'leave' ? (action === 'approve' ? 'ops_approve_leave' : 'ops_reject_leave') : (action === 'approve' ? 'ops_approve_ta_request' : 'ops_reject_ta_request')
-      const { error } = await supabase.rpc(fn, action === 'reject' ? { p_id: id, p_note: null } : { p_id: id })
+      const { error } = await supabase.rpc(fn, action === 'reject' ? { p_id: id, p_note: (own && why.trim()) || null } : { p_id: id })
       if (error) throw error
-      show({ t: action === 'approve' ? 'Approved' : 'Declined' }); load()
+      show({ t: action === 'approve' ? 'Approved' : 'Declined' }); setRej(null); load()
     } catch (e) { show({ t: e?.message || 'Could not save', icon: 'alert' }) } finally { setBusy(null) }
   }
   const upM = Number(cp.uptime_month || 0)
-  const items = [...d.appr.leaves.map(l => ({ kind: 'leave', id: l.id, n: l.name, h: `Leave · ${dd(l.leave_date)}`, s: [l.leave_type, l.reason].filter(Boolean).join(' · ') })), ...d.appr.ta.map(c => ({ kind: 'ta', id: c.id, n: c.name, h: 'TA claim', s: [dd(c.claim_date), c.city, c.claim_km ? `${c.claim_km} km` : ''].filter(Boolean).join(' · ') }))]
+  const items = [...d.appr.leaves.map(l => ({ kind: 'leave', id: l.id, n: l.name, h: `Leave · ${dd(l.leave_date)}`, s: [l.leave_type, l.reason].filter(Boolean).join(' · ') })), ...d.appr.ta.map(c => ({ kind: 'ta', id: c.id, n: c.name, h: own ? ({ da_night: 'Night stay', hotel: 'Hotel', other: 'Other claim' }[c.kind] || 'Travel claim') : 'TA claim', s: [dd(c.claim_date), c.city, c.claim_km ? `${c.claim_km} km` : '', own && c.claim_amount ? inr(c.claim_amount) : '', own && c.reason].filter(Boolean).join(' · ') }))]
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <Hero icon="gauge" eyebrow="Team uptime, this month" value={`${upM}%`} sub="Variable pay is full at 95%, zero below 85%" right={<Ring v={upM} s={96} lab="team" />} />
@@ -318,7 +322,7 @@ function Team({ cp, d, live, isAdmin, show, load }) {
         })}
         {!lb.length && <div style={sp(12)}><Card><div className="mu">No field technicians yet.</div></Card></div>}
         <div style={sp(12)}><Card title="Waiting for approval" icon="checkc" tone="ok" pad={false}>
-          {items.length ? <div className="list">{items.map(it => <div key={it.id} className="row" style={{ padding: '12px 16px', gap: 12 }}><Av name={it.n} /><div style={{ flex: 1 }}><div style={{ fontWeight: 500 }}>{it.n} <span className="mu">· {it.h}</span></div><div className="mu sm">{it.s}</div></div>
+          {items.length ? <div className="list">{items.map(it => <div key={it.id} className="row" style={{ padding: '12px 16px', gap: 12 }}><Av name={it.n} /><div style={{ flex: 1 }}><div style={{ fontWeight: 500 }}>{it.n} <span className="mu">· {it.h}</span></div><div className="mu sm">{it.s}</div>{rej === it.id && <input className="inp" style={{ width: '100%', marginTop: 8 }} autoFocus aria-label="Reason" placeholder="Why? Write it, then tap Decline again" value={why} onChange={e => setWhy(e.target.value)} />}</div>
             <Btn sm kind="gh" disabled={busy === it.id} onClick={() => decide(it.kind, it.id, 'reject')}>Decline</Btn><Btn sm icon="check" disabled={busy === it.id} onClick={() => decide(it.kind, it.id, 'approve')}>Approve</Btn></div>)}</div>
             : <div className="mu" style={{ padding: 28, textAlign: 'center' }}>Nothing waiting.</div>}
         </Card></div>
@@ -327,7 +331,7 @@ function Team({ cp, d, live, isAdmin, show, load }) {
   )
 }
 
-function Reports({ d, cp, stations, isAdmin, totalScr, offN, show }) {
+function Reports({ d, cp, stations, isAdmin, totalScr, offN, show, own }) {
   const [per, setPer] = useState('today'); const [aud, setAud] = useState('int')
   const fr = d.fr; const tt = fr?.totals || {}
   const upT = Number(cp.uptime_today || 0), upM = Number(cp.uptime_month || 0)
@@ -335,7 +339,8 @@ function Reports({ d, cp, stations, isAdmin, totalScr, offN, show }) {
   const worst = (cp.worst_stations || []).slice(0, 10)
   const payTot = (cp.payroll || []).reduce((a, p) => a + estVariable(p.salary, p.uptime_pct), 0)
   const payMax = (cp.payroll || []).reduce((a, p) => a + (Number(p.salary) || 0) * 0.3, 0)
-  const text = `Operations report (${per === 'today' ? 'today' : 'this month'})\nNetwork uptime ${up}% · ${totalScr} screens\nFaults: ${per === 'today' ? (tt.went_off ?? 0) : (cp.tickets?.faults_month ?? 0)} · fixed ${tt.fixed ?? '–'} · pending ${tt.pending ?? '–'}`
+  // admin page: the month text carries month numbers; fixed / pending are today's only
+  const text = own && per === 'month' ? `Operations report (this month)\nNetwork uptime ${up}% · ${totalScr} screens\nFaults in 30 days: ${cp.tickets?.faults_month ?? '–'} · open now ${cp.tickets?.open ?? '–'}` : `Operations report (${per === 'today' ? 'today' : 'this month'})\nNetwork uptime ${up}% · ${totalScr} screens\nFaults: ${per === 'today' ? (tt.went_off ?? 0) : (cp.tickets?.faults_month ?? 0)} · fixed ${tt.fixed ?? '–'} · pending ${tt.pending ?? '–'}`
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <div className="row" style={{ gap: 12, justifyContent: 'space-between', flexWrap: 'wrap' }}>
@@ -374,7 +379,7 @@ function Reports({ d, cp, stations, isAdmin, totalScr, offN, show }) {
   )
 }
 
-function FaultPanel({ f, stations, d, techList, techName, onClose, openScr, show, reload }) {
+function FaultPanel({ own, f, stations, d, techList, techName, onClose, openScr, show, reload }) {
   const st = stations[f.st] || { name: 'Station', scr: [] }
   // real screen name from the CMS (e.g. "ANKLESHWAR P2" -> "P2"); a plain number stays "Screen 5"
   const scrLabel = n => { const nm = (st.scr.find(x => x.n === n)?.name || '').trim(), tok = nm.split(/\s+/).pop(); return !tok ? 'Screen ' + n : /^\d+$/.test(tok) ? 'Screen ' + tok : tok }
@@ -382,6 +387,7 @@ function FaultPanel({ f, stations, d, techList, techName, onClose, openScr, show
   const reasonOf = f.tickets[0]?.cause || d.issues[f.tickets[0]?.issue_type_id]
   const reassign = async (userId) => {
     if (!userId) return
+    if (own && !f.tickets.length && !(await confirmDialog({ title: `Give ${st.name} to ${first(techName(userId))}?`, message: 'This fault has no ticket, so the whole station moves to this technician.', confirmLabel: 'Give station' }))) return
     setBusy(true)
     try {
       const ids = f.tickets.map(t => t.id)

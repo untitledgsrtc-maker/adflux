@@ -218,7 +218,7 @@ export function OwnerSheet({ r, onClose, onCancelOffer }) {
       footer={<>
         <button type="button" className="btn o" onClick={() => onCancelOffer(r)}>Cancel offer</button>
         {isAdmin
-          ? <button type="button" className="btn y" style={{ flex: 1 }} onClick={() => navigate('/hr/offers')}><Check size={16} strokeWidth={1.6} />Open to approve</button>
+          ? <button type="button" className="btn y" style={{ flex: 1 }} onClick={() => navigate('/hr/offers?offer=' + r.offer.id)}><Check size={16} strokeWidth={1.6} />Open to approve</button>
           : <button type="button" className="btn o" style={{ flex: 1 }} onClick={onClose}>Close</button>}
       </>}>
       {!o ? <Loading err={err} onRetry={reload} /> : <>

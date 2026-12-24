@@ -100,7 +100,7 @@ import { initials } from '../../utils/formatters'
 import '../../styles/v2.css'
 import UserAvatar from '../common/UserAvatar'
 import { isOpsNew } from '../../utils/opsTrial'
-import { isAdminNew, inAdminFrame, adminSection, ADMIN_NEW_HOME } from '../../utils/adminTrial'
+import { isAdminNew, inAdminFrame, adminSection, adminNewHome } from '../../utils/adminTrial'
 
 /* ─── Nav definitions ─── */
 // PRIVILEGED = admin / owner / co_owner — full access including the
@@ -713,6 +713,7 @@ export function V2AppShell() {
   // Phase 963.41: pages opened from the new admin (lead, quote, person...) keep its menu and bar. Owner's login only.
   const onAdminNew = adminNew && inAdminFrame(location.pathname)
   const adminInner = onAdminNew && !location.pathname.startsWith('/a/') ? adminSection(location.pathname) : null
+  const adminHome = adminInner && adminNewHome(location.pathname, location.search) // old page with a new home: go there
   const onTc = (isTelecaller && location.pathname.startsWith('/tc/'))
     || (isSalesNew(profile) && /^\/(s|tc)\//.test(location.pathname))
     || onHrNew   // Phase 880: the HR pages draw their own top bar (HrFrame)
@@ -728,8 +729,8 @@ export function V2AppShell() {
   const isStaff      = profile?.role === 'staff'   // Phase 365 — creative / office staff
   const isOfficeAdmin = profile?.role === 'office_admin'   // Phase 391
   const baseNav =
-    onHrNew        ? (isHrNew(profile) ? HR_NEW_DESK : HR_NEW_NAV) :
-    onAdminNew     ? ADMIN_NEW_NAV :
+    onHrNew && !adminNew ? (isHrNew(profile) ? HR_NEW_DESK : HR_NEW_NAV) :
+    onAdminNew || onHrNew ? ADMIN_NEW_NAV :   // the owner keeps the admin menu on /h/ pages, so there is a way back
     isPrivileged   ? (adminNew ? [ADMIN_TODAY_ITEM, ...ADMIN_NAV] : ADMIN_NAV) :
     isManager      ? MANAGER_NAV :
     isHR           ? (isHrNew(profile) ? HR_NEW_DESK : HR_NAV) :  // Phase 899: new HR menu on old pages too (only pages with no new home stay)
@@ -746,8 +747,8 @@ export function V2AppShell() {
   // for visual balance — empty slot kept since agency is desktop-
   // mostly anyway).
   const baseMobileNav =
-    onHrNew        ? MOBILE_NAV_HR_NEW :
-    onAdminNew     ? MOBILE_NAV_ADMIN_NEW :
+    onHrNew && !adminNew ? MOBILE_NAV_HR_NEW :
+    onAdminNew || onHrNew ? MOBILE_NAV_ADMIN_NEW :
     isPrivileged   ? MOBILE_NAV_ADMIN :
     isManager      ? MOBILE_NAV_MANAGER :
     isHR           ? (isHrNew(profile) ? MOBILE_NAV_HR_NEW : MOBILE_NAV_HR) :  // Phase 898: new-HR trial keeps the new phone menu on old pages (My Work)
@@ -1243,8 +1244,8 @@ export function V2AppShell() {
             </div>
           )}
           <Suspense fallback={<div style={{ minHeight: '50vh', display: 'grid', placeItems: 'center' }}><div className="spinner" /></div>}>
-            {adminInner && ADMIN_NEW_HOME[location.pathname]
-              ? <Navigate to={ADMIN_NEW_HOME[location.pathname] + location.search} state={location.state} replace />
+            {adminHome
+              ? <Navigate to={adminHome} state={location.state} replace />
               : <>{adminInner && <Suspense fallback={null}><AdminBar title={adminInner.label} /></Suspense>}<Outlet /></>}
           </Suspense>
         </div>
@@ -1359,6 +1360,7 @@ export function V2AppShell() {
               >
                 <Icon size={18} />
                 <span>{item.label}</span>
+                {onAdminNew && navBadges[item.to] > 0 && <i className="v2d-mnav-badge" style={{ fontStyle: 'normal' }} aria-label={`${navBadges[item.to]} waiting`}>{navBadges[item.to]}</i>}
               </Link>
             )
           })}

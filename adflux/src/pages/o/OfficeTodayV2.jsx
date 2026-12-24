@@ -22,6 +22,7 @@ import { ShotPick, saveFinishShot, uploadFinishShot } from '../../components/off
 import OfficeUrgentAlert from '../../components/office/OfficeUrgentAlert'
 import ThanksPicker from '../../components/work/ThanksPicker'
 import TaskDetailModal from '../../components/work/TaskDetailModal'
+import NewTaskModal from '../../components/work/NewTaskModal'
 import { paidOnTime, loadOfficeScores, monthRange } from '../../components/work/OnTimeScoreCard'
 import UserAvatar from '../../components/common/UserAvatar'
 import NotificationPanel from '../../components/v2/NotificationPanel'
@@ -48,7 +49,8 @@ function matchCard(label, cards) {
   return best
 }
 
-export default function OfficeTodayV2() {
+// embedded = the My work tab of the new admin Team page: the page around it has the title and the bell, and the person is the head.
+export default function OfficeTodayV2({ embedded = false }) {
   const { profile } = useAuth()
   const navigate = useNavigate()
   const uid = profile?.id
@@ -85,6 +87,8 @@ export default function OfficeTodayV2() {
   const [idleMin, setIdleMin] = useState(0)        // "No mouse or keyboard for N minutes"
   const [shared, setShared] = useState(null)       // today's Day report share time
   const [reopen, setReopen] = useState(null)
+  const [tagged, setTagged] = useState([])         // embedded: jobs postponed at my request
+  const [range, setRange] = useState(null)         // embedded: [from, to]; null = today's list
 
   const lastLoad = useRef(0)
   const load = useCallback(async () => {
@@ -98,7 +102,7 @@ export default function OfficeTodayV2() {
       supabase.from('work_time_entries').select('*').eq('user_id', uid).gte('started_at', dayStartISO(today)).order('started_at'),
       supabase.from('work_task_parts')
         .select('id,task_id,assignee_id,due_date,due_time,created_at,status,finished_at,finish_note,seconds,postponed_until,task:work_tasks(id,title,project_id,created_by,due_date,is_auto,is_urgent,template_id,needs_proof)')
-        .eq('assignee_id', uid).or(`status.neq.finished,finished_at.gte.${dayStartISO(addDaysISO(today, -2))}`).limit(300),
+        .eq('assignee_id', uid).or(`status.neq.finished,finished_at.gte.${dayStartISO(addDaysISO(today, embedded ? -14 : -2))}`).limit(300),
       // Asked by me: parts she gave other people (open, or finished today), not her newest tasks (her repeat copies filled those)
       supabase.from('work_task_parts')
         .select('id,assignee_id,status,due_date,due_time,finished_at,reject_kind,reject_reason,task:work_tasks!inner(id,title,due_date,created_by)')
@@ -125,7 +129,9 @@ export default function OfficeTodayV2() {
       .then(({ data }) => setNudged((data || []).map((r) => r.part_id)))
     supabase.from('work_time_entries').select('task_label,project_id').eq('user_id', uid).order('started_at', { ascending: false }).limit(60)
       .then(({ data }) => setHistory(data || []))
-  }, [uid, today])
+    if (embedded) supabase.from('work_task_parts').select('id,assignee_id,postponed_until,task:work_tasks(title)').eq('status', 'postponed').contains('postponed_by_users', [uid]).limit(30)
+      .then(({ data }) => setTagged(data || []))
+  }, [uid, today, embedded])
 
   useEffect(() => { load() }, [load])
   // Fixed per visit: idle setting and the phone's clock gap to the server.
@@ -228,10 +234,11 @@ export default function OfficeTodayV2() {
   const rank = (i) => (i.due && i.due < today ? 0 : i.urgent ? 1 : 2)
   // owner 14 Dec 2026: repeating jobs are separate cards with a timer, as on the old board (no Daily routine box)
   const nextCopy = (i) => i.repeat && i.due && i.due > today   // tomorrow's copy waits under later days
-  const todo = items.filter((i) => isOpen(i) && showNow(i) && !nextCopy(i))
+  const inRange = (d) => !!d && d >= range[0] && d <= range[1]
+  const todo = items.filter((i) => isOpen(i) && (range ? inRange(i.due) : showNow(i) && !nextCopy(i)))
     .sort((a, b) => rank(a) - rank(b) || String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.dueTime || '').localeCompare(String(b.dueTime || '')))
-  const later = items.filter((i) => (isOpen(i) && (!showNow(i) || nextCopy(i))) || i.status === 'postponed')
-  const doneToday = items.filter((i) => i.status === 'finished' && i.finishedDay === today)
+  const later = items.filter((i) => (!range && isOpen(i) && (!showNow(i) || nextCopy(i))) || i.status === 'postponed')
+  const doneToday = items.filter((i) => i.status === 'finished' && (range ? inRange(i.finishedDay) : i.finishedDay === today))
   const lateN = todo.filter((i) => i.due && i.due < today).length
 
   // Hours (same sums as the old page: away minutes skipped, timer stands still while "Still working?" is open)
@@ -300,29 +307,32 @@ export default function OfficeTodayV2() {
 
   const myDay = (
     <div className="box">
-            <h3>My day<span>{firstIn ? `in at ${fmtTimeIST(firstIn)} · ${istMin(new Date(firstIn).getTime()) <= ON_TIME ? 'on time' : 'late'}` : 'not started'}</span></h3>
+            <h3>My day<span>{firstIn ? `in at ${fmtTimeIST(firstIn)}${embedded ? '' : ` · ${istMin(new Date(firstIn).getTime()) <= ON_TIME ? 'on time' : 'late'}`}` : 'not started'}</span></h3>
             <div className="pt"><div>Hours today<b className="num">{fmtDur(todaySecs)} of 8h</b></div><i><em style={{ width: `${Math.min(100, todaySecs / DAY_TARGET * 100)}%` }} /></i></div>
             {paidOnTime(profile?.role) && <div className="pt" style={{ marginTop: 14 }}><div>Work score · {new Date(`${today.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', month: 'long' })}<b className="num">{score == null ? '-' : `${Math.round(score)} of 100`}</b></div><i><em style={{ width: `${score == null ? 0 : Math.min(100, score)}%` }} /></i></div>}
             {paidOnTime(profile?.role) && <p className="note">85 or more = full variable pay. <button type="button" className="link" style={{ minHeight: 44 }} onClick={() => navigate('/o/me')}>See what makes it</button></p>}
             <button type="button" className="btn o" style={{ width: '100%', marginTop: 14 }} onClick={() => setReport(true)}><Send size={18} strokeWidth={1.6} aria-hidden="true" />Day report</button>
             {shared && <p className="note">Shared at {fmtTimeIST(shared)}</p>}
+            {embedded && <div className="chips" style={{ marginTop: 12 }}>{[['My profile', '/work-profile'], ['Leave request', '/my-offer'], ['Salary slips', '/my-performance']].map(([l, to]) => <button key={to} type="button" className="chip" onClick={() => navigate(to)}>{l}</button>)}</div>}
 </div>
   )
+  const postponedBox = tagged.length > 0 && <div className="box"><h3>Postponed at your request<span>{tagged.length}</span></h3>
+    {tagged.map((t) => <div key={t.id} className="kv"><span>{t.task?.title || 'Task'} · {nameOf(t.assignee_id).split(' ')[0]}</span><b>{t.postponed_until ? `Back ${lowDay(fmtDay(t.postponed_until, today))}` : 'No date'}</b></div>)}</div>
   return (
     <div className="ofn">
       <div className="mn enter">
-      <div className="bar">
+      {!embedded && <div className="bar">
         <button type="button" className="av2" onClick={() => navigate('/o/me')} aria-label="Open my profile">
           <UserAvatar name={profile?.name} url={profile?.profile_image_url} userId={uid} size={44} />
         </button>
         <div className="who"><span className="eye">{profile?.designation || 'Office team'}</span><b>{istGreeting()}, {first}</b></div>
         <NotificationPanel />
-      </div>
+      </div>}
 
       <header className="hd">
-        <div><h1>Today</h1><div className="d">{dateLine}{lateN > 0 && <> · <span style={{ color: 'var(--rose-t)' }}>{lateN} late</span></>}</div></div>
+        <div>{!embedded && <h1>Today</h1>}<div className="d">{dateLine}{lateN > 0 && <> · <span style={{ color: 'var(--rose-t)' }}>{lateN} late</span></>}</div></div>
         <div className="sp" />
-        <button type="button" className="btn o" onClick={() => setNewTask(true)}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />Ask someone</button>
+        <button type="button" className="btn o" onClick={() => setNewTask(true)}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />{embedded ? 'New task' : 'Ask someone'}</button>
       </header>
 
       {err && <div className="ban" role="alert"><AlertTriangle size={18} strokeWidth={1.6} aria-hidden="true" /><span>{err}</span><span className="sp" style={{ flex: 1 }} /><button type="button" className="btn o" onClick={load}>Try again</button></div>}
@@ -338,10 +348,11 @@ export default function OfficeTodayV2() {
               </div>
               <div className="acts">
                 <button type="button" className="btn o" disabled={busy} onClick={() => rpc('work_clock_stop', {}, 'Paused')}><Pause size={18} strokeWidth={1.6} aria-hidden="true" />Pause</button>
+                {embedded && !running.part_id && <button type="button" className="btn o" disabled={busy} onClick={() => createCardAndStart(running.project_id, running.task_label)}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />Make it a task card</button>}
                 <button type="button" className="btn y" disabled={busy} onClick={() => (!running.part_id ? rpc('work_clock_stop', {}, 'Done.') : runItem ? tick(runItem) : rpc('work_finish_part', { p_part: running.part_id, p_note: null }, 'Done.'))}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Done</button>
               </div>
             </section>
-          : <StartBox projects={projects} history={history} todaySecs={todaySecs} lastEntry={lastEntry} busy={busy}
+          : <StartBox projects={projects} history={history} todaySecs={todaySecs} lastEntry={embedded ? lastEntry : null} onFinishCard={(id) => { const i = items.find((x) => x.id === id); if (i) tick(i) }} busy={busy}
               openCards={items.filter(isOpen)} onResume={resume} onAddProject={addProject}
               onStartCard={(id) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: id })}
               onCreateAndStart={createCardAndStart} />}
@@ -382,6 +393,12 @@ export default function OfficeTodayV2() {
           </div>
         )}
 
+        {embedded && <div className="fc" role="group" aria-label="Dates" style={{ alignItems: 'center' }}>
+          <button type="button" className={`chip${range ? '' : ' on'}`} aria-pressed={!range} onClick={() => setRange(null)}>Today</button>
+          {['From', 'To'].map((l, k) => <label key={l} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--muted)' }}>{l}
+            <input type="date" className="fld" style={{ width: 150, margin: 0 }} value={range?.[k] || today} min={k ? range?.[0] : undefined}
+              onChange={(e) => { const v = e.target.value; if (!v) return; const r = range || [today, today]; setRange(k ? [r[0], v < r[0] ? r[0] : v] : [v, r[1] < v ? v : r[1]]) }} /></label>)}
+        </div>}
         <div className="tbar"><div className="tabs" role="group" aria-label="View">
           {[['board', 'Board', LayoutGrid], ['list', 'List', List]].map(([k, l, Ic]) => (
             <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setViewSaved(k)}><Ic size={16} strokeWidth={1.6} aria-hidden="true" />{l}</button>))}
@@ -393,8 +410,8 @@ export default function OfficeTodayV2() {
                 flt={flt} setFlt={setFlt}
                 onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
               <LaterFold later={later} open={open.later} onToggle={() => setOpen((o) => ({ ...o, later: !o.later }))} runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
-              <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} thanked={thanked} onThank={setThankFor} onOpen={(r) => setAskOpen(r.task?.id)} />
-              <div style={{ maxWidth: 420, marginTop: 22 }}>{myDay}</div>
+              {!embedded && <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} thanked={thanked} onThank={setThankFor} onOpen={(r) => setAskOpen(r.task?.id)} />}
+              <div style={{ maxWidth: 420, marginTop: 22 }}>{myDay}{postponedBox}</div>
             </>
           : <div className="lay">
               <div>
@@ -403,29 +420,30 @@ export default function OfficeTodayV2() {
                   onPlay={play} onPause={pause} hint="tick = done · play = start the timer"
                   empty="List done for today" />
                 <LaterFold later={later} open={open.later} onToggle={() => setOpen((o) => ({ ...o, later: !o.later }))} runId={running?.part_id} busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} onPlay={play} onPause={pause} />
-                <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} thanked={thanked} onThank={setThankFor} onOpen={(r) => setAskOpen(r.task?.id)} />
+                {!embedded && <AskedBy rows={askedRows} nameOf={nameOf} today={today} onAskAgain={() => setNewTask(true)} canRemind={(id) => !['admin', 'co_owner'].includes(users.find((u) => u.id === id)?.role)} onRemind={(r) => rpc('work_nudge_part', { p_part: r.id }, `Reminder sent to ${nameOf(r.assignee_id).split(' ')[0]}`)} busy={busy} thanked={thanked} onThank={setThankFor} onOpen={(r) => setAskOpen(r.task?.id)} />}
                 {doneToday.length > 0 && <section className="grp">
                   <button type="button" className="more donet" onClick={() => setOpen((o) => ({ ...o, done: !o.done }))}>{doneToday.length} done today · {open.done ? 'Hide' : 'Show'}</button>
                   {open.done && <JobList xs={doneToday} all busy={busy} today={today} onTick={tick} onOpen={(i) => setOpenTask(i.taskId)} bare />}
                 </section>}
               </div>
-              <aside className="md">{myDay}</aside>
+              <aside className="md">{myDay}{postponedBox}</aside>
             </div>}
       </>}
 
       </div>
 
-      {askTime && <AskTimeSheet a={askTime} projects={projects} busy={busy} onClose={() => setAskTime(null)}
-        onSend={async (args) => { const ok = await rpc('work_add_manual_time', args, 'Sent to your head. See it in My requests.'); if (ok) { hide(askTime.key); setAskTime(null) } }} today={today} />}
+      {askTime && <AskTimeSheet a={askTime} own={embedded} projects={projects} busy={busy} onClose={() => setAskTime(null)}
+        onSend={async (args) => { const ok = await rpc('work_add_manual_time', args, embedded ? 'Sent for approval. See it in My hours.' : 'Sent to your head. See it in My requests.'); if (ok) { hide(askTime.key); setAskTime(null) } }} today={today} />}
       {report && <OfficeReportSheet uid={uid} name={profile?.name} today={today} entries={entries} items={items} secs={todaySecs} projName={projName} onClose={() => { setReport(false); load() }} />}
-      {newTask && <OfficeAskSheet projects={projects} users={users} meId={uid} to="" onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} />}
+      {newTask && embedded && <div className="wk" style={{ padding: 0, margin: 0 }}><NewTaskModal projects={projects} users={users} meId={uid} onAddProject={addProject} onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} /></div>}
+      {newTask && !embedded && <OfficeAskSheet projects={projects} users={users} meId={uid} to="" onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} />}
       <OfficeUrgentAlert onStarted={load} />
       {/* the task window takes its colours from a .wk parent (work.css); without it the window is see-through */}
       {askOpen && <div className="wk" style={{ padding: 0, margin: 0 }}><TaskDetailModal taskId={askOpen} uid={uid} isHead={false} nameOf={nameOf} projectName={projName} onClose={() => setAskOpen(null)} onChanged={load} /></div>}
       {thankFor && <ThanksPicker partId={thankFor.id} name={nameOf(thankFor.assignee_id).split(' ')[0]} title={thankFor.title} onClose={() => setThankFor(null)} onSent={(t) => setThanked((m) => ({ ...m, [thankFor.id]: t }))} />}
-      {reopen && <ReopenSheet item={reopen} busy={busy} today={today} onClose={() => setReopen(null)}
+      {reopen && <ReopenSheet own={embedded} item={reopen} busy={busy} today={today} onClose={() => setReopen(null)}
         onReopen={async () => { const ok = await rpc('work_move_part', { p_part: reopen.id, p_to: 'in_process' }, reopenMsg(reopen, today)); if (ok) setReopen(null) }} />}
-      {doneAsk && <DoneSheet item={doneAsk} busy={busy} onClose={() => setDoneAsk(null)}
+      {doneAsk && <DoneSheet own={embedded} item={doneAsk} busy={busy} onClose={() => setDoneAsk(null)}
         onSave={async (note, shot) => {
           let img = null   // a proof task (Phase 952) uploads first, so the finish carries the picture
           if (doneAsk.proof) { try { img = await uploadFinishShot(uid, doneAsk.id, shot) } catch (e) { toastError(e, 'The screenshot did not save. Try again.'); return } }
@@ -435,7 +453,8 @@ export default function OfficeTodayV2() {
           // the job is finished either way; a failed picture only says so
           if (shot && !img) saveFinishShot(uid, part, shot).then(() => load(), (e) => toastError(e, 'Finished, but the screenshot did not save. Add it from the job.'))
         }} />}
-      {openTask && <OfficeJobSheet taskId={openTask} uid={uid} users={users} nameOf={nameOf} projName={projName} runId={running?.part_id}
+      {openTask && embedded && <div className="wk" style={{ padding: 0, margin: 0 }}><TaskDetailModal taskId={openTask} uid={uid} isHead nameOf={nameOf} projectName={projName} onClose={() => setOpenTask(null)} onChanged={load} /></div>}
+      {openTask && !embedded && <OfficeJobSheet taskId={openTask} uid={uid} users={users} nameOf={nameOf} projName={projName} runId={running?.part_id}
         onStart={(id) => rpc('work_clock_start', { p_project: null, p_label: null, p_part: id })} onPause={() => rpc('work_clock_stop', {}, 'Paused')}
         onClose={() => setOpenTask(null)} onChanged={load} />}
     </div>
@@ -489,7 +508,7 @@ function JobList({ title, xs, all, onAll, runId, busy, today, onTick, onOpen, on
   return <section className="grp"><div className="gh"><h2>{title}</h2><span className="c num">{xs.length}</span>{hint && <><span className="sp" /><span style={{ fontSize: 12, color: 'var(--muted)' }}>{hint}</span></>}</div>{list}</section>
 }
 
-function StartBox({ projects, history, todaySecs, lastEntry, busy, openCards, onResume, onAddProject, onStartCard, onCreateAndStart }) {
+function StartBox({ projects, history, todaySecs, lastEntry, busy, openCards, onResume, onFinishCard, onAddProject, onStartCard, onCreateAndStart }) {
   const [project, setProject] = useState(() => { try { return localStorage.getItem('wk_last_project') || '' } catch { return '' } })
   const [label, setLabel] = useState('')
   const [newClient, setNewClient] = useState(null)   // null = pick from list
@@ -515,7 +534,14 @@ function StartBox({ projects, history, todaySecs, lastEntry, busy, openCards, on
     if (card) { setMatch(card); return }
     if (await onCreateAndStart(pid, label.trim())) { setLabel(''); setNewClient(null) }
   }
+  // Paused just now: one tap goes back to it (old My Work box). A finished or postponed job is not offered.
+  const paused = lastEntry && (!lastEntry.part_id || openCards.some((c) => c.id === lastEntry.part_id)) ? lastEntry : null
   return (<>
+    {paused && <div className="ban"><Clock size={18} strokeWidth={1.6} aria-hidden="true" />
+      <span><b>{paused.task_label || 'Work'}</b> · paused at {fmtTimeIST(paused.ended_at)}</span><span style={{ flex: 1 }} />
+      <button type="button" className="btn o" disabled={busy} onClick={() => onResume(paused)}><Play size={18} strokeWidth={1.6} aria-hidden="true" />Resume</button>
+      {paused.part_id && <button type="button" className="btn o" disabled={busy} onClick={() => onFinishCard(paused.part_id)}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Finish</button>}
+    </div>}
     <section className="hero solo">
       <span className="eb">Not working on anything</span>
       <b className="hn num">{fmtDur(todaySecs)} <small>worked today</small></b>
@@ -550,7 +576,7 @@ function StartBox({ projects, history, todaySecs, lastEntry, busy, openCards, on
 // "Ask for these minutes": the same work_add_manual_time save as "Add forgotten time" (goes for approval, as today).
 // Design "Ask for these minutes": the gap is fixed, one box for what she was doing. Client / job come from the stopped timer;
 // she picks a client only when the timer had none. Same save as forgotten time (work_add_manual_time), her head approves.
-function AskTimeSheet({ a, projects, busy, onClose, onSend, today }) {
+function AskTimeSheet({ a, own, projects, busy, onClose, onSend, today }) {
   const from = hhmm(a.from); const to = hhmm(Math.min(1439, Math.max(a.from + 1, a.to)))
   const [project, setProject] = useState(a.project || '')
   const [why, setWhy] = useState('')
@@ -574,7 +600,7 @@ function AskTimeSheet({ a, projects, busy, onClose, onSend, today }) {
       <div className="lbl">What were you doing?</div>
       <textarea className="fld" rows={3} autoFocus maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} aria-label="What were you doing" placeholder="Client call about the hoarding size" />
       {err && <div className="err" role="alert">{err}</div>}
-      <p className="note">Your head approves it. Until then these minutes are not counted.</p>
+      <p className="note">{own ? 'It goes to Approvals.' : 'Your head approves it.'} Until then these minutes are not counted.</p>
     </OfficeSheet>
   )
 }
@@ -693,8 +719,8 @@ function Board({ nowMin, items, postponed = [], doneToday, runId, busy, today, f
 }
 
 // Design reopenAsk: due date rule (the server keeps the old due date), the 2-day limit, and that the giver sees it.
-function ReopenSheet({ item, busy, today, onClose, onReopen }) {
-  const tooOld = item.finishedAt && Date.now() - new Date(item.finishedAt).getTime() > 48 * 3600 * 1000
+function ReopenSheet({ own, item, busy, today, onClose, onReopen }) {
+  const tooOld = !own && item.finishedAt && Date.now() - new Date(item.finishedAt).getTime() > 48 * 3600 * 1000
   const when = item.finishedDay === today ? 'finished today' : `finished ${lowDay(fmtDay(item.finishedDay, today))}`
   const finT = item.finishedAt ? new Date(item.finishedAt).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''
   const late = item.due && (item.finishedDay > item.due || (item.finishedDay === item.due && item.dueTime && finT > item.dueTime.slice(0, 5)))
@@ -706,14 +732,14 @@ function ReopenSheet({ item, busy, today, onClose, onReopen }) {
       {!item.repeat && item.due && (late
         ? <div className="rule"><span><AlertTriangle size={16} strokeWidth={1.6} /></span><div><b>It stays late.</b> It was finished after its due time, so it keeps its old due date.</div></div>
         : <div className="rule"><span><Check size={16} strokeWidth={1.6} /></span><div><b>It stays on time for now.</b> It keeps its due date. If that date has passed, it shows as late until you finish it again.</div></div>)}
-      <div className="rule"><span><Clock size={16} strokeWidth={1.6} /></span><div>{tooOld ? 'It is more than 2 days since you finished it. Ask your head to reopen it.' : 'You can reopen a job for 2 days after you finish it. After that, ask your head.'}</div></div>
+      {!own && <div className="rule"><span><Clock size={16} strokeWidth={1.6} /></span><div>{tooOld ? 'It is more than 2 days since you finished it. Ask your head to reopen it.' : 'You can reopen a job for 2 days after you finish it. After that, ask your head.'}</div></div>}
       {item.by && <p className="note">{item.by.split(' ')[0]} sees that it is open again.</p>}
     </OfficeSheet>
   )
 }
 
 // Design doneAsk: one line for the person who gave the job; it is saved as the finish note, which the Day report lists.
-function DoneSheet({ item, busy, onClose, onSave }) {
+function DoneSheet({ own, item, busy, onClose, onSave }) {
   const [v, setV] = useState('')
   const [err, setErr] = useState('')
   const [shot, setShot] = useState(null)
@@ -731,7 +757,7 @@ function DoneSheet({ item, busy, onClose, onSave }) {
         placeholder="One line. Like: 3 sizes sent on WhatsApp" style={{ marginTop: 12 }} onKeyDown={(e) => { if (e.key === 'Enter') save() }} />
       {err && <div className="err" role="alert">{err}</div>}
       <ShotPick file={shot} setFile={setShot} disabled={busy} needed={item.proof} />
-      <p className="note">{item.by ? `${item.by.split(' ')[0]} sees this line${shot ? ' and the screenshot' : ''}. The line also goes in your day report.` : `Your head can see this line${shot ? ' and the screenshot' : ''}. It also goes in your day report.`}</p>
+      <p className="note">{item.by ? `${item.by.split(' ')[0]} sees this line${shot ? ' and the screenshot' : ''}. The line also goes in your day report.` : own ? 'It goes in your day report.' : `Your head can see this line${shot ? ' and the screenshot' : ''}. It also goes in your day report.`}</p>
     </OfficeSheet>
   )
 }

@@ -9,6 +9,7 @@ import { useSearchParams } from 'react-router-dom'
 import { MapPin, Phone, Monitor, Camera, Loader2, Check, AlertTriangle, Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
+import { isAdminNew } from '../../utils/adminTrial'
 import { t, getOpsLang, setOpsLang } from '../../utils/opsStrings'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
 import DepotContactsModal from '../../components/ops/DepotContactsModal'
@@ -153,7 +154,7 @@ export default function OpsLogV2() {
       const rows = targetScreens.map(sid => ({
         type: 'fault', source: 'manual', status: 'in_progress',   // a logged fault is the tech taking it on → shows in the home In-process box + the Tickets In-process tab (actionable → Mark fixed)
         depot_id: depotId, screen_id: sid,
-        created_by: profile?.id, assigned_to: profile?.id,   // exec INSERT needs created_by=auth.uid(); read needs assigned_to=auth.uid()
+        created_by: profile?.id, assigned_to: isAdminNew(profile) ? depot?.assigned_to || null : profile?.id,   // admin logs it for the station's technician; exec INSERT needs created_by=auth.uid(); read needs assigned_to=auth.uid()
         issue_type_id: preset ? preset.id : null,
         cause, notes: notes.trim() || null, photo_path,
       }))

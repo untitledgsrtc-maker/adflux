@@ -31,20 +31,23 @@ export const menuCounts = {
     if (error) throw error
     return count
   },
-  // Operations hero "Screens off now": stations with a screen off, counted 7 AM to 9 PM only
+  // Operations hero "Screens off now": screens off, counted 7 AM to 9 PM only
   '/a/operations': async () => {
     const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }).format(new Date()))
     if (hour < 7 || hour >= 21) return 0
     const { data, error } = await supabase.from('ops_screens').select('depot_id, depot:ops_depots!inner(is_active)').eq('is_active', true).eq('status', 'offline').eq('depot.is_active', true)
     if (error) throw error
-    return new Set(data.map(s => s.depot_id)).size
+    return data.length
   },
 }
 
-// Approvals page waiting items the shared menu read does not count: location off, internet off, office check-in, meeting place, forgotten time.
+// Approvals page waiting items the shared menu read does not count: location off, internet off, office check-in, meeting place, forgotten time, HR offers, pay and role changes.
 export async function countMoreApprovals() {
   const r = await Promise.all(['gps_off_reasons', 'net_off_reasons', 'offsite_checkin_requests', 'meeting_location_requests', 'work_time_entries']
-    .map(t => supabase.from(t).select('id', { count: 'exact', head: true }).eq('status', 'pending')))
+    .map(t => supabase.from(t).select('id', { count: 'exact', head: true }).eq('status', 'pending')).concat([
+      supabase.from('hr_change_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabase.from('hr_offers').select('id', { count: 'exact', head: true }).eq('status', 'pending_approval'),
+    ]))
   return r.reduce((s, x) => s + (x.count || 0), 0)
 }
 

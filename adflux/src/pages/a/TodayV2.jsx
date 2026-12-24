@@ -42,16 +42,15 @@ async function loadToday() {
   const money = { today: sumFrom(today, addDays(today, 1)), week: sumFrom(addDays(today, -dow), addDays(today, 1)), month: sumFrom(p.startIso, p.endIso) }
   const mult = Number(st.data?.default_multiplier ?? 5)
   const target = sp.data.reduce((s, x) => s + (Number(x.monthly_salary) || 0) * Number(x.sales_multiplier ?? mult), 0)
-  // to collect: same per-quote clamp as AdminDashboardDesktop outstanding
+  // to collect: same rule as moneyNumbers (utils/adminDashboard)
   const paid = {}; for (const x of pa.data) paid[x.quote_id] = (paid[x.quote_id] || 0) + Number(x.amount_received || 0)
   const cut45 = new Date(Date.now() - 45 * 86400000).toISOString()
   let toCollect = 0, old45 = 0
   for (const q of qr.data) {
-    if (q.status === 'lost') continue
+    if (q.status !== 'won') continue // won quotes only, the same total as Dashboard and Money > To collect
     const pd = paid[q.id] || 0
-    if (q.status !== 'won' && pd <= 0) continue
     toCollect += Math.max(0, Number(q.total_amount || 0) - pd)
-    if (q.status === 'won' && (q.updated_at || q.created_at || '') <= cut45 && pd < Number(q.total_amount || 0)) old45++
+    if ((q.updated_at || q.created_at || '') <= cut45 && pd < Number(q.total_amount || 0)) old45++
   }
   return { items, money, target, toCollect, old45 }
 }
@@ -98,8 +97,8 @@ export default function AdminTodayV2() {
       <Tiles items={[
         ['Collected today', rs(money.today), 'green', IndianRupee, 'approved payments'],
         ['This month of target', target ? pct + '%' : 'Not set', 'blue', LayoutGrid, target ? `${rs(money.month)} of ${rs(target)}` : 'no salaries set', target ? pct : null],
-        ['To collect', rs(toCollect), 'amber', Clock, old45 ? `${old45} older than 45 days` : 'none older than 45 days'],
-        ['In today', team ? (team.failed ? 'Could not load' : `${team.in} of ${team.of}`) : '…', 'violet', Users, team && !team.failed ? (team.off ? 'Off today' : team.notIn.length ? `${team.notIn.length} not in yet` : 'Everyone is in') : ''],
+        ['To collect', rs(toCollect), 'amber', Clock, old45 ? `${old45} older than 45 days` : 'none older than 45 days', null, () => navigate('/a/money/collect')],
+        ['In today', team ? (team.failed ? 'Could not load' : `${team.in} of ${team.of}`) : '…', 'violet', Users, team && !team.failed ? (team.off ? 'Off today' : team.notIn.length ? `${team.notIn.length} not in yet` : 'Everyone is in') : '', null, () => navigate('/a/team')],
       ]} />
       <div className="lay">
         <div><section className="grp">

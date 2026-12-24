@@ -1,6 +1,6 @@
 // Admin Set-up (design admin_minimal.html setup()): every master list in groups; Open shows the working list itself.
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CalendarDays, Lock, MapPin, MessageCircle, UserRound } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { istTodayISO } from '../../utils/istDate'
@@ -43,6 +43,7 @@ export default function AdminSetupV2() {
   useEffect(() => { if (!item) load() }, [item, load])
   const [word, setWord] = useState('') // old files: the buttons stay off until DELETE is typed
   useEffect(() => { setWord('') }, [tab])
+  if (tab === 'incentives') return <Navigate to="/a/people/settings?sub=incentives" replace />
   const open = (k) => nav(k === 'incentives' ? '/a/people/settings?sub=incentives' : '/a/setup/' + k)
   if (item) {
     const Tool = PAGES[tab]

@@ -41,7 +41,8 @@ export default function AdminPeopleV2() {
   const go = (v, s) => nav('/a/people/' + v + (s ? '?sub=' + s : ''))
   const subs = { approvals: [['waiting', 'Waiting', d?.wait.total], ['leave', 'Leave', d?.wait.leave], ['ta', 'Travel', d && d.wait.claims + d.wait.travel], ['done', 'Done this month']],
     settings: [['overview', 'Overview'], ['incentives', 'Incentives'], ['assign', 'Reporting lines']] }[tab]
-  const sub = subs && (subs.find(s => s[0] === q.get('sub')) || subs[0])[0]
+  const want = q.get('sub') === 'travel' ? 'ta' : q.get('sub')
+  const sub = subs && (subs.find(s => s[0] === want) || subs[0])[0]
   const Tool = subs ? TOOLS[tab][sub] : TOOLS[tab]
   const month = tab === 'pay' && /^\d{4}-\d\d$/.test(q.get('month') || '') ? q.get('month') : undefined
   return <>
@@ -63,6 +64,7 @@ export default function AdminPeopleV2() {
       </>)}
       <Tabs value={tab} onPick={v => go(v)} items={[['team', 'Team', d?.people], ['pay', 'Monthly pay'], ['approvals', 'Approvals', d?.wait.total], ['profit', 'Profitability'], ['settings', 'Settings'], ['hiring', 'Hiring']]} />
       {subs && <ChipRow label="Show" value={sub} onPick={v => go(tab, v)} items={subs.map(([v, l, n]) => [v, n ? `${l} ${n}` : l])} />}
+      {tab === 'settings' && <div className="acts-top"><button type="button" className="btn o" onClick={() => nav('/h/roles')}>Roles and rules</button><button type="button" className="btn o" onClick={() => nav('/hr/new-user')}>Add person</button></div>}
     </Page>
     <div className={tab === 'team' ? 'pl-split' : undefined}>
       <Old><div className={'pl-' + tab}><Suspense fallback={null}><Tool key={tab + sub + month} embedded startMonth={month} chips /></Suspense></div></Old>

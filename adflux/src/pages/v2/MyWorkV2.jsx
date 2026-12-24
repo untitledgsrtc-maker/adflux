@@ -27,11 +27,12 @@ import UserAvatar from '../../components/common/UserAvatar'
 import WorkCalendar from '../../components/work/WorkCalendar'
 import DateField from '../../components/work/DateField'
 
-export default function MyWorkV2() {
+// only = 'asked' | 'calendar': just that tab, without the page's own title and tabs (new admin Team page)
+export default function MyWorkV2({ only }) {
   const { profile } = useAuth()
   const uid = profile?.id
   const [sp] = useSearchParams()
-  const [tab, setTab] = useState(['asked', 'hours', 'calendar'].includes(sp.get('tab')) ? sp.get('tab') : 'work')
+  const [tab, setTab] = useState(only || (['asked', 'hours', 'calendar'].includes(sp.get('tab')) ? sp.get('tab') : 'work'))
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
   const [member, setMember] = useState(null)       // my work_members row or null
@@ -256,7 +257,7 @@ export default function MyWorkV2() {
 
   return (
     <div className="wk">
-      <div className="wk-head">
+      {!only && <div className="wk-head">
         <div>
           <div className="wk-eyebrow">{dateLine}</div>
           <h1 className="wk-title">My Work</h1>
@@ -265,7 +266,7 @@ export default function MyWorkV2() {
           {isHead && <Link to="/team-work" className="wk-btn o"><Users size={16} aria-hidden="true" /> Team view</Link>}
           <button className="wk-btn y" onClick={() => setNewTask(true)}><Plus size={16} aria-hidden="true" /> {isHead ? 'New task' : 'Ask for work'}</button>
         </div>
-      </div>
+      </div>}
 
       {err && <div className="wk-err" role="alert"><span>{err}</span><button className="wk-btn g sm" onClick={load}>Retry</button></div>}
       {loading && !err && (
@@ -278,13 +279,13 @@ export default function MyWorkV2() {
 
       {!loading && !err && (
         <>
-          <div className="wk-tabs" role="tablist">
+          {!only && <div className="wk-tabs" role="tablist">
             {showTabs.map(([k, l, n]) => (
               <button key={k} role="tab" aria-selected={tab === k} className={`wk-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>
                 {l}{n > 0 && <span className="wk-cnt">{n}</span>}
               </button>
             ))}
-          </div>
+          </div>}
 
           {tab === 'work' && isMember && (
             <div className="wk-grid">

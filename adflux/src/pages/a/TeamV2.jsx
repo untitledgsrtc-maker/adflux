@@ -1,7 +1,7 @@
 // Admin Team (design admin_minimal.html team()): who is in, what each person did, evening, office work, Monday meeting, calls.
 // Card numbers: utils/adminTeam.js (same rules as the old TeamDashboardV2). The other tabs show the working tool itself.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Bell, Check, ChevronRight, FileText, IndianRupee, MapPin, MessageCircle, MoreHorizontal, Phone, Send, Users } from 'lucide-react'
 import UserAvatar from '../../components/common/UserAvatar'
 import HrSheet from '../../components/hr/HrSheet'
@@ -23,6 +23,8 @@ import { Footer, must, useSave } from '../h/CandidateSheets'
 import CoachTeamV2 from '../v2/CoachTeamV2'
 import TeamWorkV2 from '../v2/TeamWorkV2'
 import MyWorkV2 from '../v2/MyWorkV2'
+import OfficeTodayV2 from '../o/OfficeTodayV2'
+import OfficeHoursV2 from '../o/OfficeHoursV2'
 import TeamCalls from './TeamCalls'
 import WorkOverview from './WorkOverview'
 import MondayV2 from '../h/MondayV2'
@@ -30,6 +32,7 @@ import { VOICE_TYPING } from '../../utils/voiceTyping'
 import { Page, Old, periodText, Loading, Failed, Hero, Tiles, Tabs, ChipRow, Gh, Box, Kv, Bar, Ring, Table, rs } from './adminUi'
 
 const TABS = [['now', 'Now'], ['evening', 'Evening'], ['work', 'Office work'], ['mine', 'My work'], ['monday', 'Monday meeting'], ['calls', 'Calls']]
+const MINE = [['work', 'My work'], ['asked', 'Asked by me'], ['hours', 'My hours'], ['calendar', 'Calendar']]
 const ROLE = { sales: 'Sales', sales_manager: 'Sales Head', telecaller: 'Telecaller' }
 const TODAY = { not: ['Not in yet', 'amber'], leave: ['On leave', 'grey'], off: ['Off today', 'grey'], in: ['In', 'green'], late: ['In, late', 'amber'], out: ['Out', 'grey'] }
 const first = (n) => (n || '').split(' ')[0]
@@ -66,8 +69,18 @@ export default function AdminTeamV2() {
     </Page>
     {tab === 'evening' && <Old><CoachTeamV2 plain /></Old>}
     {tab === 'work' && <Old><TeamWorkV2 Overview={WorkOverview} /></Old>}
-    {tab === 'mine' && <Old><MyWorkV2 /></Old>}
+    {tab === 'mine' && <Mine />}
     {tab === 'monday' && <Old><MondayV2 Tiles={Tiles} /></Old>}
+  </>
+}
+
+// The office team's own Today and My hours pages, plus the two lists only the old My Work page has.
+function Mine() {
+  const [sp, setSp] = useSearchParams()
+  const v = MINE.some(m => m[0] === sp.get('tab')) ? sp.get('tab') : 'work'
+  return <>
+    <div className="hrn"><div className="adm"><ChipRow label="My work" items={MINE} value={v} onPick={k => setSp(k === 'work' ? {} : { tab: k }, { replace: true })} /></div></div>
+    <Old>{v === 'work' ? <OfficeTodayV2 embedded /> : v === 'hours' ? <OfficeHoursV2 embedded /> : <MyWorkV2 key={v} only={v} />}</Old>
   </>
 }
 
@@ -142,7 +155,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
         <Box title="Sales target" side="this month"><Wait v={target}>{t => t.target ? <div className="tm-target"><Ring pct={Math.min(100, Math.round(t.got / t.target * 100))} label="Collected" /><p><b className="num">{rs(t.got)}</b> of {rs(t.target)} collected.<br />{t.left} {t.left === 1 ? 'day' : 'days'} left.</p></div> : <p className="emp">No target set.</p>}</Wait></Box>
         <Box title="Top 5 this month" side="by money collected"><Wait v={top}>{l => { const t = [...l].filter(r => r.wonPaidAmt > 0).sort((a, b) => b.wonPaidAmt - a.wonPaidAmt).slice(0, 5); return t.length ? <Kv rows={t.map(r => [r.name, rs(r.wonPaidAmt)])} /> : <p className="emp">No paid quotes this month yet.</p> }}</Wait></Box>
         <Box title="Phone set-up" side={`${d.phones.length} phones`}>
-          {bad.slice(0, 5).map(p => <div key={p.user_id} className="upr"><div className="tx"><b>{p.name}</b><span>{phoneText(p)}</span></div><Tag c={p.status === 'needs_fix' ? 'red' : 'amber'}>Fix</Tag></div>)}
+          {bad.slice(0, 5).map(p => <div key={p.user_id} className="upr"><div className="tx"><b>{p.name}</b><span>{phoneText(p)}</span></div><button type="button" className="btn o sm" onClick={() => setFix(true)}>Fix</button></div>)}
           <p className="note">{bad.length ? `${d.phones.length - bad.length} phones are set up right.` : 'Every phone is set up right.'}</p>
           <button type="button" className="btn o w" onClick={() => setFix(true)}>See every phone</button>
         </Box>

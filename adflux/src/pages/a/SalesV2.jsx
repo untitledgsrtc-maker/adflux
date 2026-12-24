@@ -33,7 +33,7 @@ export default function AdminSalesV2() {
   useEffect(() => { load() }, [load])
   useQuietRefresh(load, ['follow_ups'])
 
-  const go = (v) => nav('/a/sales/' + v), today = istTodayISO()
+  const go = (v) => { nav('/a/sales/' + v); load() }, today = istTodayISO()
   const m = useMemo(() => raw && moneyNumbers(raw, thisMonth(), 'all'), [raw])
   const late = useMemo(() => (top?.fu || []).filter(f => f.follow_up_date < today), [top, today])
   const oldest = late.length ? Math.round((Date.parse(today) - Date.parse(late[0].follow_up_date)) / 86400000) : 0
@@ -50,7 +50,7 @@ export default function AdminSalesV2() {
         <Tiles items={[
           ['Open leads', top.openLeads.toLocaleString('en-IN'), 'blue', UserRound, 'not won, not lost', null, () => go('leads')],
           ['Open quotes', rs(m.open), 'violet', FileText, `sent and in talks · ${m.openN}`, null, () => go('quotes')],
-          ['Won this month', rs(m.won), 'green', Check, `${m.wonN} quotes · by the day won`],
+          ['Won this month', rs(m.won), 'green', Check, `${m.wonN} quotes · by the day won`, null, () => nav('/a/sales/quotes?status=won')],
           ['To collect', rs(m.owe), 'amber', Clock, 'same number as Dashboard', null, () => nav('/a/money/collect')],
         ]} />
       </>}

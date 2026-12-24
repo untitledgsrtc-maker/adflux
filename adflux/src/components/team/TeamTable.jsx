@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
-import { ChevronRight, MapPin, MoreVertical, Edit3, UserX } from 'lucide-react'
+import { ChevronRight, FileText, MapPin, MoreVertical, Edit3, UserX } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { dayStartISO } from '../../utils/workUtils'
 import UserAvatar from '../common/UserAvatar'
@@ -176,6 +176,8 @@ export function TeamTable({ members, search, onDeactivate, onChanged, chips = fa
                     <div className="tt-menu" role="menu">
                       <button type="button" role="menuitem" onClick={() => { setMenu(null); setEditing(m) }}><Edit3 size={14} strokeWidth={1.6} /> Edit</button>
                       <button type="button" role="menuitem" onClick={() => { setMenu(null); navigate(`/admin/gps/${m.id}`) }}><MapPin size={14} strokeWidth={1.6} /> Today's route</button>
+                      {chips && !['admin', 'co_owner', 'agency'].includes(m.role) && <button type="button" role="menuitem" onClick={() => { setMenu(null); navigate(`/h/people?person=${m.id}`) }}><FileText size={14} strokeWidth={1.6} /> HR file and letters</button>}
+                      {chips && <button type="button" role="menuitem" onClick={() => { setMenu(null); navigate(`/hr/offer/${m.id}`) }}><FileText size={14} strokeWidth={1.6} /> Offer letter</button>}
                       <button type="button" role="menuitem" className="danger" onClick={() => deactivate(m)}><UserX size={14} strokeWidth={1.6} /> Deactivate</button>
                     </div>
                   </>

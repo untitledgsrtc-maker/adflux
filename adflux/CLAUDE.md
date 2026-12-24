@@ -22665,3 +22665,15 @@ Design `_design_reference/admin_minimal.html`, built live at `/a/*`: dashboard, 
 - Checked view-only as the owner at computer and 355-372 px width (every tab, every Set-up item, Team popups, one WhatsApp chat opened). A real phone was NOT checked. NOT pressed live: any button that saves or sends (Remind, Approve, Reject, Pay, delete tools).
 - Phone check: open `/email/gsrtc-led.html`, replace the body with 372 px iframes of `/a/...` pages.
 - Next: the owner uses the pages, then says "switch" before anyone else gets them or old pages are removed.
+
+## 963.43 · Owner's new admin: old links land on new pages, hidden buttons back (2026-12-24)
+
+Eight read-only checks compared every old admin page with its new one. Owner only (`isAdminNew`):
+- `adminNewHome(path, search)` in `src/utils/adminTrial.js` maps every old address to its new page (My Work, People, Finance, Calls, Ops desk, Hiring...). V2AppShell applies it only inside the new frame; opening `/dashboard` still gives the old menu. Test: `node src/utils/adminTrial.test.mjs`.
+- Team > Mine has Work / Asked / Hours / Calendar in the office team's newer design (`embedded`, `only`, `own` props; default = unchanged for staff).
+- Hiring inside People keeps its two Add buttons (`embedded`); `/a/people/hiring?add=selected` opens the add sheet; `/h/people?person=<id>` opens a person's HR file; Offer opens as `/hr/offers?offer=<id>`.
+- Bell on admin pages = `src/utils/adminNotices.js`, same kinds and ids as NotificationPanel (keep in step), every 60 s, Clear all.
+- Approvals list and menu count include HR offers; menu count also pay / role changes. Group approve leaves out prices and payments without proof.
+- Today "To collect" = won quotes only, the same rule as Dashboard and Money.
+- Admin-logged ops faults go to the station's own technician, not to the admin.
+Not done, needs the owner's yes: login landing on the new Today, signer switch (Promote / Remove never changes `signing_authority`), Monday page additions shared with HR.
