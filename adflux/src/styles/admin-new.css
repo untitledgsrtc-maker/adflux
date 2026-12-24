@@ -528,7 +528,10 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .su.performance .lead-table tbody{display:table-row-group}
 .adm-old .su.performance .lead-table td{white-space:nowrap}
 .adm-old div:has(+.minis)>.btn.o.sm[aria-label$="the tip on WhatsApp"]{font-size:0;gap:0;width:44px;padding:0;justify-content:center;flex:none}
-.adm-old .pl-profit svg text{font-size:12px}
+.adm-old .pl-profit div:has(>svg[viewBox][role="img"]){overflow-x:auto}
+.adm-old .pl-profit svg[viewBox][role="img"]{width:760px;max-width:none;max-height:none!important}
+.adm-old .pl-profit svg[viewBox][role="img"] text{font-size:12px}
+.adm-old .pl-profit svg[viewBox][role="img"]~div,.adm-old .pl-profit div:has(>svg[viewBox][role="img"])>div:first-child{position:sticky;left:0}
 .hrn .adm .lnk,.hrn .adm .tm-tap{min-height:40px}
 .adm-old .pl-team .tt-act button[aria-label^="More for"]{min-width:44px;min-height:44px}
 .adm-old .pl-pay .pt-pay{min-height:40px}
