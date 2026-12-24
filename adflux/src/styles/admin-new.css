@@ -596,6 +596,7 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 /* quote */
 .adm-in .page:has(>.qd-head)>.card [style*="--font-display"]{font-weight:600;letter-spacing:0!important}
 .adm-in .page>.qd-head~div .btn-y{min-height:44px;border-radius:var(--v2-r-sm)}
+.adm-in .page>.qd-head~div .btn-y.btn-sm{background:none;border:1px solid var(--border-strong);color:var(--text);font-size:14px;padding:0 16px}
 .adm-in .page:has(>.qd-head)>.card [style*="var(--y)"]{color:var(--text)!important}
 .adm-in .page>.qd-head~div[style*="padding: 5px"]{background:none!important;border:0!important;padding:0!important;gap:8px!important}
 .adm-in .page>.qd-head~div[style*="padding: 5px"]>button{flex:none!important;min-height:44px;padding:0 14px!important;border-radius:999px!important;border:1px solid var(--border-strong)!important;background:none!important;color:var(--text)!important;font-size:13px!important;font-weight:600!important}
@@ -612,7 +613,7 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-in .page>.qd-head~div:has(>.card+.card)>.ps-card{grid-column:2;grid-row:1}
 .adm-in .page>.qd-head~div:has(>.card+.card)>.card:first-child{grid-column:2;grid-row:2}
 }
-@media(max-width:719px){.adm-in .lead-hero-actions-grid{width:100%}.adm-in .lead-hero-actions-grid .lead-btn{flex:1 1 40%}.adm-in .page>.qd-head :is(.qd-head>.btn,.qd-head>div>.btn){flex:1 1 auto;justify-content:center}.adm-in .page>.qd-head>.btn:first-child{flex:none}
+@media(max-width:719px){.adm-in .lead-hero-actions-grid{width:100%}.adm-in .lead-hero-actions-grid .lead-btn{flex:1 1 40%}.adm-in .page>.qd-head :is(.qd-head>.btn,.qd-head>div>.btn){flex:1 1 auto;justify-content:center}.adm-in .page>.qd-head>.btn:first-child{flex:none!important}
 .adm-in .lead-hero-actions>.lead-btn{flex:1 1 100%;justify-content:center}
 .adm-in .page:has(>.qd-head)>.card>div>div+div[style*="right"]{width:100%;text-align:left!important}
 .adm-in .page:has(>.qd-head)>.card [style*="top: 110%"]{right:auto!important;left:0}}
