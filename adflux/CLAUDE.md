@@ -22721,3 +22721,7 @@ Owner: "Yes, Money too" (ends "Leave Money as is" for the LOOK only; money maths
 ## 963.56 · New admin phone check (25-12-2026)
 
 All /a pages, inside tabs, Set-up lists, a lead, a quote and safe popups opened at 390 px: none scrolls sideways. Fixed in `admin-new.css` only (staff pages unchanged): Partners "Earned" tag was dark on dark, Profit chart labels were ~6 px on a phone (chart now scrolls inside its box), Auto districts names were cut, short row buttons are 36 px, gap above the follow-up groups. A 0 px font on an icon-only button (`.btn.o.sm`) is on purpose, not tiny text.
+
+## 963.57 · Admin switched to the new pages (25-12-2026)
+
+Owner: "Yes, switch". `isAdminNew` = role admin (the owner is the only admin login; co_owner stays on the old pages, section 42). /dashboard and /v2/dashboard links, bookmarks and notifications open /a/dashboard; the old dashboard and its menu stay at `/dashboard?old=1` (More > Old dashboard). Old page files are NOT deleted: co_owner and other roles still use them, and /a pages reuse them. Undo = put the owner-only test back in `utils/adminTrial.js` or drop AdminNewRedirect.

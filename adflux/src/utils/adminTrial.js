@@ -1,9 +1,7 @@
 // New admin pages (design _design_reference/admin_minimal.html, plan reports/Admin pages redesign audit.md).
-// Owner 23 Dec 2026 "do step 1 only": menu + Today first, owner only until he says switch.
-// Switch day = make isAdminNew() test role === 'admin'. Co-owner stays on the old pages (govt-scoped, section 42).
-const ADMIN_NEW_IDS = new Set(['f912a6fa-a4be-495d-89ad-54f0bb5b3961']) // Brijesh
-
-export const isAdminNew = (profile) => profile?.role === 'admin' && ADMIN_NEW_IDS.has(profile?.id)
+// Switched on 25 Dec 2026 (owner: "Yes, switch"): every admin login. Co-owner stays on the old pages (govt-scoped, section 42).
+// /dashboard goes to the new one too; /dashboard?old opens the old one (App.jsx AdminNewRedirect).
+export const isAdminNew = (profile) => profile?.role === 'admin'
 
 // Phase 963.41 - pages opened from the new admin (lead, quote, person...) keep its menu. "Old dashboard" goes back to the old menu until a /a/ page is opened again.
 const FRAME = 'admin_frame'
@@ -17,7 +15,7 @@ export function inAdminFrame(path) {
 }
 
 // Old pages that have a new home: an old link, bell row, Back or Save lands on the new page and tab.
-// Not here on purpose: /hr/offers (the only place an offer is approved), single records, /dashboard ("Old dashboard").
+// Not here on purpose: /hr/offers (the only place an offer is approved), single records, /dashboard (App.jsx AdminNewRedirect).
 const HOME = {
   '/work': '/a/dashboard', '/team-dashboard': '/a/team/now', '/coach': '/a/team/evening', '/team-work': '/a/team/work', '/calls': '/a/team/calls', '/hr/monday': '/a/team/monday',
   '/pending-approvals': '/a/approvals', '/quote-approvals': '/a/approvals',

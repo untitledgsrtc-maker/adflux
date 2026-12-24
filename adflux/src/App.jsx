@@ -473,7 +473,15 @@ function OldMyWork({ children }) {
   return isOfficeNew(profile) ? <Navigate to="/o/today" replace /> : children
 }
 
-// New admin pages (admin_minimal.html): the owner only while built (adminTrial.js).
+// Admin switch (owner, 25 Dec 2026): /dashboard links and bookmarks open the new dashboard; ?old keeps the old one.
+function AdminNewRedirect({ children }) {
+  const { profile, loading } = useAuth()
+  const { search } = useLocation()
+  if (loading) return <LoadingScreen />
+  return isAdminNew(profile) && !new URLSearchParams(search).has('old') ? <Navigate to="/a/dashboard" replace /> : children
+}
+
+// New admin pages (admin_minimal.html): admin only (adminTrial.js).
 function AdminNewOnly({ children }) {
   const { profile, loading } = useAuth()
   if (loading) return <LoadingScreen />
@@ -520,7 +528,7 @@ function RootRedirect() {
   // the ops role FIRST so login-landing matches the sidebar nav (which already
   // gates on isOps before the sales branches). operation_executive → the primary
   // Log-a-screen-issue screen (/ops-log); operation_head → the desk console.
-  if (isAdminNew(profile))             return <Navigate to="/a/dashboard" replace /> // owner only; the old one stays at /dashboard
+  if (isAdminNew(profile))             return <Navigate to="/a/dashboard" replace /> // the old one: /dashboard?old
   if (role === 'operation_head')       return <Navigate to="/ops-desk" replace />
   if (role === 'operation_executive')  return <Navigate to="/ops-home" replace />
   // Phase 61 (19 May 2026) — sales_manager (Jubin + Renuka) lands
@@ -594,8 +602,8 @@ export default function App() {
             runs on every authenticated page mount; the gate only
             applies to sales + telecaller roles. */}
         <Route element={<RequireAuth><CheckInGate><V2AppShell /></CheckInGate></RequireAuth>}>
-          <Route path="/dashboard"    element={<TcRedirect><SalesNewRedirect to="/tc/dashboard"><DashboardV2 /></SalesNewRedirect></TcRedirect>} />
-          <Route path="/v2/dashboard" element={<DashboardV2 />} />
+          <Route path="/dashboard"    element={<TcRedirect><SalesNewRedirect to="/tc/dashboard"><AdminNewRedirect><DashboardV2 /></AdminNewRedirect></SalesNewRedirect></TcRedirect>} />
+          <Route path="/v2/dashboard" element={<AdminNewRedirect><DashboardV2 /></AdminNewRedirect>} />
           {/* Shared — admin + sales */}
           <Route path="/quotes"                    element={<TcRedirect to="/tc/quotes"><SalesNewRedirect to="/tc/quotes"><QuotesV2 /></SalesNewRedirect></TcRedirect>} />
           {/* Phase 94 (26 May 2026) — path-param edit / renew routes.
