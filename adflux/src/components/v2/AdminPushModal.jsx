@@ -34,6 +34,7 @@
 // gates on a valid session JWT. (Hardening the Edge to admin-ONLY is a
 // separate, optional follow-up — flagged to owner, not bundled here.)
 
+import { Face } from '../work/Face'
 import { useEffect, useRef, useState } from 'react'
 import { X, Send, BellRing, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -173,7 +174,7 @@ export default function AdminPushModal({ target, onClose }) {
               Send notification
             </div>
             <div style={{ fontSize: 12, color: 'var(--v2-ink-2, #94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              to {target.name || 'this rep'}
+              <Face id={target.id} name={target.name} size={24} />to {target.name || 'this rep'}
             </div>
           </div>
           <button

@@ -2,6 +2,7 @@
 // Same tables and saves as MondayMeetingV2 (keep identical until switch day): thank_yous + thank_you_recipients
 // (insert, recipients rolled back on error, delete), one_on_ones upsert on (user_id, meeting_date), resolve update.
 // Phase 803.2 rules kept: latest Monday, admin/co_owner/agency left out, no one-on-one with HR herself, nothing pre-picked.
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import DateField from '../../components/work/DateField'
 import { useSearchParams } from 'react-router-dom'
@@ -148,7 +149,7 @@ function Thanks({ d, date, today, reload, Tiles }) {
         {Tiles && <div className="chips">
           {[...d.users.filter(u => u.id !== from).map(u => ['user', u.id, firstName(u.name)]), ...teams.map(k => ['team', k, TEAMS[k]])].map(([kind, id, l]) =>
             <button key={kind + id} type="button" className={'chip' + (has(kind, id) ? ' on' : '')} aria-pressed={has(kind, id)} title={label({ kind, id })}
-              onClick={() => has(kind, id) ? setTo(to.filter(p => !(p.kind === kind && p.id === id))) : addTo(kind + ':' + id)}>{l}</button>)}
+              onClick={() => has(kind, id) ? setTo(to.filter(p => !(p.kind === kind && p.id === id))) : addTo(kind + ':' + id)}>{kind === 'user' && <Face id={id} name={l} size={22} />}{l}</button>)}
         </div>}
         {!Tiles && <div className="chips">
           {to.map(p => <button key={p.kind + p.id} type="button" className="chip on" aria-label={`Remove ${label(p)}`} onClick={() => setTo(to.filter(x => x !== p))}>{label(p)} <X size={14} strokeWidth={1.6} /></button>)}
@@ -166,7 +167,7 @@ function Thanks({ d, date, today, reload, Tiles }) {
       </div>
       <div className="box"><h3>Most thanked<span>{all ? 'All time' : monthName(ym)}</span></h3>
         {Tiles && <div className="chips" style={{ marginBottom: 12 }}>{[[false, 'This month'], [true, 'All time']].map(([v, l]) => <button key={l} type="button" className={'chip' + (all === v ? ' on' : '')} aria-pressed={all === v} onClick={() => setAll(v)}>{l}</button>)}</div>}
-        {top.length ? top.map(x => <div key={x.k} className="pt"><div>{x.label}<b className="num">{x.n}</b></div><i><em style={{ width: `${x.n / top[0].n * 100}%` }} /></i></div>)
+        {top.length ? top.map(x => <div key={x.k} className="pt"><div><span><Face id={byId[x.k] && x.k} name={x.label} />{x.label}</span><b className="num">{x.n}</b></div><i><em style={{ width: `${x.n / top[0].n * 100}%` }} /></i></div>)
           : <p className="note" style={{ marginTop: 0 }}>No thank-yous this month yet.</p>}
       </div>
     </div>
@@ -174,14 +175,14 @@ function Thanks({ d, date, today, reload, Tiles }) {
       <div className="box"><h3>This meeting<span>{today.length}</span></h3>
         {today.length ? today.map(t => (
           <div key={t.id} className="rr" style={{ cursor: 'default', alignItems: 'flex-start', padding: '8px 4px' }}>
-            <span style={{ flex: 1, fontSize: 14 }}><b style={{ color: 'var(--ink)' }}>{byId[t.from_user_id]?.name || 'Former staff'}</b> thanked <b style={{ color: 'var(--ink)' }}>{t.to.map(recName).join(', ')}</b><br />"{t.reason}"</span>
+            <span style={{ flex: 1, fontSize: 14 }}><Face id={t.from_user_id} name={byId[t.from_user_id]?.name} /><b style={{ color: 'var(--ink)' }}>{byId[t.from_user_id]?.name || 'Former staff'}</b> thanked <b style={{ color: 'var(--ink)' }}>{t.to.map(recName).join(', ')}</b><br />"{t.reason}"</span>
             <button type="button" className="ib" aria-label="Delete" onClick={() => remove(t)}><X size={16} strokeWidth={1.6} /></button>
           </div>
         )) : <p className="emp">No thank-yous for this meeting yet.</p>}
       </div>
       <div className="box"><h3>Not thanked in 4 weeks<span>{notThanked.length}</span></h3>
         <div className="chips">
-          {notThanked.map(u => <button key={u.id} type="button" className="chip" onClick={() => { if (!has('user', u.id)) setTo([...to, { kind: 'user', id: u.id }]); window.scrollTo(0, 0) }}><Plus size={14} strokeWidth={1.6} />{firstName(u.name)}</button>)}
+          {notThanked.map(u => <button key={u.id} type="button" className="chip" onClick={() => { if (!has('user', u.id)) setTo([...to, { kind: 'user', id: u.id }]); window.scrollTo(0, 0) }}><Plus size={14} strokeWidth={1.6} /><Face id={u.id} name={u.name} size={22} />{firstName(u.name)}</button>)}
           {!notThanked.length && <p className="note" style={{ margin: 0 }}>Everyone was thanked.</p>}
         </div>
         <p className="note">Only you see this list. Tap a name to put it in the form.</p>
@@ -267,7 +268,7 @@ function Ones({ d, people, date, reload }) {
         <div className="box"><h3>Open issues<span>{open.length}</span></h3>
           {open.length ? open.map(r => (
             <div key={r.id} style={{ padding: '8px 0', borderTop: '1px solid var(--line)', fontSize: 13 }}>
-              <b>{byId[r.user_id]?.name || 'Former staff'}</b> · {shortDay(r.meeting_date)}<br />{r.issue}
+              <Face id={r.user_id} name={byId[r.user_id]?.name} size={24} /><b>{byId[r.user_id]?.name || 'Former staff'}</b> · {shortDay(r.meeting_date)}<br />{r.issue}
               {r.solution && <><br /><span style={{ color: 'var(--muted)' }}>Plan: {r.solution}</span></>}
               <br /><button type="button" className="link" style={{ minHeight: 44 }} disabled={s.busy} onClick={() => solve(r)}><Check size={14} strokeWidth={1.6} /> Mark solved</button>
             </div>
@@ -296,6 +297,7 @@ function IssueSheet({ u, row, last, write, onClose, onSaved }) {
   return (
     <HrSheet open onClose={close} title={`One-on-one · ${u.name}`}
       footer={<><button type="button" className="btn o" disabled={s.busy} onClick={() => save(false)}>No issue after all</button><button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={() => save(true)}><Check size={16} strokeWidth={1.6} />{s.busy ? 'Saving…' : 'Save'}</button></>}>
+      <Face id={u.id} name={u.name} size={40} />
       <label className="lbl" htmlFor="oo-issue" style={{ marginTop: 0, display: 'block' }}>The issue</label>
       <textarea id="oo-issue" className="fld ta" value={issue} onChange={e => { setIssue(e.target.value); s.setErr('') }} placeholder="What is the problem?" />
       <label className="lbl" htmlFor="oo-plan" style={{ display: 'block' }}>What we will do</label>

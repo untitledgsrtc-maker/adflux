@@ -2,6 +2,7 @@
 // The evening report (shared, not yet, Remind) is the line right above this.
 import { Check, Clock, FileText, Pause, Users } from 'lucide-react'
 import UserAvatar from '../../components/common/UserAvatar'
+import { People } from '../../components/work/Face'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { addDaysISO, dayStartISO, dueState, fmtClock, fmtDur, fmtDateShort, fmtTimeIST } from '../../utils/workUtils'
 import { Box, Ring, Tiles } from './adminUi'
@@ -15,9 +16,9 @@ export default function WorkOverview({ stuckParts, openTasks, report, from, to, 
   const late = parts.filter(p => p.status !== 'finished' && p.status !== 'postponed' && dueState(p.due_date || p.task?.due_date, p.status).cls === 'bad')
   const lateIds = new Set(late.map(p => p.id)), stuck = stuckParts.filter(p => !lateIds.has(p.id))
   const need = [
-    ...pending.map(e => ({ k: 't' + e.id, t: `${first(nameOf(e.user_id))} · forgotten time`, s: `${fmtDateShort(e.started_at.slice(0, 10))} · ${fmtTimeIST(e.started_at)} to ${fmtTimeIST(e.ended_at)}`, l: 'Review', go: () => setTab('approvals') })),
-    ...late.map(p => ({ k: p.id, t: p.task?.title || 'Task', s: `${first(nameOf(p.assignee_id))} · late, was due ${fmtDateShort(p.due_date || p.task?.due_date)}`, l: 'Open', go: () => setOpenTask(p.task_id) })),
-    ...stuck.map(i => ({ k: i.id, t: i.task?.title || 'Task', s: `${first(nameOf(i.assignee_id))} · no time in 2 days`, l: 'Open', go: () => setOpenTask(i.task_id) })),
+    ...pending.map(e => ({ k: 't' + e.id, u: e.user_id, t: `${first(nameOf(e.user_id))} · forgotten time`, s: `${fmtDateShort(e.started_at.slice(0, 10))} · ${fmtTimeIST(e.started_at)} to ${fmtTimeIST(e.ended_at)}`, l: 'Review', go: () => setTab('approvals') })),
+    ...late.map(p => ({ k: p.id, u: p.assignee_id, t: p.task?.title || 'Task', s: `${first(nameOf(p.assignee_id))} · late, was due ${fmtDateShort(p.due_date || p.task?.due_date)}`, l: 'Open', go: () => setOpenTask(p.task_id) })),
+    ...stuck.map(i => ({ k: i.id, u: i.assignee_id, t: i.task?.title || 'Task', s: `${first(nameOf(i.assignee_id))} · no time in 2 days`, l: 'Open', go: () => setOpenTask(i.task_id) })),
   ]
   const on = new Set(running.map(r => r.user_id)), idle = memberIds.filter(id => !on.has(id))
   const pic = (id) => <UserAvatar className="av2" name={nameOf(id)} url={photoOf(id)} userId={id} size={36} />
@@ -41,13 +42,13 @@ export default function WorkOverview({ stuckParts, openTasks, report, from, to, 
       <button type="button" className="btn o" onClick={() => setTab('timeline')}><Clock size={18} strokeWidth={1.6} />Open timeline</button></div>}
     <div className="dg c2">
       <Box title="Needs you" side={need.length || ''}>
-        {need.length ? need.slice(0, MAX).map(x => <Row key={x.k} title={x.t} sub={x.s}><button type="button" className="btn o sm" onClick={x.go}>{x.l}</button></Row>) : <p className="emp">Nothing needs you right now.</p>}
+        {need.length ? need.slice(0, MAX).map(x => <Row key={x.k} pic={pic(x.u)} title={x.t} sub={x.s}><button type="button" className="btn o sm" onClick={x.go}>{x.l}</button></Row>) : <p className="emp">Nothing needs you right now.</p>}
         <More n={need.length} onClick={() => setTab(pending.length > MAX ? 'approvals' : 'tasks')} />
       </Box>
       <Box title="Who is working" side="live">
         {running.length ? running.map(r => <Row key={r.id} pic={pic(r.user_id)} title={`${first(nameOf(r.user_id))} · ${fmtClock((now - Date.parse(r.started_at)) / 1000 - (r.break_seconds || 0))}`} sub={[projName(r.project_id), taskOf(r)].filter(Boolean).join(' · ')}>
           <button type="button" className="btn o sm" disabled={busy} onClick={() => stop(r.user_id)}><Pause size={16} strokeWidth={1.6} />Stop</button></Row>) : <p className="emp">No timer is running.</p>}
-        {idle.length > 0 && <p className="note">Not running: {idle.map(id => first(nameOf(id))).join(', ')}</p>}
+        {idle.length > 0 && <div className="note">Not running: <People ids={idle} nameOf={nameOf} /></div>}
       </Box>
       <Box title="Repeating tasks" side={templates.length || ''}>
         {templates.length ? templates.slice(0, MAX).map(t => <Row key={t.id} pic={pic(t.assignee_id)} title={t.title} sub={[first(nameOf(t.assignee_id)), projName(t.project_id), t.paused_at && 'paused'].filter(Boolean).join(' · ')} />) : <p className="emp">No repeating tasks yet.</p>}

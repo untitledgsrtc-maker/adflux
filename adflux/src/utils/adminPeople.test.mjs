@@ -14,7 +14,7 @@ const U = (id, role = 'sales') => ({ id, name: id, role })
 assert.deepEqual(checkInToday({ users: [U('own', 'admin'), U('in'), U('timer', 'staff'), U('late'), U('off'), U('half')],
   sessions: [{ user_id: 'in', check_in_at: 'x', evening_summary_sent_at: 'x' }, { user_id: 'late', check_in_at: null }, { user_id: 'half', check_in_at: 'x' }],
   timers: [{ user_id: 'timer' }], leaves: [{ user_id: 'off', is_half_day: false }, { user_id: 'half', is_half_day: true }], sent: [{ user_id: 'timer' }] }),
-  { of: 4, inn: 3, sent: 2, notIn: ['late'], onLeave: ['off'] })
+  { of: 4, inn: 3, sent: 2, notIn: [{ id: 'late', name: 'late' }], onLeave: [{ id: 'off', name: 'off' }] })
 assert.deepEqual(offerSteps([{ candidate_id: 1, status: 'cancelled' }, { candidate_id: 1, status: 'sent' }, { candidate_id: 1, status: 'approved' }, { candidate_id: 2, status: 'pending_approval' }, { candidate_id: 3, status: 'accepted', converted_user_id: 'u' }]),
   [['Waiting for owner', 1], ['Share the link', 0], ['With candidate', 1], ['Ready for login', 0]])
 console.log('adminPeople ok')

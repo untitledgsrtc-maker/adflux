@@ -1,5 +1,6 @@
 // Admin Dashboard (design admin_minimal.html dash()): how the company is doing. Numbers: utils/adminDashboard.js,
 // the same rules as the old AdminDashboardDesktop.
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, Bell, Check, Clock, FileText, IndianRupee, MapPin, Phone, Send, Users } from 'lucide-react'
@@ -109,7 +110,7 @@ export default function AdminDashboardV2() {
         <Box title="In the field now" side={x.team ? `${live.length} live` : ''}>
           <Wait v={x.team}>{() => live.length ? <>
             <LiveFieldMap users={live} pingByUser={Object.fromEntries(live.map(u => [u.id, u]))} activeIds={new Set(live.map(u => u.id))} height={170} />
-            <div className="d-names">{live.slice(0, 5).map(u => <button key={u.id} type="button" className="d-pill" onClick={() => nav('/admin/gps/' + u.id)}>{first(u.name)}</button>)}{live.length > 5 && <span className="note">+{live.length - 5} more</span>}</div>
+            <div className="d-names">{live.slice(0, 5).map(u => <button key={u.id} type="button" className="d-pill" onClick={() => nav('/admin/gps/' + u.id)}><Face id={u.id} name={u.name} size={22} />{first(u.name)}</button>)}{live.length > 5 && <span className="note">+{live.length - 5} more</span>}</div>
           </> : <p className="emp">Nobody is sending a location right now.</p>}</Wait>
           <p className="note">Sent a location in the last hour and not checked out.</p>
           <Go to="/a/team">Open map</Go>
@@ -143,9 +144,9 @@ function TargetBox({ rows }) {
       <Wait v={rows}>{() => heads.length ? heads.map(l => {
         const t = teamTotals(l), h = l.find(r => r.is_head)
         return <div key={l[0].head_id}>
-          <div className="sc"><b>{t.pct}%</b><span>{h ? first(h.name) + "'s team · " : ''}{rs(t.achieved)} of {rs(t.target)}</span></div>
+          <div className="sc"><b>{t.pct}%</b><span>{h && <Face id={h.user_id} name={h.name} size={24} />}{h ? first(h.name) + "'s team · " : ''}{rs(t.achieved)} of {rs(t.target)}</span></div>
           <p className="note">{t.perDay ? `${rs(t.perDay)} needed each working day, ${plural(t.daysLeft, 'day')} left. ` : ''}{t.achieved >= t.shouldBe ? 'On pace.' : `${rs(t.shouldBe - t.achieved)} behind.`}</p>
-          {[...l].sort((a, b) => b.achieved - a.achieved).map(r => <Bar key={r.user_id} label={first(r.name)} value={`${rs(r.achieved)} of ${rs(r.target)}`} pct={pc(Number(r.achieved), Number(r.target))} />)}
+          {[...l].sort((a, b) => b.achieved - a.achieved).map(r => <Bar key={r.user_id} label={<span><Face id={r.user_id} name={r.name} size={24} />{first(r.name)}</span>} value={`${rs(r.achieved)} of ${rs(r.target)}`} pct={pc(Number(r.achieved), Number(r.target))} />)}
         </div>
       }) : <p className="emp">No Sales Head right now, so there is no team target to show.</p>}</Wait>
     </Box>
@@ -181,22 +182,22 @@ function MoneyTab({ n, period, openQ, nav, inc, names }) {
         <p className="note">Draft, sent and in talks are every open quote. Won and lost follow the period.</p>
       </Box>
       <Box title="Incentive to pay" side="if the month ended today">
-        <Wait v={inc}>{i => <><div className="sc"><b>{rs(i.total)}</b><span>for {i.of} sales staff</span></div><Kv rows={[['Above target', `${i.above} of ${i.of}`], ['Biggest', i.top ? `${first((names || []).find(c => c.id === i.top.uid)?.name) || 'One person'} · ${rs(i.top.inc)}` : 'Nobody yet']]} /></>}</Wait>
+        <Wait v={inc}>{i => <><div className="sc"><b>{rs(i.total)}</b><span>for {i.of} sales staff</span></div><Kv rows={[['Above target', `${i.above} of ${i.of}`], ['Biggest', i.top ? <><Face id={i.top.uid} name={(names || []).find(c => c.id === i.top.uid)?.name} size={24} />{first((names || []).find(c => c.id === i.top.uid)?.name) || 'One person'} · {rs(i.top.inc)}</> : 'Nobody yet']]} /></>}</Wait>
         <Go to="/a/people/settings?sub=incentives">Open incentives</Go>
       </Box>
       <Box title="Biggest money to collect" side="top 6">
-        {n.due.slice(0, 6).map(q => <button key={q.id} type="button" className="upr tap" onClick={() => openQ(q)}><span className="tx"><b>{who(q)} {q.segment === 'GOVERNMENT' && <Tag c="violet">Govt</Tag>}</b><span>{q.quote_number} · {first(q.sales_person_name)} · {plural(q.age, 'day')}</span></span><b className="num">{rs(q.bal)}</b></button>)}
+        {n.due.slice(0, 6).map(q => <button key={q.id} type="button" className="upr tap" onClick={() => openQ(q)}><span className="tx"><b>{who(q)} {q.segment === 'GOVERNMENT' && <Tag c="violet">Govt</Tag>}</b><span><Face id={q.created_by} name={q.sales_person_name} size={20} />{q.quote_number} · {first(q.sales_person_name)} · {plural(q.age, 'day')}</span></span><b className="num">{rs(q.bal)}</b></button>)}
         {!n.due.length && <p className="emp">Nothing to collect.</p>}
         <Go to="/a/money/collect">Open all</Go>
       </Box>
       <Box title="Campaigns ending in 30 days" side={`renewal worth ${rs(n.ending.reduce((s, q) => s + Number(q.total_amount || 0), 0))}`}>
-        {n.ending.slice(0, 6).map(q => { const d = daysTo(q.campaign_end_date); return <button key={q.id} type="button" className="upr tap" onClick={() => openQ(q)}><span className="tx"><b>{who(q)} · {rs(q.total_amount)}</b><span>Ends {d ? `in ${plural(d, 'day')}` : 'today'} · {first(q.sales_person_name)}</span></span><Tag c={d <= 3 ? 'red' : d <= 14 ? 'amber' : 'grey'}>{d ? plural(d, 'day') : 'Today'}</Tag></button> })}
+        {n.ending.slice(0, 6).map(q => { const d = daysTo(q.campaign_end_date); return <button key={q.id} type="button" className="upr tap" onClick={() => openQ(q)}><span className="tx"><b>{who(q)} · {rs(q.total_amount)}</b><span><Face id={q.created_by} name={q.sales_person_name} size={20} />Ends {d ? `in ${plural(d, 'day')}` : 'today'} · {first(q.sales_person_name)}</span></span><Tag c={d <= 3 ? 'red' : d <= 14 ? 'amber' : 'grey'}>{d ? plural(d, 'day') : 'Today'}</Tag></button> })}
         {!n.ending.length && <p className="emp">No campaign ends in the next 30 days.</p>}
         <Go to="/a/sales/renewals">Open Renewals · {n.ending.length}</Go>
       </Box>
     </div>
     <section className="grp"><Gh title="Won but not paid for 60 days or more" note="chase these first" />
-      <Table head={['Quote', 'Client', 'Person', '>Age', '>Balance', '']} empty="Nothing older than 60 days." rows={stale.map(q => ({ key: q.id, cells: [<span key="n" className="nw">{q.quote_number}</span>, <b key="c">{who(q)}</b>, first(q.sales_person_name), plural(q.age, 'day'), rs(q.bal), <button key="b" type="button" className="btn o sm" onClick={() => openQ(q)}>Open quote</button>] }))} />
+      <Table head={['Quote', 'Client', 'Person', '>Age', '>Balance', '']} empty="Nothing older than 60 days." rows={stale.map(q => ({ key: q.id, cells: [<span key="n" className="nw">{q.quote_number}</span>, <b key="c">{who(q)}</b>, <span key="p" className="nw"><Face id={q.created_by} name={q.sales_person_name} size={24} />{first(q.sales_person_name)}</span>, plural(q.age, 'day'), rs(q.bal), <button key="b" type="button" className="btn o sm" onClick={() => openQ(q)}>Open quote</button>] }))} />
     </section>
   </>
 }
@@ -210,7 +211,7 @@ function TeamTab({ x, period, hour, load }) {
     <div className="dg c2">
       <Box title="Check-in" side="today"><Wait v={x.check}>{() => <>
         <Bar label="Morning hi" value={`${hi} of ${c.length}`} pct={pc(hi, c.length)} />
-        {not.length ? <><p className="note">Not yet. Tap names to pick:</p><div className="d-names">{not.map(p => <button key={p.id} type="button" className={'d-pill' + (pick.includes(p.id) ? ' on' : '')} aria-pressed={pick.includes(p.id)} onClick={() => setPick(l => l.includes(p.id) ? l.filter(i => i !== p.id) : [...l, p.id])}>{first(p.name)}</button>)}</div></> : <p className="note">Everyone said morning hi.</p>}
+        {not.length ? <><p className="note">Not yet. Tap names to pick:</p><div className="d-names">{not.map(p => <button key={p.id} type="button" className={'d-pill' + (pick.includes(p.id) ? ' on' : '')} aria-pressed={pick.includes(p.id)} onClick={() => setPick(l => l.includes(p.id) ? l.filter(i => i !== p.id) : [...l, p.id])}><Face id={p.id} name={p.name} size={22} />{first(p.name)}</button>)}</div></> : <p className="note">Everyone said morning hi.</p>}
         <Bar label="Evening report" value={`${shared} of ${c.length}`} pct={pc(shared, c.length)} />
         {hour < 19 && <p className="note">Opens at 7 PM.</p>}
         {not.length > 0 && <div className="two" style={{ marginTop: 12 }}>{pick.length > 0 && <button type="button" className="btn y" disabled={busy} onClick={() => remind(pick)}><Bell size={16} strokeWidth={1.6} />Remind {pick.length} picked</button>}<button type="button" className="btn o" disabled={busy} onClick={() => remind(not.map(p => p.id))}><Bell size={16} strokeWidth={1.6} />Remind all not yet</button></div>}
@@ -218,10 +219,10 @@ function TeamTab({ x, period, hour, load }) {
       <Box title="Morning brief" side="today 9:30 AM"><Wait v={x.brief}>{b => <><div className="sc"><b>{b}</b><span>{b === 1 ? 'person' : 'people'} sent</span></div><p className="note">{b ? 'This counts what was sent. The app is not told whether each phone showed it.' : 'Nothing sent yet today.'}</p></>}</Wait></Box>
     </div>
     <section className="grp"><Gh title="Sales and telecallers today" note={`${rows.filter(r => r.inn).length} of ${rows.length} in`} />
-      <Wait v={x.team}>{() => <Table head={['Person', 'Today', '>Calls', '>Meetings', '>Leads', '>Quotes']} empty="No sales or telecalling staff." rows={rows.map(r => ({ key: r.id, cells: [<b key="n">{r.name}</b>, <Tag key="t" c={r.inn ? 'green' : 'amber'}>{r.inn ? 'In' : 'Not in'}</Tag>, r.callT ? `${r.calls} of ${r.callT}` : r.calls, r.meetT ? `${r.meet} of ${r.meetT}` : '—', r.leads, r.quotes] }))} />}</Wait>
+      <Wait v={x.team}>{() => <Table head={['Person', 'Today', '>Calls', '>Meetings', '>Leads', '>Quotes']} empty="No sales or telecalling staff." rows={rows.map(r => ({ key: r.id, cells: [<b key="n"><Face id={r.id} name={r.name} size={28} />{r.name}</b>, <Tag key="t" c={r.inn ? 'green' : 'amber'}>{r.inn ? 'In' : 'Not in'}</Tag>, r.callT ? `${r.calls} of ${r.callT}` : r.calls, r.meetT ? `${r.meet} of ${r.meetT}` : '—', r.leads, r.quotes] }))} />}</Wait>
       <p className="note">Office staff are on the Team page.</p></section>
     <section className="grp"><Gh title={`Who brought money · ${period.label}`} note="won and paid quotes" />
-      <Wait v={x.lead}>{l => <Table head={['#', 'Person', '>Sent', '>Won and paid', '>Collected', 'Turned into money']} empty="No paid quotes this period yet." rows={l.filter(r => r.sent || r.wonPaid).map((r, i) => ({ key: r.id, cells: [i + 1, <b key="n">{r.name}</b>, r.sent, r.wonPaid, rs(r.wonPaidAmt), r.conv == null ? '—' : <Bar key="b" label={r.conv + '%'} pct={r.conv} />] }))} />}</Wait>
+      <Wait v={x.lead}>{l => <Table head={['#', 'Person', '>Sent', '>Won and paid', '>Collected', 'Turned into money']} empty="No paid quotes this period yet." rows={l.filter(r => r.sent || r.wonPaid).map((r, i) => ({ key: r.id, cells: [i + 1, <b key="n"><Face id={r.id} name={r.name} size={28} />{r.name}</b>, r.sent, r.wonPaid, rs(r.wonPaidAmt), r.conv == null ? '—' : <Bar key="b" label={r.conv + '%'} pct={r.conv} />] }))} />}</Wait>
       <p className="note">Turned into money = won and paid out of quotes sent. All sides.</p></section>
   </>
 }

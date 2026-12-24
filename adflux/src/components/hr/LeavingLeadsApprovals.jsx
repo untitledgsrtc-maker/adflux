@@ -1,6 +1,7 @@
 // Phase 890 - owner moves a leaving person's open leads (HR marks the last day in hr_people; HR cannot move leads).
 // Mounted on /pending-approvals for admin only. Uses the same reassign_leads_bulk RPC + 50-per-call batches as LeadsV2
 // (useLeads.reassignBulk), so lane rules, follow-ups and pushes behave exactly as a normal bulk reassign.
+import { Face } from '../work/Face'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { UserMinus, ArrowRight } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -84,7 +85,7 @@ export default function LeavingLeadsApprovals() {
           const list = choices(r)
           return (
             <div key={r.user_id} className="v2d-panel" style={{ padding: 14 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{r.name}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}><Face id={r.user_id} name={r.name} size={28} />{r.name}</div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                 Last day {dmy(r.left_on)} · {r.leadIds.length} open leads{r.is_active ? '' : ' · login off'}
               </div>

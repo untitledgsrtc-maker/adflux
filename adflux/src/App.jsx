@@ -1,3 +1,4 @@
+import { NewUi } from './components/work/Face'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth'
@@ -476,7 +477,7 @@ function OldMyWork({ children }) {
 function AdminNewOnly({ children }) {
   const { profile, loading } = useAuth()
   if (loading) return <LoadingScreen />
-  return isAdminNew(profile) ? children : <Navigate to="/dashboard" replace />
+  return isAdminNew(profile) ? <NewUi.Provider value>{children}</NewUi.Provider> : <Navigate to="/dashboard" replace />
 }
 
 // New HR pages (hr_simple.html): admin / co_owner by link while built; Riya after her check (hrTrial.js).

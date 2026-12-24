@@ -1,5 +1,6 @@
 // Right side of admin People > Team (design admin_minimal.html d2_hr): what waits for HR today, offers by step, and who has checked in.
 // Read only: every button opens the page where the work is done.
+import { People } from '../../components/work/Face'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, Send } from 'lucide-react'
@@ -55,8 +56,8 @@ export default function PeopleSide() {
     <Box title="Check-in" side="today">
       <Bar label="Started work" value={`${day.inn} of ${day.of}`} pct={pct(day.inn)} />
       <Bar label="Evening report" value={`${day.sent} of ${day.of}`} pct={pct(day.sent)} />
-      {day.notIn.length > 0 && <p className="note">Not yet: {day.notIn.join(', ')}</p>}
-      {day.onLeave.length > 0 && <p className="note">On leave: {day.onLeave.join(', ')}</p>}
+      {day.notIn.length > 0 && <div className="note">Not yet:<People ids={day.notIn.map(u => u.id)} nameOf={id => day.notIn.find(u => u.id === id).name} /></div>}
+      {day.onLeave.length > 0 && <div className="note">On leave:<People ids={day.onLeave.map(u => u.id)} nameOf={id => day.onLeave.find(u => u.id === id).name} /></div>}
     </Box>
   </>
 }

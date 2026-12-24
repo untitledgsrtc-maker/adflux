@@ -18,6 +18,7 @@
 // filters at navigation time; we double-check here for direct URL
 // hits.
 
+import { Face } from '../../components/work/Face'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -1386,7 +1387,7 @@ function SignersTab() {
               style={{ gridTemplateColumns: '1.2fr 100px 1.2fr 1fr 60px', alignItems: 'center' }}
             >
               <span style={{ color: 'var(--text)', fontWeight: 600 }}>
-                {u.name}
+                <Face id={u.id} name={u.name} size={28} />{u.name}
                 {u.email && (
                   <div style={{ fontSize: 12, color: 'var(--text-subtle)', fontWeight: 400 }}>{u.email}</div>
                 )}
@@ -2231,7 +2232,7 @@ function PerformanceTab() {
               const isLow = pct < 50
               return (
                 <tr key={r.user.id}>
-                  <td>{r.user.name}</td>
+                  <td><Face id={r.user.id} name={r.user.name} size={28} />{r.user.name}</td>
                   <td style={{ textAlign: 'right', color: isLow ? 'var(--danger)' : 'var(--text)' }}>
                     <b>{s ? `${pct.toFixed(0)}%` : '—'}</b>
                   </td>

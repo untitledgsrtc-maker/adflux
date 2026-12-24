@@ -1,4 +1,5 @@
 // Team > Calls (design admin_minimal.html b_calls()): everyone's calls, or one person's. Read only, same call_logs rows as CallLogsV2.
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CheckCircle2, PhoneIncoming, PhoneMissed, PhoneOutgoing, Play, Plus } from 'lucide-react'
@@ -68,7 +69,7 @@ export default function TeamCalls({ userId, onPick }) {
     </div>}
     {wrong ? null : !d ? (error ? <Failed retry={load} /> : <Loading />) : <>
       {error && <Failed retry={load} />}
-      <ChipRow label="Whose calls" items={[['', 'Everyone'], ...who.map(id => [id, first(name(id))])]} value={userId || ''} onPick={onPick} />
+      <ChipRow label="Whose calls" items={[['', 'Everyone'], ...who.map(id => [id, <><Face id={id} name={name(id)} size={22} />{first(name(id))}</>])]} value={userId || ''} onPick={onPick} />
       <Tiles items={[
         ['Outgoing', s.outgoing.n, 'blue', PhoneOutgoing, secText(s.outgoing.sec), null, () => pickType('outgoing')],
         ['Incoming', s.incoming.n, 'green', PhoneIncoming, secText(s.incoming.sec), null, () => pickType('incoming')],
@@ -154,7 +155,7 @@ function CallSheet({ call, who, onClose, onLead }) {
   return <HrSheet open={!!call} onClose={onClose} title={call ? `${call.lead?.name || call.client_phone || 'Call'} · ${when(call.call_at)}` : ''}
     footer={<><button type="button" className="btn o" onClick={onClose}>Close</button>{call?.lead_id && <button type="button" className="btn o" onClick={() => onLead(call.lead_id)}>Open lead</button>}</>}>
     {call && <>
-      <p className="note" style={{ marginTop: 0 }}>{who} · {typeOf(call)} · {secText(call.duration_seconds)}</p>
+      <p className="note" style={{ marginTop: 0 }}><Face id={call.user_id} name={who} size={28} />{who} · {typeOf(call)} · {secText(call.duration_seconds)}</p>
       <RecordingPlayer key={id} path={call.recording_url} />
       <div className="lbl">What the call was about</div>
       {note === undefined ? <div className="skel" style={{ height: 60 }} /> : note === null ? <p className="err">Could not load the AI note.</p>

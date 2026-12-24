@@ -21,6 +21,7 @@
 // given client. Clicking "New quote" for a client prefills Step1Client
 // via the React-Router navigation state payload.
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -437,7 +438,7 @@ export default function ClientsV2() {
                     {showTeam && (
                       <td style={tdStyle}>
                         <span style={{ fontSize: 12, color: 'var(--v2-ink-2)' }}>
-                          {userMap[c.created_by] || (c.created_by ? '—' : 'Unassigned')}
+                          <Face id={userMap[c.created_by] && c.created_by} name={userMap[c.created_by]} size={24} />{userMap[c.created_by] || (c.created_by ? '—' : 'Unassigned')}
                         </span>
                       </td>
                     )}
@@ -712,7 +713,7 @@ function DuplicatesPanel({ clients, userMap, isOpen, onToggle, onChanged }) {
                           )}
                         </div>
                         <div style={{ fontSize: 12, color: 'var(--v2-ink-2)', marginTop: 2 }}>
-                          {c.phone || '—'} · {c.quote_count || 0} quotes · owner: {userMap[c.created_by] || '—'}
+                          {c.phone || '—'} · {c.quote_count || 0} quotes · owner: <Face id={userMap[c.created_by] && c.created_by} name={userMap[c.created_by]} size={20} />{userMap[c.created_by] || '—'}
                         </div>
                       </div>
                       <button

@@ -76,7 +76,7 @@ export const ChipRow = ({ items, value, onPick, label }) => (
 export const Gh = ({ title, n, note, children }) => <div className="gh"><h2>{title}</h2>{n != null && n !== '' && <span className="c num">{n}</span>}<span className="sp" />{note && <span className="gd" style={{ fontSize: 12, color: 'var(--muted)' }}>{note}</span>}{children}</div>
 export const Box = ({ title, side, children }) => <div className="box"><h3>{title}{side != null && side !== '' && <span>{side}</span>}</h3>{children}</div>
 export const Ring = ({ pct, label }) => <span className="ld-ring" style={{ '--p': pct }} role="img" aria-label={`${label} ${pct} percent`}><b className="num">{pct}%</b></span>
-export const Kv = ({ rows }) => rows.map(([l, v]) => <div key={l} className="kv"><span>{l}</span><b className="num">{v}</b></div>)
+export const Kv = ({ rows }) => rows.map(([l, v], i) => <div key={i} className="kv"><span>{l}</span><b className="num">{v}</b></div>)
 export const Bar = ({ label, value, pct, colour = 'var(--green)' }) => <div className="pt"><div>{label}<b className="num">{value}</b></div><i><em style={{ width: Math.min(100, Math.max(0, pct || 0)) + '%', background: colour }} /></i></div>
 // head: '>Amount' = right aligned. rows: { key, cells, onClick, tot }
 export function Table({ head, rows, empty = 'Nothing here yet.' }) {

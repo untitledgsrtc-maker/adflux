@@ -9,6 +9,7 @@ import { toastError, toastSuccess } from '../v2/Toast'
 import { istTodayISO } from '../../utils/istDate'
 import { fmtDur, fmtTimeIST, dayStartISO, addDaysISO, clientColor } from '../../utils/workUtils'
 import UserAvatar from '../common/UserAvatar'
+import { Face } from './Face'
 import DateField from './DateField'
 
 const PALETTE = ['#60A5FA', '#A78BFA', '#34D399', '#F59E0B', '#F472B6', '#22D3EE', '#FB923C', '#84CC16']
@@ -140,7 +141,7 @@ export default function ActivityTab({ users, memberIds, nameOf, projName, canSet
         <>
           <div className="wk-c12">
             <div className="wk-hero">
-              <span className="wk-eyb">{nameOf(person)} · activity</span>
+              <span className="wk-eyb"><Face id={person} name={nameOf(person)} size={32} />{nameOf(person)} · activity</span>
               <div className="wk-num" style={{ fontSize: 40, fontWeight: 600, marginTop: 4 }}>{fmtDur(view.active)}</div>
               <div className="wk-hs">
                 {fmtDur(view.idle)} idle · {data.shots.length} screenshot{data.shots.length === 1 ? '' : 's'}

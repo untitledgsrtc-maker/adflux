@@ -1,5 +1,6 @@
 // Phase 365 / 404 - New task popup (same look as Postpone): what, tag people + their part, client, due date + optional time,
 // note, checklist steps, repeat. Anyone signed in can ask anyone (owner decision).
+import { Face } from './Face'
 import { useMemo, useRef, useState } from 'react'
 import { X, Loader2, Repeat } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -129,7 +130,7 @@ export default function NewTaskModal({ projects, users, meId, onClose, onCreated
         <div className="wk-field"><label>Assign to (tag one or more people)</label>
           {picked.length > 0 && (
             <div className="wk-chips" style={{ marginBottom: 8 }}>
-              {picked.map((id) => <button key={id} type="button" className="wk-chip" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }} onClick={() => toggle(id)}>{nameOf(id)} <X size={12} aria-hidden="true" /></button>)}
+              {picked.map((id) => <button key={id} type="button" className="wk-chip" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }} onClick={() => toggle(id)}><Face id={id} name={nameOf(id)} size={22} />{nameOf(id)} <X size={12} aria-hidden="true" /></button>)}
             </div>
           )}
           <input className="wk-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name" />
@@ -137,6 +138,7 @@ export default function NewTaskModal({ projects, users, meId, onClose, onCreated
             {list.map((u) => (
               <button key={u.id} type="button" className="wk-row wk-hov" onClick={() => toggle(u.id)}
                 style={{ width: '100%', padding: '8px 12px', background: 'transparent', border: 0, color: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
+                <Face id={u.id} name={u.name} size={28} />
                 <span>{u.name}{u.designation ? <span className="wk-sm"> - {u.designation}</span> : null}</span>
                 {picked.includes(u.id) && <span className="wk-pill ok">Tagged</span>}
               </button>

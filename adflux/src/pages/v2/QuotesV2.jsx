@@ -8,6 +8,7 @@
 // hook, same filters store, same status tabs, same QuoteTable).
 // The only thing we change is the chrome.
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { usePersistedState } from '../../hooks/usePersistedState'  // Phase 268 — remember filters across Back
 import { useNavigate, useLocation } from 'react-router-dom'
@@ -715,7 +716,7 @@ export default function QuotesV2() {
                         column shows the named individual. */}
                     <td style={{ fontWeight: 600 }}>{truncate(q.client_company || '—', 24)}</td>
                     <td>{q.client_name}</td>
-                    {showTeam && <td>{q.sales_person_name || '—'}</td>}
+                    {showTeam && <td><Face id={q.created_by} name={q.sales_person_name} size={24} />{q.sales_person_name || '—'}</td>}
                     <td className="num">{formatCurrency(q.total_amount)}</td>
                     <td><StatusChip status={q.status} quote={q} /></td>
                     <td>

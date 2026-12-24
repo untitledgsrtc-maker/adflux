@@ -5,6 +5,7 @@
 // Pay is read live for any month, so a change dated in the future waits here with "Apply on <date>" until that day.
 // "Applied" = the person's current values already equal the request (no extra column, safe to retry).
 // A title that changes the login type, or "Sales Head", is not applied here: those need Edit member / Make Sales Head.
+import { Face } from '../work/Face'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { UserCog, Check, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -116,7 +117,7 @@ export default function ChangeRequestApprovals() {
           const due = r.from_date <= today
           return (
             <div key={r.id} className="v2d-panel" style={{ padding: 14 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{r.name}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}><Face id={r.user_id} name={r.name} size={28} />{r.name}</div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                 {r.status === 'pending' ? `Asked by ${r.asker} · from ${dmy(r.from_date)}` : `Approved · ${due ? 'not applied yet' : 'applies on ' + dmy(r.from_date)}`}
               </div>

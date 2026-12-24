@@ -13,6 +13,7 @@
 //
 // Rendered inside V2AppShell so this file only paints the body.
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Calendar, ArrowUpRight } from 'lucide-react'
@@ -434,7 +435,7 @@ export default function RenewalToolsV2({ onAsk } = {}) {
                         <tr key={q.id}>
                           <td><strong>{q.quote_number}</strong></td>
                           <td>{q.client_name}</td>
-                          {isAdmin && <td className="v2d-muted">{q.users?.name || '—'}</td>}
+                          {isAdmin && <td className="v2d-muted"><Face id={q.created_by} name={q.users?.name} size={24} />{q.users?.name || '—'}</td>}
                           <td>{q.total_amount ? formatCurrency(q.total_amount) : '—'}</td>
                           {onAsk && <td className="v2d-muted">{mediaText(q)}</td>}
                           <td>{formatDate(q.campaign_end_date)}</td>
@@ -479,7 +480,7 @@ export default function RenewalToolsV2({ onAsk } = {}) {
                         {onAsk && <span>· {mediaText(q)}</span>}
                       </div>
                       {isAdmin && (
-                        <div className="v2d-rt-card-sub">Rep: {q.users?.name || '—'}</div>
+                        <div className="v2d-rt-card-sub">Rep: <Face id={q.created_by} name={q.users?.name} size={24} />{q.users?.name || '—'}</div>
                       )}
                       {askBtn(q)}
                       <button
@@ -548,7 +549,7 @@ export default function RenewalToolsV2({ onAsk } = {}) {
                       <tr key={q.id}>
                         <td><strong>{q.quote_number}</strong></td>
                         <td>{q.client_name}</td>
-                        {isAdmin && <td className="v2d-muted">{q.users?.name || '—'}</td>}
+                        {isAdmin && <td className="v2d-muted"><Face id={q.created_by} name={q.users?.name} size={24} />{q.users?.name || '—'}</td>}
                         <td>{q.total_amount ? formatCurrency(q.total_amount) : '—'}</td>
                         <td className="v2d-muted">{onAsk ? mediaText(q) : durationLabel(q)}</td>
                         <td>
@@ -586,7 +587,7 @@ export default function RenewalToolsV2({ onAsk } = {}) {
                       {q.total_amount && <span>· {formatCurrency(q.total_amount)}</span>}
                     </div>
                     {isAdmin && (
-                      <div className="v2d-rt-card-sub">Rep: {q.users?.name || '—'}</div>
+                      <div className="v2d-rt-card-sub">Rep: <Face id={q.created_by} name={q.users?.name} size={24} />{q.users?.name || '—'}</div>
                     )}
                     <button
                       className="v2d-btn v2d-btn--primary v2d-rt-card-cta"
@@ -660,7 +661,7 @@ export default function RenewalToolsV2({ onAsk } = {}) {
                     </div>
                     {isAdmin && (
                       <div style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>
-                        {q.users?.name || '—'}
+                        <Face id={q.created_by} name={q.users?.name} size={24} />{q.users?.name || '—'}
                       </div>
                     )}
                     <div style={{

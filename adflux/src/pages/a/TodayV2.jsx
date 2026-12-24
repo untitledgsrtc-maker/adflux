@@ -1,6 +1,7 @@
 // Admin Today (design admin_minimal.html today()): one oldest-first list of everything waiting for the owner,
 // 4 numbers, money / team / needs-fixing boxes. Approve, reject and Later work here (ApprovalRows).
 // Numbers copy AdminDashboardDesktop (collected today, % of target, to collect) and HR People (in today), so both agree.
+import { People } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Bell, Check, Clock, IndianRupee, LayoutGrid, Users } from 'lucide-react'
@@ -117,7 +118,7 @@ export default function AdminTodayV2() {
           <Box title="Team now" side="today">
             {!team ? <div className="skel" style={{ height: 40 }} /> : team.failed ? <p className="err">Could not load who is in.</p> : <>
               <Bar label="In today" value={`${team.in} of ${team.of}`} pct={team.of ? team.in / team.of * 100 : 0} />
-              <p className="note">{team.off ? 'Sunday or a holiday, nobody is expected in.' : team.notIn.length ? 'Not yet: ' + team.notIn.join(', ') : 'Everyone is in.'}</p>
+              <div className="note">{team.off ? 'Sunday or a holiday, nobody is expected in.' : team.notIn.length ? <>Not yet:<People ids={team.ids || []} nameOf={id => team.notIn[team.ids.indexOf(id)] || ''} /></> : 'Everyone is in.'}</div>
             </>}
             {team && !team.failed && !team.off && team.ids.length > 0 && <button type="button" className="btn o w" disabled={reminding} onClick={() => remind(team.ids)}><Bell size={16} strokeWidth={1.6} />Remind {team.ids.length} {team.ids.length === 1 ? 'person' : 'people'}</button>}
             <button type="button" className="btn o w" onClick={() => navigate('/a/team')}>Open Team</button>

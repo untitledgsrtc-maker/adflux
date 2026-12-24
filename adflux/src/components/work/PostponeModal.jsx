@@ -1,6 +1,7 @@
 // Phase 395 - the Postpone box. Opens when a task is dropped into the Postponed column (or from the task detail).
 // Asks WHO asked for the delay (one or more team members and / or a client name) and the NEW DATE. No approval step:
 // the tagged people are told and can see the task. On the new date the system returns it to Assigned by itself.
+import { Face } from './Face'
 import { useMemo, useRef, useState } from 'react'
 import { X, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -52,7 +53,7 @@ export default function PostponeModal({ item, users, projects = [], meId, onClos
         <div className="wk-field"><label>Postponed by (tag one or more people)</label>
           {picked.length > 0 && (
             <div className="wk-chips" style={{ marginBottom: 8 }}>
-              {picked.map((id) => <button key={id} type="button" className="wk-chip" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }} onClick={() => toggle(id)}>{nameOf(id)} <X size={12} aria-hidden="true" /></button>)}
+              {picked.map((id) => <button key={id} type="button" className="wk-chip" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }} onClick={() => toggle(id)}><Face id={id} name={nameOf(id)} size={22} />{nameOf(id)} <X size={12} aria-hidden="true" /></button>)}
             </div>
           )}
           <input className="wk-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name" />
@@ -60,6 +61,7 @@ export default function PostponeModal({ item, users, projects = [], meId, onClos
             {list.map((u) => (
               <button key={u.id} type="button" className="wk-row wk-hov" onClick={() => toggle(u.id)}
                 style={{ width: '100%', padding: '8px 12px', background: 'transparent', border: 0, color: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
+                <Face id={u.id} name={u.name} size={28} />
                 <span>{u.name}{u.designation ? <span className="wk-sm"> · {u.designation}</span> : null}</span>
                 {picked.includes(u.id) && <span className="wk-pill ok">Tagged</span>}
               </button>

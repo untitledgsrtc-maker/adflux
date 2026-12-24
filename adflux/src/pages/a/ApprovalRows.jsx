@@ -1,4 +1,5 @@
 // One approval row + its confirm / reject popup, shared by Today and Approvals (design arow, a_ok, rej, a_rejP). Saves live in utils/adminApprovals.
+import { Face } from '../../components/work/Face'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, X } from 'lucide-react'
@@ -75,7 +76,7 @@ function Sheet({ ask: { x, yes, many }, onClose, onDone }) {
       <button type="button" className="btn o" disabled={busy} onClick={onClose}>Cancel</button>
       <button type="button" className={'btn ' + (many || yes ? 'y' : 'r')} disabled={busy} onClick={save}>{many || yes ? <Check size={16} strokeWidth={1.6} /> : <X size={16} strokeWidth={1.6} />}{busy ? 'Saving…' : many ? `Approve ${many.length}` : yes ? x.yes : x.no}</button>
     </>}>
-      <p className="note" style={{ marginTop: 0 }}>{text}</p>
+      <p className="note" style={{ marginTop: 0 }}>{!many && <Face id={x.uid} name={x.by || x.who} size={36} />}{text}</p>
       {isPrice && <><div className="lbl">The price you can accept, a screen</div><input className="fld num" inputMode="numeric" aria-label="Price you can accept" placeholder="600" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d]/g, ''))} /></>}
       {reason && <><div className="lbl">{isPrice ? `Note for ${x.by} (optional)` : `Why? ${x.by || x.who} sees this`}</div><input className="fld" aria-label="Reason" placeholder={isPrice ? 'For example: give 3 months at 600' : 'Write the reason in one line'} value={why} onChange={e => setWhy(e.target.value)} /></>}
       {x && !yes && !reason && <p className="note">The app has no place to keep a reason for this kind, so tell {x.who.split(' ')[0]} yourself.</p>}

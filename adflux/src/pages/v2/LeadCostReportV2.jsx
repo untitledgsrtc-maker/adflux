@@ -5,6 +5,7 @@
 // (supabase_phase639_lead_cost_report.sql) so this page and the rep's own
 // card on My Performance can never disagree. Read-only, no writes.
 
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Loader2, AlertTriangle, Calculator, RefreshCw } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -175,7 +176,7 @@ function Section({ title, rows, kind }) {
             {rows.map((r) => (
               <tr key={r.user_id} style={{ borderBottom: '1px solid var(--v2-line)' }}>
                 <td style={td}>
-                  <span style={{ fontWeight: 600, color: 'var(--v2-ink-0)' }}>{r.name}</span>
+                  <span style={{ fontWeight: 600, color: 'var(--v2-ink-0)' }}><Face id={r.user_id} name={r.name} size={28} />{r.name}</span>
                   {r.no_meetings && <Chip>No field meetings · shared login?</Chip>}
                   {r.days < 5 && <Chip>Part month</Chip>}
                 </td>

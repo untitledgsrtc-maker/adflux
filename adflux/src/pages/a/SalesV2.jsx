@@ -1,5 +1,6 @@
 // Admin Sales (design admin_minimal.html sales()): one page for leads, quotes, clients, follow-ups and renewals.
 // The lists are the working pages themselves (frozen files, not edited); this page adds the top numbers and who is late.
+import { Face } from '../../components/work/Face'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Check, Clock, FileText, Plus, UserRound } from 'lucide-react'
@@ -77,7 +78,7 @@ function LatePeople({ fu, people, today }) {
     <Gh title="By person" n={rows.length} note="tap a person to see only their list" />
     <Table head={['Person', '>Late', '>Due today', '>Next 7 days']} empty="No follow-ups are open." rows={rows.map(r => ({
       key: r.id || 'none', onClick: r.id ? () => set('rep', rep === r.id ? '' : r.id) : undefined,
-      cells: [<b>{name(r.id)}{rep === r.id ? ' · showing' : ''}</b>, r.late, r.today, r.next],
+      cells: [<b><Face id={r.id} name={name(r.id)} size={28} />{name(r.id)}{rep === r.id ? ' · showing' : ''}</b>, r.late, r.today, r.next],
     }))} />
     {rep && <div className="ban"><span>Showing {name(rep)} only.</span><button type="button" className="btn o sm" onClick={() => set('rep', '')}>Show everyone</button></div>}
   </>

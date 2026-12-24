@@ -11,7 +11,8 @@
 // wa_msg_admin + RequirePrivileged route). Touches NO existing flow / frozen
 // table / hot path (§45) — new page, reads new tables only.
 
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { Face, NewUi } from '../../components/work/Face'
+import { useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useNavigate, Navigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'   // Phase 205 — rep vs admin scope
 import {
@@ -91,6 +92,7 @@ function isImageMsg(m) {
 
 // Phase 963.22 — `waitTags` (admin Campaigns page only): how long the customer waits, hours left, and an Open chat button on each row.
 export default function CampaignInboxV2({ waitTags = false } = {}) {
+  const inNew = useContext(NewUi)
   const navigate = useNavigate()
   // Phase 205 — admin sees all + can reassign; a sales/telecaller/agency rep
   // sees only their assigned chats (RLS-scoped) and replies, no reassign.
@@ -936,7 +938,7 @@ export default function CampaignInboxV2({ waitTags = false } = {}) {
                         {(() => {
                           const owner = selLead?.telecaller_id || selLead?.assigned_to
                           const nm = tcs.find((u) => u.id === owner)?.name
-                          return (<><span style={miniAv}>{(nm || '?').charAt(0).toUpperCase()}</span>{nm || 'Assign'}</>)
+                          return (<>{inNew ? <Face id={owner} name={nm} size={22} /> : <span style={miniAv}>{(nm || '?').charAt(0).toUpperCase()}</span>}{nm || 'Assign'}</>)
                         })()}
                         <ChevronDown size={14} strokeWidth={1.6} />
                       </button>
@@ -946,7 +948,7 @@ export default function CampaignInboxV2({ waitTags = false } = {}) {
                             ? <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--v2-ink-2)' }}>No telecallers</div>
                             : tcs.map((u) => (
                               <button key={u.id} type="button" disabled={reassigning} onClick={() => reassignTo(u.id)} style={reassignItem}>
-                                <span style={miniAv}>{(u.name || '?').charAt(0).toUpperCase()}</span>{u.name}
+                                {inNew ? <Face id={u.id} name={u.name} size={22} /> : <span style={miniAv}>{(u.name || '?').charAt(0).toUpperCase()}</span>}{u.name}
                               </button>
                             ))}
                         </div>

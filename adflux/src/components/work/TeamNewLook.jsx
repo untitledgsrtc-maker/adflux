@@ -10,6 +10,7 @@ import { toastError, toastSuccess } from '../v2/Toast'
 import { confirmDialog } from '../v2/ConfirmDialog'
 import { fmtDur, fmtClock, dayStartISO, addDaysISO, dueState, fmtDateShort } from '../../utils/workUtils'
 import UserAvatar from '../common/UserAvatar'
+import { Face, People } from './Face'
 import OfficeSheet from '../office/OfficeSheet'
 import { OnTimeCell, paidOnTime } from './OnTimeScoreCard'
 
@@ -73,7 +74,7 @@ export function TeamTop({ neat, teamSecs, members, running, parts, users, uid, p
   const report = (
     <div className="ban" style={{ borderColor: 'var(--line)', background: 'var(--card)' }}>
       <Send size={18} strokeWidth={1.6} aria-hidden="true" />
-      <span><b>Day report: {ids.filter((id) => shared.has(id)).length} of {ids.length} shared.</b> {notYet.length ? `Not yet: ${notYet.map(first).join(', ')}` : 'Everyone has shared.'}</span>
+      <span><b>Day report: {ids.filter((id) => shared.has(id)).length} of {ids.length} shared.</b> {!notYet.length ? 'Everyone has shared.' : neat ? <>Not yet: <People ids={notYet} nameOf={first} /></> : `Not yet: ${notYet.map(first).join(', ')}`}</span>
       <span className="sp" style={{ flex: 1 }} />
       {canSend && notYet.length > 0 && <button type="button" className="btn o" disabled={busy} onClick={remindReport}>Remind {notYet.length}</button>}
     </div>
@@ -138,6 +139,7 @@ export function TeamPeople({ members, users, parts, runBy, byPerson, hoursNote, 
           <h3 className="wr">Old late jobs ({old.length})<span>late more than a week · {viewOnly ? 'view only' : 'open it or give it to someone'}</span></h3>
           {old.slice(0, 20).map((p) => (
             <div key={p.id} className="kv" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+              <Face id={p.assignee_id} name={nameOf(p.assignee_id)} size={36} />
               <span style={{ flex: 1, minWidth: 200 }}><b style={{ display: 'block', color: 'var(--ink)' }}>{p.task?.title || 'Task'}</b><span style={{ fontSize: 13 }}>{pretty(nameOf(p.assignee_id))} · was due {fmtDateShort(dueOf(p))}</span></span>
               {!userOf(p.assignee_id).is_active && <span className="tag t-red">Person left</span>}
               <span style={{ display: 'flex', gap: 8 }}>

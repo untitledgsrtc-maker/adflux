@@ -5,6 +5,7 @@
 // (or the reason it failed). Data = team_wa_messages (admin + co_owner read only, RLS).
 // Separate from the customer Inbox on purpose: staff messages never create a lead or a conversation.
 
+import { Face } from '../../components/work/Face'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { RefreshCw, Check, CheckCheck, AlertTriangle } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -120,7 +121,7 @@ export default function CampaignTeamChatsV2({ stay = false } = {}) {
 
           <div className="lead-card" style={{ padding: 0, display: 'flex', flexDirection: 'column', maxHeight: '68vh' }}>
             <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border, #334155)', fontSize: 14, fontWeight: 600, color: 'var(--text, #f1f5f9)' }}>
-              {sel?.name || 'Select a person'} <span style={{ fontWeight: 400, color: 'var(--text-muted, #94a3b8)', fontSize: 12 }}>{sel?.role ? ` · ${sel.role.replace('_', ' ')}` : ''}</span>
+              <Face id={sel && selId} name={sel?.name} size={28} />{sel?.name || 'Select a person'} <span style={{ fontWeight: 400, color: 'var(--text-muted, #94a3b8)', fontSize: 12 }}>{sel?.role ? ` · ${sel.role.replace('_', ' ')}` : ''}</span>
             </div>
             <div style={{ padding: 16, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
               {thread.map((m) => {

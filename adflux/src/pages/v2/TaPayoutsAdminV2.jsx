@@ -21,6 +21,7 @@
 //   • CSV export is client-side (papaparse-free; we just build the
 //     string and use a Blob download).
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -652,7 +653,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
                     <tr key={req.id} style={{ borderBottom: '1px solid var(--v2-line)' }}>
                       <td data-label="Rep" style={tdStyle}>
                         <span style={{ fontWeight: 600, color: 'var(--v2-ink-0)' }}>
-                          {req.users?.name || '—'}
+                          <Face id={req.user_id} name={req.users?.name} size={28} />{req.users?.name || '—'}
                         </span>
                       </td>
                       <td data-label="Date" style={tdStyle}>
@@ -998,7 +999,7 @@ export default function TaPayoutsAdminV2({ embedded = false }) {
                     {fUser === 'ALL' && (
                       <td data-label="Rep" style={tdStyle}>
                         <span style={{ fontWeight: 600, color: 'var(--v2-ink-0)' }}>
-                          {users.find(u => u.id === r.user_id)?.name || otherNames[r.user_id] || '—'}
+                          <Face id={r.user_id} name={users.find(u => u.id === r.user_id)?.name || otherNames[r.user_id]} size={28} />{users.find(u => u.id === r.user_id)?.name || otherNames[r.user_id] || '—'}
                         </span>
                       </td>
                     )}

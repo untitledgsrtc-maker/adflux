@@ -1,6 +1,7 @@
 // src/components/work/WorkCalendar.jsx - Phase 432. Month calendar for the Work module.
 // Every task part shows on its due date, holidays and Sundays are marked, the side panel lists the picked day.
 // Everyone sees their own tasks; a head / admin can switch to Everyone. Read only - opening a task uses the normal task box.
+import { Face } from './Face'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Loader2, CalendarOff } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -130,7 +131,7 @@ export default function WorkCalendar({ uid, isHead, nameOf, onOpen, defaultScope
               <span className="wkc-it-t">{p.task?.title || 'Task'}</span>
               {clientOf(p) && <span className="wk-sm"><span className="wk-dot" style={{ background: colOf(p), width: 8, height: 8, marginRight: 6 }} />{clientOf(p)}</span>}
               <span className="wk-sm">
-                {p.due_time ? `${fmtTime(p.due_time)} - ` : ''}{scope === 'all' && isHead ? `${nameOf(p.assignee_id)} - ` : ''}{isLate(p) ? 'Late' : (STATUS_LABEL[p.status] || p.status)}
+                {p.due_time ? `${fmtTime(p.due_time)} - ` : ''}{scope === 'all' && isHead ? <><Face id={p.assignee_id} name={nameOf(p.assignee_id)} size={22} />{nameOf(p.assignee_id)} - </> : ''}{isLate(p) ? 'Late' : (STATUS_LABEL[p.status] || p.status)}
               </span>
             </button>
           ))}

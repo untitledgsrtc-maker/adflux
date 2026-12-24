@@ -16,6 +16,7 @@
 //   computed    — Number — the NET payable from compute_monthly_salary
 //   onClose, onSaved — callbacks
 
+import { Face } from '../work/Face'
 import { useEffect, useState } from 'react'
 import { X, Calendar, Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -111,7 +112,7 @@ export function SalaryPayoutModal({ staff, monthYear, computed, onClose, onSaved
       <div className="md" onClick={e => e.stopPropagation()} style={{ maxWidth: 560 }}>
         <div className="md-h">
           <div className="md-t">
-            Salary Payout — {staff?.name || '—'} · {formatMonthYear(monthYear)}
+            <Face id={staff?.user_id} name={staff?.name} size={32} />Salary Payout — {staff?.name || '—'} · {formatMonthYear(monthYear)}
           </div>
           <button className="md-x" aria-label="Close" onClick={onClose}><X size={18} /></button>
         </div>

@@ -2,6 +2,7 @@
 // Hand-ticked items are saved in head_checklist (owner can see them); the rest
 // are read live from team data (Phase 799: meetings, follow-ups, stalled quotes).
 // Renders only for team_role = 'sales_manager'. Hidden on Sunday.
+import { Face } from '../work/Face'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, Circle, AlertTriangle, ListChecks, ChevronRight } from 'lucide-react'
@@ -189,7 +190,7 @@ export default function HeadChecklistCard({ headId, headName, adminView = false 
           <ListChecks size={18} strokeWidth={1.6} />
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600, color: 'var(--v2-ink-0)' }}>{adminView ? `${headName || 'Sales head'} · head checklist` : 'Head checklist'}</div>
+          <div style={{ fontWeight: 600, color: 'var(--v2-ink-0)' }}>{adminView && <Face id={headId} name={headName} size={28} />}{adminView ? `${headName || 'Sales head'} · head checklist` : 'Head checklist'}</div>
           <div style={{ fontSize: 12, color: 'var(--v2-ink-2)' }}>
             {doneCount} of {rows.length} done{adminView ? '' : ' today'}
             {adminView && score && (score.is_excluded ? ` · no score (${score.excluded_reason || 'excluded'})` : ` · day score ${Math.round(Number(score.score_pct) || 0)}%`)}

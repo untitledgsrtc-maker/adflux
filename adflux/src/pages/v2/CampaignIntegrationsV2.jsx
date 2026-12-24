@@ -7,6 +7,7 @@
 // §45-safe: new admin page. Reads campaign tables + the admin-gated
 // /api/wa/templates. No live-app table written.
 
+import { Face } from '../../components/work/Face'
 import { useState, useEffect, useCallback } from 'react'
 import {
   Loader2, CheckCircle2, Clock, RefreshCw, MessageSquare, Megaphone, Phone,
@@ -85,7 +86,7 @@ export default function CampaignIntegrationsV2() {
                   <span style={ik}>+{x.display_number || x.phone_number_id}</span>
                   <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <span style={{ ...iv, color: 'var(--v2-green, #22c55e)' }}>{x.quality_rating || 'High'}</span>
-                    <span style={miniSelect}>{x.default_telecaller_id ? `Leads -> ${tcById[x.default_telecaller_id] || 'TC'}` : 'Round-robin'}</span>
+                    <span style={miniSelect}><Face id={x.default_telecaller_id} name={tcById[x.default_telecaller_id]} size={20} />{x.default_telecaller_id ? `Leads -> ${tcById[x.default_telecaller_id] || 'TC'}` : 'Round-robin'}</span>
                   </span>
                 </div>
               ))}

@@ -10,7 +10,8 @@
 // counts) + users (telecaller picker) + a leads count (campaign_id NOT NULL).
 // Touches NO existing flow, NO frozen table — admin/co_owner only.
 
-import { useState, useEffect, useMemo } from 'react'
+import { Face, NewUi } from '../../components/work/Face'
+import { useContext, useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Loader2, AlertTriangle, Inbox, X, Search, Download } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -28,6 +29,7 @@ const SOURCES = [
 const srcOf = (v) => SOURCES.find((s) => s.v === v) || { t: v, dot: 'var(--v2-ink-2, #6a7590)' }
 
 export default function CampaignsV2() {
+  const inNew = useContext(NewUi)
   const navigate = useNavigate()
   const profile = useAuthStore((s) => s.profile)
   const [loading, setLoading] = useState(true)
@@ -327,7 +329,7 @@ export default function CampaignsV2() {
                       <td style={td}>
                         {tn ? (
                           <span style={tcPill}>
-                            <span style={tcAv}>{tn.charAt(0).toUpperCase()}</span>{tn}
+                            {inNew ? <Face id={c.default_telecaller_id} name={tn} size={22} /> : <span style={tcAv}>{tn.charAt(0).toUpperCase()}</span>}{tn}
                           </span>
                         ) : (
                           <span style={{ ...tcPill, color: 'var(--v2-ink-2)' }}>round-robin</span>

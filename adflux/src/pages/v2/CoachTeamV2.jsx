@@ -5,6 +5,7 @@
 // Per person: today's score, today's actions done, 14-day done-rate, and the
 // 3 actions they got for the next working day. Worst done-rate first.
 
+import { Face } from '../../components/work/Face'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
@@ -177,7 +178,7 @@ export default function CoachTeamV2({ plain }) {
 
         {/* Phase 688: movement chart - day score % and actions done % */}
         <div className="box" style={{ marginBottom: 16 }}>
-          <h3>{person ? (rows.find((r) => r.id === person)?.name || 'Person') : 'Team average'}<span>last {span} days to {fmtDateShort(day)}</span></h3>
+          <h3><Face id={person} name={rows.find((r) => r.id === person)?.name} size={28} />{person ? (rows.find((r) => r.id === person)?.name || 'Person') : 'Team average'}<span>last {span} days to {fmtDateShort(day)}</span></h3>
           <div className="chips" style={{ marginBottom: 10 }}>
             {[7, 14, 30].map((n) => <button key={n} type="button" className={chip(span === n)} aria-pressed={span === n} onClick={() => setSpan(n)}>{n} days</button>)}
           </div>

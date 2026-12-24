@@ -1,4 +1,5 @@
 // Admin Approvals (design ap()): payments, prices, leave, travel and tracking in one list + 12 months of history.
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Calendar, Check, FileText, IndianRupee, MapPin, RotateCw } from 'lucide-react'
@@ -56,7 +57,7 @@ export default function AdminApprovalsV2() {
           <Table head={['Client', 'Quote', 'Mode', 'Reference', 'Paid on', 'Added by', '>Amount', 'Proof']} rows={pay.map(x => ({ key: x.key, cells: [
             <><b>{x.who}</b>{x.row.is_final_payment && <> <span className="tag t-green">Final</span></>}{x.row.quotes?.client_company && <small>{x.row.quotes.client_company}</small>}{x.row.payment_notes?.trim().length > 1 && <small>“{x.row.payment_notes.trim()}”</small>}</>,
             x.to ? <button type="button" className="lnk" onClick={() => go(x.to)}>{x.toLabel || 'Open'}</button> : 'No quote',
-            x.row.payment_mode || 'Not set', x.row.reference_number || 'None', dayText(x.row.payment_date), x.by, rs(x.amt),
+            x.row.payment_mode || 'Not set', x.row.reference_number || 'None', dayText(x.row.payment_date), <><Face id={x.uid} name={x.by} size={24} />{x.by}</>, rs(x.amt),
             x.row.proof_path ? <ProofLink payment={x.row} /> : 'No proof added'] }))} />
         </section>}
       </>}
@@ -77,7 +78,7 @@ function History() {
     {(all ? months : months.slice(0, 3)).map(m => <section key={m.m} className="grp">
       <Gh title={m.label} n={`${m.ok} approved`} note={m.pay ? `payments ${rs(m.pay)}` : ''} />
       <Table head={['Who', 'What', 'Details', 'Quote', 'Mode', 'Result', 'When']} rows={m.list.map(x => ({ key: x.key, cells: [
-        <b>{x.who}</b>, <>{x.what}{x.final && <> <span className="tag t-green">Final</span></>}</>, x.line,
+        <b><Face id={x.uid} name={x.who} size={28} />{x.who}</b>, <>{x.what}{x.final && <> <span className="tag t-green">Final</span></>}</>, x.line,
         x.to ? <button type="button" className="lnk" onClick={() => go(x.to)}>{x.toLabel || 'Open'}</button> : '', x.mode || '',
         <><span className={'tag ' + (x.yes ? 't-green' : 't-red')}>{x.yes ? 'Approved' : 'Rejected'}</span>{!x.yes && x.why && <small>{x.why}</small>}</>, <span className="nw">{shortDay(x.on + 'T12:00:00Z')}</span>] }))} />
     </section>)}

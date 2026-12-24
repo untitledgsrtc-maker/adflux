@@ -1,7 +1,7 @@
 // src/pages/v2/TeamWorkV2.jsx - Phase 365. The head / admin view of the Work module:
 // Overview, Tasks board, People (live timers + who is on the timeclock), Clients, Timeline,
 // Hours & cost (cost = admin + accounts only), Approvals (added-later time).
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Plus, Loader2, Check, X, AlertTriangle, Repeat, Pencil, GitMerge, Archive, ArchiveRestore, Building2, Calendar } from 'lucide-react'
 import '../../styles/work.css'
@@ -18,6 +18,7 @@ import WorkCalendar from '../../components/work/WorkCalendar'
 import ActivityTab from '../../components/work/ActivityTab'
 import InsightsTab from '../../components/work/InsightsTab'
 import WorkBoard from '../../components/work/WorkBoard'
+import { NewUi } from '../../components/work/Face'
 import UserAvatar from '../../components/common/UserAvatar'
 import NewTaskModal from '../../components/work/NewTaskModal'
 import PostponeModal from '../../components/work/PostponeModal'
@@ -35,7 +36,6 @@ const RANGES = [['today', 'Today'], ['yesterday', 'Yesterday'], ['7', 'Past 7 da
 // Everyone else gets no `ui`, so NewUi is null and the page below is unchanged.
 const NEW_TABS = [['overview', 'Overview'], ['tasks', 'Tasks'], ['people', 'People'], ['timeline', 'Timeline'], ['hours', 'Hours and cost'], ['clients', 'Clients'],
   ['calendar', 'Calendar'], ['activity', 'Activity'], ['insights', 'Insights'], ['approvals', 'Approvals'], ['setup', 'Repeating tasks']]
-const NewUi = createContext(null)
 
 export default function TeamWorkV2({ ui }) {
   const { profile, loading: authLoading } = useAuth()

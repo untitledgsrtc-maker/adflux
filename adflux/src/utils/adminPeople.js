@@ -32,7 +32,7 @@ export function checkInToday({ users, sessions, timers, leaves, sent }) {
   const reported = new Set([...sessions.filter(s => s.evening_summary_sent_at), ...sent].map(r => r.user_id))
   const staff = users.filter(u => !['admin', 'co_owner'].includes(u.role)), due = staff.filter(u => !off.has(u.id))
   return { of: due.length, inn: due.filter(u => started.has(u.id)).length, sent: due.filter(u => reported.has(u.id)).length,
-    notIn: due.filter(u => !started.has(u.id)).map(u => u.name), onLeave: staff.filter(u => off.has(u.id)).map(u => u.name) }
+    notIn: due.filter(u => !started.has(u.id)).map(u => ({ id: u.id, name: u.name })), onLeave: staff.filter(u => off.has(u.id)).map(u => ({ id: u.id, name: u.name })) }
 }
 
 // Offers by step: rows come newest first, only the latest offer of each candidate counts.

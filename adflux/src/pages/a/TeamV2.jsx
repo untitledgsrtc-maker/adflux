@@ -1,5 +1,6 @@
 // Admin Team (design admin_minimal.html team()): who is in, what each person did, evening, office work, Monday meeting, calls.
 // Card numbers: utils/adminTeam.js (same rules as the old TeamDashboardV2). The other tabs show the working tool itself.
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Bell, Check, ChevronRight, FileText, IndianRupee, MapPin, MessageCircle, MoreHorizontal, Phone, Send, Users } from 'lucide-react'
@@ -113,6 +114,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
     : here === null ? <Failed retry={load} />
     : here.off ? <Hero eb="Off today" n={due.length - notIn.length} unit="working" text="Sunday or a holiday. Nobody is expected in." />
     : notIn.length ? <Hero eb={`Not in yet · ${clock(Date.now())}`} title={notIn.map(p => first(p.name)).join(', ')} text="No check-in and no office time started today." n={notIn.length} unit={notIn.length === 1 ? 'person' : 'people'}>
+        <span className="face-row">{notIn.map(p => <Face key={p.id} id={p.id} name={p.name} size={32} />)}</span>
         <button type="button" className="btn y" disabled={busy} onClick={() => remind(notIn.map(p => p.id))}><Bell size={16} strokeWidth={1.6} />Remind {people(notIn.length)}</button>
         <button type="button" className="btn o" onClick={() => nav('/a/sales')}>Give leads to others</button>
       </Hero>
@@ -153,9 +155,9 @@ function Now({ nav, period, fix, setFix, tabs }) {
           {live.length > 0 && <button type="button" className="btn o w" onClick={() => setBigMap(true)}>Open map</button>}
         </Box>
         <Box title="Sales target" side="this month"><Wait v={target}>{t => t.target ? <div className="tm-target"><Ring pct={Math.min(100, Math.round(t.got / t.target * 100))} label="Collected" /><p><b className="num">{rs(t.got)}</b> of {rs(t.target)} collected.<br />{t.left} {t.left === 1 ? 'day' : 'days'} left.</p></div> : <p className="emp">No target set.</p>}</Wait></Box>
-        <Box title="Top 5 this month" side="by money collected"><Wait v={top}>{l => { const t = [...l].filter(r => r.wonPaidAmt > 0).sort((a, b) => b.wonPaidAmt - a.wonPaidAmt).slice(0, 5); return t.length ? <Kv rows={t.map(r => [r.name, rs(r.wonPaidAmt)])} /> : <p className="emp">No paid quotes this month yet.</p> }}</Wait></Box>
+        <Box title="Top 5 this month" side="by money collected"><Wait v={top}>{l => { const t = [...l].filter(r => r.wonPaidAmt > 0).sort((a, b) => b.wonPaidAmt - a.wonPaidAmt).slice(0, 5); return t.length ? <Kv rows={t.map(r => [<><Face id={r.id} name={r.name} size={24} />{r.name}</>, rs(r.wonPaidAmt)])} /> : <p className="emp">No paid quotes this month yet.</p> }}</Wait></Box>
         <Box title="Phone set-up" side={`${d.phones.length} phones`}>
-          {bad.slice(0, 5).map(p => <div key={p.user_id} className="upr"><div className="tx"><b>{p.name}</b><span>{phoneText(p)}</span></div><button type="button" className="btn o sm" onClick={() => setFix(true)}>Fix</button></div>)}
+          {bad.slice(0, 5).map(p => <div key={p.user_id} className="upr"><Face id={p.user_id} name={p.name} size={36} /><div className="tx"><b>{p.name}</b><span>{phoneText(p)}</span></div><button type="button" className="btn o sm" onClick={() => setFix(true)}>Fix</button></div>)}
           <p className="note">{bad.length ? `${d.phones.length - bad.length} phones are set up right.` : 'Every phone is set up right.'}</p>
           <button type="button" className="btn o w" onClick={() => setFix(true)}>See every phone</button>
         </Box>
@@ -169,7 +171,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
     <HrSheet open={fix} onClose={() => setFix(false)} title="Phone setup" footer={<button type="button" className="btn o" onClick={() => setFix(false)}>Close</button>}>
       <p className="note">{bad.length} of {d.phones.length} phones need a fix.</p>
       {[...bad, ...d.phones.filter(p => !badPhone(p))].map(p => <div key={p.user_id} className="upr">
-        <div className="tx"><b>{p.name}</b><span>{phoneText(p)}</span><br /><span>{[[p.brand, p.model].filter(Boolean).join(' '), p.last_upload_at && `last sent ${ago(p.last_upload_at)}`, p.queue_len > 0 && `${p.queue_len} waiting to send`, p.recorder_files_found === 'no' && 'no call recordings'].filter(Boolean).join(' · ')}</span></div>
+        <Face id={p.user_id} name={p.name} size={36} /><div className="tx"><b>{p.name}</b><span>{phoneText(p)}</span><br /><span>{[[p.brand, p.model].filter(Boolean).join(' '), p.last_upload_at && `last sent ${ago(p.last_upload_at)}`, p.queue_len > 0 && `${p.queue_len} waiting to send`, p.recorder_files_found === 'no' && 'no call recordings'].filter(Boolean).join(' · ')}</span></div>
         {badPhone(p) ? <button type="button" className="btn o sm" onClick={() => openWhatsApp(d.wa[p.user_id] || '', `Please fix your phone for the Untitled OS app:\n${phoneText(p)}`)}><Send size={16} strokeWidth={1.6} />Send fix steps</button> : <Tag c="green">OK</Tag>}
       </div>)}
     </HrSheet>
@@ -256,7 +258,7 @@ export function MessageSheet({ open, onClose, to }) {
     <HrSheet open={open} onClose={() => !s.busy && onClose()} title="Send a message" footer={<Footer busy={s.busy} onCancel={onClose} onSave={save} label={ids.length ? `Send to ${people(ids.length)}` : 'Send'} />}>
       <div className="lbl">Who gets it</div>
       <Wait v={staff}>{() => <><div className="chips">{GROUPS.map(([l, f]) => <button key={l} type="button" className="chip" onClick={() => setPick(all.filter(f).map(p => p.id))}>{l}</button>)}</div>
-        <div className="d-names">{all.map(p => <button key={p.id} type="button" className={'d-pill' + (pick.includes(p.id) ? ' on' : '')} aria-pressed={pick.includes(p.id)} onClick={() => setPick(l => l.includes(p.id) ? l.filter(i => i !== p.id) : [...l, p.id])}>{pick.includes(p.id) && <Check size={14} strokeWidth={1.6} />}{first(p.name)}</button>)}</div></>}</Wait>
+        <div className="d-names">{all.map(p => <button key={p.id} type="button" className={'d-pill' + (pick.includes(p.id) ? ' on' : '')} aria-pressed={pick.includes(p.id)} onClick={() => setPick(l => l.includes(p.id) ? l.filter(i => i !== p.id) : [...l, p.id])}>{pick.includes(p.id) && <Check size={14} strokeWidth={1.6} />}<Face id={p.id} name={p.name} size={22} />{first(p.name)}</button>)}</div></>}</Wait>
       <div className="lbl">Title</div><input className="fld" maxLength={80} value={title} onChange={e => setTitle(e.target.value)} aria-label="Title" />
       <div className="lbl">Message</div><textarea className="fld" rows={3} maxLength={300} value={body} onChange={e => setBody(e.target.value)} placeholder="Type the message" aria-label="Message" />
       <p className="err" role="alert">{s.err}</p>

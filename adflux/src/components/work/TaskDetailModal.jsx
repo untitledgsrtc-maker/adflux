@@ -8,6 +8,7 @@ import { workRpc } from '../../utils/workFinish'
 import { toastError, toastSuccess } from '../v2/Toast'
 import { confirmDialog } from '../v2/ConfirmDialog'
 import UserAvatar from '../common/UserAvatar'
+import { Face } from './Face'
 import RejectModal from './RejectModal'
 import { fmtDur, fmtDateShort, fmtTimeIST, dueState, STATUS_LABEL, initialsOf } from '../../utils/workUtils'
 import DateField from './DateField'
@@ -241,7 +242,7 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
               <div className="wk-row"><b>Comments</b><span className="wk-sm">{data.comments.length}</span></div>
               {data.comments.map((c) => (
                 <div key={c.id} className="wk-part">
-                  <div className="wk-row"><b>{nameOf(c.user_id)}</b><span className="wk-sm">{dayName(c.created_at)}</span></div>
+                  <div className="wk-row"><Face id={c.user_id} name={nameOf(c.user_id)} /><b>{nameOf(c.user_id)}</b><span className="wk-sm">{dayName(c.created_at)}</span></div>
                   <div style={{ whiteSpace: 'pre-wrap' }}>{c.body}</div>
                 </div>
               ))}
@@ -262,6 +263,7 @@ export default function TaskDetailModal({ taskId, uid, isHead, nameOf, projectNa
               {data.log.map((l) => (
                 <div key={l.id} className="wk-log">
                   <Check size={14} aria-hidden="true" style={{ marginTop: 3, color: 'var(--text-muted)' }} />
+                  <Face id={l.user_id} name={nameOf(l.user_id)} />
                   <div style={{ flex: 1 }}><b>{nameOf(l.user_id)}</b> {EVENT_TEXT[l.event] || l.event}{l.detail?.seconds != null ? ` (${fmtDur(l.detail.seconds)})` : ''}</div>
                   <div className="wk-sm" style={{ whiteSpace: 'nowrap' }}>{dayName(l.created_at)}</div>
                 </div>

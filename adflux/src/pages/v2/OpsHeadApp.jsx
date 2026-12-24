@@ -4,6 +4,7 @@
 // ops_screen_faults / ops_depot_contacts / ops_admin_cockpit / ops_head_fault_report /
 // ops_pending_approvals / ops_office_lookup + ops_office_assign. Fixed full-screen layer (.ox,
 // z-index 100) INSIDE V2AppShell so the shell stays mounted. Pay is shown to the owner (admin) only.
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -413,7 +414,7 @@ function FaultPanel({ own, f, stations, d, techList, techName, onClose, openScr,
         {f.tickets.some(t => t.type !== 'photo_request') && <Btn kind="pri" icon="check" disabled={busy} onClick={markFixed}>Mark fixed</Btn>}</>}>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><StatPill s={f.status} /><SrcTag s={f.src} />{f.age > 0 && <Pill icon="clock"><span className="mono">{age(f.age)}</span></Pill>}</div>
       {f.esc && <div className={f.escT === 'da' ? 'errrow' : 'warnrow'}><Ic n="flag" /><span>{f.esc}</span></div>}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>{[['Technician', f.tech ? techName(f.tech) : 'None'], ['What is wrong', reasonOf || 'Not picked yet'], ['Opened', f.tickets[0] ? `${dd(f.tickets[0].created_at)} ${hhmm(f.tickets[0].created_at)}` : '–'], ['Notes', f.tickets[0]?.notes || f.note || '–']].map(([l, v]) => <div key={l}><div className="lbl">{l}</div><div>{v}</div></div>)}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>{[['Technician', f.tech ? <><Face id={f.tech} name={techName(f.tech)} size={24} />{techName(f.tech)}</> : 'None'], ['What is wrong', reasonOf || 'Not picked yet'], ['Opened', f.tickets[0] ? `${dd(f.tickets[0].created_at)} ${hhmm(f.tickets[0].created_at)}` : '–'], ['Notes', f.tickets[0]?.notes || f.note || '–']].map(([l, v]) => <div key={l}><div className="lbl">{l}</div><div>{v}</div></div>)}</div>
       {f.scr.length > 0 && <div style={{ display: 'grid', gap: 8 }}><span className="lbl">Screens</span><div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{f.scr.map(n => <Btn key={n} sm icon="mon" onClick={() => openScr(st, n)}>{scrLabel(n)}</Btn>)}</div></div>}
       {f.st && <StationNumbers depotId={f.st} />}
     </Sheet>
@@ -520,7 +521,7 @@ function Stations({ stations, d, techName, onHours, show, reload }) {
         : <div className="mu" style={{ padding: 32, textAlign: 'center' }}>No station matches "{q}".</div>}</section>
       {pick && <Sheet side title={pick.name} sub={`${pick.n} screen${pick.n === 1 ? '' : 's'} · now: ${pick.assigned_to ? techName(pick.assigned_to) : 'no technician'}`} onClose={() => !busy && setPick(null)}>
         <div className="mu">Give this station to</div>
-        <div style={{ display: 'grid', gap: 8 }}>{d.techs.map(t => <Btn key={t.id} lg full kind={pick.assigned_to === t.id ? 'pri' : undefined} disabled={busy || pick.assigned_to === t.id} onClick={() => give(pick, t.id)}>{t.name}{pick.assigned_to === t.id ? ' (now)' : ''}</Btn>)}</div>
+        <div style={{ display: 'grid', gap: 8 }}>{d.techs.map(t => <Btn key={t.id} lg full kind={pick.assigned_to === t.id ? 'pri' : undefined} disabled={busy || pick.assigned_to === t.id} onClick={() => give(pick, t.id)}><Face id={t.id} name={t.name} size={24} />{t.name}{pick.assigned_to === t.id ? ' (now)' : ''}</Btn>)}</div>
         <div className="mu sm">Its open faults move to the new technician too.</div>
         {pick.assigned_to && <Btn full disabled={busy} onClick={() => give(pick, null)}>No technician</Btn>}
       </Sheet>}

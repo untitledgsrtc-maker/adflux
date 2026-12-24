@@ -1,6 +1,7 @@
 // src/pages/o/OfficeTodayV2.jsx - new office Today page (design _design_reference/office_simple.html today()), Safika trial
 // (utils/officeTrial.js). Saves ONLY through the same work_* functions the old /my-work page uses, so hours, on-time score
 // and approvals come out the same. Old /my-work stays for everyone else. Hours: /o/hours; Day report: OfficeReportSheet.
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Play, Pause, Check, Plus, Clock, Send, Coffee, AlertTriangle, LayoutGrid, List, Undo2, Bell, MessageSquare, Heart } from 'lucide-react'
@@ -317,7 +318,7 @@ export default function OfficeTodayV2({ embedded = false }) {
 </div>
   )
   const postponedBox = tagged.length > 0 && <div className="box"><h3>Postponed at your request<span>{tagged.length}</span></h3>
-    {tagged.map((t) => <div key={t.id} className="kv"><span>{t.task?.title || 'Task'} · {nameOf(t.assignee_id).split(' ')[0]}</span><b>{t.postponed_until ? `Back ${lowDay(fmtDay(t.postponed_until, today))}` : 'No date'}</b></div>)}</div>
+    {tagged.map((t) => <div key={t.id} className="kv"><span><Face id={t.assignee_id} name={nameOf(t.assignee_id)} size={24} />{t.task?.title || 'Task'} · {nameOf(t.assignee_id).split(' ')[0]}</span><b>{t.postponed_until ? `Back ${lowDay(fmtDay(t.postponed_until, today))}` : 'No date'}</b></div>)}</div>
   return (
     <div className="ofn">
       <div className="mn enter">

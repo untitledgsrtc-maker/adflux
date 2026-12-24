@@ -21,6 +21,7 @@
 //
 // Auth: admin / co_owner only. Bounces non-admins on mount.
 
+import { Face } from '../../components/work/Face'
 import React, { useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -236,7 +237,7 @@ export default function TeamManagerAssignV2({ embedded = false }) {
               >
                 <div>
                   <div style={{ fontWeight: 600, color: 'var(--v2-ink-0, #f1f5f9)' }}>
-                    {rep.name}
+                    <Face id={rep.id} name={rep.name} size={28} />{rep.name}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--v2-ink-2, #94a3b8)' }}>
                     {ROLE_LABEL[rep.role] || rep.role}{rep.city ? ` · ${rep.city}` : ''}
@@ -244,7 +245,7 @@ export default function TeamManagerAssignV2({ embedded = false }) {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--v2-ink-2, #94a3b8)' }}>
                   <UserCheck size={14} />
-                  {currentMgr?.name || <em style={{ opacity: 0.7 }}>unassigned</em>}
+                  <Face id={currentMgr?.id} name={currentMgr?.name} size={24} />{currentMgr?.name || <em style={{ opacity: 0.7 }}>unassigned</em>}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <ArrowRight size={14} style={{ color: 'var(--v2-ink-2, #94a3b8)' }} />

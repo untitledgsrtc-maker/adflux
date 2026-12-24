@@ -25,6 +25,7 @@
 // Per CLAUDE.md: lucide-react only; no #facc15 anywhere; brand yellow
 // is #FFE600 from tokens.css.
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useState } from 'react'
 import { usePersistedState } from '../../hooks/usePersistedState'  // Phase 268 — remember filters across Back
 import { createPortal } from 'react-dom'
@@ -1057,7 +1058,7 @@ export default function LeadsV2({ headSlot = null }) {
                   fontWeight:  active ? 700 : 500,
                 }}
               >
-                {r.name} ({count})
+                <Face id={r.id} name={r.name} size={20} />{r.name} ({count})
               </button>
             )
           })}

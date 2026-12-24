@@ -20,6 +20,7 @@
 // the score function picks them up immediately. Add a pending tab
 // later if owner needs request → approve flow for reps.
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Users, Plus, Trash2, Calendar, AlertTriangle, Check, X as XIcon } from 'lucide-react'
@@ -577,7 +578,7 @@ export default function LeavesAdminV2({ embedded = false }) {
                       <td style={tdStyle}>{fmtDate(row.leave_date)}</td>
                       <td style={tdStyle}>
                         <span style={{ fontWeight: 600, color: 'var(--v2-ink-0)' }}>
-                          {userMap[row.user_id] || 'Unknown'}
+                          <Face id={row.user_id} name={userMap[row.user_id]} size={28} />{userMap[row.user_id] || 'Unknown'}
                         </span>
                       </td>
                       <td style={tdStyle}>

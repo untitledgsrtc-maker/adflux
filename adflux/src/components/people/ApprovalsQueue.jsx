@@ -8,6 +8,7 @@
 // "Effect on pay" is display only: leave = salary / day-rate divisor x days
 // (Phase 184: every approved leave deducts), claim = the claimed amount.
 
+import { Face } from '../work/Face'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, X, Loader2, Inbox, AlertTriangle } from 'lucide-react'
@@ -270,7 +271,7 @@ function RejectBox({ row, onClose, onReject, busy }) {
     <div role="dialog" aria-modal="true" aria-label="Reject request" onClick={onClose}
       style={{ position: 'fixed', inset: 0, zIndex: 9000, background: 'rgba(2,6,23,.6)', display: 'grid', placeItems: 'center', padding: 16 }}>
       <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 440, background: 'var(--v2-bg-1, var(--surface))', border: '1px solid var(--v2-line, var(--border))', borderRadius: 14, padding: 20 }}>
-        <div style={{ font: '600 16px var(--v2-display, var(--font-display))' }}>Reject {row.what.toLowerCase()} for {row.user?.name || 'this person'}?</div>
+        <div style={{ font: '600 16px var(--v2-display, var(--font-display))' }}><Face id={row.user?.id} name={row.user?.name} size={32} />Reject {row.what.toLowerCase()} for {row.user?.name || 'this person'}?</div>
         <div style={{ fontSize: 13, color: 'var(--v2-ink-2, #94a3b8)', margin: '6px 0 12px' }}>{row.detail}</div>
         <label htmlFor="aq-reason" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Reason (they will see this)</label>
         <textarea id="aq-reason" autoFocus value={note} onChange={e => setNote(e.target.value)} rows={3}
