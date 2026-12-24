@@ -7,7 +7,6 @@ import UserAvatar from '../../components/common/UserAvatar'
 import HrSheet from '../../components/hr/HrSheet'
 import AdminPushModal from '../../components/v2/AdminPushModal'
 import LiveFieldMap from '../../components/ops/LiveFieldMap'
-import { fetchTeamTarget, teamTotals } from '../../components/manager/TeamTargetCard'
 import { PeriodPicker } from '../../components/v2/PeriodPicker'
 import { toastSuccess } from '../../components/v2/Toast'
 import { supabase } from '../../lib/supabase'
@@ -18,6 +17,7 @@ import { fetchTeamLeaderboard } from '../../utils/teamLeaderboard'
 import { presetToday, thisMonth } from '../../utils/period'
 import { openWhatsApp } from '../../utils/whatsapp'
 import { loadTeam } from '../../utils/adminTeam'
+import { loadMonthTarget } from '../../utils/adminDashboard'
 import { loadPeople } from '../h/PeopleV2'
 import { Footer, must, useSave } from '../h/CandidateSheets'
 import CoachTeamV2 from '../v2/CoachTeamV2'
@@ -26,7 +26,7 @@ import MyWorkV2 from '../v2/MyWorkV2'
 import TeamCalls from './TeamCalls'
 import WorkOverview from './WorkOverview'
 import MondayV2 from '../h/MondayV2'
-import { Page, Old, periodText, Loading, Failed, Hero, Tiles, Tabs, ChipRow, Gh, Box, Kv, Bar, Table, rs } from './adminUi'
+import { Page, Old, periodText, Loading, Failed, Hero, Tiles, Tabs, ChipRow, Gh, Box, Kv, Bar, Ring, Table, rs } from './adminUi'
 
 const TABS = [['now', 'Now'], ['evening', 'Evening'], ['work', 'Office work'], ['mine', 'My work'], ['monday', 'Monday meeting'], ['calls', 'Calls']]
 const ROLE = { sales: 'Sales', sales_manager: 'Sales Head', telecaller: 'Telecaller' }
@@ -73,13 +73,13 @@ export default function AdminTeamV2() {
 function Now({ nav, period, fix, setFix, tabs }) {
   const me = useAuthStore(s => s.profile)
   const [d, setD] = useState(null), [error, setError] = useState(null), [here, setHere] = useState(), [target, setTarget] = useState(), [top, setTop] = useState()
-  const [show, setShow] = useState('all'), [alertTo, setAlertTo] = useState(null)
+  const [show, setShow] = useState('all'), [alertTo, setAlertTo] = useState(null), [bigMap, setBigMap] = useState(false)
   const run = useRef(0)
   const load = useCallback(async () => {
     const id = ++run.current
     const box = (set) => [v => set(v ?? null), () => set(o => o ?? null)]
     loadPeople(me?.id).then(r => ({ off: r.offToday, list: r.people.filter(p => p.is_active) })).then(...box(setHere))
-    fetchTeamTarget().then(...box(setTarget))
+    loadMonthTarget().then(...box(setTarget))
     const m = thisMonth(); fetchTeamLeaderboard(supabase, m.startIso, m.endIso).then(...box(setTop))
     try { const r = await loadTeam(period); if (id === run.current) { setD(r); setError(null) } } catch (e) { if (id === run.current) setError(e) }
   }, [me?.id, period])
@@ -134,10 +134,11 @@ function Now({ nav, period, fix, setFix, tabs }) {
       </div>
       <div className="tm-side">
         <Box title="Map" side={`${live.length} on the map`}>
-          {live.length ? <LiveFieldMap users={live} pingByUser={pings} activeIds={active} height={220} /> : <p className="emp">Nobody is sending a location right now.</p>}
+          {live.length ? <><LiveFieldMap users={live} pingByUser={pings} activeIds={active} height={220} /><MapKey /></> : <p className="emp">Nobody is sending a location right now.</p>}
           <p className="note">Tap a photo to see who it is. Telecallers and office staff are not on the map.</p>
+          {live.length > 0 && <button type="button" className="btn o w" onClick={() => setBigMap(true)}>Open map</button>}
         </Box>
-        <Box title="Sales target" side="this month"><Wait v={target}>{r => { const t = r.length ? teamTotals(r) : null; return t ? <><div className="sc"><b>{t.pct}%</b><span>{rs(t.achieved)} of {rs(t.target)}</span></div><Bar label="Collected" value={`${t.daysLeft} days left`} pct={t.pct} /></> : <p className="emp">No Sales Head right now, so there is no team target to show.</p> }}</Wait></Box>
+        <Box title="Sales target" side="this month"><Wait v={target}>{t => t.target ? <div className="tm-target"><Ring pct={Math.min(100, Math.round(t.got / t.target * 100))} label="Collected" /><p><b className="num">{rs(t.got)}</b> of {rs(t.target)} collected.<br />{t.left} {t.left === 1 ? 'day' : 'days'} left.</p></div> : <p className="emp">No target set.</p>}</Wait></Box>
         <Box title="Top 5 this month" side="by money collected"><Wait v={top}>{l => { const t = [...l].filter(r => r.wonPaidAmt > 0).sort((a, b) => b.wonPaidAmt - a.wonPaidAmt).slice(0, 5); return t.length ? <Kv rows={t.map(r => [r.name, rs(r.wonPaidAmt)])} /> : <p className="emp">No paid quotes this month yet.</p> }}</Wait></Box>
         <Box title="Phone set-up" side={`${d.phones.length} phones`}>
           {bad.slice(0, 5).map(p => <div key={p.user_id} className="upr"><div className="tx"><b>{p.name}</b><span>{phoneText(p)}</span></div><Tag c={p.status === 'needs_fix' ? 'red' : 'amber'}>Fix</Tag></div>)}
@@ -146,6 +147,10 @@ function Now({ nav, period, fix, setFix, tabs }) {
         </Box>
       </div>
     </div>
+    <HrSheet open={bigMap} onClose={() => setBigMap(false)} title="Live map" footer={<button type="button" className="btn o" onClick={() => setBigMap(false)}>Close</button>}>
+      <LiveFieldMap users={live} pingByUser={pings} activeIds={active} height="min(60vh, 520px)" /><MapKey />
+      <p className="note">Tap a photo to see who it is. Telecallers and office staff are not on the map.</p>
+    </HrSheet>
     <AdminPushModal target={alertTo} onClose={() => setAlertTo(null)} />
     <HrSheet open={fix} onClose={() => setFix(false)} title="Phone setup" footer={<button type="button" className="btn o" onClick={() => setFix(false)}>Close</button>}>
       <p className="note">{bad.length} of {d.phones.length} phones need a fix.</p>
@@ -156,6 +161,9 @@ function Now({ nav, period, fix, setFix, tabs }) {
     </HrSheet>
   </>
 }
+
+// ring colours of LiveFieldMap
+const MapKey = () => <div className="tm-key">{[['green', 'Seen in 5 min'], ['amber', '5 to 30 min'], ['rose', 'Over 30 min']].map(([c, t]) => <span key={c}><i style={{ background: `var(--${c})` }} />{t}</span>)}</div>
 
 const Tile = ({ label, value, tone, onClick }) => <button type="button" className="tm-ti" onClick={onClick}><b className={'num' + (tone ? ' ' + tone : '')}>{value}</b>{label}</button>
 

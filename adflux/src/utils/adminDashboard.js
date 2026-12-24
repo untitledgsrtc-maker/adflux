@@ -2,6 +2,7 @@
 import { supabase } from '../lib/supabase'
 import { fetchAllPages } from './fetchAllPages'
 import { istTodayISO, istDayOf } from './istDate'
+import { thisMonth } from './period'
 import { wonDate } from './wonDate'
 import { calculateIncentive } from './incentiveCalc'
 
@@ -20,6 +21,18 @@ export async function loadMoney() {
     supabase.from('incentive_settings').select('*').maybeSingle(),
   ]))
   return { quotes, pays, profiles, settings: settings || {} }
+}
+
+// Team page "Sales target": the Dashboard's own collected and target numbers, reading only this month's payments.
+export async function loadMonthTarget() {
+  const p = thisMonth()
+  const [pays, profiles, settings] = ok(await Promise.all([
+    fetchAllPages((f, t) => supabase.from('payments').select('id, quote_id, amount_received, payment_date').eq('approval_status', 'approved').gte('payment_date', p.startIso).lt('payment_date', p.endIso).order('id').range(f, t)),
+    supabase.from('staff_incentive_profiles').select('*').eq('is_active', true),
+    supabase.from('incentive_settings').select('*').maybeSingle(),
+  ]))
+  const { got, target } = moneyNumbers({ quotes: [], pays, profiles, settings: settings || {} }, p, 'all')
+  return { got, target, left: Math.round((Date.parse(p.endIso) - Date.parse(istTodayISO())) / DAY) }
 }
 
 // raw + period + side -> every money number on the page. Pure, so a period or side change needs no new download.

@@ -111,7 +111,7 @@
 .adm-old>.v2{max-width:none!important;padding-left:0!important;padding-right:0!important}
 /* Sales tabs: the page has its own title and green card, so the list pages drop theirs */
 .adm-old [class^=sl-] .v2d-page-head,.adm-old .sl-leads .lead-page-title{display:none}
-.adm-old .sl-leads .lead-page-head{justify-content:flex-end}
+.adm-old .sl-leads .lead-page-head{display:none}
 .adm-old .v2-hero-box{background:var(--v2-bg-1)!important;border-color:var(--v2-line)!important}
 .adm-old :is(.sl-clients,.sl-followups,.sl-renewals) .v2-hero-box,.adm-old .sl-clients .v2d-clients>div:first-child>div:first-child{display:none!important}
 .adm-old .v2d-kpi-l{font-size:12px!important}
@@ -225,7 +225,18 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .sl-clients .v2d-kpi-head{margin-bottom:4px}
 .adm-old .sl-clients .v2d-kpi-v{font-size:20px}
 .adm-old .sl-leads .lead-card{background:var(--v2-bg-1)}
-.adm-old .sl-leads .lead-page-head .lead-btn{min-height:44px;border-radius:12px;background:none}
+/* Sales > Leads: Export, Upload leads, New lead at the top right (design), drawn by the Leads page itself */
+.hrn .adm .sl-slot{min-height:44px}
+.hrn .adm .sl-slot .lead-btn{min-height:44px;padding:0 16px;border-radius:12px;background:none;border:1px solid var(--line-2);color:var(--ink);font-size:14px;font-weight:600;box-shadow:none}
+.hrn .adm .sl-slot .lead-btn:hover{border-color:var(--ink)}
+.hrn .adm .sl-slot .lead-btn:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+@media(max-width:860px){.hrn .adm .sl-slot{width:100%}.hrn .adm .sl-slot>div{width:100%}.hrn .adm .sl-slot .lead-btn{flex:1 1 auto;justify-content:center;padding:0 10px}}
+/* Team: map colour guide and company target */
+.hrn .tm-key{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12px;color:var(--muted)}
+.hrn .tm-key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.hrn .adm .tm-target{display:flex;align-items:center;gap:14px}
+.hrn .adm .tm-target p{margin:0;font-size:13px;line-height:1.5}
+.hrn .adm .tm-target .ld-ring{background:conic-gradient(var(--green) calc(var(--p)*1%),var(--line-2) 0)}
 .adm-old .cm-whatsapp div[style*="max-width: 360px"]>div:first-child button[style*="--v2-yellow"]{background:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important;border-color:var(--v2-ink-0)!important}
 @media(min-width:861px){
 .adm-old .cm-whatsapp div[style*="max-width: 360px"]:has(+div>div:only-child) select{width:220px!important;margin-right:8px}

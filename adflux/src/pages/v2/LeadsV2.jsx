@@ -27,6 +27,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { usePersistedState } from '../../hooks/usePersistedState'  // Phase 268 — remember filters across Back
+import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   Plus, Search, X, Upload, Users as UsersIcon, AlertTriangle,
@@ -134,7 +135,8 @@ function fmtPresentSecs(secs) {
   return `${m}:${String(ss).padStart(2, '0')}`
 }
 
-export default function LeadsV2() {
+// headSlot (Phase 963.32): the owner's new Sales page passes its top-right box, so Export / Upload / New lead sit there. Not passed = drawn here as always.
+export default function LeadsV2({ headSlot = null }) {
   const navigate = useNavigate()
   // Phase 34Z.43 — refresh leads list on every navigation back so
   // newly-created rows show without manual reload.
@@ -902,7 +904,7 @@ export default function LeadsV2() {
             {showTeam ? 'Leads' : 'My Leads'}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {(buttons => headSlot ? createPortal(buttons, headSlot) : buttons)(<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {/* Phase 268 — top Export button (admin/co_owner). Same handler as the
               one in the bottom pagination bar (Phase 62.8.1), surfaced up here so
               it's findable without scrolling past a long list. Exports selected
@@ -916,7 +918,7 @@ export default function LeadsV2() {
                 : 'Export all filtered leads to CSV'}
             >
               <Download size={14} />
-              <span>Export CSV{selected.size > 0 ? ` (${selected.size})` : ''}</span>
+              <span>{headSlot ? 'Export' : 'Export CSV'}{selected.size > 0 ? ` (${selected.size})` : ''}</span>
             </button>
           )}
           {/* Phase 330 — sales + telecaller reps can upload a CSV of THEIR OWN
@@ -931,14 +933,14 @@ export default function LeadsV2() {
               title={isPrivileged ? 'Upload from Cronberry / Excel' : 'Upload a CSV of your own leads'}
             >
               <Upload size={14} />
-              <span>Upload CSV</span>
+              <span>{headSlot ? 'Upload leads' : 'Upload CSV'}</span>
             </button>
           )}
           <button className="lead-btn lead-btn-primary" onClick={() => navigate('/leads/new')}>
             <Plus size={15} />
-            <span>New Lead</span>
+            <span>{headSlot ? 'New lead' : 'New Lead'}</span>
           </button>
-        </div>
+        </div>)}
       </div>
 
       {/* Phase 44.1 — daily leads-collected chart.

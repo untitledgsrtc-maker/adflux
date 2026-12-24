@@ -41,6 +41,13 @@ export const menuCounts = {
   },
 }
 
+// Approvals page waiting items the shared menu read does not count: location off, internet off, office check-in, meeting place, forgotten time.
+export async function countMoreApprovals() {
+  const r = await Promise.all(['gps_off_reasons', 'net_off_reasons', 'offsite_checkin_requests', 'meeting_location_requests', 'work_time_entries']
+    .map(t => supabase.from(t).select('id', { count: 'exact', head: true }).eq('status', 'pending')))
+  return r.reduce((s, x) => s + (x.count || 0), 0)
+}
+
 // A count that fails is left out: no badge is better than a wrong one.
 export async function loadMenuCounts(me) {
   if (last && Date.now() - at < KEEP) return last

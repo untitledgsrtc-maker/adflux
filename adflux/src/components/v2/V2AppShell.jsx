@@ -799,15 +799,17 @@ export function V2AppShell() {
       countPeopleWaiting(supabase),
       // Phase 783 - locked apps (Phase 748) wait on Pending Approvals too; they were missing from the badge.
       supabase.from('app_locks').select('id', { count: 'exact', head: true }).is('unlocked_at', null),
-    ]).then(([p, q, w, k]) => {
+      // Phase 963.32 - owner's new Approvals page shows everything waiting, so its number does too
+      onAdminNew ? import('../../utils/adminMenu').then(m => m.countMoreApprovals()).catch(() => 0) : 0,
+    ]).then(([p, q, w, k, more]) => {
       const money = (p.count || 0) + (q.count || 0) + (k.count || 0), people = w?.total || 0
       if (alive) setNavBadges(b => ({ ...b,
-        '/pending-approvals': money, '/a/approvals': money,
+        '/pending-approvals': money, '/a/approvals': money + people + more,
         '/people': people, '/a/people': people,
       }))
     })
     return () => { alive = false }
-  }, [isPrivileged, location.pathname])
+  }, [isPrivileged, onAdminNew, location.pathname])
   // Phase 963.28 - owner's new pages only: Team, Sales, Money, Campaigns, Operations counts. Loaded late and kept 5 minutes (utils/adminMenu.js).
   useEffect(() => {
     if (!onAdminNew || !profile?.id) return

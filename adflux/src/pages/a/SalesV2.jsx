@@ -26,6 +26,7 @@ const who = (f) => (f.lead?.company || f.lead?.name || f.quote?.client_company |
 export default function AdminSalesV2() {
   const nav = useNavigate(), { tab: t } = useParams(), tab = TOOLS[t] ? t : 'leads'
   const [raw, setRaw] = useState(null), [top, setTop] = useState(null), [error, setError] = useState(false), [ask, setAsk] = useState(null)
+  const [slot, setSlot] = useState(null) // the Leads page draws its own Export / Upload / New lead buttons in this box
   const load = useCallback(async () => {
     try { const [m, s] = await Promise.all([loadMoney(), loadSalesTop()]); setRaw(m); setTop(s); setError(false) } catch (e) { console.error('[admin sales]', e); setError(true) }
   }, [])
@@ -39,7 +40,7 @@ export default function AdminSalesV2() {
   const Tool = TOOLS[tab]
   return <>
     <Page title="Sales" sub="Leads, quotes, clients, follow-ups and renewals for the whole team"
-      action={tab === 'quotes' && <button type="button" className="btn o phone-only" onClick={() => nav('/quotes/new')}><Plus size={16} strokeWidth={1.6} />New quote</button>}>
+      action={tab === 'leads' ? <div className="sl-slot" ref={setSlot} /> : tab === 'quotes' && <button type="button" className="btn o phone-only" onClick={() => nav('/quotes/new')}><Plus size={16} strokeWidth={1.6} />New quote</button>}>
       {!m || !top ? (error ? <Failed retry={load} /> : <Loading />) : <>
         {late.length
           ? <Hero eb="Follow-ups late" title={late.slice(0, 3).map(who).join(', ')} text={`Oldest is ${oldest} day${oldest === 1 ? '' : 's'} late. Each one is with a sales person or telecaller.`} n={late.length} unit="late">
@@ -57,7 +58,7 @@ export default function AdminSalesV2() {
       {tab === 'followups' && top && <LatePeople fu={top.fu} people={top.people} today={today} />}
       {ask && <Suspense fallback={null}><MessageSheet open to={ask} onClose={() => setAsk(null)} /></Suspense>}
     </Page>
-    <Old><div className={'sl-' + tab}><Suspense fallback={null}><Tool {...(tab === 'renewals' ? { onAsk: setAsk } : {})} /></Suspense></div></Old>
+    <Old><div className={'sl-' + tab}><Suspense fallback={null}><Tool {...(tab === 'renewals' ? { onAsk: setAsk } : tab === 'leads' ? { headSlot: slot } : {})} /></Suspense></div></Old>
   </>
 }
 
