@@ -3,20 +3,23 @@
 import { lazy, Suspense, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Check, Clock, Plus, Send, TriangleAlert, Wrench } from 'lucide-react'
+import { ArrowLeft, Check, Clock, Plus, Send, TriangleAlert, Wrench } from 'lucide-react'
 import { setOps2Lang, useOps2Lang } from '../../components/ops2/ui'
 import { setOpsLang } from '../../utils/opsStrings'
 import { ChipRow, Hero, Loading, Old, Page, Tabs, Tiles } from './adminUi'
 
 const Desk = lazy(() => import('../v2/OpsHeadApp'))
 const Tickets = lazy(() => import('../v2/OpsTicketsV2'))
+const LogForm = lazy(() => import('../v2/OpsLogV2'))
 const VIEWS = ['today', 'faults', 'tickets', 'stations', 'team', 'reports']
 const STATIONS = '/a/operations/stations' // the design has no Stations tab; the page opens from More
+const LOG = '/a/operations/log' // the same Log issue form, inside the new page
 const days = (min) => min >= 2880 ? `${Math.floor(min / 1440)} days` : min >= 120 ? `${Math.floor(min / 60)} hours` : `${min} minutes`
 
 export default function AdminOperationsV2() {
   const nav = useNavigate(), { tab: t } = useParams(), tab = VIEWS.includes(t) ? t : 'today', go = (v) => nav('/a/operations/' + v)
   const [slot, setSlot] = useState(null)
+  if (t === 'log') return <LogIssue back={() => go('today')} />
   return <>
     <Page title="Operations" sub="Screens at bus stands and the technicians who fix them"><div ref={setSlot} /></Page>
     {slot && <Old><div className="op"><Suspense fallback={createPortal(<Loading />, slot)}>
@@ -33,14 +36,27 @@ function TicketsIn() {
   return <Tickets key={lang} rowButtons />
 }
 
+// Like Tickets, the form reads its language once, so it is redrawn on a change.
+function LogIssue({ back }) {
+  const lang = useOps2Lang()
+  setOpsLang(lang)
+  return <>
+    <Page title="Log issue" sub="Pick the city, the screen and what is wrong" action={<>
+      <ChipRow label="Language" value={lang} onPick={setOps2Lang} items={[['en', 'English'], ['gu', 'Gujarati']]} />
+      <button type="button" className="btn o" onClick={back}><ArrowLeft size={16} strokeWidth={1.6} />Operations</button>
+    </>} />
+    <Old><div className="op-log"><Suspense fallback={null}><LogForm key={lang} /></Suspense></div></Old>
+  </>
+}
+
 function Top({ n, tab, go, open }) {
   const lang = useOps2Lang()
   const w = n.worst, off = `${n.stOff} station${n.stOff === 1 ? '' : 's'}`
   return <>
     <div className="acts-top">
       <ChipRow label="Language" value={lang} onPick={setOps2Lang} items={[['en', 'English'], ['gu', 'Gujarati']]} />
-      <select className="fld" aria-label="More pages" value={tab === 'stations' ? STATIONS : ''} onChange={e => e.target.value && open(e.target.value)}>{[n.more[0], [STATIONS, 'Stations'], ...n.more.slice(1)].map(([v, l]) => <option key={l} value={v}>{l}</option>)}</select>
-      <button type="button" className="btn o" onClick={() => open('/ops-log')}><Plus size={16} strokeWidth={1.6} />Log issue</button>
+      <select className="fld" aria-label="More pages" value={tab === 'stations' ? STATIONS : ''} onChange={e => e.target.value && open(e.target.value)}>{[n.more[0], [STATIONS, 'Stations'], ...n.more.slice(1)].map(([v, l]) => <option key={l} value={v === '/ops-log' ? LOG : v}>{l}</option>)}</select>
+      <button type="button" className="btn o" onClick={() => open(LOG)}><Plus size={16} strokeWidth={1.6} />Log issue</button>
       <button type="button" className="btn o" onClick={n.give}><Send size={16} strokeWidth={1.6} />Give work</button>
     </div>
     {!n.onHours
