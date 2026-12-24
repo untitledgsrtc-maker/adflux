@@ -660,3 +660,12 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-in .v2d-page-title{font-size:22px;font-weight:600;letter-spacing:0;text-align:left}
 .adm-in .v2d-page-head:has(>.v2d-page-title){display:block}
 .adm-in .lead-ai-icon{background:var(--surface-2);color:var(--text)}
+
+/* Phase 963.50 - Money tabs take the same look (owner yes, 25 Dec 2026). Look only. */
+.adm-old [class^=mo-]{--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--surface-3:var(--v2-bg-2);--border:var(--v2-line);--border-strong:var(--v2-line-2)}
+.adm-old [class^=mo-] :is(.lead-btn,button[style*="border-radius: 999px"],button[style*="border-radius: 10px"]){min-height:44px;border-radius:var(--v2-r-sm)!important;box-shadow:none}
+.adm-old [class^=mo-] div[style*="border-radius: 999px"]>button{min-height:36px;border-radius:999px!important}
+.adm-old [class^=mo-] div[style*="border-radius: 999px"]>button[style*="--accent"]{background:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important}
+.adm-old [class^=mo-] th{background:none!important}
+.adm-old [class^=mo-] svg[style*="vertical-align"]{display:inline-block!important}
+@media(max-width:860px){.adm-old .mo-home div[style*="font-size: 25px"]{font-size:19px!important}}

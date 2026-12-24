@@ -22705,3 +22705,7 @@ Phone check of the new admin (all pages and set-up lists, no sideways overflow).
 Owner: "still many page has old UI". Every page was scored by colour (old = slate 30,41,59 / 51,65,85 panels, pill action buttons), not only by fit. Fixed in `admin-new.css` only: `.adm-in` (every inner page) + Monthly pay, Approvals and Leads tabs now use the new card colours; action buttons are 44 px / radius 10; purple AI boxes, side stripes and kickers gone. Covers offers, add person, onboarding templates, lead report, my performance, my profile, alerts, evening report, ops performance. Owner only (`.adm-in` / `.adm-old`). STILL OLD on purpose: 8 of 9 Money tabs (owner: "Leave Money as is"). New page or tool: check panel colours as well as width.
 
 963.49.1: Leads "Export CSV" + page arrows squared; Quotes "All time" button colour.
+
+## 963.50 · Money tabs get the new look (25-12-2026)
+
+Owner: "Yes, Money too" (ends "Leave Money as is" for the LOOK only; money maths and the bank import date fault stay as they are). `admin-new.css` only, scoped `.adm-old [class^=mo-]` (owner only): new card colours, 44 px square action buttons, white active filter instead of yellow, plain table heads, card-title icons back beside the title, smaller Accounts tile numbers on phone. /finance for accounts staff is unchanged.
