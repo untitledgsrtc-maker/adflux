@@ -5,6 +5,7 @@
 // Admin / co_owner / hr only (route guard RequireHROrPrivileged + hr_* RLS).
 // Additive, HR-facing. No leads/quotes/payroll touched.
 // =============================================================================
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -242,7 +243,7 @@ function CandidateCard({ r, calls, offerStatus, onPatch, onDelete, onCall, onSen
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 200 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text, #f1f5f9)' }}>{r.name}</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text, #f1f5f9)' }}><Face id={r.converted_user_id} name={r.name} size={20} />{r.name}</span>
             <span style={{ ...chip, background: `color-mix(in srgb, ${meta.color} 16%, transparent)`, color: meta.color }}>{meta.label}</span>
             {r.role_applied && <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>· {r.role_applied}</span>}
           </div>

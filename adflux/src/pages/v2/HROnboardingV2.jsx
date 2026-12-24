@@ -4,6 +4,7 @@
 // (seeds the hire's checklist from their role's active template). HR marks the
 // HR-owned steps done. Admin/co_owner/hr only.
 // =============================================================================
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -105,7 +106,7 @@ export default function HROnboardingV2() {
             : <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                 {assignable.map(u => (
                   <button key={u.id} onClick={() => assign(u.id)} style={chipBtn}>
-                    {u.name || u.id.slice(0, 6)} <span style={{ opacity: .6 }}>· {u.role}</span>
+                    <Face id={u.id} name={u.name} size={20} />{u.name || u.id.slice(0, 6)} <span style={{ opacity: .6 }}>· {u.role}</span>
                   </button>
                 ))}
               </div>}
@@ -133,7 +134,7 @@ export default function HROnboardingV2() {
                   onClick={() => setOpenRun(openRun === r.id ? null : r.id)}>
                   <div style={{ flex: 1, minWidth: 180 }}>
                     <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>
-                      {u?.name || r.user_id.slice(0, 8)}
+                      <Face id={r.user_id} name={u?.name} size={24} />{u?.name || r.user_id.slice(0, 8)}
                       <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)', marginLeft: 8, textTransform: 'capitalize' }}>{(u?.role || tmpls[r.template_id]?.role || '').replace(/_/g, ' ')}</span>
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-subtle)', marginTop: 2 }}>started {fmtDate(r.started_at)}</div>

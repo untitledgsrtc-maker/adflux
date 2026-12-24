@@ -7,6 +7,7 @@
 // Each widget fetches its own data so it can drop into any host page
 // without touching the host's state machine. Lightweight queries.
 
+import { Face } from '../work/Face'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -470,7 +471,7 @@ export function TeamActivityPanel({ managerId } = {}) {
             return (
               <tr key={u.id} onClick={() => navigate(managerId ? '/team-dashboard' : '/team')} style={{ cursor: 'pointer' }}>
                 <td>
-                  <div style={{ fontWeight: 600 }}>{u.name}</div>
+                  <div style={{ fontWeight: 600 }}><Face id={u.id} name={u.name} size={24} />{u.name}</div>
                   <div style={{ fontSize: 12, color: 'var(--v2-ink-2, rgba(255,255,255,.40))', textTransform: 'uppercase', letterSpacing: '.08em' }}>
                     {u.team_role?.replace('_', ' ')}{u.city && ` · ${u.city}`}
                   </div>

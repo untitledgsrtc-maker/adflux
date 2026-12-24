@@ -23,6 +23,7 @@
 //   - No coaching modal / call-recording surface. Phase 62+.
 //   - No incentive-override editor. Phase 62+.
 
+import { Face } from '../../components/work/Face'
 import React, { useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -371,7 +372,7 @@ function RepCard({ rep, stats, onClick }) {
           fontWeight: 600,
           color:      'var(--v2-ink-0, #f1f5f9)',
         }}>
-          {rep.name}
+          <Face id={rep.id} name={rep.name} size={28} />{rep.name}
         </div>
         <div style={{
           fontSize: 12,

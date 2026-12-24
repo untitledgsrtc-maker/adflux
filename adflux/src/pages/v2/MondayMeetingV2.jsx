@@ -7,6 +7,7 @@
 // colour from the brand guideline (section 14). Tables: supabase_phase800_monday_meeting.sql.
 // New page + new tables only (CLAUDE.md §45): touches no existing flow.
 // =============================================================================
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Heart, Users, BarChart3, X, Plus, Loader2, CheckCircle2, AlertTriangle, Trash2, MessageSquare } from 'lucide-react'
@@ -225,7 +226,7 @@ function ThanksTab({ users }) {
             <div key={t.id} className="mm-item">
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="t">"{t.reason}"</div>
-                <div className="s">{byId[t.from_user_id]?.name || 'Former staff'} thanked {t.to.map(nameOf).join(', ')}</div>
+                <div className="s"><Face id={t.from_user_id} name={byId[t.from_user_id]?.name} size={20} />{byId[t.from_user_id]?.name || 'Former staff'} thanked {t.to.map(nameOf).join(', ')}</div>
               </div>
               <button type="button" className="mm-icon" aria-label="Delete" onClick={() => remove(t)}><Trash2 size={16} /></button>
             </div>
@@ -234,7 +235,7 @@ function ThanksTab({ users }) {
         <section className="mm-card">
           <div className="mm-head"><span><AlertTriangle size={16} /> Not thanked in 4 weeks</span></div>
           {notThanked.length === 0 ? <div className="mm-empty">Everyone was thanked in the last 4 weeks.</div> : notThanked.map(u => (
-            <div key={u.id} className="mm-item"><span>{u.name}</span><span className="s">{u.designation || ''}</span></div>
+            <div key={u.id} className="mm-item"><span><Face id={u.id} name={u.name} size={24} />{u.name}</span><span className="s">{u.designation || ''}</span></div>
           ))}
           <div className="mm-hint">For HR only. Not shown to the team.</div>
         </section>
@@ -348,7 +349,7 @@ function OneOnOneTab({ users: allUsers }) {
             return (
               <section key={u.id} className="mm-card mm-person">
                 <div className="mm-phead">
-                  <div><div className="t">{u.name}</div><div className="s">{[u.designation, u.city].filter(Boolean).join(' · ')}{last ? ` · last met ${dShort(last.meeting_date)}` : ''}</div></div>
+                  <div><div className="t"><Face id={u.id} name={u.name} size={28} />{u.name}</div><div className="s">{[u.designation, u.city].filter(Boolean).join(' · ')}{last ? ` · last met ${dShort(last.meeting_date)}` : ''}</div></div>
                   {saved && !dirty && <span className="mm-chip ok"><CheckCircle2 size={14} /> Saved</span>}
                 </div>
                 <div className="mm-seg sm">
@@ -388,7 +389,7 @@ function OneOnOneTab({ users: allUsers }) {
           <div className="mm-head"><span><AlertTriangle size={16} /> Open issues</span></div>
           {open.length === 0 ? <div className="mm-empty">No open issues.</div> : open.map(r => (
             <div key={r.id} className="mm-item col">
-              <div className="t">{byId[r.user_id]?.name || 'Former staff'} <span className="s">· {dShort(r.meeting_date)}</span></div>
+              <div className="t"><Face id={r.user_id} name={byId[r.user_id]?.name} size={24} />{byId[r.user_id]?.name || 'Former staff'} <span className="s">· {dShort(r.meeting_date)}</span></div>
               <div className="s">{r.issue}</div>
               <button type="button" className="v2d-ghost" onClick={() => resolve(r)}>Mark resolved</button>
             </div>

@@ -20,6 +20,7 @@
 // Any authenticated user can have messages; the page is mounted behind
 // RequireAuth in App.jsx.
 
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Inbox, Loader2, AlertCircle, RefreshCw, BellRing } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -37,7 +38,7 @@ export default function MessagesV2() {
     setError(null)
     const { data, error: err } = await supabase
       .from('admin_messages')
-      .select('id, title, body, created_at, read_at, sender:sender_id(name)')
+      .select('id, title, body, created_at, read_at, sender:sender_id(id, name)')
       .eq('recipient_id', profile.id)
       .order('created_at', { ascending: false })
       .limit(100)
@@ -162,7 +163,7 @@ export default function MessagesV2() {
                       </div>
                     )}
                     <div style={{ marginTop: 8, fontSize: 12, color: 'var(--v2-ink-2, #64748b)' }}>
-                      {m.sender?.name ? `From ${m.sender.name}` : 'From the office'}
+                      <Face id={m.sender?.id} name={m.sender?.name} size={20} />{m.sender?.name ? `From ${m.sender.name}` : 'From the office'}
                       {' · '}
                       {formatRelative(m.created_at)}
                     </div>

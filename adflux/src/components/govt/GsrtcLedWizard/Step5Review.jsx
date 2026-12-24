@@ -2,6 +2,7 @@
 //
 // Wizard Step 5 — review the rendered Gujarati GSRTC LED letter.
 
+import { Face } from '../../work/Face'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { GovtProposalRenderer } from '../GovtProposalRenderer'
@@ -117,7 +118,7 @@ export function Step5ReviewGsrtc({ data }) {
         </div>
         <div className="govt-summary__row">
           <span>Signed by</span>
-          <strong>{signer ? `${signer.name} (${signer.signature_title})` : '—'}</strong>
+          <strong><Face id={signer?.user_id || signer?.id} name={signer?.name} size={20} />{signer ? `${signer.name} (${signer.signature_title})` : '—'}</strong>
         </div>
       </div>
     </div>

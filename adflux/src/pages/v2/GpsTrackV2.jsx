@@ -15,6 +15,7 @@
 // Distance: Haversine summed across consecutive pings. iOS PWA
 // foreground-only caveat acknowledged in §SQL phase30f comment.
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, MapPin, ChevronDown, ChevronLeft, ChevronRight, Play, Pause, Users, LogIn, LogOut, LocateOff, WifiOff, Trash2, ArrowRightLeft, Phone, PhoneIncoming, PhoneOutgoing, PhoneMissed, Mic, MessageCircle, StickyNote, Radio } from 'lucide-react'
@@ -1138,7 +1139,7 @@ export default function GpsTrackV2() {
       <button type="button" className="gt-crumb" onClick={() => navigate(-1)}><ArrowLeft size={14} strokeWidth={1.6} /> Back</button>
       <div className="gt-head">
         <div>
-          <h1>{user?.name || '—'}</h1>
+          <h1><Face id={user?.id} name={user?.name} size={36} />{user?.name || '—'}</h1>
           <div className="gt-sub">{[user?.team_role || user?.role, user?.city, 'Rep day track'].filter(Boolean).join(' · ')}</div>
         </div>
         <div className="gt-right">

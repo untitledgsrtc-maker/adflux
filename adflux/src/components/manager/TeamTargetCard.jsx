@@ -3,6 +3,7 @@
 // sales figure the incentive uses (approved final payments, new + renewal).
 // Numbers come from the team_sales_target RPC: admin sees every head's team, a sales head
 // sees his own. Renders nothing for anyone else.
+import { Face } from '../work/Face'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Target, Loader2, AlertTriangle, RotateCw } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -100,7 +101,7 @@ export default function TeamTargetCard() {
         const head = team.find((r) => r.is_head)
         return (
           <div key={team[0].head_id} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {teams.length > 1 && head && <div style={{ fontSize: 12, color: 'var(--v2-ink-2)' }}>{head.name}'s team</div>}
+            {teams.length > 1 && head && <div style={{ fontSize: 12, color: 'var(--v2-ink-2)' }}><Face id={team[0].head_id} name={head.name} size={20} />{head.name}'s team</div>}
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 12px' }}>
               <span className="tabular-nums" style={{ fontFamily: 'var(--v2-display)', fontSize: 22, fontWeight: 700, color: 'var(--v2-ink-0)' }}>
                 {formatCurrency(t.achieved)}
@@ -121,7 +122,7 @@ export default function TeamTargetCard() {
                 return (
                   <div key={r.user_id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '4px 12px', alignItems: 'center' }}>
                     <span style={{ fontSize: 13, color: 'var(--v2-ink-0)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {r.name}{r.is_head ? ' (head)' : ''}
+                      <Face id={r.user_id} name={r.name} size={20} />{r.name}{r.is_head ? ' (head)' : ''}
                     </span>
                     <span className="tabular-nums" style={{ fontSize: 12, color: 'var(--v2-ink-2)' }}>
                       {formatCurrency(r.achieved)} / {formatCurrency(r.target)} · {pct}%

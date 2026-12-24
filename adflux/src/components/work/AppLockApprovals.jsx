@@ -4,6 +4,7 @@
 // in a day). Mounted on /pending-approvals. Unlock goes through the unlock_app function;
 // after it the person's count starts again from zero.
 
+import { Face } from './Face'
 import { useCallback, useEffect, useState } from 'react'
 import { Lock, LockOpen } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -54,7 +55,7 @@ export default function AppLockApprovals() {
       <div style={{ display: 'grid', gap: 10 }}>
         {rows.map(r => (
           <div key={r.id} className="v2d-panel" style={{ padding: 14 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{r.name}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}><Face id={r.user_id} name={r.name} size={24} />{r.name}</div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
               Locked {fmt(r.locked_at)} · GPS or internet off {r.off_count} times
             </div>

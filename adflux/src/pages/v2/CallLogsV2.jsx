@@ -9,6 +9,7 @@
 // MISSED) + total duration each + table of every call. Replicates
 // the same layout using our own call_logs + lead_activities data.
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useState } from 'react'
 import { cleanPhone } from '../../utils/phone'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -168,6 +169,7 @@ export default function CallLogsV2() {
           <div>
             <div className="v2d-page-kicker">Calls</div>
             <h1 className="v2d-page-title">
+              <Face id={targetUser?.id} name={targetUser?.name} size={32} />
               {isOwnView
                 ? 'My call log'
                 : `${targetUser?.name || 'Rep'} call log`}

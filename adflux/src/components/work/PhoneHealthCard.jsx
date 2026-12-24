@@ -5,6 +5,7 @@
 // at least one phone runs the new app, so it adds no noise before the rollout.
 // One line per person: OK, or the first thing to fix on that phone.
 
+import { Face } from './Face'
 import { useCallback, useEffect, useState } from 'react'
 import { Smartphone, CheckCircle2, AlertTriangle, ChevronDown } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -66,7 +67,7 @@ export default function PhoneHealthCard() {
                 {ok ? <CheckCircle2 size={16} strokeWidth={1.6} /> : <AlertTriangle size={16} strokeWidth={1.6} />}
               </span>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{r.name}</div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}><Face id={r.user_id} name={r.name} size={24} />{r.name}</div>
                 <div style={{ fontSize: 13, color: ok ? 'var(--text-muted)' : 'var(--text)' }}>
                   {r.status === 'needs_fix' ? r.fix_text : TEXT[r.status]}
                 </div>

@@ -5,6 +5,7 @@
 // buttons are gated to the Phase-3C rules: admin can edit anything,
 // sales can only edit/delete their own still-pending non-final rows.
 
+import { Face } from '../work/Face'
 import { Banknote, CheckCircle2, Clock, Edit2, Trash2, XCircle } from 'lucide-react'
 import { formatCurrency, formatDate } from '../../utils/formatters'
 import { useAuthStore } from '../../store/authStore'
@@ -121,8 +122,8 @@ export function PaymentHistory({ payments = [], loading, onEdit, onDelete }) {
               <div className="ph-meta">
                 {p.payment_mode}
                 {p.reference_number && <> · <span className="ph-ref">{p.reference_number}</span></>}
-                {p.users?.name && <> · by {p.users.name}</>}
-                {isApproved && p.approver?.name && <> · approved by {p.approver.name}</>}
+                {p.users?.name && <> · <Face id={p.received_by} name={p.users.name} size={20} />by {p.users.name}</>}
+                {isApproved && p.approver?.name && <> · <Face id={p.approved_by} name={p.approver.name} size={20} />approved by {p.approver.name}</>}
               </div>
               {/* Phase 273.2 — govt money breakdown on the row: TDS + cash
                   banked + commission (our cost). Only shows when set. */}

@@ -2,6 +2,7 @@
 // Self-contained: one read on mount, nothing on hot save paths. Shows thank-yous
 // from the last 7 days that named this person or their team, plus their counts.
 // Each card can be closed; closed ids are kept on this phone (localStorage).
+import { Face } from '../work/Face'
 import { useEffect, useState } from 'react'
 import { Heart, Users, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -72,7 +73,7 @@ export default function ThankedCard() {
             <button type="button" className="tk-x" aria-label="Close" onClick={() => close(t.id)}><X size={16} strokeWidth={1.6} /></button>
             <div className="tk-k">{isTeam ? <Users size={14} strokeWidth={1.6} /> : <Heart size={14} strokeWidth={1.6} />}<span>{isTeam ? 'Your team was thanked' : 'You were thanked'}</span></div>
             <div className="tk-q">"{t.reason}"</div>
-            <div className="tk-f">from {from}{others.length ? ` · with ${others.join(', ')}` : ''}</div>
+            <div className="tk-f"><Face id={t.from_user_id} name={from} size={20} />from {from}{others.length ? ` · with ${others.join(', ')}` : ''}</div>
             <div className="tk-n">
               <div><b>{data.month}</b><span>this month</span></div>
               <div><b>{data.all}</b><span>all time</span></div>

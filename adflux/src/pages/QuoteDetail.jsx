@@ -1,4 +1,5 @@
 // src/pages/QuoteDetail.jsx
+import { Face } from '../components/work/Face'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
@@ -770,7 +771,7 @@ export default function QuoteDetail() {
       {isViewOnly && (
         <div role="note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', background: 'var(--blue-soft)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 14px', marginBottom: 14, fontSize: '.82rem', color: 'var(--text-muted)' }}>
           <Info size={14} strokeWidth={1.6} style={{ marginTop: 2, flexShrink: 0 }} />
-          <span>Created by {quote.sales_person_name || 'another team member'}. This lead is yours now, so you can view and send this quote. Edits, payments and status changes stay with the creator or admin.</span>
+          <span><Face id={quote.created_by} name={quote.sales_person_name} size={20} />Created by {quote.sales_person_name || 'another team member'}. This lead is yours now, so you can view and send this quote. Edits, payments and status changes stay with the creator or admin.</span>
         </div>
       )}
 
@@ -898,7 +899,7 @@ export default function QuoteDetail() {
               {[
                 { label: 'Duration', val: quoteDurationLabel(quote.quote_cities, quote.duration_months) },
                 { label: 'Type', val: quote.revenue_type === 'renewal' ? 'Renewal' : 'New Client' },
-                { label: 'Prepared By', val: quote.sales_person_name },
+                { label: 'Prepared By', val: <><Face id={quote.created_by} name={quote.sales_person_name} size={20} />{quote.sales_person_name}</> },
                 { label: 'Locations', val: `${cities.length} Cit${cities.length !== 1 ? 'ies' : 'y'}` },
               ].map((f, i) => (
                 <div key={i}>

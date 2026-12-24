@@ -6,6 +6,7 @@
 // label on that day's check-in; it never removes the check-in or their work.
 // Decisions go through decide_offsite_checkin (admin, co_owner).
 
+import { Face } from './Face'
 import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, XCircle, Building2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -52,7 +53,7 @@ export default function OffsiteCheckinApprovals() {
           const busy = actingId === r.id
           return (
             <div key={r.id} className="v2d-panel" style={{ padding: 14 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{r.name}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}><Face id={r.user_id} name={r.name} size={24} />{r.name}</div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                 {fmtDay(r.work_date)}
                 {r.lat != null && r.lng != null && (

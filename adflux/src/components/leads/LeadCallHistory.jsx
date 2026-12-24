@@ -17,6 +17,7 @@
 // usually has one row in each table. UI shows the merged view; the
 // dedupe key prefers the call_logs row (it has direction).
 
+import { Face } from '../work/Face'
 import { useEffect, useState } from 'react'
 import { Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -136,7 +137,7 @@ export default function LeadCallHistory({ leadId }) {
                   <Td><DirectionPill direction={r.direction} /></Td>
                   <Td>{formatDuration(r.duration_seconds)}</Td>
                   <Td><OutcomeChipLite outcome={r.outcome} /></Td>
-                  <Td>{r.user_name || '—'}</Td>
+                  <Td><Face id={r.user_id} name={r.user_name} size={20} />{r.user_name || '—'}</Td>
                   <Td style={{ color: 'var(--text-muted)', maxWidth: 280 }}>
                     {r.notes || '—'}
                   </Td>
@@ -206,6 +207,7 @@ function mergeRows(callLogsRaw, activities, userMap) {
       outcome:          matchedAct?.outcome || cl.outcome,
       notes:            matchedAct?.notes || cl.notes || '',
       user_name:        userMap[cl.user_id] || userMap[matchedAct?.created_by] || '',
+      user_id:          cl.user_id || matchedAct?.created_by,
       phone:            cl.client_phone,
     })
   }
@@ -223,6 +225,7 @@ function mergeRows(callLogsRaw, activities, userMap) {
       outcome:          a.outcome,
       notes:            a.notes || '',
       user_name:        a.user?.name || userMap[a.created_by] || '',
+      user_id:          a.created_by,
       phone:            null,
     })
   }

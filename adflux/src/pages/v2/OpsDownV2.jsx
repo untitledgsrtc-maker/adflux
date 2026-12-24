@@ -4,6 +4,7 @@
 // Uptime on top. Reads ops_screens / ops_depots / ops_tickets /
 // ops_depot_contacts — no writes. Head lands here; exec + admin can open it.
 // Gujarati-first (§231). App v2 tokens.
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import OpsSectionNav from '../../components/ops/OpsSectionNav'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -36,7 +37,7 @@ export default function OpsDownV2() {
       const [sRes, dRes, tRes, cRes] = await Promise.all([
         supabase.from('ops_screens').select('id, name, status, camera_active, depot_id').eq('is_active', true),
         supabase.from('ops_depots').select('id, name, lat, lng, assigned_to, tech:users!ops_depots_assigned_to_fkey(id,name)').eq('is_active', true).order('name'),
-        supabase.from('ops_tickets').select('id, depot_id, cause, opened_at, assigned_to, tech:users!ops_tickets_assigned_to_fkey(name), issue:ops_issue_types!ops_tickets_issue_type_id_fkey(issue_en,issue_gu)').in('status', ['open', 'in_progress']).order('opened_at', { ascending: true }),
+        supabase.from('ops_tickets').select('id, depot_id, cause, opened_at, assigned_to, tech:users!ops_tickets_assigned_to_fkey(id,name), issue:ops_issue_types!ops_tickets_issue_type_id_fkey(issue_en,issue_gu)').in('status', ['open', 'in_progress']).order('opened_at', { ascending: true }),
         supabase.from('ops_depot_contacts').select('id, depot_id, role_en, role_gu, name, phone, display_order').order('display_order'),
       ])
       if (sRes.error) throw sRes.error
@@ -76,7 +77,8 @@ export default function OpsDownV2() {
         const tk = tkByDepot[depotId]
         const reason = tk ? (tk.issue ? nm(tk.issue, 'issue') : tk.cause) : null
         const tech = (tk && tk.tech?.name) || depotTech[depotId] || null
-        return { depotId, name: depotName[depotId] || '—', lat: depotLL[depotId]?.lat, lng: depotLL[depotId]?.lng, down: v.down.length, total: v.total, screens: v.down, reason, tech, since: tk?.opened_at || null }
+        const techId = tk?.tech?.name ? tk.tech.id : depots.find(d => d.id === depotId)?.tech?.id
+        return { depotId, techId, name: depotName[depotId] || '—', lat: depotLL[depotId]?.lat, lng: depotLL[depotId]?.lng, down: v.down.length, total: v.total, screens: v.down, reason, tech, since: tk?.opened_at || null }
       })
       .sort((a, b) => b.down - a.down)
     const uptime = (online + offline) > 0 ? Math.round(online / (online + offline) * 100) : 100
@@ -157,7 +159,7 @@ export default function OpsDownV2() {
               <div style={{ height: '100%', width: `${pct}%`, background: 'var(--danger, #EF4444)' }} />
             </div>
             <div style={{ fontSize: 12, color: 'var(--v2-ink-2, #94a3b8)', marginTop: 6 }}>
-              {r.since ? `${t('down_word', lang)} ${ago(r.since)}` : ''}{r.tech ? ` · ${r.tech} ${t('on_it', lang)}` : ` · ${t('nobody_assigned', lang)}`}
+              {r.since ? `${t('down_word', lang)} ${ago(r.since)}` : ''}{r.tech && <> · <Face id={r.techId} name={r.tech} size={20} /></>}{r.tech ? `${r.tech} ${t('on_it', lang)}` : ` · ${t('nobody_assigned', lang)}`}
             </div>
 
             {isOpen && (

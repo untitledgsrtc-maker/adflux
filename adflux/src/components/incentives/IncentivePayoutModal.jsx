@@ -1,6 +1,7 @@
 // src/components/incentives/IncentivePayoutModal.jsx
 // Admin-only: punch actual incentive paid (full or partial) against a staff+month.
 // Rows go into incentive_payouts (Phase 2 SQL addendum table).
+import { Face } from '../work/Face'
 import { useEffect, useState } from 'react'
 import { X, IndianRupee, Calendar, Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -91,7 +92,7 @@ export function IncentivePayoutModal({ staff, monthYear, monthLabel, computed, o
       <div className="md" onClick={e => e.stopPropagation()} style={{ maxWidth: 560 }}>
         <div className="md-h">
           <div className="md-t">
-            Incentive Payout — {staff?.name || '—'} · {formatMonthYear(monthYear)}
+            <Face id={staff?.user_id || staff?.id} name={staff?.name} size={28} />Incentive Payout — {staff?.name || '—'} · {formatMonthYear(monthYear)}
           </div>
           <button className="md-x" aria-label="Close" onClick={onClose}><X size={18} /></button>
         </div>

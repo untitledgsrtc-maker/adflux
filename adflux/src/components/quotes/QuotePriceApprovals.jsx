@@ -15,6 +15,7 @@
 // Writes: ONE update on quote_price_approvals; the database stamps decided_by /
 // decided_at from the caller and requires a note on a reject.
 
+import { Face } from '../work/Face'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -264,7 +265,7 @@ export default function QuotePriceApprovals({ title = 'Quote price approvals', h
                     {q && <span>· Quote total {formatCurrency(q.total_amount)}</span>}
                   </div>
                   <div className="v2d-pa-sub">
-                    Raised by <strong>{who}</strong> · {timeAgo(row.created_at)}
+                    <Face id={row.requested_by} name={who} size={20} />Raised by <strong>{who}</strong> · {timeAgo(row.created_at)}
                   </div>
 
                   {row.cities.length > 0 && (

@@ -23,6 +23,7 @@
 //
 // Role gate: admin / co_owner / hr only.
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Download, AlertTriangle, FileText, Loader2 } from 'lucide-react'
@@ -252,7 +253,7 @@ export default function HROfferLetterV2() {
             Hiring
           </div>
           <h1 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 24, color: 'var(--text)' }}>
-            Offer letter — {user.name}
+            <Face id={user.id} name={user.name} size={32} />Offer letter — {user.name}
           </h1>
           <div style={{ marginTop: 4, fontSize: 13, color: 'var(--text-muted)' }}>
             {user.email} · {user.role} · {user.team_role}

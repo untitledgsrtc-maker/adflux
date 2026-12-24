@@ -27,6 +27,7 @@
 // RLS lets in: admin, govt_partner (Govt leads), assigned sales rep,
 // telecaller, sales_manager (direct reports).
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
@@ -752,7 +753,7 @@ export default function LeadDetailV2() {
       rows.push({
         id: `sl-${r.id}`, activity_type: 'status_change', created_at: r.changed_at,
         notes: `${r.old_stage ? `${stageName(r.old_stage)} → ` : '→ '}${stageName(r.new_stage)}${r.lost_reason ? ` · ${r.lost_reason}` : ''}${r.note ? ` (${r.note})` : ''}`,
-        user: r.by_name ? { name: r.by_name } : null,
+        user: r.by_name ? { id: r.changed_by, name: r.by_name } : null,
       })
     }
     for (const q of linkedQuotes) {
@@ -1121,10 +1122,10 @@ export default function LeadDetailV2() {
             <div className="lead-hero-meta">
               {lead.source && <span>Source · <b>{lead.source}</b></span>}
               {lead.assigned?.name && (
-                <span>· Assigned <b>{lead.assigned.name}</b>{lead.assigned.city ? ` · ${lead.assigned.city}` : ''}</span>
+                <span>· Assigned <Face id={lead.assigned.id} name={lead.assigned.name} size={20} /><b>{lead.assigned.name}</b>{lead.assigned.city ? ` · ${lead.assigned.city}` : ''}</span>
               )}
               {lead.telecaller?.name && (
-                <span>· Telecaller <b>{lead.telecaller.name}</b></span>
+                <span>· Telecaller <Face id={lead.telecaller.id} name={lead.telecaller.name} size={20} /><b>{lead.telecaller.name}</b></span>
               )}
               {lead.last_contact_at && (
                 <span>· last contact {formatRelative(lead.last_contact_at)}</span>
@@ -1670,7 +1671,7 @@ export default function LeadDetailV2() {
                       )}
                       {a.user?.name && (
                         <div style={{ fontSize: 12, color: 'var(--text-subtle)', marginTop: 4, textTransform: 'uppercase', letterSpacing: '.08em' }}>
-                          by {a.user.name}
+                          <Face id={a.user.id} name={a.user.name} size={20} />by {a.user.name}
                         </div>
                       )}
                     </div>
@@ -2007,7 +2008,7 @@ export default function LeadDetailV2() {
                           Presented the deck
                         </div>
                         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          {p.user?.name ? p.user.name + ' · ' : ''}
+                          <Face id={p.user?.id} name={p.user?.name} size={20} />{p.user?.name ? p.user.name + ' · ' : ''}
                           {p.started_at && new Date(p.started_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
                         </div>
                       </div>

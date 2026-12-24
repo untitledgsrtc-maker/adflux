@@ -21,6 +21,7 @@
 //
 // Role gate: admin / co_owner / hr only.
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { UserPlus, Save, AlertTriangle, CheckCircle2, ArrowLeft, Send } from 'lucide-react'
@@ -404,7 +405,7 @@ export default function HRNewUserV2() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
             <CheckCircle2 size={20} style={{ color: 'var(--success, #10B981)' }} />
             <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>
-              {createdUser.name} created
+              <Face id={createdUser.id} name={createdUser.name} size={28} />{createdUser.name} created
             </div>
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 14 }}>

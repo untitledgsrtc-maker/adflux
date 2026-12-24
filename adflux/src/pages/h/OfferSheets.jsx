@@ -1,5 +1,6 @@
 // HR Hiring offer popups (design hr_simple.html offer / ownerV / act send+cand / cancelO / login / join, checklist HS7-HS12).
 // Saves are the same as the old HR pages (SendOfferModal, OfferDetailModal): keep them identical until switch day.
+import { Face } from '../../components/work/Face'
 import { useEffect, useState } from 'react'
 import DateField from '../../components/work/DateField'
 import { useNavigate } from 'react-router-dom'
@@ -531,7 +532,7 @@ export function LoginSheet({ r, onClose, onSaved, direct = false }) {
       {olds.length ? <div className="box" style={{ padding: 0 }}>{olds.map((u, i) => {
         const same = last10(u.whatsapp_number) && last10(u.whatsapp_number) === last10(o?.mobile || r.c.phone)
         return <button key={u.id} type="button" className="row" style={{ '--i': i, width: '100%', textAlign: 'left', background: 'none', border: 0, borderTop: i ? '1px solid var(--line)' : 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }} onClick={() => setPick(u)}>
-          <span className="tx"><b>{u.name}</b><span>{[u.designation || u.role, u.whatsapp_number, same && 'same mobile'].filter(Boolean).join(' · ')}</span></span>
+          <span className="tx"><b><Face id={u.id} name={u.name} size={24} />{u.name}</b><span>{[u.designation || u.role, u.whatsapp_number, same && 'same mobile'].filter(Boolean).join(' · ')}</span></span>
         </button>
       })}</div> : <p className="note">No switched-off logins.</p>}
     </HrSheet>

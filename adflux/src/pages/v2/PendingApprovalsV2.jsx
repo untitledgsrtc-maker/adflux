@@ -10,6 +10,7 @@
 // of approve/reject actions. Works at both desktop and mobile widths
 // because the layout is flex-column with wrap at the action row.
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -365,7 +366,7 @@ export default function PendingApprovalsV2() {
                           <span>{r.quotes?.client_name || '—'}</span>
                           <span>· {r.payment_mode}</span>
                           <span>· {formatDate(r.payment_date)}</span>
-                          {(r.users?.name || r.quotes?.sales_person_name) && <span>· by {r.users?.name || r.quotes?.sales_person_name}</span>}
+                          {(r.users?.name || r.quotes?.sales_person_name) && <span>· <Face id={r.received_by} name={r.users?.name || r.quotes?.sales_person_name} size={20} />by {r.users?.name || r.quotes?.sales_person_name}</span>}
                         </div>
                       </div>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--success, #10B981)', whiteSpace: 'nowrap' }}>

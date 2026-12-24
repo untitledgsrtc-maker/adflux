@@ -5,6 +5,7 @@
 // not change score, TA or incentive. Reads gps_off_reasons, then gps_off_events
 // and users by id in separate queries (no FK embeds, section 36.6).
 
+import { Face } from './Face'
 import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, XCircle, MapPinOff } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -88,7 +89,7 @@ export default function GpsOffReasonApprovals() {
           const mins = r.ev?.secs ? Math.round(r.ev.secs / 60) : null
           return (
             <div key={r.id} className="v2d-panel" style={{ padding: 14 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{r.name}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}><Face id={r.user_id} name={r.name} size={24} />{r.name}</div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                 {r.kind === 'net' ? 'Internet off' : 'GPS off'} {fmt(r.ev?.off)} – {fmt(r.ev?.on)}{mins ? ` · ${mins} min` : ''}
               </div>

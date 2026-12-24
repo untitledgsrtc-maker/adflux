@@ -5,6 +5,7 @@
 // (valid 12 h for that rep + that pin); Reject = they must go to the client.
 // Reads meeting_location_requests, users by id in a second query (no FK embeds, section 36.6).
 
+import { Face } from './Face'
 import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, XCircle, MapPin } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -60,7 +61,7 @@ export default function MeetingLocationRequests() {
           const maps = (lat, lng) => `https://www.google.com/maps?q=${lat},${lng}`
           return (
             <div key={r.id} className="v2d-panel" style={{ padding: 14 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{r.name} · {r.company || 'Client'}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}><Face id={r.user_id} name={r.name} size={24} />{r.name} · {r.company || 'Client'}</div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                 {r.distance_m} m from the client (limit 200 m){r.rep_accuracy_m ? ` · GPS ±${Math.round(r.rep_accuracy_m)} m` : ''} · {fmt(r.created_at)}
               </div>

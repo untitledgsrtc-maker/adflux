@@ -5,6 +5,7 @@
 // GovtProposalRenderer using the seeded proposal_templates row for
 // (GOVERNMENT, AUTO_HOOD, gu).
 
+import { Face } from '../../work/Face'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { GovtProposalRenderer } from '../GovtProposalRenderer'
@@ -120,7 +121,7 @@ export function Step5Review({ data }) {
         </div>
         <div className="govt-summary__row">
           <span>Signed by</span>
-          <strong>{signer ? `${signer.name} (${signer.signature_title})` : '—'}</strong>
+          <strong><Face id={signer?.user_id || signer?.id} name={signer?.name} size={20} />{signer ? `${signer.name} (${signer.signature_title})` : '—'}</strong>
         </div>
       </div>
     </div>

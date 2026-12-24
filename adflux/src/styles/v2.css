@@ -2482,3 +2482,6 @@
 .v2d-mnav:has(a[href="/h/hiring"]) .v2d-mnav-items{height:62px;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .v2d-mnav:has(a[href="/h/hiring"]) .v2d-mnav-item{text-transform:none;letter-spacing:0;font-weight:600;gap:2px;padding:0;height:62px;justify-content:center}
 .v2d-mnav:has(a[href="/h/hiring"]) .v2d-mnav-item--active::after{display:none}
+
+/* Staff photo beside a name on any page (components/work/Face.jsx) */
+.face{background:var(--v2-bg-2,var(--surface-2));color:var(--v2-ink-0,var(--text));border:1px solid var(--v2-line-2,var(--border-strong));font-weight:700;vertical-align:middle;margin-right:8px}

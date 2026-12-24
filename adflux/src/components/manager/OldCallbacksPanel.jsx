@@ -6,6 +6,7 @@
 // gated RPC manager_close_followups (closes only his reps' rows, marks the
 // note 'Auto-closed' so it never counts as the rep's own done work).
 
+import { Face } from '../work/Face'
 import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Loader2, PhoneCall, CheckSquare, Square } from 'lucide-react'
@@ -192,7 +193,7 @@ export default function OldCallbacksPanel({ reps }) {
                       {r.lead?.name || r.lead?.company || 'Lead'}{r.lead?.company && r.lead?.name ? ` · ${r.lead.company}` : ''}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--v2-ink-2, #94a3b8)', marginTop: 2 }}>
-                      {repName[r.assigned_to] || 'Rep'} · {r.lead?.stage || '—'}{r.note ? ` · ${r.note}` : ''}
+                      <Face id={r.assigned_to} name={repName[r.assigned_to]} size={20} />{repName[r.assigned_to] || 'Rep'} · {r.lead?.stage || '—'}{r.note ? ` · ${r.note}` : ''}
                     </div>
                   </div>
                   <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
