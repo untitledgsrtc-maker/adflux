@@ -26,7 +26,7 @@
 // Dashboard pages so the two halves of the app feel consistent.
 
 import { useState, useEffect, Suspense, lazy } from 'react'
-import { Outlet, useNavigate, useLocation, Link } from 'react-router-dom'
+import { Outlet, Navigate, useNavigate, useLocation, Link } from 'react-router-dom'
 import CopilotModal from '../copilot/CopilotModal'
 import GlobalSearchBar from './GlobalSearchBar'
 import NotificationPanel from './NotificationPanel'
@@ -39,6 +39,7 @@ import WorkAlertGate from '../work/WorkAlertGate'
 import { ToastViewport, pushToast } from './Toast'
 import AppUpdateBanner from './AppUpdateBanner'
 const ThankedCard = lazy(() => import('./ThankedCard'))   // Phase 800.2
+const AdminBar = lazy(() => import('../../pages/a/adminUi').then(m => ({ default: m.Page })).catch(() => ({ default: () => null })))   // Phase 963.41: new admin top bar, owner only; a failed load must not take the open page with it
 import CallRecordingPrompt from './CallRecordingPrompt'
 import SlowTrackingPrompt from './SlowTrackingPrompt'
 import GpsSetupPrompt from './GpsSetupPrompt'
@@ -99,7 +100,7 @@ import { initials } from '../../utils/formatters'
 import '../../styles/v2.css'
 import UserAvatar from '../common/UserAvatar'
 import { isOpsNew } from '../../utils/opsTrial'
-import { isAdminNew } from '../../utils/adminTrial'
+import { isAdminNew, inAdminFrame, adminSection, ADMIN_NEW_HOME } from '../../utils/adminTrial'
 
 /* ─── Nav definitions ─── */
 // PRIVILEGED = admin / owner / co_owner — full access including the
@@ -709,7 +710,9 @@ export function V2AppShell() {
   // Phase 853: sales trial reps get the same single page bar on the new /s and /tc pages (design bar()).
   const onHrNew = location.pathname.startsWith('/h/') && canOpenHrNew(profile)
   const adminNew = isAdminNew(profile)
-  const onAdminNew = adminNew && location.pathname.startsWith('/a/')
+  // Phase 963.41: pages opened from the new admin (lead, quote, person...) keep its menu and bar. Owner's login only.
+  const onAdminNew = adminNew && inAdminFrame(location.pathname)
+  const adminInner = onAdminNew && !location.pathname.startsWith('/a/') ? adminSection(location.pathname) : null
   const onTc = (isTelecaller && location.pathname.startsWith('/tc/'))
     || (isSalesNew(profile) && /^\/(s|tc)\//.test(location.pathname))
     || onHrNew   // Phase 880: the HR pages draw their own top bar (HrFrame)
@@ -899,6 +902,7 @@ export function V2AppShell() {
     if (to === '/quotes') {
       return location.pathname === '/quotes' || location.pathname.startsWith('/quotes/')
     }
+    if (adminInner) return to === adminInner.to
     if (to.startsWith('/a/') && location.pathname.startsWith(to + '/')) return true // new admin pages: inner tabs live under the page's address
     return location.pathname === to
   }
@@ -1239,7 +1243,9 @@ export function V2AppShell() {
             </div>
           )}
           <Suspense fallback={<div style={{ minHeight: '50vh', display: 'grid', placeItems: 'center' }}><div className="spinner" /></div>}>
-            <Outlet />
+            {adminInner && ADMIN_NEW_HOME[location.pathname]
+              ? <Navigate to={ADMIN_NEW_HOME[location.pathname] + location.search} state={location.state} replace />
+              : <>{adminInner && <Suspense fallback={null}><AdminBar title={adminInner.label} /></Suspense>}<Outlet /></>}
           </Suspense>
         </div>
       </main>
