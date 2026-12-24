@@ -22695,3 +22695,7 @@ Workbox mapped "/" to the SAVED index.html before Phase 870's network-first rule
 ## 963.47 · New admin on phone: month box + ticked-leads bar (25-12-2026)
 
 Phone check of the new admin (all pages and set-up lists, no sideways overflow). Two faults fixed, only in `src/styles/admin-new.css` (owner's new pages; shared components untouched): the Dashboard / Team month box opened off the left edge below 861 px; the Leads bar for ticked leads (Reassign, Move stage, Delete) sat at the end of the list, about 12,000 px down on phone and computer, because sticky does not work inside the frame, now pinned to the screen.
+
+## 963.48 · Day track: no more "0.0 of 499483.7 h" (25-12-2026)
+
+`coverageHours` (gpsDistance.js, display only, only caller GpsTrackV2): with no check-in and no pings the shift started at 1970. Now 0, so the hours line is hidden; no check-in but pings = first to last ping (was up to now). Days with a check-in unchanged. Test `src/utils/gpsCoverage.test.mjs`. Guardian PASS, owner yes. Known, not changed: a past day with a check-in and no check-out still counts up to now.

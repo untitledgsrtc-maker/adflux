@@ -251,8 +251,11 @@ export function detectStops(pings, opts = {}) {
 export function coverageHours(pings, startISO, endISO, gapMaxS = 360) {
   const startMs = startISO ? new Date(startISO).getTime()
     : (pings && pings[0] ? new Date(pings[0].captured_at).getTime() : 0)
-  const endMs = endISO ? new Date(endISO).getTime() : Date.now()
-  const shiftMs = Math.max(0, endMs - startMs)
+  // Day never started: measure first to last ping (none = 0), not from 1970 or up to now.
+  const endMs = endISO ? new Date(endISO).getTime()
+    : startISO ? Date.now()
+    : (pings && pings.length ? new Date(pings[pings.length - 1].captured_at).getTime() : 0)
+  const shiftMs = startMs ? Math.max(0, endMs - startMs) : 0
   const shiftH = shiftMs / 3600000
   if (!pings || pings.length < 2 || shiftMs <= 0) {
     return { trackedH: 0, shiftH, pct: 0 }
