@@ -517,3 +517,19 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .su:is(.media,.maintenance) button{min-height:44px;border-radius:12px!important}
 .adm-old .su.maintenance button{border:1px solid color-mix(in srgb,var(--v2-rose) 40%,transparent)!important;background:color-mix(in srgb,var(--v2-rose) 10%,transparent)!important;color:var(--v2-rose)!important}
 .adm-old .su.media button[style*="--accent"]{border:1px solid var(--v2-line)!important;background:none!important;color:var(--v2-ink-0)!important}
+/* Phone check (Phase 963.33): nothing cut at the card edge, table names shown, buttons easy to tap */
+@media(max-width:760px){
+.adm-old .pl-settings div[style*="1fr 200px 220px"]{grid-template-columns:minmax(0,1fr) auto!important}
+.adm-old .pl-settings div[style*="1fr 200px 220px"]>:last-child{grid-column:1/-1;min-width:0}
+.adm-old .pl-settings div[style*="1fr 200px 220px"] select{min-width:0;min-height:44px}
+.adm-old .su.companies div[style*="1fr 1fr"][style*="gap: 14px"]{grid-template-columns:minmax(0,1fr)!important}
+.adm-old .su.performance .lead-table{display:table;min-width:620px}
+.adm-old .su.performance .lead-table thead{display:table-header-group}
+.adm-old .su.performance .lead-table tbody{display:table-row-group}
+.adm-old .su.performance .lead-table td{white-space:nowrap}
+.adm-old div:has(+.minis)>.btn.o.sm[aria-label$="the tip on WhatsApp"]{font-size:0;gap:0;width:44px;padding:0;justify-content:center;flex:none}
+.adm-old .pl-profit svg text{font-size:12px}
+.hrn .adm .lnk,.hrn .adm .tm-tap{min-height:40px}
+.adm-old .pl-team .tt-act button[aria-label^="More for"]{min-width:44px;min-height:44px}
+.adm-old .pl-pay .pt-pay{min-height:40px}
+}
