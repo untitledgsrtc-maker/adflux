@@ -556,3 +556,7 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old [class^=sl-] .v2d-btn-ghost+.v2d-cta{background:var(--v2-yellow);color:var(--accent-fg);border-color:transparent}
 .hrn .adm .fc{scrollbar-width:none}.hrn .adm .fc::-webkit-scrollbar{display:none}
 .adm-old .md-b>.fg+p{margin-top:4px!important}
+/* Phone: names and labels go to a second line instead of being cut */
+.hrn .adm .bars em{white-space:nowrap}
+.adm-old .fc{scrollbar-width:none}.adm-old .fc::-webkit-scrollbar{display:none}
+@media(max-width:760px){.hrn .adm .sti small:not(.s),.hrn .adm .row .tx b,.hrn:has(.adm) .who2 b{white-space:normal}}

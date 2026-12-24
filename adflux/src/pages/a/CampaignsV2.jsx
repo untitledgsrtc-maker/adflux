@@ -68,6 +68,6 @@ export default function AdminCampaignsV2() {
       </>}
       <Tabs value={tab} onPick={go} items={[['whatsapp', 'WhatsApp', w.length || null], ['list', 'Campaigns', d?.camps.length], ['team', 'Team chats'], ['boards', 'QR boards', d?.boards], ['clients', 'Client QRs', d?.clients], ['send', 'Send to many'], ['groups', 'Groups', d?.groups], ['chatbot', 'Chatbot'], ['setup', 'Set-up']]} />
     </Page>
-    <Old><div className={'cm cm-' + tab}><Suspense fallback={null}><Tool {...(tab === 'whatsapp' ? { waitTags: true } : tab === 'chatbot' ? { steps: true } : {})} /></Suspense></div></Old>
+    <Old><div className={'cm cm-' + tab}><Suspense fallback={null}><Tool {...(tab === 'whatsapp' ? { waitTags: true } : tab === 'chatbot' ? { steps: true } : tab === 'team' ? { stay: true } : {})} /></Suspense></div></Old>
   </>
 }

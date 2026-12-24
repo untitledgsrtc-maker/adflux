@@ -26,13 +26,15 @@ function Ticks({ status }) {
   return <Check size={14} style={{ color: 'var(--text-muted, #94a3b8)' }} />
 }
 
-export default function CampaignTeamChatsV2() {
+// stay (new admin page): open at the top of the page; go to the chat only when a person is tapped.
+export default function CampaignTeamChatsV2({ stay = false } = {}) {
   const [rows, setRows] = useState(null)
   const [users, setUsers] = useState({})
   const [selId, setSelId] = useState(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const bottomRef = useRef(null)
+  const tapped = useRef(false)
 
   const load = useCallback(async () => {
     setBusy(true)
@@ -68,7 +70,15 @@ export default function CampaignTeamChatsV2() {
 
   const thread = useMemo(() => (rows || []).filter((r) => r.user_id === selId).slice().reverse(), [rows, selId])
   useEffect(() => { if (!selId && people.length) setSelId(people[0].id) }, [people, selId])
-  useEffect(() => { bottomRef.current?.scrollIntoView({ block: 'end' }) }, [selId, thread.length])
+  useEffect(() => {
+    const end = bottomRef.current
+    if (!end) return
+    if (!stay) { end.scrollIntoView({ block: 'end' }); return }
+    const box = end.parentElement
+    box.scrollTop = box.scrollHeight
+    if (tapped.current) box.parentElement.scrollIntoView({ block: 'center' })
+    tapped.current = false
+  }, [selId, thread.length, stay])
 
   const sel = users[selId]
   const refreshBtn = (
@@ -89,7 +99,7 @@ export default function CampaignTeamChatsV2() {
               const u = users[p.id] || {}
               const active = p.id === selId
               return (
-                <button key={p.id} type="button" onClick={() => setSelId(p.id)}
+                <button key={p.id} type="button" onClick={() => { tapped.current = true; setSelId(p.id) }}
                   style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', textAlign: 'left', padding: '12px 14px', border: 0, borderBottom: '1px solid var(--border, #334155)', cursor: 'pointer',
                     background: active ? 'var(--surface-3, #475569)' : 'transparent', color: 'var(--text, #f1f5f9)' }}>
                   <UserAvatar name={u.name} userId={p.id} size={36} className="" style={{ background: 'var(--accent-soft, rgba(255,230,0,.14))', color: 'var(--accent, #FFE600)', fontWeight: 700 }} />
