@@ -420,7 +420,8 @@ export default function OfficeTodayV2() {
       {report && <OfficeReportSheet uid={uid} name={profile?.name} today={today} entries={entries} items={items} secs={todaySecs} projName={projName} onClose={() => { setReport(false); load() }} />}
       {newTask && <OfficeAskSheet projects={projects} users={users} meId={uid} to="" onClose={() => setNewTask(false)} onCreated={() => { setNewTask(false); load() }} />}
       <OfficeUrgentAlert onStarted={load} />
-      {askOpen && <TaskDetailModal taskId={askOpen} uid={uid} isHead={false} nameOf={nameOf} projectName={projName} onClose={() => setAskOpen(null)} onChanged={load} />}
+      {/* the task window takes its colours from a .wk parent (work.css); without it the window is see-through */}
+      {askOpen && <div className="wk" style={{ padding: 0, margin: 0 }}><TaskDetailModal taskId={askOpen} uid={uid} isHead={false} nameOf={nameOf} projectName={projName} onClose={() => setAskOpen(null)} onChanged={load} /></div>}
       {thankFor && <ThanksPicker partId={thankFor.id} name={nameOf(thankFor.assignee_id).split(' ')[0]} title={thankFor.title} onClose={() => setThankFor(null)} onSent={(t) => setThanked((m) => ({ ...m, [thankFor.id]: t }))} />}
       {reopen && <ReopenSheet item={reopen} busy={busy} today={today} onClose={() => setReopen(null)}
         onReopen={async () => { const ok = await rpc('work_move_part', { p_part: reopen.id, p_to: 'in_process' }, reopenMsg(reopen, today)); if (ok) setReopen(null) }} />}
