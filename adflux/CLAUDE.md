@@ -22681,3 +22681,7 @@ Not done, needs the owner's yes: login landing on the new Today, signer switch (
 ## 963.44 · Remaining old-looking inner pages in the new admin look (24-12-2026)
 
 Owner only (`.adm-in`, admin-new.css, look only): government proposal, New lead, New quote chooser, private and Other media quote forms, government quote steps. On /h/ pages the owner now keeps the admin menu (HR logins unchanged, guardian PASS). "See the bill" links removed (nothing in the app fills `receipt_url`, and it is a storage path, not a web address). Team Calls says how many AI notes exist when none has a score. Checked live, view only, at computer and 390 px. OpenAI credit works again from 24 Dec 20:09 IST; 173 calls of 21-24 Dec had failed before that and are not retried by themselves.
+
+## 963.45 · Owner's login lands on the new admin dashboard (24-12-2026)
+
+Owner yes. App.jsx RootRedirect: `isAdminNew` (owner id only) -> `/a/dashboard`. The old dashboard stays at `/dashboard` (More > Old dashboard). Everyone else lands as before.

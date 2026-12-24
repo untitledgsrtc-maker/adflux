@@ -519,6 +519,7 @@ function RootRedirect() {
   // the ops role FIRST so login-landing matches the sidebar nav (which already
   // gates on isOps before the sales branches). operation_executive → the primary
   // Log-a-screen-issue screen (/ops-log); operation_head → the desk console.
+  if (isAdminNew(profile))             return <Navigate to="/a/dashboard" replace /> // owner only; the old one stays at /dashboard
   if (role === 'operation_head')       return <Navigate to="/ops-desk" replace />
   if (role === 'operation_executive')  return <Navigate to="/ops-home" replace />
   // Phase 61 (19 May 2026) — sales_manager (Jubin + Renuka) lands
