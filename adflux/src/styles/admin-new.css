@@ -641,3 +641,8 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-in .lead-root:has(>.lead-page-head) .lead-inp{min-height:44px}
 @media(max-width:719px){.adm-in .govt-master__head>div:last-child{width:100%}.adm-in .govt-master__head .govt-wiz__btn{flex:1 1 40%;justify-content:center}}
 @media(min-width:1100px){.adm-in .lead-root:has(>.lead-page-head) .lead-card-pad[style*="grid"]{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+/* On a phone the period button sits at the left, so its box must open to the right (it opened off the screen). */
+@media(max-width:860px){.hrn .adm .v2d-period>[role=dialog]{right:auto!important;left:0}}
+/* Leads: the bar for ticked leads sat at the far end of the list (sticky does not work inside this frame), so pin it to the screen. */
+.adm-old .lead-root>[style*="position: sticky"]{position:fixed!important;right:24px;bottom:24px!important;z-index:39;margin:0!important}
+@media(max-width:860px){.adm-old .lead-root>[style*="position: sticky"]{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;border-radius:14px!important}}

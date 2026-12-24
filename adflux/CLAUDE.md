@@ -22691,3 +22691,7 @@ Owner yes. App.jsx RootRedirect: `isAdminNew` (owner id only) -> `/a/dashboard`.
 Published 25-12-2026 for all staff, owner yes.
 
 Workbox mapped "/" to the SAVED index.html before Phase 870's network-first rule could run, so a phone or PC with an older copy opened "/" blank until the new helper finished installing (seen live 24 Dec; /login and /work were fine). `public/sw.js`: `precacheAndRoute(..., { directoryIndex: null })`. Tested on a local build: before = stale copy at "/", after = newest page, server off = saved copy still opens. Guardian PASS. Side effect: `/led/` and `/investor/` WITH a trailing slash no longer open offline (links use no slash).
+
+## 963.47 · New admin on phone: month box + ticked-leads bar (25-12-2026)
+
+Phone check of the new admin (all pages and set-up lists, no sideways overflow). Two faults fixed, only in `src/styles/admin-new.css` (owner's new pages; shared components untouched): the Dashboard / Team month box opened off the left edge below 861 px; the Leads bar for ticked leads (Reassign, Move stage, Delete) sat at the end of the list, about 12,000 px down on phone and computer, because sticky does not work inside the frame, now pinned to the screen.
