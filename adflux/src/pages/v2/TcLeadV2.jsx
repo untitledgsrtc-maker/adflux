@@ -8,6 +8,7 @@
 // comes back here. Desktop (>=1000px): header row + history left, call-back / buying
 // chance / note + details right (design: tc_lead_page_minimal.html).
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -179,7 +180,7 @@ export default function TcLeadV2() {
         d: `${r.old_stage ? st(r.old_stage) + ' to ' : ''}${st(r.new_stage)}${r.lost_reason ? ' · ' + r.lost_reason : ''}` })),
       ...quotes.map(r => {
         const mine = r.created_by === profile?.id || ['admin', 'co_owner'].includes(profile?.role)
-        return { id: 'q' + r.id, t: 'quote', at: r.created_at, quoteId: r.id, madeBy: mine ? null : (r.sales_person_name || 'someone else'),
+        return { id: 'q' + r.id, t: 'quote', at: r.created_at, quoteId: r.id, madeById: r.created_by, madeBy: mine ? null : (r.sales_person_name || 'someone else'),
           title: mine || !r.sales_person_name ? 'Quote made' : `Quote made · by ${r.sales_person_name}`,
           d: [r.quote_number, r.total_amount ? formatCurrency(r.total_amount) : null].filter(Boolean).join(' · ') }
       }),
@@ -537,7 +538,7 @@ export default function TcLeadV2() {
               const body = <>
                 <span className="mic"><Icon size={16} strokeWidth={1.6} /></span>
                 <div className="tx"><b>{r.title}</b>{r.d && <span className="one">{r.d}</span>}
-                  {r.madeBy && <em className="tcl-lock"><Eye size={14} strokeWidth={1.6} />Made by {r.madeBy}. You can view it, not change it.</em>}</div>
+                  {r.madeBy && <em className="tcl-lock"><Eye size={14} strokeWidth={1.6} /><Face id={r.madeById} name={r.madeBy} size={20} />Made by {r.madeBy}. You can view it, not change it.</em>}</div>
                 <div className="rt">{ago(r.at)}</div>
               </>
               return r.quoteId

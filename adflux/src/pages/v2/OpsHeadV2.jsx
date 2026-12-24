@@ -13,6 +13,7 @@
 // so it's visually identical to /team-dashboard. Additive; TeamDashboardV2 is
 // byte-untouched (§45).
 
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import OpsSectionNav from '../../components/ops/OpsSectionNav'
 import {
@@ -504,7 +505,7 @@ export default function OpsHeadV2() {
                   <div style={{ fontSize: 14, fontWeight: 600 }}>{c.name || c.role_en || 'Contact'}</div>
                   <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{[c.role_en, c.phone].filter(Boolean).join(' · ') || '—'}</div>
                   {c.created_by && techs.find(x => x.id === c.created_by) && (
-                    <div style={{ fontSize: 12, color: 'var(--text-subtle, var(--text-muted))', marginTop: 2 }}>Added by {techs.find(x => x.id === c.created_by).name}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-subtle, var(--text-muted))', marginTop: 2 }}><Face id={c.created_by} name={techs.find(x => x.id === c.created_by).name} size={20} />Added by {techs.find(x => x.id === c.created_by).name}</div>
                   )}
                 </div>
                 <button onClick={() => delContact(c.id)} title="Remove" style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--danger)' }}><Trash2 size={16} /></button>

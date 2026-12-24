@@ -304,6 +304,7 @@ color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
 .ofn .box{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px}
 .ofn .box h3{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin-bottom:10px;display:flex}
 .ofn .box h3 span{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600}
+.ofn .box h3>.face{margin-left:0}
 .ofn .hrs{display:flex;align-items:center;gap:16px}
 .ofn .rg{width:96px;height:96px;position:relative;flex:none}
 .ofn .rg svg{width:96px;height:96px;transform:rotate(-90deg)}

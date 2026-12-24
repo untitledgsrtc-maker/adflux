@@ -2485,3 +2485,5 @@
 
 /* Staff photo beside a name on any page (components/work/Face.jsx) */
 .face{background:var(--v2-bg-2,var(--surface-2));color:var(--v2-ink-0,var(--text));border:1px solid var(--v2-line-2,var(--border-strong));font-weight:700;vertical-align:middle;margin-right:8px}
+.wk-row>.face,.wk-log>.face,.hrn .upr>.face,.hrn .chip>.face,.wk-ppls .face,.face-row>.face{margin-right:0}
+.wk-row>.face+span,.wk-row>.face+b{flex:1;min-width:0}

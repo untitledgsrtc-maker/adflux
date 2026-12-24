@@ -1,5 +1,6 @@
 // HR person file + its popups (design hr_simple.html openP / chg / headP / noteP / prob / leaveP; checklist PS1-PS6).
 // Saves: set_user_ta_da + set_sales_head (same RPCs as RepProfileV2), person_notes, hr_change_requests, hr_people (Phase 880).
+import { Face } from '../../components/work/Face'
 import { useEffect, useRef, useState } from 'react'
 import DateField from '../../components/work/DateField'
 import { useNavigate } from 'react-router-dom'
@@ -135,7 +136,7 @@ export function PersonSheet({ p, data, me, onClose, onOpen, onChanged }) {
       </> : <button type="button" className="btn o" style={{ flex: 1 }} onClick={onClose}>Close</button>}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
         <UserAvatar className="av2" name={p.name} url={p.profile_image_url} userId={p.id} size={56} />
-        <p style={{ color: 'var(--muted)', margin: 0 }}>{p.designation || p.role} · reports to {data.names[p.manager_id] || 'no one'}</p>
+        <p style={{ color: 'var(--muted)', margin: 0 }}>{p.designation || p.role} · <Face id={data.names[p.manager_id] && p.manager_id} name={data.names[p.manager_id]} size={20} />reports to {data.names[p.manager_id] || 'no one'}</p>
       </div>
       {p.pending && <div className="rule"><Clock size={18} strokeWidth={1.6} /><div><b>Waiting for the owner:</b> {p.pending}</div></div>}
       {p.left_on && <LeavingList p={p} can={can.payRole} today={today} busy={s.busy} run={s.run} onChanged={onChanged} />}
@@ -244,7 +245,7 @@ export function ChangeSheet({ p, data, me, onClose, onSaved }) {
     <HrSheet open onClose={() => !s.busy && onClose()} title={'Change pay or role · ' + p.name}
       footer={<><button type="button" className="btn o" disabled={s.busy} onClick={onClose}>Cancel</button>
         <button type="button" className="btn y" style={{ flex: 1 }} disabled={s.busy} onClick={save}><Send size={16} strokeWidth={1.6} />{s.busy ? 'Sending…' : 'Send to owner'}</button></>}>
-      <p style={{ color: 'var(--muted)', marginTop: 0 }}>Now: {p.designation || p.role} · {sal ? rupees(sal) + ' a month' : 'salary not set'} · reports to {data.names[p.manager_id] || 'no one'}</p>
+      <p style={{ color: 'var(--muted)', marginTop: 0 }}>Now: {p.designation || p.role} · {sal ? rupees(sal) + ' a month' : 'salary not set'} · <Face id={data.names[p.manager_id] && p.manager_id} name={data.names[p.manager_id]} size={20} />reports to {data.names[p.manager_id] || 'no one'}</p>
       <label className="lbl" htmlFor="ch-role" style={{ display: 'block' }}>Role</label>
       <select id="ch-role" className="fld" value={role} onChange={e => setRole(e.target.value)}>
         {[...new Set([p.designation, ...data.designations.filter(d => !OWNER_ONLY.test(d))].filter(Boolean))].map(d => <option key={d}>{d}</option>)}

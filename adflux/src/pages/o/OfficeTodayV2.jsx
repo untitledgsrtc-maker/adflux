@@ -360,7 +360,7 @@ export default function OfficeTodayV2({ embedded = false }) {
 
         {ban === 'new' && (
           <div className="ban" role="status"><Plus size={18} strokeWidth={1.6} aria-hidden="true" />
-            <span><b>New job from {nameOf(newJob.by)}.</b> {newJob.title}{dueText({ due: newJob.due, dueTime: newJob.dueTime, status: 'assigned' }, today) ? ` · due ${dueText({ due: newJob.due, dueTime: newJob.dueTime, status: 'assigned' }, today).toLowerCase()}` : ''}</span><span style={{ flex: 1 }} />
+            <span><Face id={newJob.by} name={nameOf(newJob.by)} size={24} /><b>New job from {nameOf(newJob.by)}.</b> {newJob.title}{dueText({ due: newJob.due, dueTime: newJob.dueTime, status: 'assigned' }, today) ? ` · due ${dueText({ due: newJob.due, dueTime: newJob.dueTime, status: 'assigned' }, today).toLowerCase()}` : ''}</span><span style={{ flex: 1 }} />
             <button type="button" className="btn o" onClick={() => { setOpenTask(newJob.taskId); setNewJob(null) }}>Open</button>
             <button type="button" className="btn o" onClick={() => setNewJob(null)}>OK</button>
           </div>
@@ -630,7 +630,7 @@ function AskedBy({ rows, nameOf, today, busy, onAskAgain, onRemind, canRemind, t
             <div key={r.id} className="row" style={{ '--i': k, paddingLeft: 14, cursor: 'pointer' }} role="button" tabIndex={0}
               onClick={(e) => { if (!e.target.closest('button')) onOpen(r) }} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(r) }}>
               <div className="tx"><b>{r.title}</b>
-                <span>{nameOf(r.assignee_id).split(' ')[0]}{dt ? ` · due ${dt}` : ''}{r.declined && r.reject_reason && <em style={{ fontStyle: 'normal', color: 'var(--rose-t)' }}> · {r.reject_reason}</em>}</span></div>
+                <span><Face id={r.assignee_id} name={nameOf(r.assignee_id)} size={20} />{nameOf(r.assignee_id).split(' ')[0]}{dt ? ` · due ${dt}` : ''}{r.declined && r.reject_reason && <em style={{ fontStyle: 'normal', color: 'var(--rose-t)' }}> · {r.reject_reason}</em>}</span></div>
               <span className={`tag ${cls}`}>{lbl}</span>
               {r.declined ? <button type="button" className="ib pl" aria-label="Ask someone else" onClick={onAskAgain}><Undo2 size={18} strokeWidth={1.6} /></button>
                 : r.status === 'finished' ? (thanked[r.id]

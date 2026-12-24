@@ -1,6 +1,7 @@
 // HR People (design hr_simple.html people() / plist() / today(), checklist P1-P8). One file per person: PersonSheet.jsx.
 // Today's status copies TeamTable (work_sessions check-in, office on the Work timer, approved leave). Late: sales and telecalling
 // use the server's check_in_status; office has no server flag, so after 10:15 IST on the first Work timer start (design rule).
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Users, Clock, Calendar, FileText, Undo2, Phone, RotateCw, Send, Check, User, MessageSquare, List } from 'lucide-react'
@@ -264,7 +265,7 @@ export default function PeopleV2() {
         <section className="grp"><div className="gh"><h2>Everyone</h2><span className="c num">{working.filter(match).length}</span><span className="sp" /><span className="gd">tap a name to open the file</span></div>
           <div className="lst">
             {working.filter(match).map((p, i) => row(p, i, <>
-              <span className="s2">Reports to {data.names[p.manager_id] || 'no one'}{p.joined ? ' · joined ' + dmy(p.joined) : ''}</span>
+              <span className="s2"><Face id={data.names[p.manager_id] && p.manager_id} name={data.names[p.manager_id]} size={20} />Reports to {data.names[p.manager_id] || 'no one'}{p.joined ? ' · joined ' + dmy(p.joined) : ''}</span>
               <span className="s2">Leave {p.leaveDays} day{p.leaveDays === 1 ? '' : 's'} this year {istTodayISO() >= '2027-04-01' ? ` · ${paidText(p)}` : ''} · {p.missing.length ? <span style={{ color: 'var(--rose-t)', fontWeight: 600 }}>{p.missing.length} paper{p.missing.length > 1 ? 's' : ''} missing</span> : 'all papers in'}</span>
             </>))}
             {!working.filter(match).length && <p className="emp">No one matches.</p>}

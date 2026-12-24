@@ -768,8 +768,6 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .wk-cl .wk-acts>.btn{flex:1 1 40%}
 }
 /* photos beside every staff name (Face, People) */
-.wk-row>.face,.wk-log>.face,.hrn .upr>.face,.hrn .chip>.face,.wk-ppls .face,.face-row>.face{margin-right:0}
-.wk-row>.face+span,.wk-row>.face+b{flex:1;min-width:0}
 .face-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;width:100%}
 .wk-ppls{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:8px}
 .wk-ppls>span{display:inline-flex;align-items:center;gap:6px;font-weight:400}

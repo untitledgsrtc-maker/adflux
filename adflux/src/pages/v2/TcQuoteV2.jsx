@@ -7,6 +7,7 @@
 // PDF handlers are copies of QuoteDetail's: keep them identical until the switch.
 // Sales trial also gets Copy, email and the "What happened" timeline.
 
+import { Face } from '../../components/work/Face'
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Loader2, MessageCircle, Download, Pencil, Trash2, Repeat, Contact, ChevronRight, X, CircleCheck, CreditCard, Info, Copy, Mail } from 'lucide-react'
@@ -263,7 +264,7 @@ export default function TcQuoteV2() {
           .filter(([, v]) => v).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><b style={{ fontFamily: 'inherit', fontSize: 14, overflowWrap: 'anywhere', textAlign: 'right' }}>{v}</b></div>)}
       </div>
 
-      {viewOnly && <div className="info"><Info size={16} strokeWidth={1.6} /><span>Created by {quote.sales_person_name || 'another team member'}. This lead is yours now: you can view and send this quote, not change it.</span></div>}
+      {viewOnly && <div className="info"><Info size={16} strokeWidth={1.6} /><span><Face id={quote.created_by} name={quote.sales_person_name} size={20} />Created by {quote.sales_person_name || 'another team member'}. This lead is yours now: you can view and send this quote, not change it.</span></div>}
       {priceRead && priceErr && profile?.role !== 'admin' && (
         <div className="err" role="alert">Could not check whether this price is approved, so sending is paused.<button type="button" onClick={() => reloadPrice()}>Try again</button></div>
       )}
@@ -364,7 +365,7 @@ export default function TcQuoteV2() {
           <summary>Campaign details<span className="chev"><ChevronRight size={18} strokeWidth={1.6} /></span></summary>
           <div className="kv"><span>Duration</span><b>{quoteDurationLabel(quote.quote_cities, quote.duration_months)}</b></div>
           <div className="kv"><span>Type</span><b>{quote.revenue_type === 'renewal' ? 'Renewal' : 'New'}</b></div>
-          <div className="kv"><span>Prepared by</span><b>{quote.created_by === profile?.id ? `${profile?.name || 'You'} (you)` : (quote.sales_person_name || '-')}</b></div>
+          <div className="kv"><span>Prepared by</span><b><Face id={quote.created_by} name={quote.sales_person_name} size={24} />{quote.created_by === profile?.id ? `${profile?.name || 'You'} (you)` : (quote.sales_person_name || '-')}</b></div>
           {cities.length > 0 && <>
             <div className="sh" style={{ marginTop: 10 }}><b>{quote.media_type === 'OTHER_MEDIA' ? 'Lines' : 'Cities'}</b></div>
             <div className="list">{cities.map((c, i) => {

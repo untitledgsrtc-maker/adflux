@@ -1,5 +1,6 @@
 // New office job card (design office_simple.html openTask), Safika trial. Every button calls the same work_* function the old
 // TaskDetailModal uses, with the same arguments; the server decides who may do what and says why not.
+import { Face } from '../work/Face'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Play, Pause, Check, Send, Undo2, FileText, Clock } from 'lucide-react'
@@ -157,7 +158,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
             ? <ShotView path={mine.finish_image} />
             : <><ShotPick file={shot} setFile={setShot} disabled={busy} />
                 {shot && <button type="button" className="btn y" style={{ width: '100%', marginTop: 8 }} disabled={busy} onClick={addShot}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Save screenshot</button>}</>}</>}
-        {d.parts.filter((p) => p.assignee_id !== uid && p.finish_image).map((p) => <div key={p.id}><div className="lbl">Screenshot from {niceName(nameOf(p.assignee_id)).split(' ')[0]}</div><ShotView path={p.finish_image} /></div>)}
+        {d.parts.filter((p) => p.assignee_id !== uid && p.finish_image).map((p) => <div key={p.id}><div className="lbl"><Face id={p.assignee_id} name={nameOf(p.assignee_id)} size={20} />Screenshot from {niceName(nameOf(p.assignee_id)).split(' ')[0]}</div><ShotView path={p.finish_image} /></div>)}
 
         {open && !task.template_id && <>
           <div className="lbl">Due day</div>
@@ -176,7 +177,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
 
         <div className="lbl">Comments</div>
         {d.comments.length === 0 && <p style={{ color: 'var(--muted)', fontSize: 13 }}>No comments yet.</p>}
-        {d.comments.map((c) => <div key={c.id} className="cm"><span className="av s" aria-hidden="true">{(nameOf(c.user_id) || '?')[0]}</span><div className="bb"><small>{nameOf(c.user_id)} · {fmtTime12(c.created_at)}</small>{c.body}</div></div>)}
+        {d.comments.map((c) => <div key={c.id} className="cm"><Face id={c.user_id} name={nameOf(c.user_id)} size={24} /><div className="bb"><small>{nameOf(c.user_id)} · {fmtTime12(c.created_at)}</small>{c.body}</div></div>)}
         <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
           <input className="fld" value={comment} maxLength={1000} placeholder="Write a comment" aria-label="Write a comment" onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sendComment() }} />
           <button type="button" className="btn y" aria-label="Send comment" disabled={busy || !comment.trim()} onClick={sendComment} style={{ flex: 'none' }}><Send size={18} strokeWidth={1.6} /></button>

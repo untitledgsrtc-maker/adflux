@@ -735,7 +735,7 @@ export function JoiningSheet({ r, onClose, onSaved }) {
           const body = <>
             <span className="bx" style={d ? on : undefined} />
             <span style={{ flex: 1, fontSize: 14, ...(d ? { color: 'var(--muted)', textDecoration: 'line-through' } : {}) }}>{j.title}
-              {j.assignee !== me && <><br /><small style={{ color: 'var(--muted)' }}>{names[j.assignee] || 'Someone else'} does this</small></>}</span>
+              {j.assignee !== me && <><br /><small style={{ color: 'var(--muted)' }}><Face id={names[j.assignee] && j.assignee} name={names[j.assignee]} size={20} />{names[j.assignee] || 'Someone else'} does this</small></>}</span>
             <small className={late ? 'late' : ''} style={late ? undefined : { color: 'var(--muted)' }}>{d ? 'done' : held ? 'postponed' : (late ? 'late · ' : '') + (j.due ? 'due ' + dmy(j.due) : '')}</small>
           </>
           return mine && !held

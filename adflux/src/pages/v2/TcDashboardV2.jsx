@@ -7,6 +7,7 @@
 //   leaderboard         = team_leaderboard_month via utils/teamLeaderboard (same as SalesDashboard)
 //   incentive card      = ProposedIncentiveCard (its own fetch)
 
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Loader2, Phone, ChevronRight, MapPin } from 'lucide-react'
@@ -265,8 +266,8 @@ export default function TcDashboardV2() {
         {d.board && !board.length && <p className="muted-note">No quotes sent this month yet.</p>}
         {board.map((r, i) => (
           <div className="kv" key={r.id}>
-            {sales ? <span><b>{i + 1}. {r.id === profile?.id ? `${r.name} (you)` : r.name}</b><br /><small>{r.sent} sent · {r.wonPaid} won</small></span>
-              : <span>{i + 1}. {r.id === profile?.id ? `${r.name} (you)` : r.name} · {r.sent} sent · {r.wonPaid} won</span>}
+            {sales ? <span><b>{i + 1}. <Face id={r.id} name={r.name} size={24} />{r.id === profile?.id ? `${r.name} (you)` : r.name}</b><br /><small>{r.sent} sent · {r.wonPaid} won</small></span>
+              : <span>{i + 1}. <Face id={r.id} name={r.name} size={24} />{r.id === profile?.id ? `${r.name} (you)` : r.name} · {r.sent} sent · {r.wonPaid} won</span>}
             <b className="num">{inr(r.wonPaidAmt)}</b>
           </div>
         ))}

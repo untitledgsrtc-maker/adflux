@@ -10,8 +10,8 @@
 // counts) + users (telecaller picker) + a leads count (campaign_id NOT NULL).
 // Touches NO existing flow, NO frozen table — admin/co_owner only.
 
-import { Face, NewUi } from '../../components/work/Face'
-import { useContext, useState, useEffect, useMemo } from 'react'
+import { Face } from '../../components/work/Face'
+import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Loader2, AlertTriangle, Inbox, X, Search, Download } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -29,7 +29,6 @@ const SOURCES = [
 const srcOf = (v) => SOURCES.find((s) => s.v === v) || { t: v, dot: 'var(--v2-ink-2, #6a7590)' }
 
 export default function CampaignsV2() {
-  const inNew = useContext(NewUi)
   const navigate = useNavigate()
   const profile = useAuthStore((s) => s.profile)
   const [loading, setLoading] = useState(true)
@@ -329,7 +328,7 @@ export default function CampaignsV2() {
                       <td style={td}>
                         {tn ? (
                           <span style={tcPill}>
-                            {inNew ? <Face id={c.default_telecaller_id} name={tn} size={22} /> : <span style={tcAv}>{tn.charAt(0).toUpperCase()}</span>}{tn}
+                            <Face id={c.default_telecaller_id} name={tn} size={22} />{tn}
                           </span>
                         ) : (
                           <span style={{ ...tcPill, color: 'var(--v2-ink-2)' }}>round-robin</span>
@@ -407,5 +406,4 @@ const btnGhost = { background: 'transparent', color: 'var(--v2-ink-1, #a9b3c7)',
 const th = { padding: '11px 16px', textAlign: 'left', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--v2-ink-2, #6a7590)', borderBottom: '1px solid var(--v2-line, #1f2b47)', whiteSpace: 'nowrap', background: 'rgba(255,255,255,.02)' }
 const td = { padding: '13px 16px', borderBottom: '1px solid var(--v2-line, #1f2b47)', fontSize: 13, color: 'var(--v2-ink-1, #a9b3c7)', verticalAlign: 'middle' }
 const tcPill = { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--v2-ink-1, #a9b3c7)', background: 'var(--v2-bg-2, #1a2742)', border: '1px solid var(--v2-line, #1f2b47)', padding: '3px 9px', borderRadius: 999 }
-const tcAv = { width: 18, height: 18, borderRadius: 999, background: 'var(--v2-blue-soft, rgba(96,165,250,0.16))', color: 'var(--v2-blue, #60a5fa)', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }
 const chip = (c) => ({ display: 'inline-flex', padding: '2px 8px', borderRadius: 999, fontSize: 12, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', background: c === 'GOVERNMENT' ? 'var(--v2-blue-soft, rgba(96,165,250,0.16))' : 'var(--v2-tint-yellow, rgba(255,230,0,0.14))', color: c === 'GOVERNMENT' ? 'var(--v2-blue, #60a5fa)' : 'var(--v2-yellow, #FFE600)' })

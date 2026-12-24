@@ -1,6 +1,7 @@
 // HR Approvals (design hr_simple.html ap() / noA() / addLv(), checklist A1-A9, AS1, AS2).
 // Leave saves copy LeavesAdminV2 (status flip / insert one row per day); forgotten time copies TeamWorkV2 (work_decide_time).
 // Score re-count needs no client call: trg_leaves_recompute_score does it on every status change.
+import { Face } from '../../components/work/Face'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import DateField from '../../components/work/DateField'
 import { Check, X, Plus, AlertTriangle, RotateCw, Users } from 'lucide-react'
@@ -122,7 +123,7 @@ export default function ApprovalsV2() {
     }))
     const all = [...leaveItems, ...timeItems].sort((a, b) => Date.parse(a.since) - Date.parse(b.since))
     const mineTime = data.decided.filter(x => x.decided_by === me?.id && istDay(x.decided_at) === today)
-      .map(x => ({ key: 'd' + x.id, name: name(x.user_id), what: 'Forgotten time', ok: x.status === 'approved' }))
+      .map(x => ({ key: 'd' + x.id, uid: x.user_id, name: name(x.user_id), what: 'Forgotten time', ok: x.status === 'approved' }))
     const approvedLv = data.monthLeaves.filter(l => l.status === 'approved' && l.leave_date.slice(0, 7) === monthStr).reduce((s, l) => s + (l.is_half_day ? 0.5 : 1), 0)
     const rejected = groupLeaves(data.monthLeaves.filter(l => l.status === 'rejected' && l.leave_date.slice(0, 7) === monthStr)).length + data.decided.filter(x => x.status === 'declined').length
     // Phase 928: decided leave of the picked month (histRows), for the picked person or everyone, newest first
@@ -150,7 +151,7 @@ export default function ApprovalsV2() {
         const r = await supabase.from('leaves').update(ok ? { status: 'approved' } : { status: 'rejected', admin_note: why || null }).in('id', item.g.ids).eq('status', 'pending').select('id')
         must(r)
         if (!r.data?.length) { toastSuccess('Already decided by someone else'); setSheet(null); load(); setBusy(false); return }
-        keepDone([{ ids: r.data.map(d => d.id), name: item.name, ok }, ...doneLv])
+        keepDone([{ ids: r.data.map(d => d.id), uid: item.uid, name: item.name, ok }, ...doneLv])
       } else must(await supabase.rpc('work_decide_time', { p_entry: item.t.id, p_approve: ok }))
       toastSuccess(ok ? `Approved · ${item.name} gets a message` : `Rejected · ${item.name} gets a message`)
       setSheet(null); load()
@@ -246,7 +247,7 @@ export default function ApprovalsV2() {
           <div className="box"><h3>Done today<span>{done.length}</span></h3>
             {done.length ? done.map((x, i) => (
               <div key={i} className="rr" style={{ cursor: 'default' }}>
-                <span style={{ flex: 1 }}><b style={{ color: 'var(--ink)' }}>{x.name}</b> · {x.what} · <span style={{ color: `var(--${x.ok ? 'green' : 'rose'}-t)`, fontWeight: 600 }}>{x.ok ? 'Approved' : 'Rejected'}</span></span>
+                <span style={{ flex: 1 }}><Face id={x.uid} name={x.name} size={24} /><b style={{ color: 'var(--ink)' }}>{x.name}</b> · {x.what} · <span style={{ color: `var(--${x.ok ? 'green' : 'rose'}-t)`, fontWeight: 600 }}>{x.ok ? 'Approved' : 'Rejected'}</span></span>
                 {x.ids && <button type="button" className="link" style={{ minHeight: 44 }} disabled={busy} onClick={() => undo(x)}>Undo</button>}
               </div>
             )) : <p className="note" style={{ marginTop: 0 }}>What you approve or reject shows here. You can undo a leave today.</p>}
