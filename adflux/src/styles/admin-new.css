@@ -648,9 +648,10 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 @media(max-width:860px){.adm-old .lead-root>[style*="position: sticky"]{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;border-radius:14px!important}}
 
 /* Phase 963.49 - one look for every page opened from the new admin: card colours, square buttons, no purple boxes or side stripes. Money tabs left alone (owner). */
-.adm-in,.adm-old :is(.pl-pay,.pl-approvals,.sl-leads){--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--surface-3:var(--v2-bg-2);--border:var(--v2-line);--border-strong:var(--v2-line-2)}
+.adm-in,.adm-old :is(.pl-pay,.pl-approvals,.sl-leads,.sl-quotes){--surface:var(--v2-bg-1);--surface-2:var(--v2-bg-2);--surface-3:var(--v2-bg-2);--border:var(--v2-line);--border-strong:var(--v2-line-2)}
 .adm-in :is(.lead-btn,.v2d-cta,.v2d-ghost,.btn-y),.adm-old .pl-approvals :is(.lead-btn,.v2d-cta,.v2d-ghost){min-height:44px;border-radius:var(--v2-r-sm)!important;box-shadow:none}
 .adm-in .v2d-tab-pill{min-height:44px}
+.adm-old .sl-leads .lead-card .lead-btn{min-height:44px;min-width:44px;border-radius:var(--v2-r-sm)}
 .adm-in :is(.lead-ai-card,.voice-card){background:var(--surface);border-color:var(--border);box-shadow:none}
 .adm-in .v2d-offer-hero{border-left:1px solid var(--border)!important}
 .adm-in .lead-stage-col::before{display:none}
