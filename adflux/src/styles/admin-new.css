@@ -808,3 +808,4 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-in .gt-seg button[aria-pressed="true"]{background:var(--v2-ink-0);color:var(--v2-bg-0);border-color:var(--v2-ink-0)}
 .adm-in .gt-btn.primary{background:none;border-color:var(--v2-line);color:var(--v2-ink-0)}
 .adm-in .gt-btn.primary:hover:not(:disabled){background:var(--v2-bg-2)}
+.adm-in .gt-list{min-height:420px}

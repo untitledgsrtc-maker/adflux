@@ -1192,12 +1192,12 @@ export default function GpsTrackV2() {
           { label: 'new leads', value: String(session?.daily_counters?.new_leads || 0) },
           { label: callBreakdown.stationMode ? 'station calls / all calls' : 'lead calls / all calls', value: `${callBreakdown.qualified} / ${callBreakdown.total}` },
           { label: 'GPS off · internet off', value: `${gpsOffEvents.length} · ${networkOffEvents.length}` },
-        ].filter((_, i) => !own || i === 1 || (i === 3 && !noMap))}
+        ].filter((_, i) => !own || i === 1).concat(own && !noMap ? [{ label: 'times GPS off', value: String(gpsOffEvents.length) }, { label: 'times internet off', value: String(networkOffEvents.length) }] : [])}
       />
       {own && !loading && <OwnTiles {...{ coverage, area, calls: callBreakdown, meetings: uniqueMeetingCount(activities), noMap }} />}
 
       {/* Phase 798: notes that used to sit under the old Distance figure */}
-      {(coverage.shiftH > 0.15 && coverage.pct < 60) || (stats.kmRaw && Math.abs(Number(stats.kmRaw) - Number(stats.km)) > Number(stats.km) * 0.1) ? (
+      {!noMap && ((coverage.shiftH > 0.15 && coverage.pct < 60) || (stats.kmRaw && Math.abs(Number(stats.kmRaw) - Number(stats.km)) > Number(stats.km) * 0.1)) ? (
         <div className="gt-note">
           {coverage.shiftH > 0.15 && coverage.pct < 60 && <span>Km undercounts while GPS is off ({coverage.pct}% of the shift tracked).</span>}
           {stats.kmRaw && Math.abs(Number(stats.kmRaw) - Number(stats.km)) > Number(stats.km) * 0.1 && (
@@ -1279,10 +1279,10 @@ export default function GpsTrackV2() {
           <section className="gt-card gt-side" aria-label="Day story">
             <div className="gt-ch">
               <h2>{rightView === 'act' ? 'Activity timeline' : 'Stops'}</h2>
-              <div className="gt-seg" role="group" aria-label="Show">
+              {!noMap && <div className="gt-seg" role="group" aria-label="Show">
                 <button type="button" aria-pressed={rightView === 'stops'} onClick={() => setRightView('stops')}>Stops · {steps.length}</button>
                 <button type="button" aria-pressed={rightView === 'act'} onClick={() => setRightView('act')}>Activity</button>
-              </div>
+              </div>}
             </div>
             <div className="gt-list">
               {rightView === 'act' ? (
@@ -1378,7 +1378,7 @@ function ReplayBar({ timeline, t, setT, playing, setPlaying }) {
 
 // Phase 963.62 - the owner's look: same numbers as the hero and AreaAndTrips, drawn as in the design.
 const hm = (m) => { const n = Math.round(m); return n >= 60 ? `${Math.floor(n / 60)} h ${n % 60} m` : `${n} m` }
-const at = (x) => new Date(x).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+const at = (x) => new Date(x).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
 const resultText = (o) => o === 'no_answer' ? 'Not answered' : o[0].toUpperCase() + o.slice(1).replace(/_/g, ' ')
 function OwnTiles({ coverage, area, calls, meetings, noMap }) {
   const out = area?.outstation
@@ -1391,13 +1391,13 @@ function OwnTiles({ coverage, area, calls, meetings, noMap }) {
     ['Location tracked', hm(coverage.trackedH * 60), 'green', MapPin, `of ${hm(coverage.shiftH * 60)} · ${coverage.pct}%`, coverage.pct],
     ['Meetings', meetings, 'violet', Users, 'done, not planned'],
     ['Calls', calls.qualified, 'blue', Phone, `10 seconds or longer · ${calls.total} in all`],
-    ['Home area', !area?.home ? 'Not set' : out?.is_outstation ? 'Outside' : out?.is_outstation === false ? 'Stayed in' : '-', 'amber', MapPin, out?.is_outstation ? hm(out.outstation_minutes || 0) : 'no outstation time'],
+    ['Home area', !area?.home ? 'Not set' : out?.is_outstation ? 'Outside' : out?.is_outstation === false ? 'Stayed in' : '-', 'amber', MapPin, !area?.home ? 'no home city saved' : out?.is_outstation ? hm(out.outstation_minutes || 0) : 'no outstation time'],
   ]} /></div></div>
 }
 function OwnAreaKm({ area, trips, onClaim }) {
   if (!area && !trips) return null
   const total = (trips || []).reduce((n, x) => n + x.km, 0), out = area?.outstation
-  return <div className="hrn"><div className="adm" style={{ marginTop: 16 }}><div className="dg c2">
+  return <div className="hrn"><div className="adm" style={{ marginTop: 16 }}><div className="dg c2" style={{ alignItems: 'start' }}>
     <Box title="Home area" side={area?.home ? `${area.home.name} · ${area.home.radiusKm} km circle` : 'not set'}>
       <Kv rows={[
         ...(out?.is_outstation != null ? [['Outstation', out.is_outstation ? hm(out.outstation_minutes || 0) : 'Stayed in home area']] : []),
