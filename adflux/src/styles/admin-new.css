@@ -87,7 +87,9 @@
 }
 /* Team page (design .tm-*) */
 .hrn .adm .tm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px;margin-bottom:16px}
-.hrn .adm .tm-card{margin:0;display:flex;flex-direction:column;gap:8px}
+.hrn .adm .tm-card{margin:0;display:flex;flex-direction:column;gap:8px;cursor:pointer}
+.hrn .adm .tm-card:hover{border-color:var(--muted)}
+.hrn .adm .tm-card.live{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
 .hrn .adm .tm-ch,.hrn .adm .tm-who{display:flex;align-items:center;gap:10px}
 .hrn .adm .tm-ch .tx,.hrn .adm .tm-who .tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .hrn .adm .tm-ch .tx span,.hrn .adm .tm-who small{font-size:12px;color:var(--muted)}

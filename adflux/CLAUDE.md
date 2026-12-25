@@ -22737,3 +22737,7 @@ Both fit at 1366x744. Fixed: Delete / Close no longer stack beside a long task t
 ## 963.60 · GSRTC government quote: change screens per station or in bulk (25-12-2026)
 
 Owner asked. Step 3 (Stations): the Screens column is now a box per station (placeholder = the station's own count) and Bulk edit has "Screens" + Apply to N selected. This quote only; the station master is untouched. State key `screens_override` in `station_overrides`; NO new DB column: `quote_cities.screens` (integer) stores the count used, and editing a draft rebuilds the override when it differs from `gsrtc_stations.screens_count`. So a draft keeps its saved count even if the master changes later (press reset on the row to take the new one). Steps 4, 5, save, proposal page, PDF and Copy all follow it. No SQL. Guardian: no blocker.
+
+## 963.61 · Team page: green border + tap a box for the map and day (25-12-2026)
+
+Owner's new Team page (`/a/team`) had lost two things the old TeamDashboardV2 has. Back now: a person who is checked in and not out (`c.state === 'in'`, sales and telecallers) has a green border; tapping anywhere on the box opens `/admin/gps/:id` (map + day), as do the Office and operations rows. Buttons inside the box keep their own action (`closest('button')` check). Rule: when an old page is redesigned, compare what a TAP on each box does, not only its look. Owner's page only, no SQL.

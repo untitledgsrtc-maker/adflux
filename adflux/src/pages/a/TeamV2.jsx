@@ -138,14 +138,14 @@ function Now({ nav, period, fix, setFix, tabs }) {
     <ChipRow label="Show" value={show} onPick={setShow} items={[['all', 'All'], ['not', 'Not in yet'], ['leave', 'On leave'], ['phone', 'Phone problem']]} />
     <div className="dg h">
       <div>
-        <section className="grp"><Gh title="Sales and telecallers" n={cards.length} note="tap a tile to open the list" />
+        <section className="grp"><Gh title="Sales and telecallers" n={cards.length} note="tap a box for the map and day, a number for its list" />
           {cards.length ? <div className="tm-cards">{cards.map(c => <Card key={c.id} c={c} onLeave={st[c.id] === 'leave'} {...{ nav, per }} onAlert={() => setAlertTo(c)} />)}</div> : <div className="lst"><p className="emp">No one in this list.</p></div>}
         </section>
         <section className="grp"><Gh title="Office and operations" n={office.length} />
-          <Wait v={here}>{() => <Table head={['Person', 'Today', '']} empty="No one in this list." rows={office.map(p => ({ key: p.id, cells: [
+          <Wait v={here}>{() => <Table head={['Person', 'Today', '']} empty="No one in this list." rows={office.map(p => ({ key: p.id, onClick: () => nav('/admin/gps/' + p.id), cells: [
             <span key="n" className="tm-who"><UserAvatar name={p.name} url={p.profile_image_url} userId={p.id} size={36} /><span className="tx"><b>{p.name}</b><small>{p.designation || p.role}</small></span></span>,
             <Tag key="t" c={(TODAY[p.today] || TODAY.not)[1]}>{(TODAY[p.today] || TODAY.not)[0]}{p.checkIn ? ' ' + clock(p.checkIn) : ''}</Tag>,
-            <button key="b" type="button" className="btn o sm" onClick={() => nav('/admin/gps/' + p.id)}>Open day</button>] }))} />}</Wait>
+            <button key="b" type="button" className="btn o sm" onClick={e => { e.stopPropagation(); nav('/admin/gps/' + p.id) }}>Open day</button>] }))} />}</Wait>
         </section>
       </div>
       <div className="tm-side">
@@ -201,8 +201,9 @@ function Card({ c, onLeave, per, nav, onAlert }) {
   const share = () => openWhatsApp(c.wa || '', [`*${c.name} · ${per}*`, c.tc ? `Calls: ${c.calls}/${c.callT}` : `Meetings: ${c.meet}/${c.meetT}`, c.tc ? `Qualified: ${c.qual}` : `New leads: ${c.leads}/${c.leadT}`,
     `Follow-ups done: ${c.fuDone}/${c.fuAll}`, `Overdue follow-ups: ${c.late}`, c.tc ? null : `Quote chase: ${c.qChase} · Payment chase: ${c.pChase}`,
     `This month: ${c.quotes[0]} quotes (${rs(c.quotes[1])}) · ${c.won[0]} won (${rs(c.won[1])})`].filter(Boolean).join('\n'))
+  // The whole box opens the person's map and day, like the old Team page. Buttons inside keep their own job; keyboard users have View track.
   return (
-    <div className="box tm-card">
+    <div className={'box tm-card' + (c.state === 'in' ? ' live' : '')} onClick={e => { if (!e.target.closest('button')) nav(track) }}>
       <div className="tm-ch"><UserAvatar name={c.name} url={c.photo} userId={c.id} size={44} /><div className="tx"><b>{c.name}</b><span>{ROLE[c.team_role] || c.team_role}{c.city ? ' · ' + c.city : ''}</span></div><Tag c={tag[1]}>{tag[0]}</Tag>
         <button type="button" className="icbtn" onClick={share} aria-label={`WhatsApp ${c.name} a summary`} title={c.wa ? 'Send this summary on WhatsApp' : 'No WhatsApp number saved. Pick the chat in WhatsApp.'}><MessageCircle size={18} strokeWidth={1.6} /></button></div>
       <div className="tm-pills"><Tag c="blue">{c.quotes[0]} quotes · {rs(c.quotes[1])}</Tag><Tag c="green">{c.won[0]} won · {rs(c.won[1])}</Tag>{c.none > 0 && <Tag c="amber">{c.none} no outcome</Tag>}</div>
