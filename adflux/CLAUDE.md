@@ -22729,3 +22729,7 @@ Owner: "Yes, switch". `isAdminNew` = role admin (the owner is the only admin log
 ## 963.58 · New admin checked at laptop size (25-12-2026)
 
 Every admin tab opened at 1366x744: no sideways page scroll, nothing cut off. Fixed: UserAvatar crops from the centre (Mayur's file is a tall phone screenshot with black bars, so `center top` showed black; all other current staff photos are square, unchanged; the photo itself is fine, no re-upload needed); People "HR to do today" shows photos of people who left (userId passed); People > Settings buttons beside the chips; quote page price columns fit; Evening chart numbers 8 px units (12+ drawn). Frontend only.
+
+## 963.59 · Task popup + day map checked at laptop size (25-12-2026)
+
+Both fit at 1366x744. Fixed: Delete / Close no longer stack beside a long task title (admin CSS only); day map shows "Operations" (was "ops_execution") and hides "(native call worker)" for the admin login only. Open, not touched: Gulshan's phone sent 7,000-11,000 location points a day on 22-24 Dec (other field staff about 300-900) with 0 km, and only 1 point on 25 Dec by 2:10 PM; cause not found.

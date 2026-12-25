@@ -793,3 +793,5 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .hrn .adm .chips-acts{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .adm-in .page:has(>.qd-head) .tw :is(th,td){padding-left:7px;padding-right:7px}
 }
+/* Phase 963.59: a long task title no longer stacks Delete and Close */
+@media(min-width:861px){.adm-old .wk-glass .wk-modal>.wk-row:first-child{flex-wrap:nowrap;align-items:flex-start}.adm-old .wk-glass .wk-modal>.wk-row:first-child>.wk-grp{flex:none;flex-wrap:nowrap}}

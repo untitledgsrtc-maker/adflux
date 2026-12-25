@@ -15,6 +15,7 @@
 // Distance: Haversine summed across consecutive pings. iOS PWA
 // foreground-only caveat acknowledged in §SQL phase30f comment.
 
+import { isAdminNew } from '../../utils/adminTrial'
 import { Face } from '../../components/work/Face'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -1140,7 +1141,7 @@ export default function GpsTrackV2() {
       <div className="gt-head">
         <div>
           <h1><Face id={user?.id} name={user?.name} size={36} />{user?.name || '—'}</h1>
-          <div className="gt-sub">{[user?.team_role || user?.role, user?.city, 'Rep day track'].filter(Boolean).join(' · ')}</div>
+          <div className="gt-sub">{[isAdminNew(profile) && user?.team_role === 'ops_execution' ? 'Operations' : user?.team_role || user?.role, user?.city, 'Rep day track'].filter(Boolean).join(' · ')}</div>
         </div>
         <div className="gt-right">
           <div className="gt-day" role="group" aria-label="Day">
@@ -1490,7 +1491,7 @@ function CallsCard({ callBreakdown, callRows, navigate, userId }) {
                 {dur && <> · <span className={d >= 10 ? 'gt-at g' : ''}>{dur}</span></>}
                 {c.outcome && <> · {c.outcome}</>}
               </span>
-              {c.notes && <span className="gt-w gt-cnote">{c.notes}</span>}
+              {c.notes && <span className="gt-w gt-cnote">{isAdminNew(profile) ? c.notes.replace(' (native call worker)', '') : c.notes}</span>}
             </span>
             <span className="gt-media">
               {showRec && <RecordingPlayer path={c.recording_url} />}
