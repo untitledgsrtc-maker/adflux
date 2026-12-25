@@ -73,8 +73,8 @@ export function TeamTop({ neat, teamSecs, members, running, parts, users, uid, p
   const report = (
     <div className="ban" style={{ borderColor: 'var(--line)', background: 'var(--card)' }}>
       <Send size={18} strokeWidth={1.6} aria-hidden="true" />
-      <span><b>Day report: {ids.filter((id) => shared.has(id)).length} of {ids.length} shared.</b> {!notYet.length ? 'Everyone has shared.' : neat ? <>Not yet: <People ids={notYet} nameOf={first} /></> : `Not yet: ${notYet.map(first).join(', ')}`}</span>
-      <span className="sp" style={{ flex: 1 }} />
+      <span style={neat ? { flex: 1 } : undefined}><b>Day report: {ids.filter((id) => shared.has(id)).length} of {ids.length} shared.</b> {!notYet.length ? 'Everyone has shared.' : neat ? <>Not yet: <People ids={notYet} nameOf={first} /></> : `Not yet: ${notYet.map(first).join(', ')}`}</span>
+      {!neat && <span className="sp" style={{ flex: 1 }} />}
       {canSend && notYet.length > 0 && <button type="button" className="btn o" disabled={busy} onClick={remindReport}>Remind {notYet.length}</button>}
     </div>
   )

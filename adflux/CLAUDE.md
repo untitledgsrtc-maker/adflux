@@ -22753,3 +22753,7 @@ Owner's new Team page (`/a/team`) had lost two things the old TeamDashboardV2 ha
 ## 963.64 · New admin checked on a phone again (25-12-2026)
 
 81 admin pages and tabs opened at 360 px: none scrolls sideways. Fixed in `admin-new.css` only: person without a photo has a circle on People > Team and Monthly pay, "Checked in" tag stays inside its row, Team > Evening action lists are numbered and the tip date has no box behind it, space above the mood chips on Team > Calls. 963.64.1: Money > Reconcile dates, the Leave form (People > Approvals) and the "To collect" label on Money > Accounts stay inside their boxes on a phone. Set-up > Companies: the brochure is a PDF, its always-broken picture preview is hidden for the admin (fix in MasterV2 AssetUploader if the co-owner page is ever redesigned). 963.64.2: names stay beside the photo in Approvals > History.
+
+## 963.65 · Laptop check of every new admin page (25-12-2026)
+
+People > Team: the list is ~796 px wide at 1440, just over the 760 px container limit, so the old uneven columns applied; the laptop rule now runs to 860 px with minmax(0,fr) columns, and the 963.64 phone rule is limited to max-width 1300 px. Money > Cost per lead: name stays beside the photo. Team > Office work "Day report" names use the full width (`neat` only). Ankit's photo is NOT a code fault: the stored file (1792738956844.jpg) is cut short (no JPEG end marker), Chrome cannot always decode it and shows initials; an older complete copy is 1792737942277.jpg in the same folder. Test at 1440 px, not only at the Mac's own 1512.
