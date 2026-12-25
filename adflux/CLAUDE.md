@@ -22747,3 +22747,5 @@ Owner's new Team page (`/a/team`) had lost two things the old TeamDashboardV2 ha
 `/admin/gps/:id` (GpsTrackV2) for the owner only (`isAdminNew`, `own` in the file): full page width, 4 tiles (Location tracked, Meetings, Calls, Home area), Home area and Km counted as their own boxes with one row per trip + "Open travel claim", plain call results ("Not answered"), tel-tap audit notes hidden, one time style. A telecaller with no location points gets a calls hero and no map. Same numbers as before; counting (section 33), km, map and queries untouched. co_owner, HR and heads see the old look. CSS under `.adm-in .gt`.
 
 963.62.2: UserAvatar keeps the initials under the photo, so a slow photo never shows as an empty circle (all logins).
+
+963.63: 51,260 false GPS points (22.3072, 73.1812, source interval; Ankit 19-22 Dec, Gulshan 22-24 Dec 2026) removed live on owner yes; copy in _bak_false_gps_p963 (RLS on, no policy). daily_ta untouched. Sender device not confirmed.
