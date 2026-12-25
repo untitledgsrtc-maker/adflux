@@ -827,3 +827,6 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 
 /* Phase 963.65 - laptop check: name stays beside its photo in Cost per lead */
 .adm-old .mo-cost td>span:has(>.face){white-space:nowrap}
+/* Phase 963.65.1 - Travel list on a laptop: date and name on one line */
+@media(min-width:1301px){.adm-old .pl-approvals .ta-days :is(td[data-label="Date"],td[data-label="Rep"]>span){white-space:nowrap}
+.adm-old .pl-approvals .ta-days :is(td,th){padding-left:10px!important;padding-right:10px!important}}
