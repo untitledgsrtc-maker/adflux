@@ -19,13 +19,17 @@ const DEFAULT_DAILY = 100
 const DEFAULT_DURATION = 10
 const DEFAULT_DAYS = 30
 
+// quote_cities.screens is an integer column: keep whole numbers of 1 or more, else empty.
+const wholeNumber = v => { const n = Math.floor(Number(v)); return n >= 1 ? String(n) : '' }
+
 /* Derive effective daily_spots / days / duration / monthly_cost
    for a single station given the current overrides for that station. */
 export function effectiveValues(s, override) {
   const daily    = (override?.daily_spots_override   ?? null) || DEFAULT_DAILY
   const duration = (override?.spot_duration_sec_override ?? null) || DEFAULT_DURATION
   const days     = (override?.days_override          ?? null) || DEFAULT_DAYS
-  const screens  = Number(s.screens_count) || 0
+  // Per-proposal screens; empty / 0 falls back to the station master.
+  const screens  = (override?.screens_override ?? null) || Number(s.screens_count) || 0
   // Phase 195 — per-proposal rate override (offer a discount off the master
   // DAVP grade rate). NULL / 0 falls back to the station master's rate.
   const rate     = (override?.rate_override ?? null) || Number(s.davp_per_slot_rate) || 0
@@ -55,6 +59,7 @@ export function Step3Stations({ data, onChange }) {
   // bulk-set SPOT DURATION (owner request).
   const [bulkOpen, setBulkOpen] = useState(false)
   const [bulkDuration, setBulkDuration] = useState('')
+  const [bulkScreens, setBulkScreens] = useState('')
 
   if (!loading && data.selected_station_ids === undefined && stations.length) {
     onChange({ selected_station_ids: stations.map(s => s.id) })
@@ -126,6 +131,16 @@ export function Step3Stations({ data, onChange }) {
     onChange({ station_overrides: next })
   }
 
+  // Bulk-set screens for every selected station (this proposal only, master untouched).
+  function applyBulkScreens() {
+    if (!selected.length || !bulkScreens) return
+    const next = { ...overrides }
+    for (const id of selected) {
+      next[id] = { ...(next[id] || {}), screens_override: Number(bulkScreens) }
+    }
+    onChange({ station_overrides: next })
+  }
+
   // Phase 195 — apply the per-grade rate to every SELECTED station whose
   // category matches a filled grade box. Only touches rate_override; the
   // daily/days/duration overrides + master rate for other grades stay intact.
@@ -152,7 +167,7 @@ export function Step3Stations({ data, onChange }) {
       <p className="govt-step__sub">
         Pick which stations to include. {selected.length} of {stations.length} selected.
         Combined monthly cost (1 month, before GST): <strong>₹{formatINREnglish(monthlySum)}</strong>.
-        Override Daily / Duration / Days per row if this proposal differs from the standard 100&nbsp;/&nbsp;10s&nbsp;/&nbsp;30d.
+        Change Screens / Daily / Duration / Days per row if this proposal differs from the station's own screens and the standard 100&nbsp;/&nbsp;10s&nbsp;/&nbsp;30d.
       </p>
 
       <div className="govt-list">
@@ -217,7 +232,28 @@ export function Step3Stations({ data, onChange }) {
             Daily + Duration in one compact row; Rate-by-grade below. */}
         {bulkOpen && (<>
         <div className="govt-list__bulk" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ color: 'var(--text)', fontWeight: 600 }}>Daily:</span>
+          <span style={{ color: 'var(--text)', fontWeight: 600 }}>Screens:</span>
+          <input
+            type="number" min="1" step="1" placeholder="10" aria-label="Screens for all selected stations"
+            value={bulkScreens}
+            onChange={e => setBulkScreens(wholeNumber(e.target.value))}
+            style={{
+              width: 90, textAlign: 'right',
+              background: 'var(--surface-2)',
+              border: '1px solid var(--border-strong, #475569)',
+              borderRadius: 6, padding: '7px 10px',
+              color: 'var(--text)', fontSize: 14, outline: 'none',
+            }}
+          />
+          <button
+            type="button"
+            onClick={applyBulkScreens}
+            disabled={selected.length === 0 || !bulkScreens}
+          >
+            Apply to {selected.length} selected
+          </button>
+
+          <span style={{ color: 'var(--text)', fontWeight: 600, marginLeft: 14 }}>Daily:</span>
           <input
             type="number" min="1" placeholder="150"
             value={bulkDaily}
@@ -331,6 +367,7 @@ export function Step3Stations({ data, onChange }) {
           const ov = overrides[s.id] || {}
           const v = effectiveValues(s, ov)
           const hasOverride =
+            ov.screens_override != null ||
             ov.daily_spots_override != null ||
             ov.spot_duration_sec_override != null ||
             ov.days_override != null ||
@@ -369,7 +406,21 @@ export function Step3Stations({ data, onChange }) {
               <span className="gsrtc-cell" data-label="Cat" style={{ textAlign: 'center' }}>
                 <span className={`govt-pill govt-pill--${s.category}`}>{s.category}</span>
               </span>
-              <span className="govt-list__pct gsrtc-cell" data-label="Screens">{s.screens_count}</span>
+              {/* Placeholder = the station's own screens; type a value for this proposal only. */}
+              <span className="gsrtc-cell" data-label="Screens">
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  aria-label={`Screens at ${s.station_name_en}`}
+                  placeholder={String(Number(s.screens_count) || 0)}
+                  value={ov.screens_override ?? ''}
+                  onChange={e => setOverride(s.id, 'screens_override', wholeNumber(e.target.value))}
+                  disabled={!isChecked}
+                  className="govt-input-cell"
+                  style={{ maxWidth: 70, textAlign: 'right' }}
+                />
+              </span>
               <span className="gsrtc-cell" data-label="Daily">
                 <input
                   type="number"

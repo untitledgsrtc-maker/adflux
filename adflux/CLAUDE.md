@@ -22733,3 +22733,7 @@ Every admin tab opened at 1366x744: no sideways page scroll, nothing cut off. Fi
 ## 963.59 · Task popup + day map checked at laptop size (25-12-2026)
 
 Both fit at 1366x744. Fixed: Delete / Close no longer stack beside a long task title (admin CSS only); day map shows "Operations" (was "ops_execution") and hides "(native call worker)" for the admin login only. Open, not touched: Gulshan's phone sent 7,000-11,000 location points a day on 22-24 Dec (other field staff about 300-900) with 0 km, and only 1 point on 25 Dec by 2:10 PM; cause not found.
+
+## 963.60 · GSRTC government quote: change screens per station or in bulk (25-12-2026)
+
+Owner asked. Step 3 (Stations): the Screens column is now a box per station (placeholder = the station's own count) and Bulk edit has "Screens" + Apply to N selected. This quote only; the station master is untouched. State key `screens_override` in `station_overrides`; NO new DB column: `quote_cities.screens` (integer) stores the count used, and editing a draft rebuilds the override when it differs from `gsrtc_stations.screens_count`. So a draft keeps its saved count even if the master changes later (press reset on the row to take the new one). Steps 4, 5, save, proposal page, PDF and Copy all follow it. No SQL. Guardian: no blocker.

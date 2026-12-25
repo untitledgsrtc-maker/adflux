@@ -101,7 +101,17 @@ export default function CreateGovtGsrtcLedV2() {
         .from('quote_cities')
         .select('*')
         .eq('quote_id', editingId)
+      // No screens_override column: a saved count that differs from the station master is the override.
+      const { data: master, error: mErr } = await supabase
+        .from('gsrtc_stations')
+        .select('id, screens_count')
       if (cancelled) return
+      if (mErr) {
+        setError('Could not load this draft for editing — ' + mErr.message)
+        setEditLoading(false)
+        return
+      }
+      const masterScreens = Object.fromEntries((master || []).map(s => [s.id, Number(s.screens_count) || 0]))
 
       const stationIds = (cities || []).map(c => c.ref_id).filter(Boolean)
       const overrides = {}
@@ -112,6 +122,7 @@ export default function CreateGovtGsrtcLedV2() {
         if (c.days_override              != null) ov.days_override              = c.days_override
         if (c.spot_duration_sec_override != null) ov.spot_duration_sec_override = c.spot_duration_sec_override
         if (c.rate_override              != null) ov.rate_override              = c.rate_override
+        if (c.screens && Number(c.screens) !== masterScreens[c.ref_id]) ov.screens_override = Number(c.screens)
         if (Object.keys(ov).length) overrides[c.ref_id] = ov
       })
 
@@ -173,12 +184,13 @@ export default function CreateGovtGsrtcLedV2() {
     const overrides = data.station_overrides || {}
     const monthlySum = selectedStations.reduce((sum, s) => {
       const ov = overrides[s.id] || {}
+      const screens = (ov.screens_override ?? null) || Number(s.screens_count) || 0
       const daily = ov.daily_spots_override ?? 100
       const days  = ov.days_override        ?? 30
       const dur   = ov.spot_duration_sec_override ?? 10   // Phase 247.4 — 10s slot ×1, 30s ×3
       // Phase 195 — per-proposal rate override; NULL/0 falls back to master.
       const rate  = (ov.rate_override ?? null) || Number(s.davp_per_slot_rate || 0)
-      const monthly = (Number(s.screens_count) || 0) * daily * days * rate * ((dur > 0 ? dur : 10) / 10)
+      const monthly = screens * daily * days * rate * ((dur > 0 ? dur : 10) / 10)
       return sum + monthly
     }, 0)
     const subtotal = monthlySum * months
@@ -272,6 +284,7 @@ export default function CreateGovtGsrtcLedV2() {
     // Per-station line items — including per-row overrides (Phase 7).
     const lineItems = selectedStations.map(s => {
       const ov       = overrides[s.id] || {}
+      const screens  = (ov.screens_override ?? null) || Number(s.screens_count) || 0
       const daily    = ov.daily_spots_override ?? 100
       const days     = ov.days_override ?? 30
       const duration = ov.spot_duration_sec_override ?? 10
@@ -281,7 +294,7 @@ export default function CreateGovtGsrtcLedV2() {
       const masterRate = Number(s.davp_per_slot_rate || 0)
       const rate       = (ov.rate_override ?? null) || masterRate
       // Phase 247.4 — spot-duration multiplier (rate is per 10s slot; 30s ×3).
-      const monthly  = (Number(s.screens_count) || 0) * daily * days * rate * ((duration > 0 ? duration : 10) / 10)
+      const monthly  = screens * daily * days * rate * ((duration > 0 ? duration : 10) / 10)
       const lineTotal = monthly * months
       return {
         quote_id:     quote.id,
@@ -293,7 +306,7 @@ export default function CreateGovtGsrtcLedV2() {
         qty:          months,
         unit_rate:    rate,
         amount:       lineTotal,
-        screens:      s.screens_count || 0,
+        screens,
         grade:        s.category,
         listed_rate:  masterRate,
         offered_rate: rate,
