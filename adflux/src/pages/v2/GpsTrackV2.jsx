@@ -17,6 +17,7 @@
 
 import { isAdminNew } from '../../utils/adminTrial'
 import { Face } from '../../components/work/Face'
+import { Box, Kv, Tiles } from '../a/adminUi'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, MapPin, ChevronDown, ChevronLeft, ChevronRight, Play, Pause, Users, LogIn, LogOut, LocateOff, WifiOff, Trash2, ArrowRightLeft, Phone, PhoneIncoming, PhoneOutgoing, PhoneMissed, Mic, MessageCircle, StickyNote, Radio } from 'lucide-react'
@@ -1130,6 +1131,8 @@ export default function GpsTrackV2() {
   const todayISO = istTodayISO()
   const goDay = (d) => { setDateOpen(false); if (d && d !== targetDate) navigate(`/admin/gps/${userId}/${d}`) }
   const cur = steps[stepIdx]
+  const own = isAdminNew(profile)                    // the owner's new look (design admin_minimal.html, "day track")
+  const noMap = own && !pings.length && user?.team_role === 'telecaller'   // telecallers sit in the office: calls, no map
   const durTxt = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`)
   const stepSub = (st) => st ? [fmtT(st.t) + (st.end ? ` – ${fmtT(st.end)}` : ''), st.title, st.minutes ? durTxt(st.minutes) : null].filter(Boolean).join(' · ') : ''
 
@@ -1178,8 +1181,8 @@ export default function GpsTrackV2() {
 
       <V2Hero
         eyebrow={`Day · ${fmtT(session?.check_in_at) || '—'} to ${fmtT(session?.check_out_at) || (session?.check_in_at ? 'still working' : '—')}`}
-        value={`${displayKm} km`}
-        label={[
+        value={noMap ? `${callBreakdown.qualified} calls` : `${displayKm} km`}
+        label={noMap ? 'Telecallers work from the office. Their location is not tracked, so there is no map or km.' : [
           coverage.shiftH > 0.15 ? `Location tracked ${coverage.trackedH.toFixed(1)} of ${coverage.shiftH.toFixed(1)} h (${coverage.pct}%)` : null,
           health ? (health.ok ? 'tracking healthy' : health.issues.join(' · ')) : null,
         ].filter(Boolean).join(' · ') || `${stats.pings} location points`}
@@ -1189,8 +1192,9 @@ export default function GpsTrackV2() {
           { label: 'new leads', value: String(session?.daily_counters?.new_leads || 0) },
           { label: callBreakdown.stationMode ? 'station calls / all calls' : 'lead calls / all calls', value: `${callBreakdown.qualified} / ${callBreakdown.total}` },
           { label: 'GPS off · internet off', value: `${gpsOffEvents.length} · ${networkOffEvents.length}` },
-        ]}
+        ].filter((_, i) => !own || i === 1 || (i === 3 && !noMap))}
       />
+      {own && !loading && <OwnTiles {...{ coverage, area, calls: callBreakdown, meetings: uniqueMeetingCount(activities), noMap }} />}
 
       {/* Phase 798: notes that used to sit under the old Distance figure */}
       {(coverage.shiftH > 0.15 && coverage.pct < 60) || (stats.kmRaw && Math.abs(Number(stats.kmRaw) - Number(stats.km)) > Number(stats.km) * 0.1) ? (
@@ -1209,8 +1213,8 @@ export default function GpsTrackV2() {
       {loading ? (
         <div className="gt-card gt-empty">Loading the day…</div>
       ) : (
-        <div className="gt-grid">
-          <section className="gt-card" aria-label="Route">
+        <div className="gt-grid" style={noMap ? { gridTemplateColumns: 'minmax(0,1fr)' } : undefined}>
+          {!noMap && <section className="gt-card" aria-label="Route">
             <div className="gt-ch">
               <h2>Route</h2>
               <div className="gt-seg" role="group" aria-label="Show on map">
@@ -1267,10 +1271,10 @@ export default function GpsTrackV2() {
                   <span><i className="sw ring" />Home area</span>
                   <span>Teardrop pin = meeting, colour = outcome</span>
                 </div>
-                <AreaAndTrips area={area} trips={trips} />
+                {!own && <AreaAndTrips area={area} trips={trips} />}
               </div>
             </>)}
-          </section>
+          </section>}
 
           <section className="gt-card gt-side" aria-label="Day story">
             <div className="gt-ch">
@@ -1304,6 +1308,7 @@ export default function GpsTrackV2() {
         </div>
       )}
 
+      {own && !loading && !noMap && <OwnAreaKm area={area} trips={trips} onClaim={() => navigate(`/a/people/approvals?sub=ta&user=${userId}`)} />}
       {!loading && (
         <RepDaySections part="rest" session={session} activities={activities} voiceLogs={voiceLogs}
           gpsOffEvents={gpsOffEvents} networkOffEvents={networkOffEvents} stageLog={stageLog} quoteDeletes={quoteDeletes}
@@ -1369,6 +1374,43 @@ function ReplayBar({ timeline, t, setT, playing, setPlaying }) {
       )}
     </div>
   )
+}
+
+// Phase 963.62 - the owner's look: same numbers as the hero and AreaAndTrips, drawn as in the design.
+const hm = (m) => { const n = Math.round(m); return n >= 60 ? `${Math.floor(n / 60)} h ${n % 60} m` : `${n} m` }
+const at = (x) => new Date(x).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+const resultText = (o) => o === 'no_answer' ? 'Not answered' : o[0].toUpperCase() + o.slice(1).replace(/_/g, ' ')
+function OwnTiles({ coverage, area, calls, meetings, noMap }) {
+  const out = area?.outstation
+  return <div className="hrn"><div className="adm" style={{ marginTop: 16 }}><Tiles items={noMap ? [
+    ['Calls', calls.qualified, 'blue', Phone, '10 seconds or longer'],
+    ['Connected', calls.connectedQualified, 'green', Phone, 'of these calls'],
+    ['Not answered', calls.noAnswer, 'amber', Phone, 'no answer'],
+    ['Missed', calls.missed, 'rose', PhoneMissed, 'not picked up'],
+  ] : [
+    ['Location tracked', hm(coverage.trackedH * 60), 'green', MapPin, `of ${hm(coverage.shiftH * 60)} · ${coverage.pct}%`, coverage.pct],
+    ['Meetings', meetings, 'violet', Users, 'done, not planned'],
+    ['Calls', calls.qualified, 'blue', Phone, `10 seconds or longer · ${calls.total} in all`],
+    ['Home area', !area?.home ? 'Not set' : out?.is_outstation ? 'Outside' : out?.is_outstation === false ? 'Stayed in' : '-', 'amber', MapPin, out?.is_outstation ? hm(out.outstation_minutes || 0) : 'no outstation time'],
+  ]} /></div></div>
+}
+function OwnAreaKm({ area, trips, onClaim }) {
+  if (!area && !trips) return null
+  const total = (trips || []).reduce((n, x) => n + x.km, 0), out = area?.outstation
+  return <div className="hrn"><div className="adm" style={{ marginTop: 16 }}><div className="dg c2">
+    <Box title="Home area" side={area?.home ? `${area.home.name} · ${area.home.radiusKm} km circle` : 'not set'}>
+      <Kv rows={[
+        ...(out?.is_outstation != null ? [['Outstation', out.is_outstation ? hm(out.outstation_minutes || 0) : 'Stayed in home area']] : []),
+        ...(area?.visits || []).map((v) => [v.city_name, `${at(v.first_in)} to ${at(v.last_out)}`]),
+      ]} />
+      {!area?.visits?.length && <p className="note">No city visit recorded.</p>}
+    </Box>
+    <Box title="Km counted" side="for pay">
+      {trips?.length ? <Kv rows={[...trips.map((x, i) => [`Trip ${i + 1} · ${at(x.start)} to ${at(x.end)}`, `${x.km.toFixed(1)} km`]), ['Total', `${total.toFixed(1)} km`]]} /> : null}
+      <p className="note">{trips?.length ? "The numbered yellow dots on the map mark where each trip starts." : 'No travel counted.'}</p>
+      <button type="button" className="btn o sm" onClick={onClaim}>Open travel claim</button>
+    </Box>
+  </div></div></div>
 }
 
 // Phase 771.5: where the km was counted (each trip: from - to, km) and the home area / outstation.
@@ -1489,16 +1531,16 @@ function CallsCard({ callBreakdown, callRows, navigate, userId }) {
               <span className="gt-w">
                 <span style={{ textTransform: 'capitalize' }}>{dir}</span>
                 {dur && <> · <span className={d >= 10 ? 'gt-at g' : ''}>{dur}</span></>}
-                {c.outcome && <> · {c.outcome}</>}
+                {c.outcome && <> · {isAdminNew(profile) ? resultText(c.outcome) : c.outcome}</>}
               </span>
-              {c.notes && <span className="gt-w gt-cnote">{isAdminNew(profile) ? c.notes.replace(' (native call worker)', '') : c.notes}</span>}
+              {c.notes && !(isAdminNew(profile) && c.notes.startsWith('tel-tap audit')) && <span className="gt-w gt-cnote">{isAdminNew(profile) ? c.notes.replace(' (native call worker)', '') : c.notes}</span>}
             </span>
             <span className="gt-media">
               {showRec && <RecordingPlayer path={c.recording_url} />}
               {showNote && <CallInsightNote callId={c.id} durationSeconds={d} note={note} onChanged={loadNotes} canWrite={isPrivileged} />}
               {!showRec && !showNote && <span className="gt-w">No recording</span>}
             </span>
-            <span className="gt-tm">{time}</span>
+            <span className="gt-tm">{isAdminNew(profile) ? at(c.call_at) : time}</span>
             </div>
           )
         })}

@@ -22741,3 +22741,7 @@ Owner asked. Step 3 (Stations): the Screens column is now a box per station (pla
 ## 963.61 · Team page: green border + tap a box for the map and day (25-12-2026)
 
 Owner's new Team page (`/a/team`) had lost two things the old TeamDashboardV2 has. Back now: a person who is checked in and not out (`c.state === 'in'`, sales and telecallers) has a green border; tapping anywhere on the box opens `/admin/gps/:id` (map + day), as do Office and operations rows for people whose phone sends location (Ankit, Gulshan); other office rows open `/work-profile?user=` (their map day is always empty). Buttons inside the box keep their own action (`closest('button')` check). Rule: when an old page is redesigned, compare what a TAP on each box does, not only its look. Owner's page only, no SQL.
+
+## 963.62 · One person's day page in the new look (25-12-2026)
+
+`/admin/gps/:id` (GpsTrackV2) for the owner only (`isAdminNew`, `own` in the file): full page width, 4 tiles (Location tracked, Meetings, Calls, Home area), Home area and Km counted as their own boxes with one row per trip + "Open travel claim", plain call results ("Not answered"), tel-tap audit notes hidden, one time style. A telecaller with no location points gets a calls hero and no map. Same numbers as before; counting (section 33), km, map and queries untouched. co_owner, HR and heads see the old look. CSS under `.adm-in .gt`.

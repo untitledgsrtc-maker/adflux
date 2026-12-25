@@ -797,3 +797,14 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 }
 /* Phase 963.59: a long task title no longer stacks Delete and Close */
 @media(min-width:861px){.adm-old .wk-glass .wk-modal>.wk-row:first-child{flex-wrap:nowrap;align-items:flex-start}.adm-old .wk-glass .wk-modal>.wk-row:first-child>.wk-grp{flex:none;flex-wrap:nowrap}}
+
+/* Phase 963.62 - one person's day (/admin/gps) in the owner's look. */
+.adm-in .gt{max-width:none;padding:0 0 32px}
+.adm-in .gt-card{border-radius:var(--v2-r)}
+.adm-in .gt-ch{border-bottom:0;padding:16px}
+.adm-in .gt-ch h2{font:700 12px var(--font-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--v2-ink-1)}
+.adm-in .gt-seg{background:none;border:0;padding:0;gap:8px;flex-wrap:wrap}
+.adm-in .gt-seg button{min-height:38px;border:1px solid var(--v2-line);border-radius:999px;color:var(--v2-ink-1)}
+.adm-in .gt-seg button[aria-pressed="true"]{background:var(--v2-ink-0);color:var(--v2-bg-0);border-color:var(--v2-ink-0)}
+.adm-in .gt-btn.primary{background:none;border-color:var(--v2-line);color:var(--v2-ink-0)}
+.adm-in .gt-btn.primary:hover:not(:disabled){background:var(--v2-bg-2)}
