@@ -124,6 +124,8 @@ function Now({ nav, period, fix, setFix, tabs }) {
 
   const ids = new Set(d.cards.map(c => c.id)), cards = d.cards.filter(c => keep(c.id)), inn = d.cards.filter(c => c.state === 'in').length, notCheck = d.cards.filter(c => c.state === 'not').length
   const office = (here?.list || []).filter(p => !ids.has(p.id) && keep(p.id))
+  // a phone that sends location has a map day; the rest have hours, score and tasks
+  const dayOf = (id) => phone[id] ? '/admin/gps/' + id : '/work-profile?user=' + id
   const bad = d.phones.filter(badPhone), per = periodText(period)
   return <>
     {error && <Failed retry={load} />}
@@ -142,10 +144,10 @@ function Now({ nav, period, fix, setFix, tabs }) {
           {cards.length ? <div className="tm-cards">{cards.map(c => <Card key={c.id} c={c} onLeave={st[c.id] === 'leave'} {...{ nav, per }} onAlert={() => setAlertTo(c)} />)}</div> : <div className="lst"><p className="emp">No one in this list.</p></div>}
         </section>
         <section className="grp"><Gh title="Office and operations" n={office.length} />
-          <Wait v={here}>{() => <Table head={['Person', 'Today', '']} empty="No one in this list." rows={office.map(p => ({ key: p.id, onClick: () => nav('/admin/gps/' + p.id), cells: [
+          <Wait v={here}>{() => <Table head={['Person', 'Today', '']} empty="No one in this list." rows={office.map(p => ({ key: p.id, onClick: () => nav(dayOf(p.id)), cells: [
             <span key="n" className="tm-who"><UserAvatar name={p.name} url={p.profile_image_url} userId={p.id} size={36} /><span className="tx"><b>{p.name}</b><small>{p.designation || p.role}</small></span></span>,
             <Tag key="t" c={(TODAY[p.today] || TODAY.not)[1]}>{(TODAY[p.today] || TODAY.not)[0]}{p.checkIn ? ' ' + clock(p.checkIn) : ''}</Tag>,
-            <button key="b" type="button" className="btn o sm" onClick={e => { e.stopPropagation(); nav('/admin/gps/' + p.id) }}>Open day</button>] }))} />}</Wait>
+            <button key="b" type="button" className="btn o sm" onClick={e => { e.stopPropagation(); nav(dayOf(p.id)) }}>{phone[p.id] ? 'Open day' : 'Open profile'}</button>] }))} />}</Wait>
         </section>
       </div>
       <div className="tm-side">
