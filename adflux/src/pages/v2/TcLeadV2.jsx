@@ -14,7 +14,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Phone, MessageCircle, FileText, MoreHorizontal, Clock, Repeat, Plus, StickyNote, CalendarDays,
   Presentation, Mail, Contact, Share2, ChevronRight, ChevronDown, Loader2, MapPin, Trash2, Eye, MessageSquare,
-  CircleCheck, PhoneOff, Pencil, XCircle,
+  CircleCheck, PhoneOff, Pencil, XCircle, RotateCcw,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
@@ -272,6 +272,23 @@ export default function TcLeadV2() {
     } catch (e) { setSheetErr('Could not save. Check the internet and try again.') }
     finally { setBusy(false); sheetRef.current = false }
   }
+  // Won lead back to Working so a repeat order can be booked (Phase 965). The won quote stays won,
+  // so the sale and pay are untouched; reopened_at/by match the Phase 848 Lost reopen tag.
+  async function reopenWon() {
+    setMore(false)
+    if (sheetRef.current) return
+    const ok = await confirmDialog({ title: 'Reopen this lead?', message: 'It goes back to Working so you can book a meeting or call again. The won quote stays won.', confirmLabel: 'Reopen' })
+    if (!ok) return
+    sheetRef.current = true
+    try {
+      const { data, error } = await supabase.from('leads').update({ stage: 'Working', reopened_at: new Date().toISOString(), reopened_by: profile?.id, updated_at: new Date().toISOString() }).eq('id', lead.id).eq('stage', 'Won').select('id')
+      if (error || !data?.length) { toastError(error, 'Could not reopen. ' + (error?.message || 'You may not be allowed to change this lead.')); return }
+      const { error: aErr } = await supabase.from('lead_activities').insert([{ lead_id: lead.id, activity_type: 'status_change', notes: 'Stage → Working · Reopened from Won', created_by: profile?.id }])
+      if (aErr) toastError(aErr, 'Reopened, but the history line did not save.')
+      toastSuccess('Lead reopened.'); load()
+    } catch (e) { toastError(e, 'Could not reopen. Check the internet and try again.') }
+    finally { sheetRef.current = false }
+  }
   async function saveNote() {
     if (sheetRef.current) return
     const n = noteDraft.trim()
@@ -432,6 +449,7 @@ export default function TcLeadV2() {
     [Share2, ...fullPage('Upload a file')],
   ]
   if (lead && !['Lost', 'Won'].includes(lead.stage)) MORE.push([XCircle, 'Mark as lost', () => { setMore(false); setSheetErr(''); setLostWhy('') }])
+  if (lead?.stage === 'Won') MORE.push([RotateCcw, 'Reopen lead', reopenWon])
   const desk = typeof window !== 'undefined' && window.matchMedia('(min-width: 1000px)').matches
   const kv = (k, v) => <div className="kv"><span>{k}</span>{v ? <b>{v}</b> : <b className="add-t">Add</b>}</div>
 
