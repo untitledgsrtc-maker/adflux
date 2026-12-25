@@ -63,8 +63,10 @@ export default function AdminPeopleV2() {
         ]} />}
       </>)}
       <Tabs value={tab} onPick={v => go(v)} items={[['team', 'Team', d?.people], ['pay', 'Monthly pay'], ['approvals', 'Approvals', d?.wait.total], ['profit', 'Profitability'], ['settings', 'Settings'], ['hiring', 'Hiring']]} />
-      {subs && <ChipRow label="Show" value={sub} onPick={v => go(tab, v)} items={subs.map(([v, l, n]) => [v, n ? `${l} ${n}` : l])} />}
-      {tab === 'settings' && <div className="acts-top"><button type="button" className="btn o" onClick={() => nav('/h/roles')}>Roles and rules</button><button type="button" className="btn o" onClick={() => nav('/hr/new-user')}>Add person</button></div>}
+      <div className="chips-acts">
+        {subs && <ChipRow label="Show" value={sub} onPick={v => go(tab, v)} items={subs.map(([v, l, n]) => [v, n ? `${l} ${n}` : l])} />}
+        {tab === 'settings' && <div className="acts-top"><button type="button" className="btn o" onClick={() => nav('/h/roles')}>Roles and rules</button><button type="button" className="btn o" onClick={() => nav('/hr/new-user')}>Add person</button></div>}
+      </div>
     </Page>
     <div className={tab === 'team' ? 'pl-split' : undefined}>
       <Old><div className={'pl-' + tab}><Suspense fallback={null}><Tool key={tab + sub + month} embedded startMonth={month} chips /></Suspense></div></Old>

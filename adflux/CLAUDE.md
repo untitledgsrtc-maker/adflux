@@ -22725,3 +22725,7 @@ All /a pages, inside tabs, Set-up lists, a lead, a quote and safe popups opened 
 ## 963.57 · Admin switched to the new pages (25-12-2026)
 
 Owner: "Yes, switch". `isAdminNew` = role admin (the owner is the only admin login; co_owner stays on the old pages, section 42). /dashboard and /v2/dashboard links, bookmarks and notifications open /a/dashboard; the old dashboard and its menu stay at `/dashboard?old=1` (More > Old dashboard). Old page files are NOT deleted: co_owner and other roles still use them, and /a pages reuse them. Undo = put the owner-only test back in `utils/adminTrial.js` or drop AdminNewRedirect.
+
+## 963.58 · New admin checked at laptop size (25-12-2026)
+
+Every admin tab opened at 1366x744: no sideways page scroll, nothing cut off. Fixed: UserAvatar crops from the centre (Mayur's file is a tall phone screenshot with black bars, so `center top` showed black; all other current staff photos are square, unchanged; the photo itself is fine, no re-upload needed); People "HR to do today" shows photos of people who left (userId passed); People > Settings buttons beside the chips; quote page price columns fit; Evening chart numbers 8 px units (12+ drawn). Frontend only.

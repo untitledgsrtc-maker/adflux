@@ -357,7 +357,7 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .cm:not(.cm-whatsapp)>div>div:first-child button[style*="--v2-yellow"],.adm-old .cm-send :is(a,button[style*="height: 38px"]:has(.lucide-plus))[style*="--v2-yellow"]{background:none!important;color:var(--v2-ink-0)!important;border:1px solid var(--v2-line)!important;border-radius:12px!important;min-height:44px}
 .adm-old .cm-boards div[style*="font-size: 24px"]{color:var(--v2-ink-0)!important;font-size:20px!important}
 /* Evening chart grows with the screen, so its numbers must not (12 px drawn at twice the size) */
-@media(min-width:1200px){.adm-old .ofn svg text{font-size:7px}}
+@media(min-width:1200px){.adm-old .ofn svg text{font-size:8px}}
 /* Groups: picked chips are white like every other chip */
 .adm-old .cm-groups button[style*="--v2-yellow"][style*="999px"]{background:var(--v2-ink-0)!important;border-color:var(--v2-ink-0)!important;color:var(--v2-bg-0)!important}
 /* Phone: title shown once, head buttons keep their words, follow-up buttons two by two, short cost heading */
@@ -787,4 +787,9 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .su.auto .govt-table{min-width:540px}
 .adm-old :is(.staff-table,.govt-table,.qr-row) td button,.adm-old td select{min-height:36px!important}
 .adm-old .sl-followups .lead-root>details{margin-top:20px}
+}
+/* Phase 963.58 laptop check: Settings buttons sit beside the chips; a quote's price columns fit without scrolling */
+@media(min-width:861px){
+.hrn .adm .chips-acts{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.adm-in .page:has(>.qd-head) .tw :is(th,td){padding-left:7px;padding-right:7px}
 }

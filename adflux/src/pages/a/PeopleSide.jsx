@@ -43,7 +43,7 @@ export default function PeopleSide() {
   return <>
     <Box title="HR · to do today" side="oldest first">
       {todo.length ? (all ? todo : todo.slice(0, 4)).map(x => { const [label, sub] = BTN[x.kind] || ['Open', null]; return (
-        <div key={x.key} className="upr"><UserAvatar name={x.who} url={d.photo[x.uid]} style={{ width: 32, height: 32, borderRadius: '50%', flex: 'none' }} />
+        <div key={x.key} className="upr"><UserAvatar name={x.who} url={d.photo[x.uid]} userId={x.uid} style={{ width: 32, height: 32, borderRadius: '50%', flex: 'none' }} />
           <div className="tx"><b>{x.who}</b><span>{x.kind} · {waitText(x.since)}</span></div>
           <button type="button" className="btn o sm" onClick={() => nav(x.open || (sub ? '/a/people/approvals?sub=' + sub : '/a/approvals?tab=people'))}>{x.openLabel || label}</button></div>) })
         : <p className="emp"><CheckCircle2 size={16} strokeWidth={1.6} /> All caught up. Nothing waiting.</p>}
