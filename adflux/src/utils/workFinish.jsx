@@ -88,5 +88,5 @@ export async function workRpc(name, args) {
   const { data: n } = await supabase.from('work_task_parts').select('task:work_tasks(note)').eq('id', args.p_part).maybeSingle()
   const line = await askProof(early ? msg.replace(/^.*EARLY_REASON_NEEDED:\s*/, '') : n?.task?.note || '')
   if (!line) return { data: null, error: { message: 'Not finished. Write one line of what you did to finish this task.' } }
-  return supabase.rpc('work_finish_part', { p_part: args.p_part, p_note: line, p_image: args.p_image ?? null })
+  return workRpc('work_finish_part', { p_part: args.p_part, p_note: line, p_image: args.p_image ?? null })   // may still ask for a screenshot (Phase 956)
 }
