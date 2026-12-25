@@ -22749,3 +22749,7 @@ Owner's new Team page (`/a/team`) had lost two things the old TeamDashboardV2 ha
 963.62.2: UserAvatar keeps the initials under the photo, so a slow photo never shows as an empty circle (all logins).
 
 963.63: 51,260 false GPS points (22.3072, 73.1812, source interval; Ankit 19-22 Dec, Gulshan 22-24 Dec 2026) removed live on owner yes; copy in _bak_false_gps_p963 (RLS on, no policy). daily_ta untouched. Sender device not confirmed.
+
+## 963.64 · New admin checked on a phone again (25-12-2026)
+
+81 admin pages and tabs opened at 360 px: none scrolls sideways. Fixed in `admin-new.css` only: person without a photo has a circle on People > Team and Monthly pay, "Checked in" tag stays inside its row, Team > Evening action lists are numbered and the tip date has no box behind it, space above the mood chips on Team > Calls.

@@ -809,3 +809,10 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-in .gt-btn.primary{background:none;border-color:var(--v2-line);color:var(--v2-ink-0)}
 .adm-in .gt-btn.primary:hover:not(:disabled){background:var(--v2-bg-2)}
 .adm-in .gt-list{min-height:420px}
+
+/* Phase 963.64 - phone check: initials circle on People and Monthly pay, check-in tag inside its row, Evening list numbers and date, space above the mood chips */
+.adm-old :is(.tt-who,.pt-who)>span:first-child{background:var(--v2-bg-2);border:1px solid var(--v2-line);color:var(--v2-ink-0);font-size:13px;font-weight:700}
+@container (max-width:760px){.adm-old .pl-team .tt-row{grid-template-columns:minmax(0,1fr) auto}.adm-old .pl-team .tt-bar{width:64px}}
+.adm-old .ofn ol>li{list-style:decimal}
+.adm-old .ofn span[style*="color: var(--subtle)"]{background:none!important}
+.hrn .adm .pt+.fc.wrap{margin-top:12px}
