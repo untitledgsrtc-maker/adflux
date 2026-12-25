@@ -822,3 +822,5 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 .adm-old .mo-home div[style*="letter-spacing: 0.1em"]{letter-spacing:.04em!important}}
 /* the brochure is a PDF, so its picture preview can never load */
 .adm-old .su.companies img[alt="brochure preview"]{display:none}
+/* a person's name stays beside the photo in narrow tables (Approvals > History) */
+.hrn .adm td>b:has(>.face){display:flex;align-items:center}
