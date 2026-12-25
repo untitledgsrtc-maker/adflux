@@ -18,9 +18,9 @@ export default function UserAvatar({ name, url: urlProp, userId, size, className
     // never stretch into an oval inside a grid / flex / overlapped stack. The look (colours, size) still comes from className / size / style.
     <span className={className || (style || size ? '' : 'ua-default')} title={title || name || undefined}
       style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: '50%', flexShrink: 0, aspectRatio: '1 / 1', boxSizing: 'border-box', ...box, ...style }}>
-      {showImg
-        ? <img src={url} alt="" onError={() => setBroken(true)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', display: 'block', borderRadius: '50%' }} />
-        : initialsFrom(name)}
+      {/* initials stay underneath, so a slow photo never leaves an empty circle */}
+      {initialsFrom(name)}
+      {showImg && <img src={url} alt="" onError={() => setBroken(true)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', display: 'block', borderRadius: '50%' }} />}
     </span>
   )
 }
