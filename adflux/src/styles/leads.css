@@ -357,6 +357,21 @@ details.tc-accordion[open] > summary.lead-card-head .tc-acc-chev { transform: ro
 }
 
 /* ─── Lead table ─── */
+/* Phase 963.68 - admin Leads filters in two rows: search, person, date, Filters; then the stage buttons */
+.lead-filter-row.two .lead-filter-search{max-width:none}
+.lead-filter-row.two .lead-filter-tabs{order:2;flex:1 0 100%}
+.pf{position:relative;display:inline-flex;max-width:100%}
+.pf-btn{display:inline-flex;align-items:center;gap:8px;min-height:36px;max-width:240px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font:600 13px var(--font-sans);cursor:pointer}
+.pf-btn:hover,.pf-btn.on{border-color:var(--text-muted)}
+.pf-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.pf-list{position:absolute;top:calc(100% + 6px);left:0;z-index:100;width:min(300px,calc(100vw - 48px));max-height:min(420px,60vh);overflow-y:auto;padding:6px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.pf-list.flip{left:auto;right:0}
+.pf-row{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:var(--radius);background:none;color:var(--text);font:500 13px var(--font-sans);cursor:pointer}
+.pf-row:hover,.pf-row[aria-pressed=true]{background:var(--surface-2)}
+.pf-row[aria-pressed=true]{font-weight:700}
+.pf-all{display:grid;place-items:center;width:26px;flex:none}
+.pf-n{color:var(--text-muted)}
+
 .lead-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .lead-table th {
   text-align: left; font-weight: 500;

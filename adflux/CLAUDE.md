@@ -22763,3 +22763,6 @@ Owner: admin did not have the same options as TC and sales. `LeadsV2.jsx` shows 
 
 ### 963.67 · Admin lead page: buying chance, WhatsApp chat, book a meeting (26-12-2026)
 Owner: "Yes, add all 3". Admin login only (`isAdminNew`), all in `components/leads/AdminLeadExtras.jsx`: the Buying chance card replaces the old Lead score card (the ring in the admin Leads list uses the same numbers, `fetchLeadChances`), a WhatsApp chat card opens `/a/campaigns/whatsapp?c=<id>`, and Book a meeting uses `tc_book_meeting_for_rep` so the meeting is in the sales person's name (section 33 note prefix kept). Other roles keep `LeadScoreCard`.
+
+### 963.68 · Admin Leads: filters in two rows (26-12-2026)
+Owner: "how can we make minimal it", then "Yes, build it". Admin login only: search, one person button (`components/leads/PersonFilter.jsx`, photo + count), date and Filters on row one, stage buttons on row two. Private / Government sits inside Filters. Other roles keep the name chips and the segment pill. CSS is in `leads.css` (always loaded), not `admin-new.css` (loads with the new admin pages only).

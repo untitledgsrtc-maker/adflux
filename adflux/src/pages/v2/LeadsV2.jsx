@@ -26,6 +26,7 @@
 // is #FFE600 from tokens.css.
 
 import { Face } from '../../components/work/Face'
+import PersonFilter from '../../components/leads/PersonFilter'   // 963.68 - admin only
 import { useEffect, useMemo, useState } from 'react'
 import { usePersistedState } from '../../hooks/usePersistedState'  // Phase 268 — remember filters across Back
 import { createPortal } from 'react-dom'
@@ -693,6 +694,18 @@ export default function LeadsV2({ headSlot = null }) {
     // Phase 142B — segment removed from the gear popover; it is now the
     // prominent SegmentToggle pill in the filter bar (single control).
     const fields = []
+    // 963.68 - admin: two filter rows, so Private / Government sits in here and the person has their own button.
+    if (adminNew) {
+      fields.push({
+        key: 'segment',
+        label: 'Private or Government',
+        value: segmentFilter,
+        onChange: setSegmentFilter,
+        defaultValue: 'all',
+        dotColor: 'var(--accent)',
+        options: [{ value: 'all', label: 'Both' }, { value: 'PRIVATE', label: 'Private' }, { value: 'GOVERNMENT', label: 'Government' }],
+      })
+    }
     if (distinctSources.length > 0) {
       fields.push({
         key: 'source',
@@ -729,7 +742,7 @@ export default function LeadsV2({ headSlot = null }) {
         ],
       })
     }
-    if ((isPrivileged || showTeam) && distinctReps.length > 0) {
+    if (!adminNew && (isPrivileged || showTeam) && distinctReps.length > 0) {
       fields.push({
         key: 'rep',
         label: 'Assigned',
@@ -775,7 +788,7 @@ export default function LeadsV2({ headSlot = null }) {
   }, [
     segmentFilter, sourceFilter, cityFilter, industryFilter, repFilter, outcomeFilter, lostReasonFilter,
     distinctSources, distinctCities, distinctIndustries, distinctReps,
-    isPrivileged,
+    isPrivileged, adminNew,
   ])
 
   /* ─── AI briefing computations (no mocks — real lead data) ─── */
@@ -1055,7 +1068,7 @@ export default function LeadsV2({ headSlot = null }) {
           privileged users (admin / co_owner) and only when there's
           more than one rep with leads. Click a chip → filter the list
           to that rep's leads. Click the active chip again to clear. */}
-      {(isPrivileged || showTeam) && distinctReps.length > 1 && (
+      {!adminNew && (isPrivileged || showTeam) && distinctReps.length > 1 && (
         <div className="lead-filter-rep-chips" style={{
           display: 'flex', gap: 8, flexWrap: 'wrap',
           marginBottom: 10, alignItems: 'center',
@@ -1105,7 +1118,7 @@ export default function LeadsV2({ headSlot = null }) {
       )}
 
       {/* ─── Filter row (search + 5 stage tabs + segment/source/city/rep) ─── */}
-      <div className="lead-filter-row">
+      <div className={`lead-filter-row${adminNew ? ' two' : ''}`}>
         <div className="lead-search lead-filter-search">
           <Search size={14} />
           <input
@@ -1123,6 +1136,11 @@ export default function LeadsV2({ headSlot = null }) {
             </button>
           )}
         </div>
+
+        {adminNew && (distinctReps.length > 1 || repFilter !== 'all') && (
+          <PersonFilter people={distinctReps} value={repFilter} onChange={setRepFilter}
+            countOf={id => id === 'all' ? leads.length : leads.filter(l => isRepOwner(l, id)).length} />
+        )}
 
         {/* Phase 145 — Phase 139 clarity caption removed: it sat inside
             the flex filter row and cramped the search + tabs (owner: "this
@@ -1197,7 +1215,7 @@ export default function LeadsV2({ headSlot = null }) {
             ALL-access). Surfaces the existing segmentFilter as a prominent
             toggle (was only in the gear popover). Single-segment reps don't
             see it. Keys map to the l.segment DB values. */}
-        {(isPrivileged || (profile?.segment_access || 'ALL') === 'ALL') && (
+        {!adminNew && (isPrivileged || (profile?.segment_access || 'ALL') === 'ALL') && (
           <SegmentToggle
             value={segmentFilter === 'PRIVATE' ? 'private' : segmentFilter === 'GOVERNMENT' ? 'government' : 'all'}
             onChange={k => setSegmentFilter(k === 'private' ? 'PRIVATE' : k === 'government' ? 'GOVERNMENT' : 'all')}
@@ -1205,7 +1223,7 @@ export default function LeadsV2({ headSlot = null }) {
           />
         )}
 
-        <FilterDrawer fields={filterFields} />
+        <FilterDrawer fields={filterFields} label={adminNew ? 'Filters' : ''} />
 
         {hasActiveFilters && (
           <button

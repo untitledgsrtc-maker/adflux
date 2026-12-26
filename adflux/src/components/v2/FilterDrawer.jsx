@@ -32,7 +32,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SlidersHorizontal, X } from 'lucide-react'
 
-export default function FilterDrawer({ fields = [] }) {
+export default function FilterDrawer({ fields = [], label = '' }) {   // label: words beside the icon (admin Leads, 963.68)
   const [open, setOpen] = useState(false)
   const [popPos, setPopPos] = useState({ top: 0, left: 12 })
   const wrapRef = useRef(null)
@@ -88,8 +88,9 @@ export default function FilterDrawer({ fields = [] }) {
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
-          width: 36,
+          width: label ? 'auto' : 36,
           height: 36,
+          ...(label ? { gap: 8, padding: '0 12px', fontSize: 13, fontWeight: 600 } : null),
           background: open ? 'var(--accent, #FFE600)' : 'var(--surface)',
           color:      open ? 'var(--accent-fg, #0f172a)' : 'var(--text)',
           border: '1px solid var(--border)',
@@ -98,7 +99,7 @@ export default function FilterDrawer({ fields = [] }) {
           fontFamily: 'inherit',
         }}
       >
-        <SlidersHorizontal size={15} />
+        <SlidersHorizontal size={15} />{label}
         {activeCount > 0 && (
           <span
             style={{
