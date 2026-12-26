@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { scoreTarget, scorePct, followUpClients, sentQuotes } from './dayReport.js'
+import { scoreTarget, scorePct, followUpClients, sentQuotes, clientsMet } from './dayReport.js'
 
 assert.equal(scoreTarget('telecaller', { min_calls: 0 }), 50)
 assert.equal(scoreTarget('telecaller', { min_calls: 80 }), 80)
@@ -20,3 +20,14 @@ assert.deepEqual(r, { done: 1, total: 3 })
 assert.equal(sentQuotes([{ status: 'draft' }, { status: 'sent' }, { status: 'won' }]).length, 2)
 assert.equal(sentQuotes(null).length, 0)
 console.log('dayReport ok')
+
+const met = (o) => ({ activity_type: 'meeting', ...o })
+assert.deepEqual(clientsMet([
+  met({ id: 1, lead_id: 'a', lead: { company: 'Raichura Solar | Waaree' }, outcome: 'positive' }),
+  met({ id: 2, lead_id: 'a', lead: { company: 'Raichura Solar | Waaree' } }),   // second row, no answer: keeps the first
+  met({ id: 3, lead_id: 'b', notes: 'Meeting scheduled · 28 Dec' }),
+  met({ id: 4, lead_id: 'c', notes: "I'm here · auto-check-in" }),
+  met({ id: 5, lead_id: 'd', notes: 'Over monthly limit' }),
+  { id: 6, lead_id: 'e', activity_type: 'call' },
+  met({ id: 7, activity_type: 'site_visit', outcome: 'neutral' }),
+]), [{ name: 'Raichura Solar', outcome: 'positive' }, { name: 'Walk-in', outcome: 'neutral' }])

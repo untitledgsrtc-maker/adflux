@@ -17,7 +17,8 @@
 // lang === 'gu'. Wording comes from opsStrings so the card and the message
 // always say the same thing.
 
-import { t, numL, getOpsLang } from './opsStrings'
+import { t, numL, dateL, getOpsLang } from './opsStrings'
+import { UPTIME_TARGET } from './opsPay'
 import { ageLabel } from './opsHours'
 import { openWhatsAppShare } from './whatsappSummary'
 
@@ -83,47 +84,75 @@ function stationLine(s, lang) {
 }
 
 // ───────────── technician ─────────────
+// '6 Oct' in English; the usual dd-mm-yyyy in Gujarati.
+const dayL = (iso, lang) => (lang === 'en' ? dateL(iso, lang).replace(/^0| \d{4}$/g, '') : dateL(iso, lang))
+
+// The verdict on one photo task (row from ops_my_photo_tasks): on time = within 48 hours of asking.
+export function photoStatus(p, lang) {
+  const days = Number(p.late_days) || 0
+  const by = days > 0 ? `${numL(days, lang)} ${t(days === 1 ? 'ev_day_late' : 'ev_days_late', lang)}` : t('ev_late', lang)
+  if (p.done) return p.late ? `${t('ev_sent', lang)}, ${by}` : t('ev_on_time', lang)
+  return p.late ? `${t('ev_not_sent', lang)} · ${by}` : t('ev_not_yet', lang)
+}
+export const photoTitle = (p) => [(p.station || '—').replace(/\s+(GSRTC\s+)?Bus Stand$/i, ''), p.client].filter(Boolean).join(' · ').replace(/\s+/g, ' ')
+const MAX_PHOTOS = 5
+
+function photoLines(photos, lang) {
+  if (!photos.length) return [`🟢 ${t('ev_no_photo', lang)}`]
+  const L = []
+  photos.slice(0, MAX_PHOTOS).forEach(p => {
+    if (p.done) { L.push(`${p.late ? '🔴' : '🟢'} ${photoTitle(p)}, ${photoStatus(p, lang)}`); return }
+    L.push(`${p.late ? '🔴' : '🟡'} ${photoTitle(p)}`)
+    L.push(`${t('ev_asked', lang)} ${dayL(p.asked, lang)}, ${t('ev_due', lang)} ${dayL(p.due, lang)}`)
+    L.push(p.late ? `❌ *${photoStatus(p, lang)}*` : `⏳ ${photoStatus(p, lang)}`)
+  })
+  if (photos.length > MAX_PHOTOS) L.push(`+${numL(photos.length - MAX_PHOTOS, lang)} ${t('ev_more', lang)}`)
+  return L
+}
+
 function execText(r, lang) {
-  const tech = r.tech || {}
   const ck = r.checkin || {}
   const up = r.uptime || {}
   const f = r.faults || {}
   const tk = r.tickets || {}
   const c = r.calls || {}
-  const closed = r.closed === true
-  const L = []
-  L.push(HEADER)
-  L.push(`${t('evening_report', lang)} · ${fmtReportDay(r.day, lang)}`)
-  if (tech.name) L.push(tech.name)
-  L.push(ck.at ? `${t('checked_in_at', lang)} ${fmtTime(ck.at, lang)}` : t('not_checked_in', lang))
-  L.push('')
-  L.push(`• ${t('fixed_today_w', lang)}: ${fmtInt(tk.fixed, lang)}`)
-  L.push(`• ${t('logged_word', lang)}: ${fmtInt(tk.logged, lang)}`)
-  L.push(`• ${t('in_process', lang)}: ${fmtInt(tk.in_progress, lang)}`)
+  const n = (v) => fmtInt(v, lang)
+  const head = (icon, key) => ['', `${icon} *${t(key, lang)}*`]
+  const L = [`🟡 *${lang === 'en' ? 'EVENING REPORT' : t('evening_report', lang)}*`, `📅 ${dateL(r.day, lang)}`]
+  if (r.tech?.name) L.push(`👤 ${r.tech.name}`)
+  L.push(ck.at ? `🕘 ${t('checked_in_at', lang)} ${fmtTime(ck.at, lang)}` : `🔴 ${t('not_checked_in', lang)}`)
+
+  // No section at all when the photo list could not be read: never claim "no photo pending".
+  if (Array.isArray(r.photos)) L.push(...head('📸', 'ev_photos'), ...photoLines(r.photos, lang))
+
+  L.push(...head('📺', 'ev_screens'))
+  if (isNum(up.pct) && Number(up.total) > 0) {
+    L.push(`${Number(up.pct) >= UPTIME_TARGET ? '🟢' : '🔴'} ${t('ev_on', lang)}: ${n(up.up)}${lang === 'en' ? ' of ' : '/'}${n(up.total)} (${fmtPct(up.pct, lang)}), ${t('ev_target', lang)} ${fmtPct(UPTIME_TARGET, lang)}`)
+  } else L.push(`${t('ev_on', lang)}: —`)
+  if (isNum(up.month_pct)) L.push(`📊 ${t('ev_month', lang)}: ${fmtPct(up.month_pct, lang)}`)
+
+  L.push(...head('🔧', 'ev_work'))
+  L.push(`✅ ${t('fixed_today_w', lang)}: ${n(tk.fixed)}`)
+  L.push(`⏳ ${t('in_process', lang)}: ${n(tk.in_progress)}`)
+  if (Number(tk.over_48h) > 0) L.push(`🔴 ${t('ev_over48', lang)}: ${n(tk.over_48h)}`)
   const wt = r.tasks
-  if (wt && isNum(wt.done)) L.push(`• ${t('other_tasks', lang)}: ${fmtInt(wt.done, lang)} ${t('done_word', lang)} · ${fmtInt(wt.open, lang)} ${t('in_process', lang)} · ${fmtInt(wt.late, lang)} ${t('late_word', lang)}`)
-  // Live screen figures exist only on a still-open day; once the day is closed there is nothing live
-  // to say, so the line is left out rather than printed as "Still open: Day closed".
-  if (!closed && isNum(f.offline)) {
-    L.push(`• ${t('still_open', lang)}: ${fmtInt(f.offline, lang)} (${stationsLabel(f, lang)})`)
-  }
-  L.push(`• ${t('depot_calls', lang)}: ${fmtInt(c.depot_total, lang)} (${fmtInt(c.depot_answered, lang)} ${t('answered_word', lang)})`)
-  L.push(`• ${t('km_travelled', lang)}: ${fmtKm(r.km, lang)}`)
-  let upLine = `• ${t('uptime_now', lang)}: ${fmtPct(up.pct, lang)}`
-  if (isNum(up.total) && Number(up.total) > 0) upLine += ` (${fmtInt(up.up, lang)}/${fmtInt(up.total, lang)})`
-  L.push(upLine)
-  if (isNum(up.month_pct)) L.push(`• ${t('uptime_month', lang)}: ${fmtPct(up.month_pct, lang)}`)
-  if (isNum(tk.over_48h) && Number(tk.over_48h) > 0) {
-    L.push(`• ${t('open_over_48h', lang)}: ${fmtInt(tk.over_48h, lang)}`)
-  }
+  if (wt && isNum(wt.done)) L.push(`${Number(wt.late) > 0 ? '🔴' : '📋'} ${t('other_tasks', lang)}: ${n(wt.done)} ${t('done_word', lang)}, ${n(wt.open)} ${inlineLabel('in_process', lang)}, ${n(wt.late)} ${t('late_word', lang)}`)
+  L.push(`📞 ${t('depot_calls', lang)}: ${n(c.depot_total)} (${n(c.depot_answered)} ${t('answered_word', lang)})`)
+
+  // Live stations exist only while the day is open.
   const st = arr(f.stations)
-  if (!closed && st.length) {
-    L.push('')
-    L.push(`${t('worst_now', lang)}:`)
-    st.forEach(s => L.push(stationLine(s, lang)))
+  if (r.closed !== true && st.length) {
+    L.push(...head('⚠️', 'ev_worst'))
+    st.forEach(s => {
+      const h = Number(s.oldest_hours)
+      const since = isNum(s.oldest_hours) && h < 9990 ? `, ${t('ev_oldest', lang)} ${dayL(new Date(Date.now() - h * 3600000).toISOString(), lang)}` : ''
+      L.push(`🔴 ${photoTitle({ station: s.name })}: ${n(s.offline)} ${t('ev_off', lang)}${since}`)
+    })
   }
-  L.push('')
-  L.push(FOOTER)
+
+  L.push(...head('🚗', 'ev_travel'))
+  L.push(Number(r.km) > 0 || !ck.at ? `${fmtKm(r.km, lang)} ${t('km_word', lang)}` : `🔴 ${t('ev_no_km', lang)}`)
+  L.push('', FOOTER)
   return L.join('\n')
 }
 

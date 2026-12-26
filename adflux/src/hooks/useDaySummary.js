@@ -27,7 +27,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { isSystemClose, keepInFollowupQueue } from '../utils/followups'
 import { supabase } from '../lib/supabase'
-import { scoreTarget, scorePct, followUpClients, sentQuotes } from '../utils/dayReport'
+import { scoreTarget, scorePct, followUpClients, sentQuotes, clientsMet } from '../utils/dayReport'
 import { useAuthStore } from '../store/authStore'
 import { istTodayISO, istTodayPlusDays } from '../utils/istDate'
 
@@ -122,7 +122,6 @@ export default function useDaySummary({ dateISO } = {}) {
     // device clock (istTodayPlusDays guarantees that). Only needed
     // when targetDate is "today" — historical dates don't show a
     // tomorrow preview.
-    const tomorrowISO = istTodayPlusDays(1)
     const isToday = targetDate === istTodayISO()
 
     try {
@@ -131,7 +130,7 @@ export default function useDaySummary({ dateISO } = {}) {
         qSentRes, qWonRes, voiceRes, pingsRes,
         gpsOffRes, netOffRes, forceStopRes, daRes, dtRes,
         overdueRes, renewalRes, callLeadsRes, chaseRes,
-        tomFuRes, tomWsRes,
+        monthRes, waitingRes,
       ] = await Promise.all([
         // 1) Today's work_sessions row
         supabase.from('work_sessions')
@@ -145,10 +144,11 @@ export default function useDaySummary({ dateISO } = {}) {
         // schema), not `user_id` — the latter does not exist on this
         // table and the query was silently returning 0 rows.
         supabase.from('lead_activities')
-          .select('id, lead_id, activity_type, outcome, notes')
+          .select('id, lead_id, activity_type, outcome, notes, lead:leads(company, name)')
           .eq('created_by', profile.id)
           .gte('created_at', startISO)
-          .lte('created_at', endISO),
+          .lte('created_at', endISO)
+          .order('created_at'),
 
         // 3) call_logs count
         // Phase 76.2.2 (2026-05-23) — owner directive: only count
@@ -220,7 +220,7 @@ export default function useDaySummary({ dateISO } = {}) {
         // exclude drafts, matching QuotesV2 Phase 277 (quotes_sent count/₹ below
         // still count ALL created — that existing metric is unchanged).
         supabase.from('quotes')
-          .select('total_amount, status')
+          .select('total_amount, status, created_at')
           .eq('created_by', profile.id)
           .gte('created_at', monthStartISO)
           .lte('created_at', endISO),
@@ -319,25 +319,14 @@ export default function useDaySummary({ dateISO } = {}) {
         // join). Line stays hidden when 0.
         supabase.rpc('my_chase_counts'),
 
-        // Phase 91a — tomorrow preview queries. Only run when
-        // targetDate is today; otherwise return empty placeholders
-        // (cheap unconditional dispatch is fine since both are
-        // .head:true counts and one is a single-row select).
-        isToday
-          ? supabase.from('follow_ups')
-              .select('id', { count: 'exact', head: true })
-              .eq('assigned_to', profile.id)
-              .eq('follow_up_date', tomorrowISO)
-              .eq('is_done', false)
-          : Promise.resolve({ count: 0, data: null, error: null }),
+        // Phase 963.77 — own monthly target + next working day (own row only, any role)
+        supabase.rpc('my_month_target'),
 
-        isToday
-          ? supabase.from('work_sessions')
-              .select('planned_meetings')
-              .eq('user_id', profile.id)
-              .eq('work_date', tomorrowISO)
-              .maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
+        // Phase 963.77 — every quote still waiting for the client's answer
+        supabase.from('quotes')
+          .select('total_amount')   // cap-ok: one rep's open quotes (worst seen 61)
+          .eq('created_by', profile.id)
+          .in('status', ['sent', 'negotiating']),
       ])
 
       // Tally activity types client-side.
@@ -482,17 +471,22 @@ export default function useDaySummary({ dateISO } = {}) {
         km_traveled:                daRes?.data?.km_traveled ?? 0,
       }
 
-      // Phase 91a — tomorrow preview. Follow-ups count + non-empty
-      // planned_meetings rows on tomorrow's work_sessions row (if rep
-      // already drafted it). Both safely degrade to 0 when there is no
-      // data.
-      const tomorrowMeetings = Array.isArray(tomWsRes?.data?.planned_meetings)
-        ? tomWsRes.data.planned_meetings.filter(m => m && (m.client || m.time || m.location)).length
-        : 0
+      // Phase 963.77 — what is lined up for the NEXT WORKING day (a Saturday report used to show
+      // Sunday). Follow-ups per client, same queue rule as the rep's own page.
+      const month = monthRes?.data || null
+      const nextISO = (isToday && month?.next_workday) || null   // unknown day: no line, never a guess
+      const [nextFuRes, nextWsRes] = nextISO ? await Promise.all([
+        supabase.from('follow_ups')
+          .select('id, lead_id, cadence_type, lead:leads(stage)') // cap-ok: one rep, one day
+          .eq('assigned_to', profile.id).eq('follow_up_date', nextISO).eq('is_done', false),
+        supabase.from('work_sessions').select('planned_meetings')
+          .eq('user_id', profile.id).eq('work_date', nextISO).maybeSingle(),
+      ]) : [{}, {}]
+      const nextPlan = nextWsRes.data?.planned_meetings
       const tomorrow = {
-        dateISO:    isToday ? tomorrowISO : null,
-        followUps:  tomFuRes?.count || 0,
-        meetings:   tomorrowMeetings,
+        dateISO:   nextISO,
+        followUps: followUpClients([], (nextFuRes.data || []).filter(keepInFollowupQueue), new Set()).total,
+        meetings:  Array.isArray(nextPlan) ? nextPlan.filter(m => m && (m.client || m.time || m.location)).length : 0,
       }
 
       // Phase 238 — won-this-month straight from the self-scoped RPC result.
@@ -559,7 +553,16 @@ export default function useDaySummary({ dateISO } = {}) {
           day_score:                dayScore,
           score_done:               isHead ? null : scoreDone,
           score_target:             isHead ? null : targetForScore,
+          // Phase 963.77 — WhatsApp evening report
+          clients_met:    clientsMet(actRes.data),
+          quotes_today:   _sent.filter(q => new Date(q.created_at) >= new Date(startISO)).length,
+          // null = could not be read, so the line is left out instead of showing 0
+          won_count:      _wonAtRes.error ? null : (_wonAtRes.data || []).length,
+          won_amount:     _wonAtAmount,
+          waiting_count:  waitingRes.error ? null : (waitingRes.data || []).length,
+          waiting_amount: (waitingRes.data || []).reduce((s, q) => s + (Number(q.total_amount) || 0), 0),
         },
+        month: isToday ? month : null,
         tracking,
         tomorrow,
         sentAt:    ws?.evening_summary_sent_at || null,

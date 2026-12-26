@@ -26,7 +26,7 @@ import useOpsDayReport from '../../hooks/useOpsDayReport'
 import { t, getOpsLang } from '../../utils/opsStrings'
 import { uptimeTone } from '../../utils/opsPay'
 import {
-  fmtInt, fmtPct, fmtKm, fmtReportDay, fmtAsOf, stationsLabel, shareOpsEvening,
+  fmtInt, fmtPct, fmtKm, fmtReportDay, fmtAsOf, stationsLabel, shareOpsEvening, photoTitle, photoStatus,
 } from '../../utils/opsEveningText'
 import {
   useEveningGate, PreviewButton, HideButton, EveningFrame, SpinnerMark, SkeletonBody,
@@ -111,6 +111,17 @@ export function OpsEveningView({ data, loading, error, denied, refetch, lang, ca
             sub={`${fmtInt(c.depot_answered, lang)} ${t('answered_word', lang)}`} tone={noCalls ? 'warning' : 'neutral'} />
         </div>
         <UptimeRow up={d.uptime} lang={lang} />
+        {d.photos && d.photos.length ? (
+          <div style={{ marginTop: 10, padding: '12px 12px', border: '1px solid var(--border)', borderRadius: 10 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700 }}>{t('photo_request', lang)}</div>
+            {d.photos.map((p, i) => (
+              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 8, fontSize: 13 }}>
+                <span style={{ minWidth: 0 }}>{photoTitle(p)}</span>
+                <span style={{ flexShrink: 0, fontWeight: 600, color: p.late ? 'var(--danger)' : p.done ? 'var(--success)' : 'var(--warning)' }}>{photoStatus(p, lang)}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {d.tasks ? (
           <div style={{ marginTop: 10, padding: '12px 12px', border: '1px solid var(--border)', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 13.5, fontWeight: 700 }}>{t('other_tasks', lang)}</div>
@@ -172,10 +183,26 @@ function useOwnTasks(day) {
   return tasks
 }
 
+// Own photo tasks: open ones, plus those finished today. null until read, so the report never
+// says "no photo pending" because of a failed read.
+function useOwnPhotos(day) {
+  const [photos, setPhotos] = useState(null)
+  useEffect(() => {
+    if (!day) return undefined
+    let alive = true
+    supabase.rpc('ops_my_photo_tasks').then(({ data, error }) => {
+      if (alive && !error && Array.isArray(data)) setPhotos(data)
+    })
+    return () => { alive = false }
+  }, [day])
+  return photos
+}
+
 function EveningBody({ lang, canHide, onHide }) {
   const r = useOpsDayReport('exec')
   const tasks = useOwnTasks(r.data && r.data.day)
-  const data = r.data && tasks ? { ...r.data, tasks } : r.data
+  const photos = useOwnPhotos(r.data && r.data.as_of)
+  const data = r.data ? { ...r.data, tasks, photos } : r.data
   return <OpsEveningView {...r} data={data} lang={lang} canHide={canHide} onHide={onHide} />
 }
 

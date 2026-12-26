@@ -350,7 +350,7 @@ export default function DaySummaryCard({
           />
           <Row
             icon={<BadgeCheck size={14} strokeWidth={1.6} />}
-            label="Won · month"
+            label="Fully paid · month"
             value={`${a.quotes_won || 0} · ${formatCurrency(a.quotes_won_amount || 0)}`}
             tone={(a.quotes_won || 0) > 0 ? 'success' : undefined}
           />
@@ -426,12 +426,12 @@ export default function DaySummaryCard({
                   margin: '12px 0 4px',
                 }}
               >
-                Tomorrow
+                Next working day
               </div>
               {data.tomorrow.followUps > 0 && (
                 <Row
                   icon={<BadgeCheck size={14} strokeWidth={1.6} />}
-                  label="Follow-ups due"
+                  label="Follow-ups (clients)"
                   value={data.tomorrow.followUps}
                 />
               )}

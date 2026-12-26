@@ -20,3 +20,18 @@ export function followUpClients(doneRows, openRows, calledLeadIds) {
 
 // A draft has not been sent to anyone.
 export const sentQuotes = (rows) => (rows || []).filter(q => q.status !== 'draft')
+
+// Clients met today for the report: one line per client, with the last answer given.
+// Same "done meeting" exclusions as the meeting count (CLAUDE.md section 33).
+export function clientsMet(rows) {
+  const met = new Map()
+  for (const r of rows || []) {
+    const note = r.notes || ''
+    if (!['meeting', 'site_visit'].includes((r.activity_type || '').toLowerCase())) continue
+    if (note.startsWith('Meeting scheduled') || note.startsWith("I'm here") || note.startsWith('Over monthly limit')) continue
+    const key = r.lead_id || r.id
+    const name = (r.lead?.company || r.lead?.name || (r.lead_id ? 'Client' : 'Walk-in')).split('|')[0].replace(/[*_~]/g, '').trim().slice(0, 40)
+    met.set(key, { name, outcome: r.outcome || met.get(key)?.outcome || null })
+  }
+  return [...met.values()]
+}

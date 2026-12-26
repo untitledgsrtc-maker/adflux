@@ -21,27 +21,6 @@ import { openExternalUrl } from './openExternal'
 import { formatCurrency } from './formatters'
 
 /**
- * Pluralize seconds → "Xh Ym" or "Ym Ns" form.
- */
-function fmtDuration(seconds) {
-  if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return '0m'
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = Math.floor(seconds % 60)
-  if (h > 0) return `${h}h ${m}m`
-  if (m > 0) return `${m}m`
-  return `${s}s`
-}
-
-/**
- * Sum of durations from an array of {duration_seconds} rows.
- * Skips null/undefined.
- */
-function sumDuration(rows) {
-  return (rows || []).reduce((acc, r) => acc + (Number(r?.duration_seconds) || 0), 0)
-}
-
-/**
  * IST date for the summary header — e.g. "22 May 2026".
  */
 function istDateLabel(dateISO) {
@@ -53,6 +32,10 @@ function istDateLabel(dateISO) {
   ]
   return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1]} ${y}`
 }
+
+const dot = (ok) => (ok ? '🟢' : '🔴')
+const clients = (n) => `${n} ${n === 1 ? 'client' : 'clients'}`
+const MET_FACE = { positive: '👍', neutral: '🤔', negative: '👎' }
 
 /**
  * Build the WhatsApp text body for a rep's day summary.
@@ -73,144 +56,56 @@ function istDateLabel(dateISO) {
  *                                force_stop_count, km_traveled }
  * @returns {string} formatted body
  */
-/**
- * Phase 118 — 4-tier status emoji for a PLAN-vs-ACTUAL line.
- *   🔥 >=150% of target · ✅ hit (100-149%) · ⚠️ close (50-99%) · ❌ <50%.
- * No target → ✅ if any activity, else ❌.
- */
-function tierEmoji(actual, target) {
-  const a = Number(actual) || 0
-  const t = Number(target) || 0
-  if (t <= 0) return a > 0 ? '✅' : '❌'
-  const pct = a / t
-  if (pct >= 1.5) return '🔥'
-  if (pct >= 1)   return '✅'
-  if (pct >= 0.5) return '⚠️'
-  return '❌'
-}
-
-/** Phase 118 — DAY SCORE face: 🔥 >=85 · ✅ 60-84 · ⚠️ 40-59 · ❌ <40. */
-function scoreFace(s) {
-  const n = Number(s) || 0
-  if (n >= 85) return '🔥'
-  if (n >= 60) return '✅'
-  if (n >= 40) return '⚠️'
-  return '❌'
-}
-
-/** Phase 118 — revisit tiers { 2: n, 3: m } → "2nd ×n · 3rd ×m". */
-function revisitStr(tiers) {
-  const ord = { 1: '1st', 2: '2nd', 3: '3rd' }
-  const parts = Object.keys(tiers || {})
-    .map(Number)
-    .filter(k => k >= 2)
-    .sort((x, y) => x - y)
-    .map(k => `${ord[k] || `${k}th`} ×${tiers[k]}`)
-  return parts.length ? parts.join(' · ') : 'none'
-}
-
 export function formatDaySummaryText(d) {
   if (!d) return ''
   const role = (d.role || '').toLowerCase()
   const isTC = role === 'telecaller'
-  const isSales = role === 'sales' || role === 'agency' || role === 'sales_manager'
-  const dateLabel = istDateLabel(d.dateISO)
-
-  const lines = []
-  lines.push('🟡 UNTITLED · DAY SUMMARY')
-  lines.push(`📅 ${dateLabel}`)
-  lines.push(`👤 ${d.repName || '—'} · ${roleLabel(role)}`)
-  lines.push('')
-
-  // PLAN vs ACTUAL
-  lines.push('📋 *PLAN vs ACTUAL*')
   const p = d.plan || {}
   const a = d.actual || {}
-  if (isTC) {
-    // TC — unchanged (Phase 90.5). "Calls" = qualified count (>=10s).
-    lines.push(`• Calls (≥10s): ${a.calls ?? 0}/${p.calls ?? 0}`)
-    lines.push(`• New leads:    ${a.leads ?? 0}/${p.leads ?? 0}`)
-    // Phase 128.3 — TC now uses the REAL follow-up count (closed + the lead
-    // was called), same as sales. Was follow_ups_done (raw closes), which a
-    // telecaller inflates past the due count via call-chain auto-closes
-    // (Rima 165/91). follow_ups_real is the honest "did the work" number.
-    lines.push(`• Follow-ups:   ${a.follow_ups_real ?? 0}/${a.follow_ups_total ?? 0} clients`)
-    lines.push(`• Positive talks: ${a.qualified ?? 0}`)
-  } else {
-    // Phase 118 — Sales. No Calls line. 4-tier status emoji. Follow-ups
-    // count only real ones (called + qualified). Overdue / outstanding /
-    // renewal lines are hidden when 0.
-    const fuReal = a.follow_ups_real ?? 0
-    const fuTotal = a.follow_ups_total ?? 0
-    lines.push(`• Meetings:     ${a.meetings ?? 0}/${p.meetings ?? 0} ${tierEmoji(a.meetings, p.meetings)}`)
-    lines.push(`• New leads:    ${a.leads ?? 0}/${p.leads ?? 0} ${tierEmoji(a.leads, p.leads)}`)
-    lines.push(`• Follow-ups:   ${fuReal}/${fuTotal} clients ${tierEmoji(fuReal, fuTotal)}`)
-    if ((a.overdue_follow_ups ?? 0) > 0) {
-      lines.push(`• Overdue:      ${a.overdue_follow_ups} 🔴`)
-    }
-    if ((a.quote_outstanding_count ?? 0) > 0) {
-      lines.push(`• Quote outstanding: ${a.quote_outstanding_count} · ${formatCurrency(a.quote_outstanding_amount || 0)} 🔴`)
-    }
-    if ((a.renewal_due ?? 0) > 0) {
-      lines.push(`• Renewal:      ${a.renewal_due} 🔴`)
-    }
-  }
-  lines.push(`• Quotes sent: ${a.quotes_sent ?? 0} · ${formatCurrency(a.quotes_sent_amount || 0)} (this month)`)
-  lines.push('')
+  const lines = ['🟡 *EVENING REPORT*', `📅 ${istDateLabel(d.dateISO)}`, `👤 ${d.repName || '—'} · ${roleLabel(role)}`, '']
 
-  // ACTIVITY
-  lines.push('📊 *ACTIVITY*')
-  if (!isTC) {
-    // Phase 118 — Revisits (Nth visit to same lead) replaces Site visits.
-    lines.push(`• Revisits:      ${revisitStr(a.revisit_tiers)}`)
-  }
-  lines.push(`• WhatsApp sent: ${a.whatsapp_sent ?? 0}`)
-  lines.push(`• Won:           ${a.quotes_won ?? 0} · ${formatCurrency(a.quotes_won_amount || 0)} (this month)`)
-  lines.push(`• Cash in:       ${a.cash_in_count ?? 0} · ${formatCurrency(a.cash_in_amount || 0)} (this month)`)
-  lines.push(`• Conversion:    ${a.quote_conversion_pct ?? 0}% (won ÷ sent, by value)`)
-  lines.push('')
+  // TODAY — the score and its target are the ones the office sees (see useDaySummary).
+  lines.push(a.day_score == null ? '⭐ *TODAY*' : `⭐ *TODAY: ${a.day_score}/100*${a.day_score >= 85 ? ' 🔥' : ''}`)
+  if (a.day_score != null && a.score_target == null) lines.push('Team average and your checklist')
+  const done = a.score_done ?? (isTC ? a.calls : a.meetings) ?? 0
+  const target = a.score_target ?? (isTC ? p.calls : p.meetings) ?? 0
+  lines.push(`${dot(done >= target)} ${isTC ? 'Calls' : 'Meetings'}: ${done} of ${target}`)
+  lines.push(`${dot((a.leads ?? 0) >= (p.leads ?? 0))} New leads: ${a.leads ?? 0} of ${p.leads ?? 0}`)
+  lines.push(`📝 Quotes made: ${a.quotes_today ?? 0}`)
+  const fuDone = a.follow_ups_real ?? 0
+  const fuLeft = Math.max(0, (a.follow_ups_total ?? 0) - fuDone)
+  lines.push(`${fuLeft === 0 ? '🟢' : '📞'} Follow-ups: ${clients(fuDone)} done, ${fuLeft} left`)
+  if ((a.overdue_follow_ups ?? 0) > 0) lines.push(`🔴 Overdue follow-ups: ${a.overdue_follow_ups}`)
 
-  // TRACKING INTEGRITY
-  const t = d.tracking || {}
-  lines.push('🛰️ *TRACKING*')
-  // Phase 217 — GPS lines only for GPS-tracked reps. A telecaller isn't
-  // tracked (background GPS skips them), so GPS uptime / GPS off / KM are
-  // always 0/blank noise on their report. Internet + force-stop stay — those
-  // are connectivity, still meaningful for a desk rep.
-  if (!isTC) {
-    lines.push(`• GPS uptime:    ${fmtDuration(t.gps_uptime_seconds)}`)
-    if ((t.gps_off_count ?? 0) > 0) {
-      lines.push(`• GPS off:       ${t.gps_off_count} times (${fmtDuration(t.gps_off_duration_seconds)}) ⚠️`)
-    } else {
-      lines.push(`• GPS off:       0 times ✅`)
+  // MONTH TARGET — left out when the person has none (or it could not be read).
+  const m = d.month || {}
+  const goal = Number(m.target) || 0
+  if (goal > 0) {
+    const got = Number(m.achieved) || 0
+    const daysLeft = Number(m.days_left) || 0
+    const daysTotal = Number(m.days_total) || 0
+    const pace = daysTotal > 0 ? goal * (daysTotal - daysLeft) / daysTotal : goal
+    lines.push('', '🎯 *MONTH TARGET*')
+    lines.push(`${dot(got >= pace)} Counted: ${formatCurrency(got)} of ${formatCurrency(goal)} (${Math.round(got / goal * 100)}%)`)
+    if (got < goal) {
+      lines.push(`➖ Left: ${formatCurrency(goal - got)}`)
+      if (daysLeft > 0) lines.push(`⚡ Need: ${formatCurrency(Math.ceil((goal - got) / daysLeft))} a day for ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`)
     }
-  }
-  if ((t.network_off_count ?? 0) > 0) {
-    lines.push(`• Internet lost: ${t.network_off_count} times (${fmtDuration(t.network_off_duration_seconds)})`)
-  } else {
-    lines.push(`• Internet lost: 0 times`)
-  }
-  if ((t.force_stop_count ?? 0) > 0) {
-    lines.push(`• App force-stop: ${t.force_stop_count} times ⚠️`)
-  }
-  // Phase 217 — KM is GPS-derived; a telecaller isn't tracked → skip it.
-  if (!isTC && t.km_traveled != null) {
-    let kmLine = `• KM traveled:   ${Number(t.km_traveled).toFixed(1)} km`
-    // Phase 118 — justify the travel against the day score.
-    if (Number(t.km_traveled) >= 1 && a.day_score != null) {
-      kmLine += a.day_score >= 70 ? ' · ✅ justified' : ' · ❌ not justified'
-    }
-    lines.push(kmLine)
   }
 
-  // Phase 963.76 — the same score the office sees on Team > Evening (see useDaySummary).
-  if (a.day_score != null) {
-    lines.push('')
-    lines.push(`⭐ *DAY SCORE: ${a.day_score}/100* ${scoreFace(a.day_score)}`)
-    lines.push(a.score_target == null
-      ? '   Team average and your checklist'
-      : `   ${isTC ? 'Calls' : 'Meetings'} ${a.score_done} of ${a.score_target} target`)
+  lines.push('', '💰 *MONEY*')
+  if (a.won_count != null) lines.push(`🏆 Won this month: ${a.won_count} · ${formatCurrency(a.won_amount || 0)}`)
+  if ((a.quote_outstanding_count ?? 0) > 0) lines.push(`🔴 Payment pending: ${a.quote_outstanding_count} · ${formatCurrency(a.quote_outstanding_amount || 0)}`)
+  if (a.waiting_count != null) lines.push(`⏳ Quotes waiting: ${a.waiting_count} · ${formatCurrency(a.waiting_amount || 0)}`)
+  if ((a.renewal_due ?? 0) > 0) lines.push(`🔄 Renewals due in 30 days: ${a.renewal_due}`)
+
+  const met = a.clients_met || []
+  if (met.length) {
+    lines.push('', '🤝 *MET TODAY*')
+    met.forEach(c => lines.push(`${MET_FACE[c.outcome] || '•'} ${c.name}`))
   }
+  const km = d.tracking?.km_traveled
+  if (!isTC && km != null) lines.push('', `🚗 Travel: ${Number(km).toFixed(1)} km`)
 
   // Phase 799 - sales head: team monthly target (rows from team_sales_target)
   const tt = Array.isArray(d.teamTarget) ? d.teamTarget : []
@@ -229,17 +124,13 @@ export function formatDaySummaryText(d) {
     }
   }
 
-  // Phase 91a — Tomorrow preview. Only emit when at least one of
-  // (follow-ups due, planned meetings drafted) is non-zero. Lets the
-  // group see what's lined up for the next day at a glance.
-  const tom = d.tomorrow || {}
-  const tomFu = Number(tom.followUps) || 0
-  const tomMt = Number(tom.meetings) || 0
-  if (tomFu > 0 || tomMt > 0) {
-    lines.push('')
-    lines.push('📅 *TOMORROW*')
-    if (tomFu > 0) lines.push(`• Follow-ups due:  ${tomFu}`)
-    if (tomMt > 0) lines.push(`• Planned meetings: ${tomMt}`)
+  const next = d.tomorrow || {}
+  const nextFu = Number(next.followUps) || 0
+  const nextMt = Number(next.meetings) || 0
+  if (nextFu > 0 || nextMt > 0) {
+    lines.push('', `📅 *NEXT WORKING DAY · ${istDateLabel(next.dateISO).replace(/ \d{4}$/, '')}*`)
+    if (nextFu > 0) lines.push(`📞 Follow-ups: ${clients(nextFu)}`)
+    if (nextMt > 0) lines.push(`🤝 Planned meetings: ${nextMt}`)
   }
 
   lines.push('')
