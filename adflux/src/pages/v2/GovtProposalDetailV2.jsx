@@ -31,6 +31,7 @@ import { FollowUpList } from '../../components/followups/FollowUpList'
 import { OpsPhotoRequestButton, OpsLivePhotos } from '../../components/ops/OpsPhotoRequest'
 import { openWhatsApp, shortenUrl } from '../../utils/whatsapp'
 import { formatINREnglish } from '../../utils/gujaratiNumber'
+import { istTodayISO } from '../../utils/istDate'
 import { syncClientFromQuote } from '../../utils/syncClient'
 import {
   uploadAttachment, getSignedUrl, fetchAsMergeInput,
@@ -41,6 +42,9 @@ import { STATUS_COLOR_VARS as STATUS_COLORS } from '../../utils/constants'
 // Phase 34g — STATUS_COLORS used to be a local copy of the same
 // token map. Now imported from utils/constants.js so QuoteDetail +
 // GovtProposalDetailV2 + SalesDashboard share one source.
+
+// Phase 967 — stamped invoice copy, uploaded after the campaign ends (not a proposal enclosure).
+const isInvoiceCopy = (label) => /invoice office copy/i.test(String(label || ''))
 
 export default function GovtProposalDetailV2() {
   const { id } = useParams()
@@ -297,7 +301,7 @@ export default function GovtProposalDetailV2() {
     // crashed with a blank screen until this was fixed.
     const rawChecklist = Array.isArray(quote.attachments_checklist) ? quote.attachments_checklist : []
     const bidanItems = rawChecklist
-      .filter(c => c && (c.checked || (c.file_url && String(c.file_url).trim() !== '')))
+      .filter(c => c && !isInvoiceCopy(c.label) && (c.checked || (c.file_url && String(c.file_url).trim() !== '')))
       .map(c => c.label)
       .filter(Boolean)
 
@@ -1039,9 +1043,14 @@ export default function GovtProposalDetailV2() {
         if (hasFile) return true
         return status === 'won'
       }
+      if (isInvoiceCopy(lbl)) {
+        if (hasFile) return true
+        const end = quote?.campaign_end_date
+        return status === 'won' && (!end || end <= istTodayISO())
+      }
       return true
     })
-  }, [quote?.attachments_checklist, attachmentTpl, quote?.status])
+  }, [quote?.attachments_checklist, attachmentTpl, quote?.status, quote?.campaign_end_date])
 
   async function persistChecklist(next) {
     setSavingAttachments(true)
@@ -1353,6 +1362,7 @@ export default function GovtProposalDetailV2() {
       const skipped_err  = []   // fetch threw — file missing or RLS denied
       for (const c of checklist) {
         const label = c.label || 'unnamed'
+        if (isInvoiceCopy(label)) continue   // after-campaign paper, not part of the proposal
         if (!c.file_url) {
           skipped_no.push(label)
           continue
