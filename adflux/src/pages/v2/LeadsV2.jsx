@@ -111,6 +111,7 @@ import SegmentToggle from '../../components/v2/SegmentToggle'
 import DateRangeFilter, { presetToRange } from '../../components/v2/DateRangeFilter'
 import { istDayOf, istTodayISO } from '../../utils/istDate'  // Phase 311 — IST-bucket won_at/created_at to match /quotes' server IST filter
 import { isAdminNew } from '../../utils/adminTrial'
+import { fetchLeadChances, BAND_COLOR } from '../../utils/leadChances'
 import FilterDrawer, { ActiveFilterChips } from '../../components/v2/FilterDrawer'
 // Phase 44.1 — daily leads-collected bar chart at top of /leads.
 import LeadsCollectedChart from '../../components/leads/LeadsCollectedChart'
@@ -519,6 +520,14 @@ export default function LeadsV2({ headSlot = null }) {
     const ids = paged.map(l => l.id).filter(Boolean)
     if (ids.length === 0) return undefined
     let cancelled = false
+    // 963.67 - the owner sees the same buying chance as sales, not the old lead score.
+    if (adminNew) {
+      fetchLeadChances(paged).then(m => {
+        if (cancelled) return
+        setScoreMap(prev => ({ ...prev, ...Object.fromEntries(Object.entries(m).map(([k, c]) => [k, { score: c.score, tone: BAND_COLOR[c.band], title: `Buying chance ${c.score}, ${c.band}` }])) }))
+      }).catch(() => {})   // rings stay empty
+      return () => { cancelled = true }
+    }
     supabase.rpc('lead_scores_for', { p_lead_ids: ids }).then(({ data, error }) => {
       if (cancelled || error || !Array.isArray(data)) return
       setScoreMap(prev => {
@@ -1383,7 +1392,7 @@ export default function LeadsV2({ headSlot = null }) {
                       days-dot (how stale). */}
                   <td className="td-lead">
                     <div className="name-cell" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <LeadScoreRing score={scoreMap[l.id]?.score} parts={scoreMap[l.id]?.parts} finalScore={scoreMap[l.id]?.final ?? null} finalEstimated={!!scoreMap[l.id]?.est} />
+                      <LeadScoreRing score={scoreMap[l.id]?.score} parts={scoreMap[l.id]?.parts} finalScore={scoreMap[l.id]?.final ?? null} finalEstimated={!!scoreMap[l.id]?.est} tone={scoreMap[l.id]?.tone} title={scoreMap[l.id]?.title} />
                       <span className="lead-sep" style={{
                         width: 1, height: 14,
                         background: 'var(--border)',

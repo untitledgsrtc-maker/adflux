@@ -22760,3 +22760,6 @@ People > Team: the list is ~796 px wide at 1440, just over the 760 px container 
 
 ### 963.66 · Admin Leads: Meeting today + Interested buttons (26-12-2026)
 Owner: admin did not have the same options as TC and sales. `LeadsV2.jsx` shows both buttons for `isAdminNew` only; rules copy `TcLeadsV2` SALES_FILTERS (keep the two in step). They sit across the stages, so those leads are also counted in New / Follow-up. Ankit's photo link was put back to the earlier complete file on 25 Dec (963.65).
+
+### 963.67 · Admin lead page: buying chance, WhatsApp chat, book a meeting (26-12-2026)
+Owner: "Yes, add all 3". Admin login only (`isAdminNew`), all in `components/leads/AdminLeadExtras.jsx`: the Buying chance card replaces the old Lead score card (the ring in the admin Leads list uses the same numbers, `fetchLeadChances`), a WhatsApp chat card opens `/a/campaigns/whatsapp?c=<id>`, and Book a meeting uses `tc_book_meeting_for_rep` so the meeting is in the sales person's name (section 33 note prefix kept). Other roles keep `LeadScoreCard`.

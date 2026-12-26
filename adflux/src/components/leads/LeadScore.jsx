@@ -31,17 +31,17 @@ export function scoreTitle(score, parts, finalScore, finalEstimated) {
   ].filter(Boolean).join(' · ')
 }
 
-export function LeadScoreRing({ score, parts, size = 30, finalScore = null, finalEstimated = false }) {
+export function LeadScoreRing({ score, parts, size = 30, finalScore = null, finalEstimated = false, tone = null, title = null }) {   // tone + title: the admin's buying chance (963.67)
   const stroke = size >= 60 ? 7 : 4
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   const pct = score == null ? 0 : Math.max(0, Math.min(100, score)) / 100
   return (
-    <span title={scoreTitle(score, parts, finalScore, finalEstimated)} style={{ display: 'inline-flex', flexShrink: 0, position: 'relative', width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-label={score == null ? 'No score yet' : `Lead score ${score} percent`} role="img">
+    <span title={title || scoreTitle(score, parts, finalScore, finalEstimated)} style={{ display: 'inline-flex', flexShrink: 0, position: 'relative', width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-label={title || (score == null ? 'No score yet' : `Lead score ${score} percent`)} role="img">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--v2-line)" strokeWidth={stroke} />
         {score != null && score > 0 && (
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={scoreTone(score)} strokeWidth={stroke}
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={tone || scoreTone(score)} strokeWidth={stroke}
             strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
         )}
       </svg>

@@ -53,6 +53,8 @@ import PostCallOutcomeModal from '../../components/leads/PostCallOutcomeModal'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { STAGE_LABELS } from '../../hooks/useLeads'   // Phase 629 - stage names for the timeline
 import { LeadScoreCard } from '../../components/leads/LeadScore'   // Phase 625 - lead score ring + breakdown
+import { BuyingChanceCard, WhatsAppChatCard, BookMeetingModal } from '../../components/leads/AdminLeadExtras'   // 963.67 - admin only
+import { isAdminNew } from '../../utils/adminTrial'
 import { logCallAudit } from '../../utils/callAudit'
 import { markCallStart } from '../../utils/callTimer'
 import { openExternalUrl, openEmail } from '../../utils/openExternal'
@@ -238,6 +240,9 @@ export default function LeadDetailV2() {
   // local activity save.
   const [linkedQuotes, setLinkedQuotes] = useState([])
   const [openFollowUps, setOpenFollowUps] = useState([])
+  const adminNew = isAdminNew(profile)                   // 963.67 - the owner's lead page also has what sales have
+  const [bookOpen, setBookOpen] = useState(false)
+  useEffect(() => { setBookOpen(false) }, [id])          // another lead opened: close the booking box
   const [presentations, setPresentations] = useState([]) // Phase 181 — logged GSRTC presentations for this lead
   const [stageLog, setStageLog] = useState([])           // Phase 629 — every stage change (lead_stage_log)
   // Phase 93.17 (26 May 2026) — resilient GPS capture via shared
@@ -1334,6 +1339,9 @@ export default function LeadDetailV2() {
             <button className="lead-btn lead-btn-sm" style={VOICE_TYPING ? undefined : { gridColumn: '1 / -1' }} onClick={() => setActivityType('meeting')}>
               <Calendar size={13} /> <span>Meeting</span>
             </button>
+            {adminNew && !['Won', 'Lost'].includes(lead.stage) && <button type="button" className="lead-btn lead-btn-sm" onClick={() => setBookOpen(true)}>
+              <Clock size={13} strokeWidth={1.6} /> <span>Book a meeting</span>
+            </button>}
             {/* Phase 33P (owner mockup) — Voice restored to primary 4.
                 Note moved into the More drawer below. */}
             {VOICE_TYPING && <button
@@ -1694,7 +1702,8 @@ export default function LeadDetailV2() {
         {/* RIGHT — side panel */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* Phase 625 - lead score (refreshes when the timeline or stage changes). */}
-          <LeadScoreCard leadId={id} stage={lead.stage} refreshKey={`${activities.length}-${lead.stage}-${lead.updated_at || ''}`} />
+          {adminNew ? <BuyingChanceCard key={id} leadId={id} stage={lead.stage} refreshKey={`${activities.length}-${lead.updated_at || ''}`} />
+            : <LeadScoreCard leadId={id} stage={lead.stage} refreshKey={`${activities.length}-${lead.stage}-${lead.updated_at || ''}`} />}
           {/* Lead details — Phase 19 inline-edit. Phase 62.3 (20 May
               2026) — dropped "Click any field to edit" hint. The hover
               affordance + cursor change on each value already telegraphs
@@ -1919,6 +1928,7 @@ export default function LeadDetailV2() {
             </div>
           )}
 
+          {adminNew && <WhatsAppChatCard leadId={id} />}
           {/* Phase 62.1 — Linked quotes for this lead. If 2+ quotes
               exist (e.g. rep sent LED v1 + LED v2 + Other Media),
               all are reachable here. Lead hero CTA only opens the
@@ -2154,6 +2164,7 @@ export default function LeadDetailV2() {
           1.5s after tel: link fires (handled in quickLog). onSaved
           chains into the WhatsApp prompt unless rep picked "Log a
           meeting now" — that path opens LogMeetingModal instead. */}
+      {bookOpen && <BookMeetingModal lead={lead} onClose={() => setBookOpen(false)} onSaved={() => load(true)} />}
       <PostCallOutcomeModal
         open={postCallOpen}
         lead={lead}
