@@ -22766,3 +22766,5 @@ Owner: "Yes, add all 3". Admin login only (`isAdminNew`), all in `components/lea
 
 ### 963.68 · Admin Leads: filters in two rows (26-12-2026)
 Owner: "how can we make minimal it", then "Yes, build it". Admin login only: search, one person button (`components/leads/PersonFilter.jsx`, photo + count), date and Filters on row one, stage buttons on row two. Private / Government sits inside Filters. Other roles keep the name chips and the segment pill. CSS is in `leads.css` (always loaded), not `admin-new.css` (loads with the new admin pages only).
+
+**963.69 (26 Dec 2026):** Team > "Open map with all meetings" pins every done meeting of 90 days with a location (`loadMeetingPins` in `utils/adminTeam.js`, a 4th place that must keep the section 33 exclusions, same as `TeamDashboardV2`). `LiveFieldMap` redraws a person pin when the photo loads.

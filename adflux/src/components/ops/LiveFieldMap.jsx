@@ -182,7 +182,7 @@ export default function LiveFieldMap({ users = [], pingByUser = {}, activeIds = 
         const m = new google.maps.Marker({
           position: pos, map,
           icon: buildAvatarMarkerIcon(google, u.name, u.profile_image_url, color, imageCacheRef.current),
-          title: u.name, zIndex: 1000,
+          title: u.name, zIndex: 1000, optimized: false,   // both needed to stay above the meeting pins
         })
         m.__iconKey = iconKey
         const iw = new google.maps.InfoWindow({ content: popup })
