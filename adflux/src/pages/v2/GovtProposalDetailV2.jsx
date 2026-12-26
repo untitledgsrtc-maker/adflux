@@ -28,6 +28,7 @@ import { PaymentSummary } from '../../components/payments/PaymentSummary'
 import QuoteCostingCard from '../../components/govt/QuoteCostingCard'
 import { WonPaymentModal } from '../../components/payments/WonPaymentModal'
 import { FollowUpList } from '../../components/followups/FollowUpList'
+import { OpsPhotoRequestButton, OpsLivePhotos } from '../../components/ops/OpsPhotoRequest'
 import { openWhatsApp, shortenUrl } from '../../utils/whatsapp'
 import { formatINREnglish } from '../../utils/gujaratiNumber'
 import { syncClientFromQuote } from '../../utils/syncClient'
@@ -69,6 +70,7 @@ export default function GovtProposalDetailV2() {
   } = usePayments(id)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [showWonModal,     setShowWonModal]     = useState(false)
+  const [opsPhotoKey,      setOpsPhotoKey]      = useState(0)
   // Phase 18b — hard-delete a draft proposal. Visible only when
   // status='draft' (the DB trigger from Phase 11b blocks delete on
   // non-draft rows anyway). Used by the new red "Delete" button next
@@ -1518,6 +1520,8 @@ export default function GovtProposalDetailV2() {
               ? <><Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> Building…</>
               : <><Download size={14} /> Combined PDF</>}
           </button>
+          {/* Live photo of the ad on the GSRTC screens (won GSRTC LED only; self-hides otherwise). */}
+          <OpsPhotoRequestButton quote={quote} profile={profile} className="govt-wiz__btn" onRequested={() => setOpsPhotoKey(k => k + 1)} />
           {/* Phase 29a — Edit button. Visible only on drafts (Phase 11b
               immutability blocks edits to sent/won/lost quotes anyway).
               Routes back to the wizard with editingId so the wizard
@@ -2099,6 +2103,9 @@ export default function GovtProposalDetailV2() {
           </table>
         </>
       )}
+
+      {/* Live photos the field team sent back (self-hides when none requested). */}
+      <OpsLivePhotos quote={quote} profile={profile} refreshKey={opsPhotoKey} />
 
       {/* ─── Payments (Phase B parity with private LED) ─────────────
            Same components, same hook, same approval flow as

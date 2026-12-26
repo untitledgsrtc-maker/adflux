@@ -24,9 +24,9 @@ import { toastError, toastSuccess } from '../v2/Toast'
 
 // Private LED (LED_OTHER) runs on the physical GSRTC LED screens the ops
 // team maintains → the only QuoteDetail media that has a "live on screen"
-// photo. (Govt GSRTC_LED lives on GovtProposalDetailV2 — a later mount.)
+// photo. Govt GSRTC_LED runs on the same screens (mounted on GovtProposalDetailV2).
 function isScreenCampaign(quote) {
-  return quote?.status === 'won' && quote?.media_type === 'LED_OTHER'
+  return quote?.status === 'won' && (quote?.media_type === 'LED_OTHER' || quote?.media_type === 'GSRTC_LED')
 }
 
 async function fetchPhotoUrl(ticketId) {
@@ -45,7 +45,7 @@ async function fetchPhotoUrl(ticketId) {
 
 /* ─── the request button + modal ───────────────────────────────────── */
 
-export function OpsPhotoRequestButton({ quote, profile, onRequested }) {
+export function OpsPhotoRequestButton({ quote, profile, onRequested, className = 'btn btn-sec btn-sm' }) {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
@@ -86,7 +86,7 @@ export function OpsPhotoRequestButton({ quote, profile, onRequested }) {
 
   return (
     <>
-      <button className="btn btn-sec btn-sm" onClick={() => setOpen(true)}>
+      <button type="button" className={className} onClick={() => setOpen(true)}>
         <Camera size={14} /> Request live photo
       </button>
       {open && (
