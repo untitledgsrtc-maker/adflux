@@ -30,7 +30,7 @@ async function loadToday() {
     loadApprovals(),
     fetchAllPages((f, t) => supabase.from('quotes').select('id, status, total_amount, updated_at, created_at').order('id').range(f, t)),
     fetchAllPages((f, t) => supabase.from('payments').select('id, quote_id, amount_received, payment_date').eq('approval_status', 'approved').order('id').range(f, t)),
-    supabase.from('staff_incentive_profiles').select('monthly_salary, sales_multiplier').eq('is_active', true),
+    supabase.from('staff_incentive_profiles').select('monthly_salary, sales_multiplier, who:user_id(is_active)').eq('is_active', true),
     supabase.from('incentive_settings').select('default_multiplier').maybeSingle(),
   ])
   const e = res.find(x => x.error)?.error
@@ -42,7 +42,7 @@ async function loadToday() {
   const dow = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7 // Monday = 0
   const money = { today: sumFrom(today, addDays(today, 1)), week: sumFrom(addDays(today, -dow), addDays(today, 1)), month: sumFrom(p.startIso, p.endIso) }
   const mult = Number(st.data?.default_multiplier ?? 5)
-  const target = sp.data.reduce((s, x) => s + (Number(x.monthly_salary) || 0) * Number(x.sales_multiplier ?? mult), 0)
+  const target = sp.data.filter(x => x.who?.is_active !== false).reduce((s, x) => s + (Number(x.monthly_salary) || 0) * Number(x.sales_multiplier ?? mult), 0)
   // to collect: same rule as moneyNumbers (utils/adminDashboard)
   const paid = {}; for (const x of pa.data) paid[x.quote_id] = (paid[x.quote_id] || 0) + Number(x.amount_received || 0)
   const cut45 = new Date(Date.now() - 45 * 86400000).toISOString()

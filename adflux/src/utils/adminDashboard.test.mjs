@@ -20,4 +20,6 @@ assert.equal(m.got, 600); assert.equal(m.open, 700)
 assert.deepEqual(moneyNumbers(raw, p, 'gov', '2026-12-23', now).due.map(x => x.id), ['b'])
 // Top 5: adds each person's private payments; government and quotes that cannot be read are left out
 assert.deepEqual(privateCollected([[{ created_by: 'm', segment: 'PRIVATE' }, 12000], [{ created_by: 'm', segment: 'PRIVATE' }, '7005'], [{ created_by: 'g', segment: 'GOVERNMENT' }, 1168200], [null, 50]]), { m: 19005 })
+// target leaves out people whose login is off
+assert.equal(moneyNumbers({ ...raw, profiles: [{ monthly_salary: 100, sales_multiplier: 5, who: { is_active: true } }, { monthly_salary: 900, sales_multiplier: 5, who: { is_active: false } }] }, p, 'all', '2026-12-23', now).target, 500)
 console.log('adminDashboard ok')

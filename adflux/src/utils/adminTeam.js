@@ -1,5 +1,6 @@
-// Admin Team page numbers. Everything on a person's card comes from team_dashboard_bundle, the same bundle and the
-// same rules as the old TeamDashboardV2, so both pages show the same number on the same day.
+// Admin Team page numbers. A person's card comes from team_dashboard_bundle, the same bundle as the old TeamDashboardV2,
+// except three that loadTeam reads itself (owner 26 Dec 2026): month quotes without drafts, call-backs without leads
+// hidden from the person's list, and the connect rate over all calls.
 import { supabase } from '../lib/supabase'
 import { fetchAllPages } from './fetchAllPages'
 import { thisMonth } from './period'
@@ -42,7 +43,7 @@ export function teamCards(b, now) {
   })
 }
 
-async function noOutcome() { // calls tapped today with no outcome saved: the person's own rule (usePendingOutcomes)
+async function noOutcome() { // calls tapped in the last 3 days with no outcome saved: the person's own rule (usePendingOutcomes)
   const acts = ok(await applyPendingOutcomeFilters(supabase.from('lead_activities').select('created_by, lead_id, created_at')).limit(1000))
   if (!acts.length) return {}
   const done = ok(await fetchAllPages((f, t) => applyResolvedCallFilters(supabase.from('lead_activities').select('lead_id, created_by, created_at')).order('created_at', { ascending: false }).order('id').range(f, t)))
@@ -54,18 +55,26 @@ async function noOutcome() { // calls tapped today with no outcome saved: the pe
 
 export async function loadTeam(period) {
   const day = period.startIso, m = thisMonth(), at = (d) => d + 'T00:00:00+05:30'
-  const [bundle, wonRows, phones, wa, none] = await Promise.all([
+  const [bundle, wonRows, phones, wa, none, quoteRows, backRows] = await Promise.all([
     supabase.rpc('team_dashboard_bundle', { p_start_of_day: at(day), p_end_of_day: at(period.endIso), p_period_start: day, p_period_end: period.endIso, p_today: day, p_cb_floor: minus(day, 7), p_month_start: m.startIso, p_month_end: m.endIso }).then(r => { if (r.error) throw r.error; return r.data }),
     supabase.from('quotes').select('created_by, total_amount, won_at').eq('status', 'won').gte('won_at', at(day < m.startIso ? day : m.startIso)).lt('won_at', at(m.endIso)).then(ok),
     supabase.from('device_health_status').select('user_id, name, status, fix_text, brand, model, last_upload_at, queue_len, recorder_files_found').order('name').then(ok),
     supabase.from('users').select('id, whatsapp_number').eq('is_active', true).then(ok),
     noOutcome().catch(() => ({})),
+    fetchAllPages((f, t) => supabase.from('quotes').select('id, created_by, total_amount').neq('status', 'draft').gte('created_at', at(m.startIso)).lt('created_at', at(m.endIso)).order('id').range(f, t)).then(ok),
+    fetchAllPages((f, t) => supabase.from('follow_ups').select('id, assigned_to, lead_id, cadence_type, lead:leads(stage)').eq('is_done', false).gte('follow_up_date', minus(day, 7)).lte('follow_up_date', day).order('id').range(f, t)).then(ok),
   ])
+  // connect rate = answered out of every call made or taken; missed calls are not counted
+  const tried = (id) => supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('user_id', id).gte('call_at', at(day)).lt('call_at', at(period.endIso)).or('direction.is.null,direction.neq.missed')
+  const rate = Object.fromEntries(await Promise.all((bundle.reps || []).filter(r => r.team_role === 'telecaller').map(async r => {
+    const [all, conn] = await Promise.all([tried(r.id), tried(r.id).eq('outcome', 'connected')])
+    return [r.id, all.error || conn.error || !all.count ? null : { all: all.count, pct: Math.round(conn.count / all.count * 100) }]
+  })))
   const num10 = Object.fromEntries(wa.map(u => [u.id, u.whatsapp_number]))
   // month wins by won date: the bundle's month_won goes by updated_at, so an old win edited this month would count again
   const inRange = (q, a, b) => Date.parse(q.won_at) >= Date.parse(at(a)) && Date.parse(q.won_at) < Date.parse(at(b))
   const won = wonRows.filter(q => inRange(q, day, period.endIso))
-  const cards = teamCards({ ...bundle, month_won: wonRows.filter(q => inRange(q, m.startIso, m.endIso)) }, Date.now()).map(c => ({ ...c, wa: num10[c.id], none: none[c.id] || 0 }))
+  const cards = teamCards({ ...bundle, month_quotes: quoteRows, callbacks: backRows.filter(keepInFollowupQueue), month_won: wonRows.filter(q => inRange(q, m.startIso, m.endIso)) }, Date.now()).map(c => ({ ...c, wa: num10[c.id], none: none[c.id] || 0, rate: rate[c.id] }))
   return { cards, phones, wa: num10, leads: num(bundle.new_leads_count), won: won.reduce((s, q) => s + num(q.total_amount), 0), wonN: won.length }
 }
 

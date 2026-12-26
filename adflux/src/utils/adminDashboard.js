@@ -19,7 +19,7 @@ export async function loadMoney() {
   const [quotes, pays, profiles, settings] = ok(await Promise.all([
     fetchAllPages((f, t) => supabase.from('quotes').select('id, quote_number, client_name, client_company, status, segment, total_amount, subtotal, created_by, sales_person_name, won_at, updated_at, created_at, campaign_start_date, campaign_end_date, media_type, lead_id').order('id').range(f, t)),
     fetchAllPages((f, t) => supabase.from('payments').select('id, quote_id, amount_received, payment_date, is_final_payment').eq('approval_status', 'approved').order('id').range(f, t)),
-    supabase.from('staff_incentive_profiles').select('*').eq('is_active', true),
+    supabase.from('staff_incentive_profiles').select('*, who:user_id(is_active)').eq('is_active', true),
     supabase.from('incentive_settings').select('*').maybeSingle(),
   ]))
   return { quotes, pays, profiles, settings: settings || {} }
@@ -30,7 +30,7 @@ export async function loadMonthTarget() {
   const p = thisMonth()
   const [pays, profiles, settings] = ok(await Promise.all([
     fetchAllPages((f, t) => supabase.from('payments').select('id, quote_id, amount_received, payment_date').eq('approval_status', 'approved').gte('payment_date', p.startIso).lt('payment_date', p.endIso).order('id').range(f, t)),
-    supabase.from('staff_incentive_profiles').select('*').eq('is_active', true),
+    supabase.from('staff_incentive_profiles').select('*, who:user_id(is_active)').eq('is_active', true),
     supabase.from('incentive_settings').select('*').maybeSingle(),
   ]))
   const { got, target } = moneyNumbers({ quotes: [], pays, profiles, settings: settings || {} }, p, 'all')
@@ -66,7 +66,8 @@ export function moneyNumbers(raw, p, seg, today = istTodayISO(), now = Date.now(
   return {
     got: sum(pays.filter(x => inP(x.payment_date)), x => num(x.amount_received)),
     today: sum(pays.filter(x => x.payment_date === today), x => num(x.amount_received)),
-    target: sum(raw.profiles, x => num(x.monthly_salary) * num(x.sales_multiplier ?? mult)),
+    // people who left keep their pay profile, so count only logins that are on (owner 26 Dec 2026)
+    target: sum(raw.profiles.filter(x => x.who?.is_active !== false), x => num(x.monthly_salary) * num(x.sales_multiplier ?? mult)),
     won: sum(wonP, q => num(q.total_amount)), wonN: wonP.length,
     open: sum(open, q => num(q.total_amount)), openN: open.length,
     owe: sum(due, q => q.bal), old45: won.filter(q => touched(q) <= cut45 && (paid[q.id] || 0) < num(q.total_amount)).length,

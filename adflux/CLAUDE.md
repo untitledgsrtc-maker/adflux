@@ -22775,3 +22775,5 @@ Owner: "Yes, fix and alert" (UA-2026-1057, Kheda, Gulshan). `ops_route_photo_req
 **963.71 (26 Dec 2026):** Owner: "they can finish task, upload photo optional". A live photo job can be finished without a photo (asks once, note "Finished without photo"); the requester box then says so instead of "Delivered".
 
 **963.72 (26 Dec 2026):** Admin Team "Top 5 this month" and the Dashboard Team tab "Private collected" count approved payments by payment date (`privateCollected`), government left out (owner). `team_leaderboard_month` still ranks quotes won in the period; it is not money collected.
+
+**963.73 (26 Dec 2026):** Admin Team numbers, owner "Yes, fix all 6": sales target counts only people whose login is on (Team, Dashboard, Today); card quotes leave out drafts; call-backs use `keepInFollowupQueue`; connect rate = connected out of all calls except missed; labels "This month" and "3 days"; office "Out" shows the check-out time. Incentive maths untouched.

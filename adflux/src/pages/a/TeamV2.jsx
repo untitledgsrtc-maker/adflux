@@ -145,7 +145,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
         <section className="grp"><Gh title="Office and operations" n={office.length} />
           <Wait v={here}>{() => <Table head={['Person', 'Today', '']} empty="No one in this list." rows={office.map(p => ({ key: p.id, onClick: () => nav(dayOf(p.id)), cells: [
             <span key="n" className="tm-who"><UserAvatar name={p.name} url={p.profile_image_url} userId={p.id} size={36} /><span className="tx"><b>{p.name}</b><small>{p.designation || p.role}</small></span></span>,
-            <Tag key="t" c={(TODAY[p.today] || TODAY.not)[1]}>{(TODAY[p.today] || TODAY.not)[0]}{p.checkIn ? ' ' + clock(p.checkIn) : ''}</Tag>,
+            <Tag key="t" c={(TODAY[p.today] || TODAY.not)[1]}>{(TODAY[p.today] || TODAY.not)[0]}{p.today === 'out' ? ' ' + clock(p.checkOut) : p.checkIn ? ' ' + clock(p.checkIn) : ''}</Tag>,
             <button key="b" type="button" className="btn o sm" onClick={e => { e.stopPropagation(); nav(dayOf(p.id)) }}>{phone[p.id] ? 'Open day' : 'Open profile'}</button>] }))} />}</Wait>
         </section>
       </div>
@@ -202,7 +202,6 @@ const Tile = ({ label, value, tone, onClick }) => <button type="button" classNam
 
 function Card({ c, onLeave, per, nav, onAlert }) {
   const leads = `/a/sales/leads?rep=${c.id}`, fus = `/a/sales/followups?rep=${c.id}`, track = `/admin/gps/${c.id}`, calls = `/a/team/calls/${c.id}`
-  const rate = c.calls ? Math.round(c.conn / c.calls * 100) : null
   const pct = c.tc ? c.calls / c.callT * 100 : c.meet / c.meetT * 100
   const tag = c.state === 'in' ? [c.tc ? 'Working' : 'In the field', 'green'] : c.state === 'out' ? ['Out ' + clock(c.outAt), 'grey'] : onLeave ? ['On leave', 'grey'] : ['Not in', 'amber']
   // same lines as the old Team page's WhatsApp summary
@@ -214,10 +213,10 @@ function Card({ c, onLeave, per, nav, onAlert }) {
     <div className={'box tm-card' + (c.state === 'in' ? ' live' : '')} onClick={e => { if (!e.target.closest('button')) nav(track) }}>
       <div className="tm-ch"><UserAvatar name={c.name} url={c.photo} userId={c.id} size={44} /><div className="tx"><b>{c.name}</b><span>{ROLE[c.team_role] || c.team_role}{c.city ? ' · ' + c.city : ''}</span></div><Tag c={tag[1]}>{tag[0]}</Tag>
         <button type="button" className="icbtn" onClick={share} aria-label={`WhatsApp ${c.name} a summary`} title={c.wa ? 'Send this summary on WhatsApp' : 'No WhatsApp number saved. Pick the chat in WhatsApp.'}><MessageCircle size={18} strokeWidth={1.6} /></button></div>
-      <div className="tm-pills"><Tag c="blue">{c.quotes[0]} quotes · {rs(c.quotes[1])}</Tag><Tag c="green">{c.won[0]} won · {rs(c.won[1])}</Tag>{c.none > 0 && <Tag c="amber">{c.none} no outcome</Tag>}</div>
+      <div className="tm-pills"><Tag c="blue">This month: {c.quotes[0]} quotes · {rs(c.quotes[1])}</Tag><Tag c="green">{c.won[0]} won · {rs(c.won[1])}</Tag>{c.none > 0 && <Tag c="amber">{c.none} no outcome · 3 days</Tag>}</div>
       <div className="tm-tis">
         {c.tc ? <><Tile label={`Calls · ${c.conn} connected`} value={`${c.calls} of ${c.callT}`} onClick={() => nav(calls)} /><Tile label="Late follow-ups" value={c.late} tone={c.late && 'bad'} onClick={() => nav(fus)} /><Tile label="Qualified" value={c.qual} onClick={() => nav(leads + '&stage=working')} />
-          <Tile label="Follow-ups today" value={`${c.fuDone} of ${c.fuAll}`} onClick={() => nav(fus)} /><Tile label="Connect rate" value={rate == null ? '—' : rate + '%'} onClick={() => nav(track)} /><Tile label="Call-backs due" value={c.back} onClick={() => nav(fus)} /></>
+          <Tile label="Follow-ups today" value={`${c.fuDone} of ${c.fuAll}`} onClick={() => nav(fus)} /><Tile label={c.rate ? `Connect rate · ${c.rate.all} calls` : 'Connect rate'} value={c.rate ? c.rate.pct + '%' : '—'} onClick={() => nav(track)} /><Tile label="Call-backs due" value={c.back} onClick={() => nav(fus)} /></>
           : <><Tile label="Meetings" value={`${c.meet} of ${c.meetT}`} onClick={() => nav(track)} /><Tile label="New leads" value={`${c.leads} of ${c.leadT}`} onClick={() => nav(leads)} /><Tile label="Late follow-ups" value={c.late} tone={c.late && 'bad'} onClick={() => nav(fus)} />
           <Tile label="Follow-ups today" value={`${c.fuDone} of ${c.fuAll}`} onClick={() => nav(fus)} /><Tile label="Quote chase" value={c.qChase} onClick={() => nav(`/a/sales/quotes?rep=${c.id}&status=sent`)} /><Tile label="Payment chase" value={c.pChase} onClick={() => nav(`/a/sales/quotes?rep=${c.id}&status=won`)} /></>}
       </div>
