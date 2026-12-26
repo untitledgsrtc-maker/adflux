@@ -11,6 +11,10 @@ import { useNavigate } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
 import '../../styles/office-new.css'
 import UserAvatar from '../../components/common/UserAvatar'
+import { useAuthStore } from '../../store/authStore'
+import { ShotView } from '../../components/office/FinishShot'
+import { dayChecks } from '../../utils/opsChecks'
+import { CHECK_TONE, checkLabel, checkStatus, checkCount } from '../../utils/opsEveningText'
 import { supabase } from '../../lib/supabase'
 import { istTodayISO } from '../../utils/istDate'
 import { coachText, coachLink } from '../../utils/coachText'
@@ -42,6 +46,7 @@ export default function CoachTeamV2({ plain }) {
   const [tips, setTips] = useState({})   // Phase 577: user_id -> latest AI tip
   const [phones, setPhones] = useState({})   // Phase 616: user_id -> whatsapp_number
   const [uptime, setUptime] = useState({})   // Phase 963.76: user_id -> real % of screens on that day (Ops)
+  const [checks, setChecks] = useState({})   // Phase 963.79: `${day}|${user_id}` -> that day's screen checks (technicians)
   const [open, setOpen] = useState({})   // Phase 923: user_id -> tip opened
   const [photos, setPhotos] = useState({})   // Phase 921: user_id -> profile photo
   const [group, setGroup] = useState('all')   // Phase 575/576: all | sales | office | ops
@@ -84,6 +89,11 @@ export default function CoachTeamV2({ plain }) {
           ? await supabase.from('ops_uptime_daily').select('user_id, uptime_pct, screens_total').in('user_id', opsIds).eq('work_date', day)
           : { data: [] }
         setUptime(Object.fromEntries((up || []).filter(x => x.screens_total > 0).map(x => [x.user_id, Math.round(Number(x.uptime_pct))])))
+        const { data: ck } = opsIds.length
+          ? await supabase.from('work_task_parts').select('assignee_id, status, due_date, due_time, finished_at, finish_image, task:work_tasks(title, needs_proof)')
+            .in('assignee_id', opsIds).not('due_time', 'is', null).gte('due_date', addDaysISO(day, -7)).lte('due_date', day)
+          : { data: [] }
+        setChecks(prev => ({ ...prev, ...Object.fromEntries(opsIds.map(id => [`${day}|${id}`, dayChecks((ck || []).filter(p => p.assignee_id === id), day)])) }))
         const { data: u } = await supabase.from('users').select('id, whatsapp_number, profile_image_url').in('id', ids)
         setPhones(Object.fromEntries((u || []).map(x => [x.id, x.whatsapp_number])))
         setPhotos(Object.fromEntries((u || []).map(x => [x.id, x.profile_image_url])))
@@ -278,6 +288,8 @@ export default function CoachTeamV2({ plain }) {
                     </p>
                   )}
 
+                  {checks[`${day}|${r.id}`]?.some((c) => !c.prev) && <CheckList checks={checks[`${day}|${r.id}`]} lang={lang} />}
+
                   {tips[r.id] && (
                     <div className="note" style={{ color: 'var(--ink-2)' }}>
                       {/* Phase 923: tip folded to 2 lines with its date; tips are made weekly */}
@@ -313,6 +325,35 @@ export default function CoachTeamV2({ plain }) {
         )}
       </div>
     </div>
+  )
+}
+
+// Phase 963.79: a technician's screen checks for the day; same words as their own report. Tap to see the screenshot.
+const CHECK_TAG = { success: 't-green', warning: 't-amber', danger: 't-red', muted: 't-grey' }
+function CheckList({ checks, lang }) {
+  const [shot, setShot] = useState(null)
+  const canOpen = useAuthStore((st) => ['admin', 'co_owner'].includes(st.profile?.role))   // others may not read the picture files
+  const [done, due] = checkCount(checks)
+  return (
+    <>
+      <div className="lbl">{lang === 'gu' ? 'સ્ક્રીન તપાસ' : 'Screen checks'} {done}/{due}</div>
+      <div style={{ display: 'grid', gap: 6 }}>
+        {checks.map((c) => {
+          const k = c.day + c.time
+          return (
+            <div key={k} style={{ fontSize: 13, color: 'var(--ink-2)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className="num" style={{ flex: 1, whiteSpace: 'nowrap' }}>{checkLabel(c, lang)}</span>
+                {canOpen && c.shot && <button type="button" className="link" style={{ fontSize: 12, minHeight: 32 }} aria-expanded={shot === k}
+                  onClick={() => setShot(shot === k ? null : k)}>{shot === k ? 'Hide' : 'Screenshot'}</button>}
+                <span className={`tag ${CHECK_TAG[CHECK_TONE[c.state]]}`} style={{ marginLeft: 'auto' }}>{checkStatus(c, lang)}</span>
+              </div>
+              {canOpen && c.shot && shot === k && <ShotView path={c.shot} />}
+            </div>
+          )
+        })}
+      </div>
+    </>
   )
 }
 

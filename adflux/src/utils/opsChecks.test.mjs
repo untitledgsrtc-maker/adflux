@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { dayChecks, untouchedRows, clock12, clockIST, isCheck } from './opsChecks.js'
+import { dayChecks, untouchedRows, clock12, clockIST, dayIST, isCheck } from './opsChecks.js'
 const p = (due_date, due_time, finished_at, needs_proof = true, title = 'Screen check x') => ({ due_date, due_time, status: finished_at ? 'finished' : 'assigned', finished_at, task: { title, needs_proof } })
 const now = Date.parse('2026-12-29T19:10:00+05:30')
 const rows = dayChecks([
@@ -14,4 +14,5 @@ assert.equal(clock12('21:30'), '9:30 PM'); assert.equal(clock12('12:05:00'), '12
 const f = (screen_id, kind, started_at, is_active = true) => ({ screen_id, kind, started_at, depot: { name: 'Anand' }, screen: { is_active } })
 assert.deepEqual(untouchedRows([f('a', 'offline', '2026-12-08'), f('b', 'offline', '2026-12-07'), f('c', 'offline', '2026-12-01'), f('d', 'camera', '2026-12-09'), f('e', 'camera', '2026-12-01', false)], [{ screen_id: 'c' }]),
   [{ station: 'Anand', kind: 'offline', since: '2026-12-07', n: 2 }, { station: 'Anand', kind: 'camera', since: '2026-12-09', n: 1 }])
+assert.equal(dayIST('2026-12-28T19:00:00Z'), '2026-12-29')
 console.log('opsChecks ok')

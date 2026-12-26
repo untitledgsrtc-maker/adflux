@@ -19,7 +19,7 @@ export function dayChecks(parts, day, now = Date.now()) {
   const all = parts.filter((p) => isCheck(p) && p.due_date)
   const night = all.filter((p) => p.due_date < day && p.due_time >= '20:00')
   const prevDay = night.map((p) => p.due_date).sort().pop()
-  const row = (p) => ({ day: p.due_date, time: p.due_time.slice(0, 5), title: p.task.title, prev: p.due_date < day, state: checkState(p, now), at: p.finished_at })
+  const row = (p) => ({ day: p.due_date, time: p.due_time.slice(0, 5), title: p.task.title, prev: p.due_date < day, state: checkState(p, now), at: p.finished_at, shot: p.finish_image || null })
   const byTime = (a, b) => a.time.localeCompare(b.time)
   return [...night.filter((p) => p.due_date === prevDay).map(row), ...all.filter((p) => p.due_date === day).map(row).sort(byTime)]
 }
@@ -29,6 +29,7 @@ export function clock12(hm) {
   const h = Number(String(hm).slice(0, 2))
   return `${h % 12 || 12}:${String(hm).slice(3, 5)} ${h < 12 ? 'AM' : 'PM'}`
 }
+export const dayIST = (iso) => new Date(new Date(iso).getTime() + 5.5 * 3600000).toISOString().slice(0, 10)
 export const clockIST = (iso) => clock12(new Date(new Date(iso).getTime() + 5.5 * 3600000).toISOString().slice(11, 16))
 
 // One row per station and kind, oldest first; a screen with a started ticket is left out.

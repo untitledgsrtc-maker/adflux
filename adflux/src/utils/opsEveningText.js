@@ -21,7 +21,7 @@ import { t, numL, dateL, getOpsLang } from './opsStrings'
 import { UPTIME_TARGET } from './opsPay'
 import { ageLabel } from './opsHours'
 import { openWhatsAppShare } from './whatsappSummary'
-import { clock12, clockIST } from './opsChecks'
+import { clock12, clockIST, dayIST } from './opsChecks'
 
 const HEADER = '🟡 UNTITLED - OPS'
 const FOOTER = 'Sent from Untitled OS'
@@ -101,7 +101,13 @@ const MAX_PHOTOS = 5
 // Daily screen checks and untouched tickets (rows from opsChecks.js); the card and the message share these words.
 export const CHECK_TONE = { done: 'success', late: 'warning', early: 'warning', missed: 'danger', next: 'muted' }
 export const checkLabel = (c, lang) => `${c.prev ? `${dayL(c.day, lang)}, ` : ''}${numL(clock12(c.time), lang)}`
-export const checkStatus = (c, lang) => `${t(`ck_${c.state}`, lang)}${c.at && c.state !== 'missed' && c.state !== 'next' ? ` ${numL(clockIST(c.at), lang)}` : ''}`
+// A check finished on another day also shows that date.
+export function checkStatus(c, lang) {
+  const word = t(`ck_${c.state}`, lang)
+  if (!c.at || c.state === 'missed' || c.state === 'next') return word
+  const on = dayIST(c.at)
+  return `${word} ${on === c.day ? '' : `${dayL(on, lang)}, `}${numL(clockIST(c.at), lang)}`
+}
 export const checkCount = (checks) => {
   const due = checks.filter(c => !c.prev && c.state !== 'next')   // a check done before its time does not count as done
   return [due.filter(c => c.state === 'done' || c.state === 'late').length, due.length]
