@@ -1,3 +1,4 @@
+-- SUPERSEDED for ops_route_photo_request_for(): do not re-run, use supabase_phase963_70_photo_request_repeat.sql.
 -- Phase 609 — Live-photo requests reach the station technician automatically (owner 18-11-2026:
 -- "ops didn't get photo request").
 -- CAUSE: QuoteDetail "Request live photo" inserts ONE ops_tickets photo_request with NO station

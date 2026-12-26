@@ -109,7 +109,7 @@ export default function OpsTechApp() {
       const ids = depots.length ? depots.map(x => x.id) : [NIL]
       const [sRes, tRes, cRes, iRes, wRes, payRes, callRes, mRes] = await Promise.all([
         supabase.from('ops_screens').select('id, name, status, camera_active, last_response_at, depot_id').in('depot_id', ids).eq('is_active', true),
-        supabase.from('ops_tickets').select('id, depot_id, screen_id, type, source, status, cause, notes, created_at, resolved_at, cant_fix_reason, cant_fix_at, issue_type_id, photo_path, fix_photo_path, requested_by').eq('assigned_to', uid).in('status', ['open', 'in_progress', 'resolved'])
+        supabase.from('ops_tickets').select('id, depot_id, screen_id, type, source, status, cause, notes, created_at, updated_at, resolved_at, cant_fix_reason, cant_fix_at, issue_type_id, photo_path, fix_photo_path, requested_by').eq('assigned_to', uid).in('status', ['open', 'in_progress', 'resolved'])
           // Phase 945: a started job never drops off his list, however old; the same for an open photo job (947) and one fixed today
           .or(`created_at.gte.${new Date(Date.now() - 30 * 86400000).toISOString()},status.eq.in_progress,and(type.eq.photo_request,status.eq.open),resolved_at.gte.${new Date(dayStart).toISOString()}`).order('created_at'),
         supabase.from('ops_depot_contacts').select('id, depot_id, role_en, role_gu, name, phone, display_order').in('depot_id', ids).order('display_order'),
@@ -170,7 +170,7 @@ export default function OpsTechApp() {
     for (const t of d.tickets.filter(t => t.type === 'photo_request' && t.status !== 'resolved')) {
       const st = stById[t.depot_id]; if (!st) continue
       const sc = st.scr.find(s => s.id === t.screen_id)
-      out.push({ id: `p:${t.id}`, st: st.id, scr: sc ? [sc.n] : [], scrIds: sc ? [sc.id] : [], src: 'photo', status: 'open', age: ago(t.created_at), tickets: [t], note: t.notes || 'Live photo for a client campaign' })
+      out.push({ id: `p:${t.id}`, st: st.id, scr: sc ? [sc.n] : [], scrIds: sc ? [sc.id] : [], src: 'photo', status: 'open', age: ago(t.created_at), asked: Date.parse(t.updated_at || t.created_at), tickets: [t], note: t.notes || 'Live photo for a client campaign' })
     }
     // fixed today (my tickets resolved today)
     const doneT = d.tickets.filter(t => t.status === 'resolved' && t.resolved_at && Date.parse(t.resolved_at) >= dayStart && t.type !== 'photo_request')
@@ -214,11 +214,11 @@ export default function OpsTechApp() {
   const alerts = useMemo(() => {
     const live = faults.filter(f => f.status !== 'fixed')
     if (!nw) return live.sort((a, b) => (b.src === 'photo') - (a.src === 'photo') || b.age - a.age)
-    // new look: one card per station per kind (screens / camera / photo); keep the open one, else most screens, else oldest (owner 19 Dec 2026)
+    // new look: one card per station per kind (screens / camera), every photo job on its own (two clients can want the same station); keep the open one, else most screens, else oldest (owner 19 Dec 2026)
     const kind = f => f.src === 'cam' ? 'cam' : f.src === 'photo' ? 'photo' : 'scr'
     const best = new Map()
     for (const f of live.slice().sort((a, b) => (b.status === 'open') - (a.status === 'open') || b.scr.length - a.scr.length || b.age - a.age)) {
-      const k = f.st + '|' + kind(f); if (!best.has(k)) best.set(k, f)
+      const k = kind(f) === 'photo' ? f.id : f.st + '|' + kind(f); if (!best.has(k)) best.set(k, f)
     }
     return [...best.values()].sort((a, b) => (b.src === 'photo') - (a.src === 'photo') || b.age - a.age)
   }, [faults, nw])
@@ -236,7 +236,7 @@ export default function OpsTechApp() {
   else if (!stations.length) body = <div className="card" style={{ padding: 18, display: 'flex', gap: 12 }}><Tile n="pin" s={40} /><Bi g="તમને હજી કોઈ સ્ટેશન સોંપાયું નથી. હેડને સોંપવા કહો." e="No station is assigned to you yet. Ask the head to assign stations." /></div>
   else if (tab === 'today' && nw) {
     body = <NewToday faults={faults} stById={stById} d={d} onHours={onHours} offN={offN} totalScr={totalScr} fixedN={fixedN} avgFixM={avgFixM} doCheckIn={doCheckIn}
-      open={setOpenId} go={(t, f) => { setFt(f); setTab(t) }} log={() => setSheet({ k: 'log' })} />
+      open={setOpenId} go={(t, f, k) => { setFt(f); if (k) { setKind(k); setCityQ('') } setTab(t) }} log={() => setSheet({ k: 'log' })} />
   } else if (tab === 'today') {
     const live = faults.filter(f => f.status !== 'fixed')
     const plan = live.filter(f => f.src !== 'photo').sort((a, b) => (b.status === 'open') - (a.status === 'open') || b.scr.length - a.scr.length || b.age - a.age)
@@ -632,7 +632,7 @@ function NewToday({ faults, stById, d, onHours, offN, totalScr, fixedN, avgFixM,
   const work = live.filter(f => (f.status === 'work' || f.status === 'cant') && f.src !== 'photo')
   const todo = live.filter(f => f.status === 'open' && f.src !== 'photo' && f.src !== 'cam').sort((a, b) => b.scr.length - a.scr.length || b.age - a.age)
   const camN = live.filter(f => f.src === 'cam' && f.status === 'open').length
-  const jobs = live.filter(f => f.src === 'photo')
+  const jobs = live.filter(f => f.src === 'photo').sort((a, b) => b.asked - a.asked)   // asked again = back on top
   const uptime = d.pay?.has_data === false ? null : (d.pay?.uptime_pct != null ? Number(d.pay.uptime_pct) : null)
   const ring = uptime != null ? <Ring v={uptime} s={84} txt={<span className="num">{Math.round(uptime)}%</span>} lab="month" /> : null
   return <div style={{ display: 'grid', gap: 10 }}>
@@ -647,12 +647,14 @@ function NewToday({ faults, stById, d, onHours, offN, totalScr, fixedN, avgFixM,
       <button className="mini" onClick={() => go('faults', 'fixed')}><b className="num">{fixedN}</b><span><G t="આજે ઠીક · Fixed today" /></span></button>
       <div className="mini"><b className="num">{avgFixM ? age(avgFixM) : '—'}</b><span><G t="સરેરાશ સમય · Avg fix time" /></span></div>
     </div>
+    {/* 963.70: photo jobs sat at the bottom and were missed; the newest 3 come first now */}
+    {jobs.length > 0 && <><Sh g="ફોટો કામ" e="Photo jobs" n={jobs.length} />{jobs.slice(0, 3).map(f => <VisitCard nw key={f.id} f={f} st={stById[f.st]} onOpen={() => open(f.id)} />)}
+      {jobs.length > 3 && <More icon="camera" tone="in" onClick={() => go('faults', 'open', 'photo')}><G t="બધા ફોટો કામ જુઓ · See all photo jobs" /> · <b className="num">{jobs.length}</b></More>}</>}
     {work.length > 0 && <><Sh g="કામ ચાલુ" e="Working on" n={work.length} />{work.map(f => <VisitCard nw key={f.id} f={f} st={stById[f.st]} onOpen={() => open(f.id)} />)}</>}
     {onHours ? <Sh g="હવે અહીં જાઓ" e="Go here next" n={todo.length} /> : <Sh g="રાત્રે ચાલુ" e="Still on after 9 PM" n={todo.length} />}
     {todo.length ? todo.map((f, i) => <VisitCard nw key={f.id} f={f} i={i} st={stById[f.st]} onOpen={() => open(f.id)} />)
       : <div className="okrow"><Ic n="checkc" />{onHours ? (offN > 0 ? <G t="બંધ સ્ક્રીન પર કામ ચાલુ છે · You are already working on every off screen." /> : <G t="બધા સ્ક્રીન ચાલુ છે · All your screens are working." />) : <G t="બધા ટાઈમર બરાબર · Every timer worked. Nothing to do tonight." />}</div>}
     {camN > 0 && <More icon="camoff" tone="wa" onClick={() => go('cams', 'open')}><G t="કેમેરા બંધ · Camera off" /> · <b className="num">{camN}</b> <G t={camN > 1 ? 'સ્ટેશન · stations' : 'સ્ટેશન · station'} /></More>}
-    {jobs.length > 0 && <><Sh g="ફોટો કામ" e="Photo jobs" n={jobs.length} />{jobs.map(f => <VisitCard nw key={f.id} f={f} st={stById[f.st]} onOpen={() => open(f.id)} />)}</>}
     {fixedN > 0 && <More icon="checkc" tone="ok" onClick={() => go('faults', 'fixed')}><G t="આજે ઠીક · Fixed today" /> · <b className="num">{fixedN}</b></More>}
     <More icon="plus" tone="y" onClick={log}><G t="ચાલુ સ્ક્રીનમાં સમસ્યા · Problem on a working screen" /></More>
     <OpsEveningCard lang={(typeof localStorage !== 'undefined' && localStorage.getItem('ops2_lang')) || 'en'} />
