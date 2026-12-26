@@ -360,6 +360,7 @@ details.tc-accordion[open] > summary.lead-card-head .tc-acc-chev { transform: ro
 /* Phase 963.68 - admin Leads filters in two rows: search, person, date, Filters; then the stage buttons */
 .lead-filter-row.two .lead-filter-search{max-width:none}
 .lead-filter-row.two .lead-filter-tabs{order:2;flex:1 0 100%}
+@media(max-width:719px){.lead-filter-row.two .lead-filter-tabs{flex-wrap:nowrap;overflow-x:auto}.lead-filter-row.two .lead-filter-tab{flex:none;white-space:nowrap}}   /* 963.68.1 - phone: one row, swipe sideways */
 .pf{position:relative;display:inline-flex;max-width:100%}
 .pf-btn{display:inline-flex;align-items:center;gap:8px;min-height:36px;max-width:240px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font:600 13px var(--font-sans);cursor:pointer}
 .pf-btn:hover,.pf-btn.on{border-color:var(--text-muted)}
