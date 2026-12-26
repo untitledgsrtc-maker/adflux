@@ -14,11 +14,10 @@ import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useQuietRefresh from '../../hooks/useQuietRefresh'
 import useRemind from '../../hooks/useRemind'
-import { fetchTeamLeaderboard } from '../../utils/teamLeaderboard'
-import { presetToday, thisMonth } from '../../utils/period'
+import { presetToday } from '../../utils/period'
 import { openWhatsApp } from '../../utils/whatsapp'
 import { loadMeetingPins, loadTeam } from '../../utils/adminTeam'
-import { loadMonthTarget } from '../../utils/adminDashboard'
+import { loadMonthTarget, loadTopCollectors } from '../../utils/adminDashboard'
 import { loadPeople } from '../h/PeopleV2'
 import { Footer, must, useSave } from '../h/CandidateSheets'
 import CoachTeamV2 from '../v2/CoachTeamV2'
@@ -95,7 +94,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
     const box = (set) => [v => set(v ?? null), () => set(o => o ?? null)]
     loadPeople(me?.id).then(r => ({ off: r.offToday, list: r.people.filter(p => p.is_active) })).then(...box(setHere))
     loadMonthTarget().then(...box(setTarget))
-    const m = thisMonth(); fetchTeamLeaderboard(supabase, m.startIso, m.endIso).then(...box(setTop))
+    loadTopCollectors().then(...box(setTop))
     try { const r = await loadTeam(period); if (id === run.current) { setD(r); setError(null) } } catch (e) { if (id === run.current) setError(e) }
   }, [me?.id, period])
   useEffect(() => { setD(null); load() }, [load])
@@ -157,7 +156,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
           <button type="button" className="btn o w" onClick={() => setBigMap(true)}>Open map with all meetings</button>
         </Box>
         <Box title="Sales target" side="this month"><Wait v={target}>{t => t.target ? <div className="tm-target"><Ring pct={Math.min(100, Math.round(t.got / t.target * 100))} label="Collected" /><p><b className="num">{rs(t.got)}</b> of {rs(t.target)} collected.<br />{t.left} {t.left === 1 ? 'day' : 'days'} left.</p></div> : <p className="emp">No target set.</p>}</Wait></Box>
-        <Box title="Top 5 this month" side="by money collected"><Wait v={top}>{l => { const t = [...l].filter(r => r.wonPaidAmt > 0).sort((a, b) => b.wonPaidAmt - a.wonPaidAmt).slice(0, 5); return t.length ? <Kv rows={t.map(r => [<><Face id={r.id} name={r.name} size={24} />{r.name}</>, rs(r.wonPaidAmt)])} /> : <p className="emp">No paid quotes this month yet.</p> }}</Wait></Box>
+        <Box title="Top 5 this month" side="private money collected"><Wait v={top}>{t => t.length ? <Kv rows={t.map(r => [<><Face id={r.id} name={r.name} size={24} />{r.name}</>, rs(r.amt)])} /> : <p className="emp">No private money collected yet this month.</p>}</Wait></Box>
         <Box title="Phone set-up" side={`${d.phones.length} phones`}>
           {bad.slice(0, 5).map(p => <div key={p.user_id} className="upr"><Face id={p.user_id} name={p.name} size={36} /><div className="tx"><b>{p.name}</b><span>{phoneText(p)}</span></div><button type="button" className="btn o sm" onClick={() => setFix(true)}>Fix</button></div>)}
           <p className="note">{bad.length ? `${d.phones.length - bad.length} phones are set up right.` : 'Every phone is set up right.'}</p>

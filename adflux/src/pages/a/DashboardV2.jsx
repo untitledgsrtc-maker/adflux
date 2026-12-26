@@ -18,7 +18,7 @@ import { loadApprovals } from '../../utils/adminApprovals'
 import { fetchTeamLeaderboard } from '../../utils/teamLeaderboard'
 import { istTodayISO } from '../../utils/istDate'
 import { thisMonth } from '../../utils/period'
-import { addDays, dayTotals, inSeg, leadFunnel, loadIncentive, loadMoney, loadPayOut, loadPipeline, loadScreens, loadTeamDay, moneyNumbers, weekNumbers } from '../../utils/adminDashboard'
+import { addDays, dayTotals, inSeg, leadFunnel, loadIncentive, loadMoney, loadPayOut, loadPipeline, loadScreens, loadTeamDay, moneyNumbers, privateCollected, weekNumbers } from '../../utils/adminDashboard'
 import { loadPeople } from '../h/PeopleV2'
 import { Page, Loading, Failed, Hero, Tiles, Tabs, Gh, Box, Kv, Bar, Table, rs } from './adminUi'
 
@@ -130,7 +130,7 @@ export default function AdminDashboardV2() {
       </div>
       <Tabs items={[['money', 'Money'], ['team', 'Team'], ['pipe', 'Pipeline']]} value={tab} onPick={setTab} />
       {tab === 'money' && <MoneyTab {...{ n, period, openQ, nav }} inc={x.inc} names={x.check} />}
-      {tab === 'team' && <TeamTab {...{ x, period, hour, load }} />}
+      {tab === 'team' && <TeamTab {...{ x, raw, period, hour, load }} />}
       {tab === 'pipe' && <PipeTab {...{ n, raw, period, openQ, nav, today }} d={x.pipe} />}
       <HiringNote nav={nav} />
     </Page>
@@ -202,7 +202,8 @@ function MoneyTab({ n, period, openQ, nav, inc, names }) {
   </>
 }
 
-function TeamTab({ x, period, hour, load }) {
+function TeamTab({ x, raw, period, hour, load }) {
+  const got = useMemo(() => { const q = Object.fromEntries(raw.quotes.map(v => [v.id, v])); return privateCollected(raw.pays.filter(v => (v.payment_date || '') >= period.startIso && (v.payment_date || '') < period.endIso).map(v => [q[v.quote_id], v.amount_received])) }, [raw, period])
   const [pick, setPick] = useState([])
   const c = x.check || [], not = c.filter(p => !p.said_hi), hi = c.length - not.length, shared = c.filter(p => p.shared).length
   const [remind, busy] = useRemind(() => { setPick([]); load() })
@@ -222,8 +223,8 @@ function TeamTab({ x, period, hour, load }) {
       <Wait v={x.team}>{() => <Table head={['Person', 'Today', '>Calls', '>Meetings', '>Leads', '>Quotes']} empty="No sales or telecalling staff." rows={rows.map(r => ({ key: r.id, cells: [<b key="n"><Face id={r.id} name={r.name} size={28} />{r.name}</b>, <Tag key="t" c={r.inn ? 'green' : 'amber'}>{r.inn ? 'In' : 'Not in'}</Tag>, r.callT ? `${r.calls} of ${r.callT}` : r.calls, r.meetT ? `${r.meet} of ${r.meetT}` : '—', r.leads, r.quotes] }))} />}</Wait>
       <p className="note">Office staff are on the Team page.</p></section>
     <section className="grp"><Gh title={`Who brought money · ${period.label}`} note="won and paid quotes" />
-      <Wait v={x.lead}>{l => <Table head={['#', 'Person', '>Sent', '>Won and paid', '>Collected', 'Turned into money']} empty="No paid quotes this period yet." rows={l.filter(r => r.sent || r.wonPaid).map((r, i) => ({ key: r.id, cells: [i + 1, <b key="n"><Face id={r.id} name={r.name} size={28} />{r.name}</b>, r.sent, r.wonPaid, rs(r.wonPaidAmt), r.conv == null ? '—' : <Bar key="b" label={r.conv + '%'} pct={r.conv} />] }))} />}</Wait>
-      <p className="note">Turned into money = won and paid out of quotes sent. All sides.</p></section>
+      <Wait v={x.lead}>{l => <Table head={['#', 'Person', '>Sent', '>Won and paid', '>Private collected', 'Turned into money']} empty="No paid quotes this period yet." rows={l.filter(r => r.sent || r.wonPaid || got[r.id]).sort((a, b) => (got[b.id] || 0) - (got[a.id] || 0)).map((r, i) => ({ key: r.id, cells: [i + 1, <b key="n"><Face id={r.id} name={r.name} size={28} />{r.name}</b>, r.sent, r.wonPaid, rs(got[r.id] || 0), r.conv == null ? '—' : <Bar key="b" label={r.conv + '%'} pct={r.conv} />] }))} />}</Wait>
+      <p className="note">Private collected = approved money received in this period, whenever the quote was won. Turned into money = won and paid out of quotes sent, all sides.</p></section>
   </>
 }
 

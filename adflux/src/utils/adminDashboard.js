@@ -12,6 +12,8 @@ const num = (v) => Number(v) || 0
 const sum = (l, f) => l.reduce((s, x) => s + f(x), 0)
 const ok = (res) => { const e = res.find(r => r?.error)?.error; if (e) throw e; return res.map(r => r.data) }
 export const inSeg = (seg, s) => seg === 'all' || (seg === 'gov') === (s === 'GOVERNMENT')
+// approved payments as [quote, amount] -> { person who made the quote: private money received }. Government left out (owner 26 Dec 2026).
+export const privateCollected = (rows) => rows.reduce((m, [q, amt]) => { if (q?.created_by && inSeg('private', q.segment)) m[q.created_by] = (m[q.created_by] || 0) + num(amt); return m }, {})
 
 export async function loadMoney() {
   const [quotes, pays, profiles, settings] = ok(await Promise.all([
@@ -33,6 +35,14 @@ export async function loadMonthTarget() {
   ]))
   const { got, target } = moneyNumbers({ quotes: [], pays, profiles, settings: settings || {} }, p, 'all')
   return { got, target, left: Math.round((Date.parse(p.endIso) - Date.parse(istTodayISO())) / DAY) }
+}
+
+// Team page "Top 5 this month": by payment date, whenever the quote was won.
+export async function loadTopCollectors() {
+  const p = thisMonth()
+  const [pays] = ok([await fetchAllPages((f, t) => supabase.from('payments').select('id, amount_received, quote:quote_id(segment, created_by, who:created_by(name))').eq('approval_status', 'approved').gte('payment_date', p.startIso).lt('payment_date', p.endIso).order('id').range(f, t))])
+  const name = Object.fromEntries(pays.map(x => [x.quote?.created_by, x.quote?.who?.name]))
+  return Object.entries(privateCollected(pays.map(x => [x.quote, x.amount_received]))).map(([id, amt]) => ({ id, name: name[id] || 'Unknown', amt })).sort((a, b) => b.amt - a.amt).slice(0, 5)
 }
 
 // raw + period + side -> every money number on the page. Pure, so a period or side change needs no new download.

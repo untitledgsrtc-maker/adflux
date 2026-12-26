@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const src = readFileSync(new URL('./adminDashboard.js', import.meta.url), 'utf8')
 const cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b))
 const pure = (cut('const DAY', 'const ok =') + cut('export const inSeg', 'export async function loadMoney') + cut('export function moneyNumbers', '// Monday to Sunday')).replace(/export /g, '')
-const { moneyNumbers } = new Function('istTodayISO', 'wonDate', pure + 'return { moneyNumbers }')(() => '2026-12-23', q => (q.won_at || '').slice(0, 10))
+const { moneyNumbers, privateCollected } = new Function('istTodayISO', 'wonDate', pure + 'return { moneyNumbers, privateCollected }')(() => '2026-12-23', q => (q.won_at || '').slice(0, 10))
 const now = Date.parse('2026-12-23T12:00:00Z'), ago = (n) => new Date(now - n * 86400000).toISOString()
 const q = (id, status, total, days, segment = 'PRIVATE') => ({ id, status, segment, total_amount: total, updated_at: ago(days), won_at: ago(days) })
 const raw = { profiles: [], settings: {},
@@ -18,4 +18,6 @@ assert.deepEqual(m.ages, [650, 300, 500])
 assert.equal(m.ages.reduce((s, x) => s + x, 0), m.due.reduce((s, x) => s + x.bal, 0))
 assert.equal(m.got, 600); assert.equal(m.open, 700)
 assert.deepEqual(moneyNumbers(raw, p, 'gov', '2026-12-23', now).due.map(x => x.id), ['b'])
+// Top 5: adds each person's private payments; government and quotes that cannot be read are left out
+assert.deepEqual(privateCollected([[{ created_by: 'm', segment: 'PRIVATE' }, 12000], [{ created_by: 'm', segment: 'PRIVATE' }, '7005'], [{ created_by: 'g', segment: 'GOVERNMENT' }, 1168200], [null, 50]]), { m: 19005 })
 console.log('adminDashboard ok')
