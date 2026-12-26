@@ -126,13 +126,13 @@ export function OpsLivePhotos({ quote, profile, refreshKey }) {
     ;(async () => {
       try {
         const { data } = await supabase.from('ops_tickets')
-          .select('id, status, photo_path, notes, opened_at, resolved_at')
+          .select('id, status, depot_id, photo_path, notes, opened_at, resolved_at')
           .eq('quote_id', quote.id).eq('requested_by', profile.id)
           .order('opened_at', { ascending: false })
         if (!alive) return
         // a cancelled row is only the request that was split per station, or a repeat joined to the open one
         const all = data || [], live = all.filter(t => t.status !== 'cancelled')
-        const rows = live.length ? live : all.slice(0, 1)
+        const rows = live.length ? live : all.some(t => t.depot_id) ? [] : all.slice(0, 1)   // a cancelled station row = really closed
         setTickets(rows)
         // sign the ones that have a photo
         const withPhoto = rows.filter(r => r.photo_path)
