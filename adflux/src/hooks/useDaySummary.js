@@ -27,6 +27,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { isSystemClose, keepInFollowupQueue } from '../utils/followups'
 import { supabase } from '../lib/supabase'
+import { scoreTarget, scorePct, followUpClients, sentQuotes } from '../utils/dayReport'
 import { useAuthStore } from '../store/authStore'
 import { istTodayISO, istTodayPlusDays } from '../utils/istDate'
 
@@ -129,7 +130,7 @@ export default function useDaySummary({ dateISO } = {}) {
         wsRes, actRes, callRes, leadRes, fuTotalRes, fuDoneRes,
         qSentRes, qWonRes, voiceRes, pingsRes,
         gpsOffRes, netOffRes, forceStopRes, daRes, dtRes,
-        overdueRes, quotesTodayRes, renewalRes, callLeadsRes, chaseRes,
+        overdueRes, renewalRes, callLeadsRes, chaseRes,
         tomFuRes, tomWsRes,
       ] = await Promise.all([
         // 1) Today's work_sessions row
@@ -199,7 +200,7 @@ export default function useDaySummary({ dateISO } = {}) {
         // rows). Fetch the rows + their lead stage and filter below, exactly like
         // the overdue count (§276).
         supabase.from('follow_ups')
-          .select('id, cadence_type, lead:leads(stage)') // cap-ok: one rep, one day (worst seen ~240)
+          .select('id, lead_id, cadence_type, lead:leads(stage)') // cap-ok: one rep, one day (worst seen ~240)
           .eq('assigned_to', profile.id)
           .eq('follow_up_date', targetDate)
           .eq('is_done', false),
@@ -276,7 +277,7 @@ export default function useDaySummary({ dateISO } = {}) {
 
         // policy row for plan defaults — daily_targets
         supabase.from('daily_targets')
-          .select('min_calls, min_qualified_weekly')
+          .select('min_calls, min_meetings, min_qualified_weekly')
           .eq('user_id', profile.id)
           .is('effective_to', null)
           .maybeSingle(),
@@ -291,14 +292,6 @@ export default function useDaySummary({ dateISO } = {}) {
           .eq('assigned_to', profile.id)
           .eq('is_done', false)
           .lt('follow_up_date', targetDate),
-
-        // Phase 118 — quotes the rep SENT today (daily, for the score;
-        // the PLAN-vs-ACTUAL "Quotes sent" line stays month-to-date).
-        supabase.from('quotes')
-          .select('id', { count: 'exact', head: true })
-          .eq('created_by', profile.id)
-          .gte('created_at', startISO)
-          .lte('created_at', endISO),
 
         // Phase 118 — renewals: won quotes whose campaign ends within 30
         // days (same source as RenewalReminderBanner).
@@ -399,9 +392,10 @@ export default function useDaySummary({ dateISO } = {}) {
       const morningMeetingCount = Array.isArray(ws?.planned_meetings)
         ? ws.planned_meetings.filter(m => m && (m.client || m.time)).length
         : 0
+      const targetForScore = scoreTarget(role, dt, profile?.daily_targets)
       const planMeetings = morningMeetingCount > 0
         ? morningMeetingCount
-        : (isTC ? 0 : ((profile?.daily_targets?.meetings) || 5))
+        : (isTC ? 0 : targetForScore)
       const planCalls = ws?.planned_calls
         ?? (dt?.min_calls ?? (isTC ? 50 : 20))
       const planLeads = ws?.planned_leads ?? 10
@@ -420,13 +414,13 @@ export default function useDaySummary({ dateISO } = {}) {
       // Phase 128.3 — a follow-up counts as "real" when it was CLOSED and the
       // rep CALLED the lead today (any attempt). Dropped the qualifiedLeadIds
       // gate: a no-answer call still counts (owner: "called = follow-up done").
-      const followUpsReal = doneFu.filter(f =>
-        f.lead_id && calledLeadIds.has(f.lead_id)).length
+      // Phase 963.76 — counted per client, not per row (one call closes all of a client's rows).
       // Phase 215 — total plate = real-done today + still-open-due-today
       // (fuTotalRes = open rows still in the queue). A proper superset of followUpsReal
       // so the ratio can never read "175 of 209 undone" when the rep cleared
       // everything; mirrors the admin Team-Dashboard "Today F-up" total.
-      const followUpsTotal = followUpsReal + (fuTotalRes.data || []).filter(keepInFollowupQueue).length
+      const { done: followUpsReal, total: followUpsTotal } =
+        followUpClients(doneFu, (fuTotalRes.data || []).filter(keepInFollowupQueue), calledLeadIds)
 
       // Revisit tiers: for each lead met today (real, non-scheduled,
       // non-auto-checkin meeting/visit), what visit number is it over the
@@ -463,27 +457,18 @@ export default function useDaySummary({ dateISO } = {}) {
       const quoteOutstandingCount = Number(chase.pay_chase || 0)
       const quoteOutstandingAmount = Number(chase.pay_outstanding || 0)
 
-      // Weighted DAY SCORE — message-only, NOT salary. Meetings 50 /
-      // real follow-ups 20 / new leads 15 / quotes today 15. Each line =
-      // min(1, actual/target) × weight.
-      const pctOf = (a, t) => (t > 0 ? Math.min(1, a / t) : (a > 0 ? 1 : 0))
-      const fuAssigned = followUpsTotal   // Phase 215 — honest plate (real-done + open-due), not all-dated-today
-      const quotesToday = quotesTodayRes.count || 0
-      // Phase 164 — the 50-point primary slot is role-aware. A telecaller's
-      // core work is CALLS (>=10s — the same callRes the report's "Calls"
-      // line shows), not field meetings. For TC, planMeetings is 0, so the
-      // old meetings slot scored 0 → the TC report capped ~50/100 and never
-      // credited their calls (owner: "TC daily report doesn't have score").
-      // Sales / agency keep meetings. DISPLAY score only — the pay score
-      // (compute_daily_score) is untouched.
-      const dayScore = Math.round(
-        (isTC
-          ? pctOf(callRes.count || 0, planCalls) * 50
-          : pctOf(meetingsForScore, planMeetings) * 50) +
-        pctOf(followUpsReal, fuAssigned) * 20 +
-        pctOf(leadRes.count || 0, planLeads) * 15 +
-        pctOf(quotesToday, 1) * 15
-      )
+      // Phase 963.76 — the DAY SCORE is the same score the office sees on Team > Evening
+      // (compute_daily_score): calls or meetings against the target. It was a separate
+      // 50/20/15/15 mix, so one day had two scores. A sales head's score is his team's
+      // average + checklist, which only the server works out, so read his saved row.
+      const scoreDone = isTC ? (callRes.count || 0) : meetingsForScore
+      const isHead = profile.team_role === 'sales_manager'
+      const { data: dp } = await supabase.from('daily_performance')
+        .select('score_pct, is_excluded').eq('user_id', profile.id).eq('work_date', targetDate).maybeSingle()
+      // off day / full-day leave: not a scored day, so no score line in the report
+      const dayScore = dp?.is_excluded ? null
+        : !isHead ? scorePct(scoreDone, targetForScore)
+        : dp?.score_pct == null ? null : Math.round(Number(dp.score_pct))
 
       const tracking = {
         gps_uptime_seconds:         computeUptimeSeconds(pingsRes.data),
@@ -526,7 +511,8 @@ export default function useDaySummary({ dateISO } = {}) {
       const _wonAtAmount = (_wonAtRes.data || []).reduce((s, q) => s + (Number(q.total_amount) || 0), 0)
       // denominator EXCLUDES drafts — matches QuotesV2 Phase 277 ("drafts aren't
       // sent"), so the day-summary Conversion % and the dashboard's use ONE definition.
-      const _sentAmount  = (qSentRes.data || []).filter(q => q.status !== 'draft').reduce((s, q) => s + (Number(q.total_amount) || 0), 0)
+      const _sent = sentQuotes(qSentRes.data)
+      const _sentAmount  = _sent.reduce((s, q) => s + (Number(q.total_amount) || 0), 0)
       const conversionPct = _sentAmount > 0 ? Math.round((_wonAtAmount / _sentAmount) * 100) : 0
 
       // Phase 277 — "Cash in" = ALL approved payments this month (partials + finals),
@@ -555,8 +541,8 @@ export default function useDaySummary({ dateISO } = {}) {
           whatsapp_sent,
           voice_notes:       voiceRes.count || 0,
           // Phase 110b (2026-06-02) — quotes are MONTH-TO-DATE now, with ₹.
-          quotes_sent:        (qSentRes.data || []).length,
-          quotes_sent_amount: (qSentRes.data || []).reduce((s, q) => s + (Number(q.total_amount) || 0), 0),
+          quotes_sent:        _sent.length,   // Phase 963.76 — drafts left out
+          quotes_sent_amount: _sentAmount,
           quotes_won:         quotesWonCount,
           quotes_won_amount:  quotesWonAmount,
           quote_conversion_pct: conversionPct,   // Phase 270 — won₹(won_at) ÷ sent₹, this month
@@ -566,12 +552,13 @@ export default function useDaySummary({ dateISO } = {}) {
           // Phase 118 — Sales Day Summary extras.
           follow_ups_real:          followUpsReal,
           overdue_follow_ups:       (overdueRes.data || []).filter(keepInFollowupQueue).length,
-          quotes_today:             quotesToday,
           renewal_due:              renewalRes.count || 0,
           quote_outstanding_count:  quoteOutstandingCount,
           quote_outstanding_amount: quoteOutstandingAmount,
           revisit_tiers:            revisitTiers,
           day_score:                dayScore,
+          score_done:               isHead ? null : scoreDone,
+          score_target:             isHead ? null : targetForScore,
         },
         tracking,
         tomorrow,

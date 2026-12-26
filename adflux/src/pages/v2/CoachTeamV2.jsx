@@ -41,6 +41,7 @@ export default function CoachTeamV2({ plain }) {
   const [lang, setLang] = useState('en')
   const [tips, setTips] = useState({})   // Phase 577: user_id -> latest AI tip
   const [phones, setPhones] = useState({})   // Phase 616: user_id -> whatsapp_number
+  const [uptime, setUptime] = useState({})   // Phase 963.76: user_id -> real % of screens on that day (Ops)
   const [open, setOpen] = useState({})   // Phase 923: user_id -> tip opened
   const [photos, setPhotos] = useState({})   // Phase 921: user_id -> profile photo
   const [group, setGroup] = useState('all')   // Phase 575/576: all | sales | office | ops
@@ -77,6 +78,12 @@ export default function CoachTeamV2({ plain }) {
         const map = {}
         ;(t || []).forEach(x => { if (!map[x.user_id]) map[x.user_id] = x })
         setTips(map)
+        // The Ops day score is the pay score (0 at 75% screens on, 100 at 95%), so show the real uptime beside it
+        const opsIds = data.filter(r => r.score_kind === 'uptime').map(r => r.id)
+        const { data: up } = opsIds.length
+          ? await supabase.from('ops_uptime_daily').select('user_id, uptime_pct, screens_total').in('user_id', opsIds).eq('work_date', day)
+          : { data: [] }
+        setUptime(Object.fromEntries((up || []).filter(x => x.screens_total > 0).map(x => [x.user_id, Math.round(Number(x.uptime_pct))])))
         const { data: u } = await supabase.from('users').select('id, whatsapp_number, profile_image_url').in('id', ids)
         setPhones(Object.fromEntries((u || []).map(x => [x.id, x.whatsapp_number])))
         setPhotos(Object.fromEntries((u || []).map(x => [x.id, x.profile_image_url])))
@@ -252,11 +259,12 @@ export default function CoachTeamV2({ plain }) {
                     )}
                   </div>
 
-                  <div className="minis" style={{ marginTop: 12 }}>
+                  <div className="minis" style={{ marginTop: 12, ...(uptime[r.id] != null ? { gridTemplateColumns: 'repeat(2, 1fr)' } : {}) }}>
                     {[
+                      ...(uptime[r.id] != null ? [['screens on', `${uptime[r.id]}%`, tone(uptime[r.id], 95, 85)]] : []),
                       r.score_kind === 'ontime'
                         ? ['month score', off?.score == null ? '–' : `${Math.round(off.score)}`, tone(off?.score == null ? null : Number(off.score), 85, 60)]
-                        : [r.score_kind === 'uptime' ? (day === today ? 'uptime today' : 'uptime') : (day === today ? 'score today' : 'day score'), mainScore(r).v == null ? '–' : `${mainScore(r).v}%`, tone(mainScore(r).v, 70, 40)],
+                        : [r.score_kind === 'uptime' ? 'pay score' : day === today ? 'score today' : 'day score', mainScore(r).v == null ? '–' : `${mainScore(r).v}%`, tone(mainScore(r).v, 70, 40)],
                       beforeCheck ? ['to do today', r.actions_today ? `${r.actions_today}` : '–', undefined] : [day === today ? 'done today' : 'done that day', r.actions_today ? `${r.done_today}/${r.actions_today}` : '–', undefined],
                       ['done in 14 days', r.done_rate_14d == null ? '–' : `${r.done_rate_14d}%`, tone(r.done_rate_14d, 70, 40)],
                     ].map(([label, val, color]) => (

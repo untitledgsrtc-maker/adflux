@@ -134,7 +134,7 @@ export function formatDaySummaryText(d) {
     // was called), same as sales. Was follow_ups_done (raw closes), which a
     // telecaller inflates past the due count via call-chain auto-closes
     // (Rima 165/91). follow_ups_real is the honest "did the work" number.
-    lines.push(`• Follow-ups:   ${a.follow_ups_real ?? 0}/${a.follow_ups_total ?? 0}`)
+    lines.push(`• Follow-ups:   ${a.follow_ups_real ?? 0}/${a.follow_ups_total ?? 0} clients`)
     lines.push(`• Positive talks: ${a.qualified ?? 0}`)
   } else {
     // Phase 118 — Sales. No Calls line. 4-tier status emoji. Follow-ups
@@ -144,7 +144,7 @@ export function formatDaySummaryText(d) {
     const fuTotal = a.follow_ups_total ?? 0
     lines.push(`• Meetings:     ${a.meetings ?? 0}/${p.meetings ?? 0} ${tierEmoji(a.meetings, p.meetings)}`)
     lines.push(`• New leads:    ${a.leads ?? 0}/${p.leads ?? 0} ${tierEmoji(a.leads, p.leads)}`)
-    lines.push(`• Follow-ups:   ${fuReal}/${fuTotal} ${tierEmoji(fuReal, fuTotal)}`)
+    lines.push(`• Follow-ups:   ${fuReal}/${fuTotal} clients ${tierEmoji(fuReal, fuTotal)}`)
     if ((a.overdue_follow_ups ?? 0) > 0) {
       lines.push(`• Overdue:      ${a.overdue_follow_ups} 🔴`)
     }
@@ -197,23 +197,19 @@ export function formatDaySummaryText(d) {
   if (!isTC && t.km_traveled != null) {
     let kmLine = `• KM traveled:   ${Number(t.km_traveled).toFixed(1)} km`
     // Phase 118 — justify the travel against the day score.
-    if (Number(t.km_traveled) >= 1) {
-      kmLine += (a.day_score ?? 0) >= 70 ? ' · ✅ justified' : ' · ❌ not justified'
+    if (Number(t.km_traveled) >= 1 && a.day_score != null) {
+      kmLine += a.day_score >= 70 ? ' · ✅ justified' : ' · ❌ not justified'
     }
     lines.push(kmLine)
   }
 
-  // Phase 118 — Day Score. Message-only, NOT the salary score.
-  // Phase 164 — now shown for TC too: their 50-point slot is CALLS (>=10s,
-  // the same number on the "Calls (>=10s)" line above), not meetings —
-  // useDaySummary computes it that way. Surfaces a score, not a new metric.
-  {
-    const sc = a.day_score ?? 0
+  // Phase 963.76 — the same score the office sees on Team > Evening (see useDaySummary).
+  if (a.day_score != null) {
     lines.push('')
-    lines.push(`⭐ *DAY SCORE: ${sc}/100* ${scoreFace(sc)}`)
-    lines.push(isTC
-      ? '   Calls 50 · Follow-ups 20 · Leads 15 · Quotes 15'
-      : '   Meetings 50 · Follow-ups 20 · Leads 15 · Quotes 15')
+    lines.push(`⭐ *DAY SCORE: ${a.day_score}/100* ${scoreFace(a.day_score)}`)
+    lines.push(a.score_target == null
+      ? '   Team average and your checklist'
+      : `   ${isTC ? 'Calls' : 'Meetings'} ${a.score_done} of ${a.score_target} target`)
   }
 
   // Phase 799 - sales head: team monthly target (rows from team_sales_target)
