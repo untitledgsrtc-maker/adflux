@@ -28,7 +28,7 @@ async function loadToday() {
   const today = istTodayISO(), p = thisMonth()
   const [items, ...res] = await Promise.all([
     loadApprovals(),
-    fetchAllPages((f, t) => supabase.from('quotes').select('id, status, total_amount, updated_at, created_at').order('id').range(f, t)),
+    fetchAllPages((f, t) => supabase.from('quotes').select('id, status, segment, total_amount, updated_at, created_at').order('id').range(f, t)),
     fetchAllPages((f, t) => supabase.from('payments').select('id, quote_id, amount_received, payment_date').eq('approval_status', 'approved').order('id').range(f, t)),
     supabase.from('staff_incentive_profiles').select('monthly_salary, sales_multiplier, who:user_id(is_active)').eq('is_active', true),
     supabase.from('incentive_settings').select('default_multiplier').maybeSingle(),
@@ -41,6 +41,8 @@ async function loadToday() {
   const sumFrom = (from, to) => pa.data.filter(x => (x.payment_date || '') >= from && (x.payment_date || '') < to).reduce((s, x) => s + Number(x.amount_received || 0), 0)
   const dow = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7 // Monday = 0
   const money = { today: sumFrom(today, addDays(today, 1)), week: sumFrom(addDays(today, -dow), addDays(today, 1)), month: sumFrom(p.startIso, p.endIso) }
+  const gov = new Set(qr.data.filter(q => q.segment === 'GOVERNMENT').map(q => q.id)) // the sales target is for private money only
+  money.monthPrivate = pa.data.filter(x => (x.payment_date || '') >= p.startIso && (x.payment_date || '') < p.endIso && !gov.has(x.quote_id)).reduce((s, x) => s + Number(x.amount_received || 0), 0)
   const mult = Number(st.data?.default_multiplier ?? 5)
   const target = sp.data.filter(x => x.who?.is_active !== false).reduce((s, x) => s + (Number(x.monthly_salary) || 0) * Number(x.sales_multiplier ?? mult), 0)
   // to collect: same rule as moneyNumbers (utils/adminDashboard)
@@ -83,7 +85,7 @@ export default function AdminTodayV2() {
 
   const { money, target, toCollect, old45 } = data
   const items = [...data.items].sort((a, b) => later.indexOf(a.key) - later.indexOf(b.key)) // not moved = -1, so they stay on top, oldest first
-  const f = items[0], pct = target > 0 ? Math.round(money.month / target * 100) : 0
+  const f = items[0], pct = target > 0 ? Math.round(money.monthPrivate / target * 100) : 0
   const askOne = (x, yes) => setAsk({ x, yes })
   return (
     <Page title="Today" sub={`${dateLine} · ${items.length ? `${items.length} thing${items.length === 1 ? '' : 's'} to do, oldest first` : 'nothing waiting'}`}>
@@ -97,7 +99,7 @@ export default function AdminTodayV2() {
         : <Hero eb="All caught up" n="0" unit="waiting" text="New payments, leave and claims show up here." />}
       <Tiles items={[
         ['Collected today', rs(money.today), 'green', IndianRupee, 'approved payments'],
-        ['This month of target', target ? pct + '%' : 'Not set', 'blue', LayoutGrid, target ? `${rs(money.month)} of ${rs(target)}` : 'no salaries set', target ? pct : null],
+        ['This month of target', target ? pct + '%' : 'Not set', 'blue', LayoutGrid, target ? `${rs(money.monthPrivate)} of ${rs(target)}, private` : 'no salaries set', target ? pct : null],
         ['To collect', rs(toCollect), 'amber', Clock, old45 ? `${old45} older than 45 days` : 'none older than 45 days', null, () => navigate('/a/money/collect')],
         ['In today', team ? (team.failed ? 'Could not load' : `${team.in} of ${team.of}`) : '…', 'violet', Users, team && !team.failed ? (team.off ? 'Off today' : team.notIn.length ? `${team.notIn.length} not in yet` : 'Everyone is in') : '', null, () => navigate('/a/team')],
       ]} />

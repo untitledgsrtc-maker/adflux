@@ -29,11 +29,11 @@ export async function loadMoney() {
 export async function loadMonthTarget() {
   const p = thisMonth()
   const [pays, profiles, settings] = ok(await Promise.all([
-    fetchAllPages((f, t) => supabase.from('payments').select('id, quote_id, amount_received, payment_date').eq('approval_status', 'approved').gte('payment_date', p.startIso).lt('payment_date', p.endIso).order('id').range(f, t)),
+    fetchAllPages((f, t) => supabase.from('payments').select('id, quote_id, amount_received, payment_date, quote:quote_id(segment)').eq('approval_status', 'approved').gte('payment_date', p.startIso).lt('payment_date', p.endIso).order('id').range(f, t)),
     supabase.from('staff_incentive_profiles').select('*, who:user_id(is_active)').eq('is_active', true),
     supabase.from('incentive_settings').select('*').maybeSingle(),
   ]))
-  const { got, target } = moneyNumbers({ quotes: [], pays, profiles, settings: settings || {} }, p, 'all')
+  const { gotPrivate: got, target } = moneyNumbers({ quotes: pays.map(x => ({ id: x.quote_id, segment: x.quote?.segment })), pays, profiles, settings: settings || {} }, p, 'all')
   return { got, target, left: Math.round((Date.parse(p.endIso) - Date.parse(istTodayISO())) / DAY) }
 }
 
@@ -49,6 +49,7 @@ export async function loadTopCollectors() {
 export function moneyNumbers(raw, p, seg, today = istTodayISO(), now = Date.now()) {
   const quotes = raw.quotes.filter(q => inSeg(seg, q.segment)), ids = new Set(quotes.map(q => q.id))
   const pays = seg === 'all' ? raw.pays : raw.pays.filter(x => ids.has(x.quote_id))
+  const gov = new Set(raw.quotes.filter(q => inSeg('gov', q.segment)).map(q => q.id))
   const inP = (d) => (d || '') >= p.startIso && (d || '') < p.endIso
   const paid = {}
   for (const x of pays) paid[x.quote_id] = (paid[x.quote_id] || 0) + num(x.amount_received)
@@ -65,6 +66,7 @@ export function moneyNumbers(raw, p, seg, today = istTodayISO(), now = Date.now(
   const count = (s) => quotes.filter(q => q.status === s).length
   return {
     got: sum(pays.filter(x => inP(x.payment_date)), x => num(x.amount_received)),
+    gotPrivate: sum(pays.filter(x => inP(x.payment_date) && !gov.has(x.quote_id)), x => num(x.amount_received)), // what the sales target is measured against (owner 26 Dec 2026)
     today: sum(pays.filter(x => x.payment_date === today), x => num(x.amount_received)),
     // people who left keep their pay profile, so count only logins that are on (owner 26 Dec 2026)
     target: sum(raw.profiles.filter(x => x.who?.is_active !== false), x => num(x.monthly_salary) * num(x.sales_multiplier ?? mult)),

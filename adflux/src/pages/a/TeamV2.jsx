@@ -155,7 +155,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
           <p className="note">Tap a photo to see who it is. Telecallers and office staff are not on the map.</p>
           <button type="button" className="btn o w" onClick={() => setBigMap(true)}>Open map with all meetings</button>
         </Box>
-        <Box title="Sales target" side="this month"><Wait v={target}>{t => t.target ? <div className="tm-target"><Ring pct={Math.min(100, Math.round(t.got / t.target * 100))} label="Collected" /><p><b className="num">{rs(t.got)}</b> of {rs(t.target)} collected.<br />{t.left} {t.left === 1 ? 'day' : 'days'} left.</p></div> : <p className="emp">No target set.</p>}</Wait></Box>
+        <Box title="Sales target" side="private, this month"><Wait v={target}>{t => t.target ? <div className="tm-target"><Ring pct={Math.min(100, Math.round(t.got / t.target * 100))} label="Collected" /><p><b className="num">{rs(t.got)}</b> of {rs(t.target)} collected.<br />{t.left} {t.left === 1 ? 'day' : 'days'} left.</p></div> : <p className="emp">No target set.</p>}</Wait></Box>
         <Box title="Top 5 this month" side="private money collected"><Wait v={top}>{t => t.length ? <Kv rows={t.map(r => [<><Face id={r.id} name={r.name} size={24} />{r.name}</>, rs(r.amt)])} /> : <p className="emp">No private money collected yet this month.</p>}</Wait></Box>
         <Box title="Phone set-up" side={`${d.phones.length} phones`}>
           {bad.slice(0, 5).map(p => <div key={p.user_id} className="upr"><Face id={p.user_id} name={p.name} size={36} /><div className="tx"><b>{p.name}</b><span>{phoneText(p)}</span></div><button type="button" className="btn o sm" onClick={() => setFix(true)}>Fix</button></div>)}

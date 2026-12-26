@@ -22,4 +22,7 @@ assert.deepEqual(moneyNumbers(raw, p, 'gov', '2026-12-23', now).due.map(x => x.i
 assert.deepEqual(privateCollected([[{ created_by: 'm', segment: 'PRIVATE' }, 12000], [{ created_by: 'm', segment: 'PRIVATE' }, '7005'], [{ created_by: 'g', segment: 'GOVERNMENT' }, 1168200], [null, 50]]), { m: 19005 })
 // target leaves out people whose login is off
 assert.equal(moneyNumbers({ ...raw, profiles: [{ monthly_salary: 100, sales_multiplier: 5, who: { is_active: true } }, { monthly_salary: 900, sales_multiplier: 5, who: { is_active: false } }] }, p, 'all', '2026-12-23', now).target, 500)
+// the target is measured against private money: a government payment stays in 'got' only
+const g = moneyNumbers({ ...raw, pays: [...raw.pays, { quote_id: 'b', amount_received: 5000, payment_date: '2026-12-20' }] }, p, 'all', '2026-12-23', now)
+assert.equal(g.got, 5600); assert.equal(g.gotPrivate, 600)
 console.log('adminDashboard ok')

@@ -67,8 +67,8 @@ export default function AdminDashboardV2() {
   const action = <><div className="segs" role="group" aria-label="Which side">{SIDES.map(([v, l]) => <button key={v} type="button" className={seg === v ? 'on' : ''} aria-pressed={seg === v} onClick={() => setSeg(v)}>{l}</button>)}</div><PeriodPicker period={period} onChange={setPeriod} /></>
   if (!raw) return <Page title="Dashboard" sub={sub} action={action}>{error ? <Failed retry={load} /> : <Loading />}</Page>
 
-  const today = istTodayISO(), left = daysTo(period.endIso), gap = n.target - n.got
-  const heroText = (gap <= 0 ? `Target reached. ${rs(-gap)} above it.` : left > 0 && period.startIso <= today ? `${plural(left, 'day')} left. ${rs(gap)} still to reach the target.` : `${rs(gap)} short of the target.`) + (seg === 'all' ? '' : ' The target is for the whole company, not only this side.') + ' Counts approved payments only.'
+  const today = istTodayISO(), left = daysTo(period.endIso), gap = n.target - n.gotPrivate, goal = seg === 'gov' ? 0 : n.target, govGot = n.got - n.gotPrivate // the target is for private sales only
+  const heroText = (gap <= 0 ? `Target reached. ${rs(-gap)} above it.` : left > 0 && period.startIso <= today ? `${plural(left, 'day')} left. ${rs(gap)} still to reach the target.` : `${rs(gap)} short of the target.`) + (govGot > 0 ? ` Government money is not counted here: ${rs(govGot)} more, ${rs(n.got)} in all.` : '') + ' Counts approved payments only.'
   const wait = x.wait, price = (wait || []).filter(i => i.kind === 'Quote price').length
   const T = x.team && dayTotals(x.team.rows), live = x.team ? x.team.live.filter(u => seg === 'all' || inSeg(seg, u.segment)) : []
   const H = x.here
@@ -81,7 +81,7 @@ export default function AdminDashboardV2() {
       <WaBillingBanner /><AiKeyBanner />
       {price > 0 && <div className="ban"><AlertTriangle size={18} strokeWidth={1.6} /><span>{price === 1 ? '1 quote price is' : `${price} quote prices are`} below the lowest rate and waiting for you.</span><button type="button" className="btn o sm" onClick={() => nav('/a/approvals')}>Open Approvals</button></div>}
       <div className="dg h">
-        <Hero eb={`Collected · ${period.label}`} title={n.target ? `${rs(n.got)} of ${rs(n.target)} target` : rs(n.got)} text={n.target ? heroText : 'No target set. Counts approved payments only.'} n={n.target ? Math.round(n.got / n.target * 100) : '0'} unit="%">
+        <Hero eb={`${goal ? 'Private collected' : 'Collected'} · ${period.label}`} title={goal ? `${rs(n.gotPrivate)} of ${rs(goal)} target` : null} text={goal ? heroText : `${seg === 'gov' ? 'Government has no sales target.' : 'No target set.'} Counts approved payments only.`} n={goal ? Math.round(n.gotPrivate / goal * 100) : rs(n.got)} unit={goal ? '%' : ''}>
           <button type="button" className="btn y" onClick={() => nav('/a/money/collect')}><IndianRupee size={16} strokeWidth={1.6} />Open Money</button>
           <button type="button" className="btn o" onClick={() => nav('/a/sales')}>Open Sales</button>
         </Hero>
