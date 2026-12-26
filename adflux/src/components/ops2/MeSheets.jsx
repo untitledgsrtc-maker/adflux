@@ -132,7 +132,7 @@ export function WorkSheet({ uid, onClose, show, onOld }) {
   const latch = useRef(false)
   const load = useCallback(async () => {
     const [p, r] = await Promise.all([
-      supabase.from('work_task_parts').select('id, label, due_date, status, finished_at, postponed_until, task:work_tasks(title, due_date)')
+      supabase.from('work_task_parts').select('id, label, due_date, due_time, status, finished_at, postponed_until, task:work_tasks(title, due_date)')
         .eq('assignee_id', uid).or(`status.neq.finished,finished_at.gte.${istTodayPlusDays(-14)}T00:00:00+05:30`).order('due_date', { ascending: true, nullsFirst: false }).limit(300),
       supabase.from('work_time_entries').select('id, part_id, started_at, task_label').eq('user_id', uid).is('ended_at', null).maybeSingle(),
     ])
@@ -150,7 +150,7 @@ export function WorkSheet({ uid, onClose, show, onOld }) {
     load()
   }
   const today = istTodayISO()
-  const open = (parts || []).filter(p => p.status !== 'finished').sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'))
+  const open = (parts || []).filter(p => p.status !== 'finished').sort((a, b) => ((a.due_date || '9999') + (a.due_time || '99')).localeCompare((b.due_date || '9999') + (b.due_time || '99')))
   const done = (parts || []).filter(p => p.status === 'finished').sort((a, b) => String(b.finished_at).localeCompare(String(a.finished_at)))
   const name = p => [p.task?.title || 'Task', p.label].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ')
   const due = p => p.status === 'postponed' ? <><G t="પાછળ ધકેલ્યું · Moved to" /> {p.postponed_until ? dayTxt(p.postponed_until) : <G t="પછી · later" />}</>

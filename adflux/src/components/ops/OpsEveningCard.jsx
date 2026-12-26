@@ -27,7 +27,9 @@ import { t, getOpsLang } from '../../utils/opsStrings'
 import { uptimeTone } from '../../utils/opsPay'
 import {
   fmtInt, fmtPct, fmtKm, fmtReportDay, fmtAsOf, stationsLabel, shareOpsEvening, photoTitle, photoStatus,
+  CHECK_TONE, checkLabel, checkStatus, checkCount, untouchedStatus,
 } from '../../utils/opsEveningText'
+import { isCheck, dayChecks, untouchedRows } from '../../utils/opsChecks'
 import {
   useEveningGate, PreviewButton, HideButton, EveningFrame, SpinnerMark, SkeletonBody,
   ErrorBody, DeniedBody, StaleNote, CheckinChip, MetricTile, StationList, ShareButton,
@@ -67,6 +69,20 @@ function UptimeRow({ up, lang }) {
           <div style={{ height: '100%', width: `${Math.max(0, Math.min(100, pct))}%`, background: TONE_FG[tone], borderRadius: 999 }} />
         </div>
       ) : null}
+    </div>
+  )
+}
+
+function ListBox({ title, rows }) {
+  return (
+    <div style={{ marginTop: 10, padding: '12px 12px', border: '1px solid var(--border)', borderRadius: 10 }}>
+      <div style={{ fontSize: 13.5, fontWeight: 700 }}>{title}</div>
+      {rows.map(([label, status, tone], i) => (
+        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 8, fontSize: 13 }}>
+          <span style={{ minWidth: 0 }}>{label}</span>
+          <span style={{ textAlign: 'right', fontWeight: 600, color: TONE_FG[tone] || TONE_FG.muted }}>{status}</span>
+        </div>
+      ))}
     </div>
   )
 }
@@ -111,6 +127,14 @@ export function OpsEveningView({ data, loading, error, denied, refetch, lang, ca
             sub={`${fmtInt(c.depot_answered, lang)} ${t('answered_word', lang)}`} tone={noCalls ? 'warning' : 'neutral'} />
         </div>
         <UptimeRow up={d.uptime} lang={lang} />
+        {d.checks?.some((c) => !c.prev) ? (
+          <ListBox title={`${t('ck_title', lang)}: ${checkCount(d.checks).map((n) => fmtInt(n, lang)).join('/')}`}
+            rows={d.checks.map((c) => [checkLabel(c, lang), checkStatus(c, lang), CHECK_TONE[c.state]])} />
+        ) : null}
+        {d.untouched ? (
+          <ListBox title={t('ck_untouched', lang)}
+            rows={d.untouched.length ? d.untouched.map((u) => [photoTitle({ station: u.station }), untouchedStatus(u, lang), 'danger']) : [['', t('ck_none', lang), 'success']]} />
+        ) : null}
         {d.photos && d.photos.length ? (
           <div style={{ marginTop: 10, padding: '12px 12px', border: '1px solid var(--border)', borderRadius: 10 }}>
             <div style={{ fontSize: 13.5, fontWeight: 700 }}>{t('photo_request', lang)}</div>
@@ -160,7 +184,8 @@ export function OpsEveningView({ data, loading, error, denied, refetch, lang, ca
 
 // The ticket report knows nothing about Work-page tasks (e.g. "Other jobs" given by the office).
 // Count the person's own task parts for the report day; best-effort, the card works without it.
-function useOwnTasks(day) {
+// The timed screenshot tasks (screen checks) are listed on their own, so they are not counted here again.
+function useOwnTasks(day, tick) {
   const uid = useAuthStore((st) => st.profile?.id)
   const [tasks, setTasks] = useState(null)
   useEffect(() => {
@@ -168,19 +193,41 @@ function useOwnTasks(day) {
     let alive = true
     const from = new Date(`${day}T00:00:00+05:30`).toISOString()
     const to = new Date(new Date(`${day}T00:00:00+05:30`).getTime() + 86400000).toISOString()
-    supabase.from('work_task_parts').select('status,due_date,finished_at').eq('assignee_id', uid)
-      .then(({ data, error }) => {
-        if (!alive || error || !data) return
+    const weekAgo = new Date(new Date(from).getTime() - 7 * 86400000).toISOString()
+    supabase.from('work_task_parts').select('status,due_date,due_time,finished_at,task:work_tasks(title,needs_proof)').eq('assignee_id', uid)
+      .or(`status.neq.finished,finished_at.gte.${weekAgo}`)
+      .then(({ data: all, error }) => {
+        if (!alive) return
+        if (error || !all) { setTasks(null); return }
+        const data = all.filter((p) => !isCheck(p))
         const open = data.filter((p) => p.status !== 'finished' && p.status !== 'postponed')
         setTasks({
           done: data.filter((p) => p.status === 'finished' && p.finished_at >= from && p.finished_at < to).length,
           open: open.length,
           late: open.filter((p) => p.due_date && p.due_date < day).length,
+          checks: dayChecks(all, day),
         })
       })
     return () => { alive = false }
-  }, [uid, day])
+  }, [uid, day, tick])
   return tasks
+}
+
+// Screens with an open problem that he has not started on. null until both lists are read.
+function useUntouched(tick) {
+  const uid = useAuthStore((st) => st.profile?.id)
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    if (!uid || !tick) return undefined
+    let alive = true
+    Promise.all([
+      supabase.from('ops_screen_faults').select('screen_id,kind,started_at,depot:ops_depots!inner(name),screen:ops_screens(is_active)')
+        .eq('status', 'open').is('online_since', null).in('kind', ['offline', 'camera', 'timer']).eq('depot.assigned_to', uid).eq('depot.is_active', true),
+      supabase.from('ops_tickets').select('screen_id').eq('assigned_to', uid).eq('status', 'in_progress').neq('type', 'photo_request').not('screen_id', 'is', null),
+    ]).then(([f, k]) => { if (alive) setRows(f.error || k.error ? null : untouchedRows(f.data || [], k.data || [])) })
+    return () => { alive = false }
+  }, [uid, tick])
+  return rows
 }
 
 // Own photo tasks: open ones, plus those finished today. null until read, so the report never
@@ -200,9 +247,10 @@ function useOwnPhotos(day) {
 
 function EveningBody({ lang, canHide, onHide }) {
   const r = useOpsDayReport('exec')
-  const tasks = useOwnTasks(r.data && r.data.day)
+  const tasks = useOwnTasks(r.data && r.data.day, r.data && r.data.as_of)
+  const untouched = useUntouched(r.data && r.data.as_of)
   const photos = useOwnPhotos(r.data && r.data.as_of)
-  const data = r.data ? { ...r.data, tasks, photos } : r.data
+  const data = r.data ? { ...r.data, tasks, photos, untouched, checks: tasks && tasks.checks } : r.data
   return <OpsEveningView {...r} data={data} lang={lang} canHide={canHide} onHide={onHide} />
 }
 

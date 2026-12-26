@@ -377,6 +377,18 @@ export const STR = {
   ev_oldest:       { gu: 'સૌથી જૂની',                   en: 'oldest since' },
   ev_travel:       { gu: 'મુસાફરી',                     en: 'TRAVEL' },
   ev_no_km:        { gu: 'કિમી નોંધાયા નથી, ફોનનું લોકેશન તપાસો', en: 'Km not recorded, check phone location' },
+  ck_title:        { gu: 'સ્ક્રીન તપાસ',                en: 'Screen checks' },
+  ck_done:         { gu: 'કરી',                        en: 'done' },
+  ck_late:         { gu: 'મોડી કરી',                   en: 'done late' },
+  ck_early:        { gu: 'સમય પહેલાં કરી',              en: 'done before time' },
+  ck_missed:       { gu: 'કરી નથી',                    en: 'NOT DONE' },
+  ck_next:         { gu: 'હજુ સમય થયો નથી',            en: 'later' },
+  ck_untouched:    { gu: 'ખુલ્લી ટિકિટ, હાથ લગાવ્યો નથી', en: 'Open tickets, not touched' },
+  ck_none:         { gu: 'બધી ટિકિટ પર કામ શરૂ થયું છે', en: 'Work has started on every ticket' },
+  ck_since:        { gu: 'ક્યારથી',                    en: 'since' },
+  ck_offline:      { gu: 'સ્ક્રીન બંધ',                 en: 'off' },
+  ck_camera:       { gu: 'કેમેરા બંધ',                  en: 'camera off' },
+  ck_timer:        { gu: 'રાત્રે ચાલુ રહી',              en: 'left on at night' },
 }
 
 // Resolve a label. Falls back gu → en → key so a missing translation is

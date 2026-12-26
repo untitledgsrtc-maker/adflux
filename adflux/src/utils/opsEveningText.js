@@ -21,6 +21,7 @@ import { t, numL, dateL, getOpsLang } from './opsStrings'
 import { UPTIME_TARGET } from './opsPay'
 import { ageLabel } from './opsHours'
 import { openWhatsAppShare } from './whatsappSummary'
+import { clock12, clockIST } from './opsChecks'
 
 const HEADER = '🟡 UNTITLED - OPS'
 const FOOTER = 'Sent from Untitled OS'
@@ -97,6 +98,31 @@ export function photoStatus(p, lang) {
 export const photoTitle = (p) => [(p.station || '—').replace(/\s+(GSRTC\s+)?Bus Stand$/i, ''), p.client].filter(Boolean).join(' · ').replace(/\s+/g, ' ')
 const MAX_PHOTOS = 5
 
+// Daily screen checks and untouched tickets (rows from opsChecks.js); the card and the message share these words.
+export const CHECK_TONE = { done: 'success', late: 'warning', early: 'warning', missed: 'danger', next: 'muted' }
+export const checkLabel = (c, lang) => `${c.prev ? `${dayL(c.day, lang)}, ` : ''}${numL(clock12(c.time), lang)}`
+export const checkStatus = (c, lang) => `${t(`ck_${c.state}`, lang)}${c.at && c.state !== 'missed' && c.state !== 'next' ? ` ${numL(clockIST(c.at), lang)}` : ''}`
+export const checkCount = (checks) => {
+  const due = checks.filter(c => !c.prev && c.state !== 'next')   // a check done before its time does not count as done
+  return [due.filter(c => c.state === 'done' || c.state === 'late').length, due.length]
+}
+export const untouchedStatus = (u, lang) => `${numL(u.n, lang)} ${t(`ck_${u.kind}`, lang)}, ${t('ck_since', lang)} ${dayL(u.since, lang)}`
+const CHECK_ICON = { done: '✅', late: '🟠', early: '🟠', missed: '❌', next: '⏳' }
+const MAX_UNTOUCHED = 8
+
+function checkLines(checks, lang) {
+  const [done, due] = checkCount(checks)
+  return ['', `📱 *${lang === 'en' ? 'SCREEN CHECKS' : t('ck_title', lang)}: ${numL(done, lang)}/${numL(due, lang)}*`,
+    ...checks.map(c => `${CHECK_ICON[c.state]} ${checkLabel(c, lang)}: ${c.state === 'missed' ? `*${checkStatus(c, lang)}*` : checkStatus(c, lang)}`)]
+}
+function untouchedLines(list, lang) {
+  const L = ['', `🎫 *${lang === 'en' ? 'OPEN TICKETS, NOT TOUCHED' : t('ck_untouched', lang)}*`]
+  if (!list.length) L.push(`🟢 ${t('ck_none', lang)}`)
+  list.slice(0, MAX_UNTOUCHED).forEach(u => L.push(`🔴 ${photoTitle({ station: u.station })}: ${untouchedStatus(u, lang)}`))
+  if (list.length > MAX_UNTOUCHED) L.push(`+${numL(list.length - MAX_UNTOUCHED, lang)} ${t('ev_more', lang)}`)
+  return L
+}
+
 function photoLines(photos, lang) {
   if (!photos.length) return [`🟢 ${t('ev_no_photo', lang)}`]
   const L = []
@@ -121,6 +147,10 @@ function execText(r, lang) {
   const L = [`🟡 *${lang === 'en' ? 'EVENING REPORT' : t('evening_report', lang)}*`, `📅 ${dateL(r.day, lang)}`]
   if (r.tech?.name) L.push(`👤 ${r.tech.name}`)
   L.push(ck.at ? `🕘 ${t('checked_in_at', lang)} ${fmtTime(ck.at, lang)}` : `🔴 ${t('not_checked_in', lang)}`)
+
+  // Checks only on a day that has them; untouched tickets only when they could be read.
+  if (r.checks?.some(c => !c.prev)) L.push(...checkLines(r.checks, lang))
+  if (Array.isArray(r.untouched)) L.push(...untouchedLines(r.untouched, lang))
 
   // No section at all when the photo list could not be read: never claim "no photo pending".
   if (Array.isArray(r.photos)) L.push(...head('📸', 'ev_photos'), ...photoLines(r.photos, lang))
