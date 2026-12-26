@@ -22771,3 +22771,5 @@ Owner: "how can we make minimal it", then "Yes, build it". Admin login only: sea
 
 ### 963.70 · A repeated live photo request reaches the technician (26-12-2026)
 Owner: "Yes, fix and alert" (UA-2026-1057, Kheda, Gulshan). `ops_route_photo_request_for` cancelled a repeat silently while the first was open. Now the open request gets the line "Asked again <date>: <note>" and the technician is pushed again; canonical body = `supabase_phase963_70_photo_request_repeat.sql` (SQL applied), not phase609. Technician home shows photo jobs first (newest ask, 3 + "See all"), the bell list shows every photo job, and the requester's Live photos box hides cancelled rows. Requests made 9 PM to 9 AM still send no push.
+
+**963.71 (26 Dec 2026):** Owner: "they can finish task, upload photo optional". A live photo job can be finished without a photo (asks once, note "Finished without photo"); the requester box then says so instead of "Delivered".

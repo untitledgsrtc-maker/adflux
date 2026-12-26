@@ -162,8 +162,8 @@ export function OpsLivePhotos({ quote, profile, refreshKey }) {
                 </a>
               ) : (
                 <div style={{ height: 130, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, color: 'var(--text-subtle, var(--text-muted))' }}>
-                  <Clock size={20} />
-                  <span style={{ fontSize: 12 }}>Field team on it…</span>
+                  {tk.status === 'resolved' ? <CheckCircle2 size={20} /> : <Clock size={20} />}
+                  <span style={{ fontSize: 12 }}>{tk.status !== 'resolved' ? 'Field team on it…' : tk.photo_path ? 'Photo could not load' : /Photo sent on WhatsApp/.test(tk.notes || '') ? 'Photo sent on WhatsApp' : 'Finished without a photo'}</span>
                 </div>
               )}
               <div style={{ padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -171,7 +171,7 @@ export function OpsLivePhotos({ quote, profile, refreshKey }) {
                   ? <CheckCircle2 size={14} style={{ color: 'var(--success)' }} />
                   : <Clock size={14} style={{ color: 'var(--text-muted)' }} />}
                 <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  {tk.status === 'resolved' ? 'Delivered' : tk.status === 'in_progress' ? 'In progress' : 'Requested'}
+                  {tk.status === 'resolved' ? (tk.photo_path ? 'Delivered' : 'Done') : tk.status === 'in_progress' ? 'In progress' : 'Requested'}
                 </span>
               </div>
             </div>

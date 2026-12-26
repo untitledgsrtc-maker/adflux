@@ -27,6 +27,7 @@ import '../../components/ops2/ops2.css'
 import { isOpsNew } from '../../utils/opsTrial'
 import { SlipsSheet, LeaveSheet, CallsSheet, WorkSheet } from '../../components/ops2/MeSheets'
 import UserAvatar from '../../components/common/UserAvatar'
+import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { Ic, Bi, Btn, Pill, Tile, Ring, Hero, StatTile, Card, Seg, Sel, Bar, ScrTile, Sheet, Toast, useToast, Photo, Swipe, LangToggle, G } from '../../components/ops2/ui'
 
 const NIL = '00000000-0000-0000-0000-000000000000'
@@ -438,10 +439,13 @@ function FaultPage({ nw, f, st, d, uid, onHours, back, reload, show, setTabFixed
     show({ t: 'WhatsApp પર મોકલ્યું · Sent on WhatsApp' }); await reload(); setTabFixed()
   })
   const sendPhoto = () => guard(async () => {
-    const t = f.tickets[0]; const key = await uploadPhoto(st.id, 'photo', photo)
-    const { error } = await supabase.from('ops_tickets').update({ photo_path: key, status: 'resolved', resolved_at: new Date().toISOString() }).eq('id', t.id)
+    // the photo is optional (owner 26 Dec 2026); ask once, a finished job cannot be opened again
+    if (!photo && !await confirmDialog({ title: 'ફોટો વગર પૂરું કરવું છે? · Finish without photo?', message: `${st.name} · ${f.note.split('\n')[0]}`, confirmLabel: 'પૂરું કરો · Finish', cancelLabel: 'પાછા · Back' })) return
+    const t = f.tickets[0]
+    const done = photo ? { photo_path: await uploadPhoto(st.id, 'photo', photo) } : { notes: [t.notes, 'Finished without photo'].filter(Boolean).join('\n') }
+    const { error } = await supabase.from('ops_tickets').update({ ...done, status: 'resolved', resolved_at: new Date().toISOString() }).eq('id', t.id)
     if (error) throw error
-    show({ t: 'ફોટો મોકલ્યો · Photo sent' }); await reload(); setTabFixed()
+    show({ t: photo ? 'ફોટો મોકલ્યો · Photo sent' : 'કામ પૂરું · Job finished' }); await reload(); setTabFixed()
   })
 
   const story = []
@@ -460,8 +464,8 @@ function FaultPage({ nw, f, st, d, uid, onHours, back, reload, show, setTabFixed
     <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'grid', gap: 18, alignContent: 'start' }}>
       {isJob ? <>
         <Card><div style={{ display: 'grid', gap: 12 }}><span className="row mu sm" style={{ gap: 6 }}><Ic n="camera" s={15} />Live photo</span><div style={{ fontSize: 19, fontWeight: 600 }}>{f.note}</div>{nw && f.tickets[0] && <div className="mu sm"><G t="માંગ્યું · Asked by" /> {asker?.name || '—'} · {dd(f.tickets[0].created_at)}, {hm12(f.tickets[0].created_at)}</div>}{f.scr.length > 0 && <div className="mu"><G t="સ્ક્રીન · Screen " /><span className="num">{f.scr.map(n => st.scr.find(x => x.n === n)?.lbl || n).join(', ')}</span></div>}</div></Card>
-        <Photo label={<Bi g="જાહેરાત ચાલુ હોય ત્યારે ફોટો લો" e="Take it while the ad is on screen" />} file={photo} onFile={setPhoto} />
-        <Btn kind="pri" lg full icon="send" disabled={!photo || busy} onClick={sendPhoto}><G t="ફોટો મોકલો · Send photo" /></Btn>
+        <Photo label={<Bi g="જાહેરાત ચાલુ હોય ત્યારે ફોટો લો (વૈકલ્પિક)" e="Take it while the ad is on screen (optional)" />} file={photo} onFile={setPhoto} />
+        <Btn kind="pri" lg full icon={photo ? 'send' : 'check'} disabled={busy} onClick={sendPhoto}><G t={photo ? 'ફોટો મોકલો · Send photo' : 'ફોટો વગર પૂરું કરો · Finish without photo'} /></Btn>
         {f.status === 'open' && <>
           <div className="mu" style={{ textAlign: 'center' }}><G t="અથવા · or" /></div>
           <Btn lg full icon="send" disabled={busy} onClick={sendOnWhatsApp}><G t={`WhatsApp પર ફોટો મોકલો · Send photo on WhatsApp${asker?.name ? ` · ${asker.name}` : ''}`} /></Btn>
