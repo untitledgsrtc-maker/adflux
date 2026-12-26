@@ -18,4 +18,8 @@ assert.equal(s.state, 'in'); assert.equal(s.meetT, 5); assert.equal(s.callT, 20)
 assert.equal(s.gps, false, 'location switched off after the last ping = GPS off')
 assert.equal(tc.state, 'not'); assert.equal(tc.callT, 50); assert.equal(tc.calls, 2); assert.equal(tc.conn, 1)
 assert.equal(tc.back, 1, 'one lead with two call-backs counts once'); assert.equal(tc.online, true)
+const pinSrc = src.slice(src.indexOf('export const meetingPins'), src.indexOf('export const loadMeetingPins')).replace('export ', '')
+const pins = new Function(pinSrc + '; return meetingPins')()
+const at = { gps_lat: '22.3', gps_lng: '73.1' }
+assert.deepEqual(pins([{ id: 1, ...at, notes: 'Meeting scheduled · 2 Jan' }, { id: 2, ...at, notes: "I'm here · auto-check-in x" }, { id: 3, gps_lat: null, gps_lng: null }, { id: 4, ...at, notes: null }]).map(p => [p.id, p.lat, p.client]), [[4, 22.3, 'Field visit']], 'only done meetings with a location')
 console.log('adminTeam ok')

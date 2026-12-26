@@ -11,6 +11,7 @@
 //   pingByUser : { [userId]: { lat, lng, captured_at } }  — latest ping per user
 //   activeIds  : Set<userId> | null — only pin these (e.g. checked-in). null = all with a ping.
 //   height     : map height px (default 360)
+//   meetings   : done meetings to pin (utils/adminTeam.js loadMeetingPins); default none
 //
 // Uses VITE_GOOGLE_ROADS_KEY + libraries:['geometry'] — the SAME Loader options
 // as GpsTrackV2/TeamDashboardV2 so the js-api-loader singleton settles clean
@@ -80,7 +81,17 @@ const DARK_MAP_STYLE = [
 
 const escStr = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
-export default function LiveFieldMap({ users = [], pingByUser = {}, activeIds = null, height = 360 }) {
+// same pin shape and outcome colours as the old team dashboard
+const PIN_PATH = 'M 0,0 c -4.5,-7.5 -10.5,-14.25 -10.5,-19.5 a 10.5,10.5 0 1,1 21,0 c 0,5.25 -6,12 -10.5,19.5 z m 0,-26.25 a 3.75,3.75 0 1,0 0,7.5 a 3.75,3.75 0 1,0 0,-7.5 z'
+const OUTCOME = { positive: ['#10B981', 'Good'], neutral: ['#F59E0B', 'Maybe'], negative: ['#EF4444', 'Lost'] }
+const NO_MEETINGS = []
+const meetingPopup = (a) => `<div style="font-family:'DM Sans','Inter',sans-serif;min-width:180px;">`
+  + `<div style="font-weight:700;font-size:14px;color:#f5f7fb;border-bottom:2px solid #FFE600;padding-bottom:3px;display:inline-block;">${escStr(a.client)}</div>`
+  + `<div style="font-size:12px;color:#cbd5e1;margin-top:6px;">${a.who ? escStr(a.who) + ' · ' : ''}${new Date(a.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</div>`
+  + `<div style="font-size:12px;color:#98a4bf;margin-top:4px;">${OUTCOME[a.outcome]?.[1] || 'No result saved'}</div>`
+  + (a.leadId ? `<a href="/leads/${escStr(a.leadId)}" style="display:inline-block;margin-top:8px;font-size:12px;color:#FFE600;text-decoration:none;font-weight:700;">Open lead</a>` : '') + `</div>`
+
+export default function LiveFieldMap({ users = [], pingByUser = {}, activeIds = null, height = 360, meetings = NO_MEETINGS }) {
   const mapContainerRef = useRef(null)
   const mapRef = useRef(null)
   const markersRef = useRef({})
@@ -126,7 +137,7 @@ export default function LiveFieldMap({ users = [], pingByUser = {}, activeIds = 
       // Google Maps renders grey if the container's size settled AFTER
       // construction (card/flex layout). Trigger a resize + re-centre a beat
       // later so tiles paint on load without a manual window resize.
-      const repaint = () => { try { map.setOptions({ styles: DARK_MAP_STYLE }); google.maps.event.trigger(map, 'resize'); map.setCenter({ lat: 22.3072, lng: 73.1812 }) } catch { /* */ } }
+      const repaint = () => { try { map.setOptions({ styles: DARK_MAP_STYLE }); google.maps.event.trigger(map, 'resize'); if (!map.__fitDone) map.setCenter({ lat: 22.3072, lng: 73.1812 }) } catch { /* */ } }
       setTimeout(repaint, 250)
       setTimeout(repaint, 800)
     })()
@@ -153,7 +164,8 @@ export default function LiveFieldMap({ users = [], pingByUser = {}, activeIds = 
       seen.add(u.id)
       const pos = { lat: Number(ping.lat), lng: Number(ping.lng) }
       bounds.extend(pos); anyPinned = true
-      const iconKey = `${u.id}|${u.profile_image_url || ''}|${color}`
+      // the last part redraws the pin once its photo has loaded; without it the initials stayed
+      const iconKey = `${u.id}|${u.profile_image_url || ''}|${color}|${!!imageCacheRef.current[u.profile_image_url]}`
       const popup = `<div style="font-family:'DM Sans','Inter',sans-serif;min-width:160px;">`
         + `<div style="font-weight:700;font-size:14px;color:#f5f7fb;border-bottom:2px solid #FFE600;padding-bottom:3px;display:inline-block;">${escStr(u.name)}</div>`
         + `<div style="font-size:11px;color:#98a4bf;margin-top:6px;">${escStr(u.meta || '')}</div>`
@@ -170,7 +182,7 @@ export default function LiveFieldMap({ users = [], pingByUser = {}, activeIds = 
         const m = new google.maps.Marker({
           position: pos, map,
           icon: buildAvatarMarkerIcon(google, u.name, u.profile_image_url, color, imageCacheRef.current),
-          title: u.name,
+          title: u.name, zIndex: 1000,
         })
         m.__iconKey = iconKey
         const iw = new google.maps.InfoWindow({ content: popup })
@@ -186,6 +198,23 @@ export default function LiveFieldMap({ users = [], pingByUser = {}, activeIds = 
       try { map.fitBounds(bounds, 60); map.__fitDone = true } catch { /* */ }
     }
   }, [users, pingByUser, activeIds, iconBump, mapReady])
+
+  // meeting pins, under the people; one popup shared by all of them
+  useEffect(() => {
+    const map = mapRef.current, google = map?.__google
+    if (!google || !meetings.length) return
+    const iw = new google.maps.InfoWindow(), bounds = new google.maps.LatLngBounds()
+    const pins = meetings.map(a => {
+      const m = new google.maps.Marker({ position: { lat: a.lat, lng: a.lng }, map, title: a.client, zIndex: 1,
+        icon: { path: PIN_PATH, fillColor: OUTCOME[a.outcome]?.[0] || '#3B82F6', fillOpacity: 1, strokeColor: '#0f172a', strokeWeight: 1.5, scale: 1.1 } })
+      m.addListener('click', () => { iw.setContent(meetingPopup(a)); iw.open({ anchor: m, map }) })
+      bounds.extend(m.getPosition())
+      return m
+    })
+    Object.values(markersRef.current).forEach(m => bounds.extend(m.getPosition()))
+    map.fitBounds(bounds, 40); map.__fitDone = true
+    return () => { iw.close(); pins.forEach(m => m.setMap(null)) }
+  }, [meetings, mapReady])
 
   return <div ref={mapContainerRef} style={{ width: '100%', height }} />
 }

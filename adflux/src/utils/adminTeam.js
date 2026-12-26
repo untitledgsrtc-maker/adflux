@@ -68,3 +68,14 @@ export async function loadTeam(period) {
   const cards = teamCards({ ...bundle, month_won: wonRows.filter(q => inRange(q, m.startIso, m.endIso)) }, Date.now()).map(c => ({ ...c, wa: num10[c.id], none: none[c.id] || 0 }))
   return { cards, phones, wa: num10, leads: num(bundle.new_leads_count), won: won.reduce((s, q) => s + num(q.total_amount), 0), wonN: won.length }
 }
+
+// Every done meeting of the last 90 days that has a location: same rule as the old team dashboard map (section 33:
+// booked-for-later and auto check-in rows are not meetings).
+export const meetingPins = (rows) => rows
+  .filter(a => !/^(Meeting scheduled|I'm here · auto-check-in)/.test(a.notes || '') && a.gps_lat != null && a.gps_lng != null)
+  .map(a => ({ id: a.id, lat: Number(a.gps_lat), lng: Number(a.gps_lng), at: a.created_at, outcome: a.outcome, who: a.rep?.name || '',
+    leadId: a.lead?.id || null, client: a.lead?.company || a.lead?.name || 'Field visit' }))
+export const loadMeetingPins = async () => meetingPins(ok(await fetchAllPages((f, t) => supabase.from('lead_activities')
+  .select('id, created_at, outcome, gps_lat, gps_lng, notes, rep:created_by(name), lead:lead_id(id, name, company)')
+  .in('activity_type', ['meeting', 'site_visit']).gte('created_at', new Date(Date.now() - 90 * 86400000).toISOString())
+  .order('created_at', { ascending: false }).order('id').range(f, t))))

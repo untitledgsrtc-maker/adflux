@@ -17,7 +17,7 @@ import useRemind from '../../hooks/useRemind'
 import { fetchTeamLeaderboard } from '../../utils/teamLeaderboard'
 import { presetToday, thisMonth } from '../../utils/period'
 import { openWhatsApp } from '../../utils/whatsapp'
-import { loadTeam } from '../../utils/adminTeam'
+import { loadMeetingPins, loadTeam } from '../../utils/adminTeam'
 import { loadMonthTarget } from '../../utils/adminDashboard'
 import { loadPeople } from '../h/PeopleV2'
 import { Footer, must, useSave } from '../h/CandidateSheets'
@@ -154,7 +154,7 @@ function Now({ nav, period, fix, setFix, tabs }) {
         <Box title="Map" side={`${live.length} on the map`}>
           {live.length ? <><LiveFieldMap users={live} pingByUser={pings} activeIds={active} height={220} /><MapKey /></> : <p className="emp">Nobody is sending a location right now.</p>}
           <p className="note">Tap a photo to see who it is. Telecallers and office staff are not on the map.</p>
-          {live.length > 0 && <button type="button" className="btn o w" onClick={() => setBigMap(true)}>Open map</button>}
+          <button type="button" className="btn o w" onClick={() => setBigMap(true)}>Open map with all meetings</button>
         </Box>
         <Box title="Sales target" side="this month"><Wait v={target}>{t => t.target ? <div className="tm-target"><Ring pct={Math.min(100, Math.round(t.got / t.target * 100))} label="Collected" /><p><b className="num">{rs(t.got)}</b> of {rs(t.target)} collected.<br />{t.left} {t.left === 1 ? 'day' : 'days'} left.</p></div> : <p className="emp">No target set.</p>}</Wait></Box>
         <Box title="Top 5 this month" side="by money collected"><Wait v={top}>{l => { const t = [...l].filter(r => r.wonPaidAmt > 0).sort((a, b) => b.wonPaidAmt - a.wonPaidAmt).slice(0, 5); return t.length ? <Kv rows={t.map(r => [<><Face id={r.id} name={r.name} size={24} />{r.name}</>, rs(r.wonPaidAmt)])} /> : <p className="emp">No paid quotes this month yet.</p> }}</Wait></Box>
@@ -165,9 +165,8 @@ function Now({ nav, period, fix, setFix, tabs }) {
         </Box>
       </div>
     </div>
-    <HrSheet open={bigMap} onClose={() => setBigMap(false)} title="Live map" footer={<button type="button" className="btn o" onClick={() => setBigMap(false)}>Close</button>}>
-      <BigMap users={live} pingByUser={pings} activeIds={active} /><MapKey />
-      <p className="note">Tap a photo to see who it is. Telecallers and office staff are not on the map.</p>
+    <HrSheet open={bigMap} onClose={() => setBigMap(false)} title="Team and meetings map" footer={<button type="button" className="btn o" onClick={() => setBigMap(false)}>Close</button>}>
+      <BigMap users={live} pingByUser={pings} activeIds={active} />
     </HrSheet>
     <AdminPushModal target={alertTo} onClose={() => setAlertTo(null)} />
     <HrSheet open={fix} onClose={() => setFix(false)} title="Phone setup" footer={<button type="button" className="btn o" onClick={() => setFix(false)}>Close</button>}>
@@ -184,9 +183,17 @@ function Now({ nav, period, fix, setFix, tabs }) {
 // for that: then the map fits all of them, and the photos have loaded.
 const NOBODY = new Set()
 function BigMap({ activeIds, ...rest }) {
-  const [ready, setReady] = useState(false)
+  const [ready, setReady] = useState(false), [pins, setPins] = useState()
   useEffect(() => { const t = setTimeout(() => setReady(true), 1500); return () => clearTimeout(t) }, [])
-  return <LiveFieldMap {...rest} activeIds={ready ? activeIds : NOBODY} height="min(60vh, 520px)" />
+  useEffect(() => { loadMeetingPins().then(setPins, () => setPins(null)) }, [])
+  return <>
+    <LiveFieldMap {...rest} activeIds={ready ? activeIds : NOBODY} meetings={ready && pins ? pins : undefined} height="min(60vh, 520px)" />
+    <p className="note" style={{ marginTop: 12 }}><b>People now</b>, ring colour</p><MapKey />
+    <p className="note" style={{ marginTop: 12 }}><b>Meetings, last 90 days</b>{pins ? ` · ${pins.length} pins` : pins === null ? '' : ' · loading'}</p>
+    {pins === null ? <p className="err">Could not load the meetings. Close the map and open it again.</p>
+      : <div className="tm-key">{[['green', 'Good'], ['amber', 'Maybe'], ['rose', 'Lost'], ['blue', 'No result saved']].map(([c, t]) => <span key={c}><i style={{ background: `var(--${c})` }} />{t}</span>)}</div>}
+    <p className="note" style={{ marginTop: 12 }}>Tap a pin to see the client, the person and the date. Meetings without a location are not here.</p>
+  </>
 }
 
 // ring colours of LiveFieldMap
