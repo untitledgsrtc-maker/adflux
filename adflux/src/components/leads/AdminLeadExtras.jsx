@@ -69,7 +69,7 @@ export function WhatsAppChatCard({ leadId }) {
           style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 44, textAlign: 'left', color: 'inherit', font: 'inherit', cursor: 'pointer', background: 'none', border: 0 }}>
           <MessageCircle size={18} strokeWidth={1.6} style={{ color: 'var(--v2-green)', flex: 'none' }} />
           <span style={{ flex: 1, minWidth: 0, fontSize: 13 }}>
-            <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{wa.text || 'Open the chat'}</span>
+            <span style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden', overflowWrap: 'anywhere' }}>{wa.text || 'Open the chat'}</span>
             {wa.last_message_at && <span style={{ fontSize: 12, color: 'var(--v2-ink-2)' }}>{new Date(wa.last_message_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}</span>}
           </span>
           <ChevronRight size={16} strokeWidth={1.6} style={{ flex: 'none' }} />
@@ -117,7 +117,7 @@ export function BookMeetingModal({ lead, onClose, onSaved }) {
   return (
     <Modal open onClose={() => !busy && onClose()} title="Book a meeting" size="sm"
       footer={<><ActionButton variant="ghost" size="sm" disabled={busy} onClick={onClose}>Cancel</ActionButton><ActionButton size="sm" loading={busy} disabled={busy || !reps} onClick={save}>Book meeting</ActionButton></>}>
-      <div style={{ display: 'grid', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
         <div><label className="lead-fld-label" htmlFor="bm-rep">Who will meet them?</label>
           {reps ? <select id="bm-rep" className="lead-inp" value={f.rep} disabled={owned} onChange={e => set('rep', e.target.value)}>
             <option value="">Pick a sales person</option>
@@ -125,7 +125,7 @@ export function BookMeetingModal({ lead, onClose, onSaved }) {
           </select> : <p style={{ fontSize: 13, color: 'var(--v2-ink-2)', margin: 0 }}>Loading the sales team…</p>}
           {rep && !owned && <p style={{ fontSize: 12, color: 'var(--v2-ink-2)', margin: '6px 0 0' }}>This lead will also be given to {rep.name}.</p>}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
           <div><label className="lead-fld-label" htmlFor="bm-date">Date</label><input id="bm-date" className="lead-inp" type="date" min={istTodayISO()} value={f.date} onChange={e => set('date', e.target.value)} /></div>
           <div><label className="lead-fld-label" htmlFor="bm-time">Time</label><input id="bm-time" className="lead-inp" type="time" value={f.time} onChange={e => set('time', e.target.value)} /></div>
         </div>
