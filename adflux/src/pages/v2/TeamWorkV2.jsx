@@ -26,6 +26,8 @@ import TaskDetailModal from '../../components/work/TaskDetailModal'
 import DateField from '../../components/work/DateField'
 import RepeatingTasksCard from '../../components/work/RepeatingTasksCard'
 import { TeamTop, TeamPeople } from '../../components/work/TeamNewLook'
+import { fetchAllPages } from '../../utils/fetchAllPages'
+import { isOffDay } from '../../utils/teamCounts'
 
 // Phase 919 - new office design: People first; Clients + repeating duties live under Setup; Overview folded into the new top
 const TABS = [['people', 'People'], ['timeline', 'Timeline'], ['hours', 'Hours and cost'], ['tasks', 'Tasks'], ['calendar', 'Calendar'],
@@ -66,6 +68,7 @@ export default function TeamWorkV2({ ui }) {
   const [cost, setCost] = useState(null)
   const [costMap, setCostMap] = useState({})
   const [shares, setShares] = useState([])
+  const [offToday, setOffToday] = useState(false)
   const [taskTitles, setTaskTitles] = useState({})
   const [now, setNow] = useState(Date.now())
   const [newTask, setNewTask] = useState(false)
@@ -101,9 +104,9 @@ export default function TeamWorkV2({ ui }) {
       supabase.from('work_projects').select('id,name,kind,is_active').order('name'),
       supabase.from('work_time_entries').select('*').is('ended_at', null),
       supabase.from('work_time_entries').select('*').eq('status', 'pending').order('started_at', { ascending: false }).limit(100),
-      supabase.from('work_task_parts')
+      fetchAllPages((a, b) => supabase.from('work_task_parts')
         .select('id,task_id,assignee_id,label,due_date,due_time,created_at,status,finished_at,seconds,postponed_until,postponed_by_users,postponed_by_client,postpone_count,task:work_tasks(id,title,project_id,created_by,due_date,template_id,created_at,is_auto,is_urgent)')
-        .or(`status.neq.finished,finished_at.gte.${dayStartISO(addDaysISO(today, -7))}`).limit(600),
+        .or(`status.neq.finished,finished_at.gte.${dayStartISO(addDaysISO(today, -7))}`).order('id').range(a, b)),
       supabase.from('work_templates').select('id,title,project_id,assignee_id,repeat_kind,weekday,weekdays,month_day,due_time,start_date,end_date,max_runs,paused_at,created_by,govt_kind,govt_quote_id,source_quote_id,is_active,last_run_date').eq('is_active', true).order('created_at', { ascending: false }),
       supabase.rpc('work_hours_report', { p_from: from, p_to: to }),
       canCost ? supabase.rpc('work_cost_report', { p_from: from, p_to: to }) : Promise.resolve({ data: null }),
@@ -113,6 +116,7 @@ export default function TeamWorkV2({ ui }) {
       supabase.from('work_time_entries').select('user_id,status').like('note', 'Said working while idle%').gte('created_at', dayStartISO(addDaysISO(today, -7))),
       // Phase 684: which task parts had any time logged in the last 2 days (for the "no time in 2 days" marker)
       supabase.from('work_time_entries').select('part_id').not('part_id', 'is', null).gte('started_at', dayStartISO(addDaysISO(today, -2))).limit(3000),
+      supabase.from('holidays').select('holiday_date').eq('is_active', true).eq('holiday_date', today),
     ])
     const e = q.slice(0, 8).find((r) => r.error)
     if (e) { setErr(e.error.message || 'Could not load.'); setLoading(false); return }
@@ -125,6 +129,7 @@ export default function TeamWorkV2({ ui }) {
     setTemplates(q[6].data || []); setReport(rep); setCost(q[8].data)
     const m = {}; (q[9].data?.by_task || []).forEach((t) => { m[t.task_id] = t }); setCostMap(m)
     setShares(q[10].data || [])
+    setOffToday(isOffDay(today, new Set((q[13].data || []).map((h) => h.holiday_date))))
     setRecentPartIds(new Set((q[12]?.data || []).map((r) => r.part_id)))
     setLoading(false)
   }, [uid, from, to, today, canCost])
@@ -251,7 +256,7 @@ export default function TeamWorkV2({ ui }) {
     </div>
   )
   const top = (neat) => (
-    <TeamTop neat={neat} teamSecs={(report?.by_person || []).reduce((t, x) => t + Number(x.seconds || 0), 0)} members={members} running={running} parts={parts} users={users} uid={uid} pending={pending} shares={shares}
+    <TeamTop neat={neat} teamSecs={(report?.by_person || []).reduce((t, x) => t + Number(x.seconds || 0), 0)} members={members} running={running} parts={parts} users={users} uid={uid} pending={pending} shares={shares} offToday={offToday}
           viewOnly={viewOnly} canSend={['admin', 'co_owner', 'hr'].includes(role)} busy={busy} setBusy={setBusy} latch={latch}
           onApprove={() => setTab('approvals')} onNewTask={() => setNewTask(true)} />
   )

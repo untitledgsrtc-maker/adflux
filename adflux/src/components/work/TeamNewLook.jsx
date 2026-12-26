@@ -9,6 +9,7 @@ import { supabase } from '../../lib/supabase'
 import { toastError, toastSuccess } from '../v2/Toast'
 import { confirmDialog } from '../v2/ConfirmDialog'
 import { fmtDur, fmtClock, dayStartISO, addDaysISO, dueState, fmtDateShort } from '../../utils/workUtils'
+import { sendsDayReport } from '../../utils/teamCounts'
 import UserAvatar from '../common/UserAvatar'
 import { Face, People, pretty } from './Face'
 import OfficeSheet from '../office/OfficeSheet'
@@ -44,14 +45,15 @@ async function nudgeMany(list) {
 }
 
 // neat (owner's new Team page): 'actions' = only the buttons, 'report' = only the day report line
-export function TeamTop({ neat, teamSecs, members, running, parts, users, uid, pending, shares, viewOnly, canSend, busy, setBusy, latch, onApprove, onNewTask }) {
+export function TeamTop({ neat, teamSecs, members, running, parts, users, uid, pending, shares, offToday, viewOnly, canSend, busy, setBusy, latch, onApprove, onNewTask }) {
   const late = parts.filter(isLatePart)
   const lateTo = late.filter((p) => remindable(p, users, uid))
   const latePeople = new Set(late.map((p) => p.assignee_id)).size
   const ids = members.map((m) => m.user_id)
   const shared = new Set(shares.map((s) => s.user_id))
-  // same people work_send_reminder will actually remind (it skips owners, agencies and switched-off logins)
-  const notYet = ids.filter((id) => { const u = users.find((x) => x.id === id); return !shared.has(id) && u?.is_active && !['admin', 'co_owner', 'agency'].includes(u.role) })
+  // only the office team sends the day report (sales, telecallers and Ops do not)
+  const due = ids.filter((id) => sendsDayReport(users.find((x) => x.id === id)?.role))
+  const notYet = due.filter((id) => !shared.has(id))
   const first = (id) => pretty(users.find((u) => u.id === id)?.name || 'Someone').split(' ')[0]
   const guard = async (fn) => { if (latch.current) return; latch.current = true; setBusy(true); try { await fn() } finally { latch.current = false; setBusy(false) } }
 
@@ -70,10 +72,12 @@ export function TeamTop({ neat, teamSecs, members, running, parts, users, uid, p
 
   const lateBtn = !viewOnly && lateTo.length > 0 && <button type="button" className="btn o" disabled={busy} onClick={remindLate}><Bell size={18} strokeWidth={1.6} aria-hidden="true" />Remind all late ({lateTo.length})</button>
   const newBtn = !viewOnly && <button type="button" className="btn o" onClick={onNewTask}><Plus size={18} strokeWidth={1.6} aria-hidden="true" />New task</button>
-  const report = (
+  const report = offToday ? (
+    <div className="ban" style={{ borderColor: 'var(--line)', background: 'var(--card)' }}><Send size={18} strokeWidth={1.6} aria-hidden="true" /><span><b>Office is off today.</b> No day report is due.</span></div>
+  ) : (
     <div className="ban" style={{ borderColor: 'var(--line)', background: 'var(--card)' }}>
       <Send size={18} strokeWidth={1.6} aria-hidden="true" />
-      <span style={neat ? { flex: 1 } : undefined}><b>Day report: {ids.filter((id) => shared.has(id)).length} of {ids.length} shared.</b> {!notYet.length ? 'Everyone has shared.' : neat ? <>Not yet: <People ids={notYet} nameOf={first} /></> : `Not yet: ${notYet.map(first).join(', ')}`}</span>
+      <span style={neat ? { flex: 1 } : undefined}><b>Day report: {due.length - notYet.length} of {due.length} shared.</b> {!notYet.length ? 'Everyone has shared.' : neat ? <>Not yet: <People ids={notYet} nameOf={first} /></> : `Not yet: ${notYet.map(first).join(', ')}`}</span>
       {!neat && <span className="sp" style={{ flex: 1 }} />}
       {canSend && notYet.length > 0 && <button type="button" className="btn o" disabled={busy} onClick={remindReport}>Remind {notYet.length}</button>}
     </div>

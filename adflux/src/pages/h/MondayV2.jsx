@@ -15,6 +15,7 @@ import { toastSuccess, toastError } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { useAuthStore } from '../../store/authStore'
 import { istTodayISO, istCurrentMonthYM } from '../../utils/istDate'
+import { notThankedSince } from '../../utils/teamCounts'
 import { Chips, useSave, must } from './CandidateSheets'
 
 const TEAMS = {
@@ -48,7 +49,7 @@ export default function MondayV2({ Tiles }) {
 
   const load = useCallback(async () => {
     const [ur, tr, or] = await Promise.all([
-      supabase.from('users').select('id, name, designation, team_role, role').eq('is_active', true).order('name'),
+      supabase.from('users').select('id, name, designation, team_role, role, created_at').eq('is_active', true).order('name'),
       supabase.from('thank_yous').select('id, meeting_date, from_user_id, reason, created_at, thank_you_recipients(user_id, team_role)').order('created_at', { ascending: false }).limit(1000),
       supabase.from('one_on_ones').select('*').order('meeting_date', { ascending: false }).limit(1000),
     ])
@@ -112,8 +113,7 @@ function Thanks({ d, date, today, reload, Tiles }) {
     return Object.entries(c).map(([k, n]) => ({ k, n, label: k.startsWith('team:') ? TEAMS[teamKey(k.slice(5))] || k.slice(5) : byId[k]?.name || 'Former staff' })).sort((a, b) => b.n - a.n).slice(0, 8)
   }, [d.thanks, ym, byId, all])
   const since = addDays(istTodayISO(), -28)
-  const recent = new Set(d.thanks.filter(t => t.meeting_date >= since).flatMap(t => t.to.map(r => r.user_id)).filter(Boolean))
-  const notThanked = d.users.filter(u => !recent.has(u.id))
+  const notThanked = notThankedSince(d.users, d.thanks, since)
 
   const save = () => s.run(async () => {
     if (!from) throw 'Pick who is thanking.'
@@ -185,7 +185,7 @@ function Thanks({ d, date, today, reload, Tiles }) {
           {notThanked.map(u => <button key={u.id} type="button" className="chip" onClick={() => { if (!has('user', u.id)) setTo([...to, { kind: 'user', id: u.id }]); window.scrollTo(0, 0) }}><Plus size={14} strokeWidth={1.6} /><Face id={u.id} name={u.name} size={22} />{firstName(u.name)}</button>)}
           {!notThanked.length && <p className="note" style={{ margin: 0 }}>Everyone was thanked.</p>}
         </div>
-        <p className="note">Only you see this list. Tap a name to put it in the form.</p>
+        <p className="note">Only you see this list. A thank-you to a team counts for everyone in it. Tap a name to put it in the form.</p>
       </div>
     </div>
   </>

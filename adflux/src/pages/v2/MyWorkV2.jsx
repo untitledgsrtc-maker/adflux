@@ -70,7 +70,10 @@ export default function MyWorkV2({ only }) {
     if (!uid) return
     setErr('')
     const t0 = dayStartISO(today)
-    const [m, pr, us, run, en, pa, ak, sh] = await Promise.all([
+    const askedOf = (op) => supabase.from('work_tasks')
+      .select('id,title,project_id,due_date,status,created_at,parts:work_task_parts(id,assignee_id,label,status,due_date,reject_kind,reject_reason)')
+      .eq('created_by', uid)[op]('status', 'finished').order('created_at', { ascending: false })
+    const [m, pr, us, run, en, pa, ak, sh, akDone] = await Promise.all([
       supabase.from('work_members').select('user_id,is_head').eq('user_id', uid).maybeSingle(),
       supabase.from('work_projects').select('id,name,kind').eq('is_active', true).order('name'),
       supabase.from('users').select('id,name,designation,role,profile_image_url').eq('is_active', true).neq('role', 'agency').order('name'),
@@ -79,16 +82,15 @@ export default function MyWorkV2({ only }) {
       supabase.from('work_task_parts')
         .select('id,task_id,assignee_id,label,due_date,due_time,created_at,status,started_at,finished_at,finish_note,seconds,postponed_until,postponed_by_users,postponed_by_client,postpone_count,task:work_tasks(id,title,project_id,created_by,due_date,status,is_auto,is_urgent)')
         .eq('assignee_id', uid).or(`status.neq.finished,finished_at.gte.${dayStartISO(addDaysISO(today, -14))}`).limit(300),
-      supabase.from('work_tasks')
-        .select('id,title,project_id,due_date,status,created_at,parts:work_task_parts(id,assignee_id,label,status,due_date,reject_kind,reject_reason)')
-        .eq('created_by', uid).order('created_at', { ascending: false }).limit(60),
+      askedOf('neq').limit(1000),   // every open one, so "Waiting on others" is the full count
       supabase.from('work_report_shares').select('shared_at').eq('user_id', uid).eq('work_date', today).maybeSingle(),
+      askedOf('eq').limit(60),
     ])
-    const e = [m, pr, us, run, en, pa, ak, sh].find((r) => r.error)
+    const e = [m, pr, us, run, en, pa, ak, sh, akDone].find((r) => r.error)
     if (e) { setErr(e.error.message || 'Could not load.'); setLoading(false); return }
     setMember(m.data); setProjects(pr.data || []); setUsers(us.data || [])
     setRunning(run.data || null); setEntries(en.data || []); setParts(pa.data || [])
-    setAsked(ak.data || []); setShared(sh.data || null)
+    setAsked([...(ak.data || []), ...(akDone.data || [])]); setShared(sh.data || null)
     setLoading(false)
     // Phase 446: how far this PC's clock is from the server's (half the round trip allowed for)
     try {
@@ -406,7 +408,7 @@ export default function MyWorkV2({ only }) {
           )}
 
           {tab === 'calendar' && <WorkCalendar uid={uid} isHead={isHead} nameOf={nameOf} onOpen={setOpenTask} />}
-          {tab === 'asked' && <AskedTab asked={asked} nameOf={nameOf} photoOf={photoOf} projName={projName} onOpen={setOpenTask} onNew={() => setNewTask(true)} />}
+          {tab === 'asked' && <AskedTab uid={uid} asked={asked} nameOf={nameOf} photoOf={photoOf} projName={projName} onOpen={setOpenTask} onNew={() => setNewTask(true)} />}
           {tab === 'hours' && isMember && <HoursTab uid={uid} entries={entries} projects={projects} projName={projName} onAddManual={(a) => rpc('work_add_manual_time', a, 'Sent for approval.')} onAddProject={addProject} />}
           {!isMember && tab !== 'asked' && <div className="wk-empty">You can ask for work and follow it here.</div>}
         </>
@@ -776,8 +778,8 @@ function EveningCard({ hour, entries, items, secs, name, projName, shared, uid, 
 
 const PART_PILL = { assigned: ['', 'Assigned'], in_process: ['in', 'In process'], finished: ['ok', 'Finished'], postponed: ['warn', 'Postponed'] }
 
-function AskedTab({ asked, nameOf, photoOf, projName, onOpen, onNew }) {
-  const waiting = asked.reduce((n, t) => n + t.parts.filter((p) => p.status !== 'finished').length, 0)
+function AskedTab({ uid, asked, nameOf, photoOf, projName, onOpen, onNew }) {
+  const waiting = asked.reduce((n, t) => n + t.parts.filter((p) => p.status !== 'finished' && p.assignee_id !== uid).length, 0)
   return (
     <div style={{ display: 'grid', gap: 20 }}>
       <div className="wk-hero">

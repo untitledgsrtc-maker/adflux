@@ -13,6 +13,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Heart, Users, BarChart3, X, Plus, Loader2, CheckCircle2, AlertTriangle, Trash2, MessageSquare } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { istTodayISO, istCurrentMonthYM } from '../../utils/istDate'
+import { notThankedSince } from '../../utils/teamCounts'
 import { toastError, toastSuccess } from '../../components/v2/Toast'
 import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { useAuthStore } from '../../store/authStore'
@@ -41,7 +42,7 @@ export default function MondayMeetingV2() {
   const [err, setErr] = useState('')
 
   useEffect(() => {
-    supabase.from('users').select('id, name, designation, city, team_role, role').eq('is_active', true).order('name')
+    supabase.from('users').select('id, name, designation, city, team_role, role, created_at').eq('is_active', true).order('name')
       .then(({ data, error }) => {
         if (error) { setErr(error.message); setUsers([]); return }
         setUsers((data || []).filter(u => !['admin', 'co_owner', 'agency'].includes(u.role)))
@@ -145,9 +146,7 @@ function ThanksTab({ users }) {
   const max = counts[0]?.n || 1
 
   const since = daysAgoISO(28)
-  const recentUsers = new Set(), recentTeams = new Set()
-  for (const t of rows || []) if (t.meeting_date >= since) for (const r of t.to) r.user_id ? recentUsers.add(r.user_id) : recentTeams.add(r.team_role)
-  const notThanked = users.filter(u => !recentUsers.has(u.id))
+  const notThanked = notThankedSince(users, rows || [], since)
   const gaveToday = new Set(today.map(t => t.from_user_id)).size
   const thankedToday = new Set(today.flatMap(t => t.to.map(r => r.user_id || 'team:' + r.team_role))).size
 

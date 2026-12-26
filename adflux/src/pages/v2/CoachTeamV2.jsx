@@ -16,6 +16,7 @@ import { istTodayISO } from '../../utils/istDate'
 import { coachText, coachLink } from '../../utils/coachText'
 import { openWhatsApp } from '../../utils/whatsapp'
 import { addDaysISO, fmtDateShort } from '../../utils/workUtils'
+import { offLabel } from '../../utils/teamCounts'
 import { loadOfficeScores } from '../../components/work/OnTimeScoreCard'
 import DateField from '../../components/work/DateField'
 
@@ -50,6 +51,7 @@ export default function CoachTeamV2({ plain }) {
   const [span, setSpan] = useState(14)
   const [hist, setHist] = useState([])
   const [histErr, setHistErr] = useState('')
+  const [off, setOff] = useState({ holidays: new Set(), leave: new Set() })
   // Phase 690: office team month score (tasks given 20 + hours 50 + in by 10:15 30), 1st of the month up to the picked day (today = up to yesterday)
   const [office, setOffice] = useState({})
   useEffect(() => {
@@ -87,15 +89,22 @@ export default function CoachTeamV2({ plain }) {
   useEffect(() => {
     let alive = true
     setHistErr('')
-    supabase.rpc('coach_history', { p_from: addDaysISO(day, -(span - 1)), p_to: day }).then(({ data, error: e }) => {
+    const from = addDaysISO(day, -(span - 1))
+    Promise.all([
+      supabase.rpc('coach_history', { p_from: from, p_to: day }),
+      supabase.from('holidays').select('holiday_date').eq('is_active', true).gte('holiday_date', from).lte('holiday_date', day),
+      supabase.from('leaves').select('user_id, leave_date, is_half_day').eq('status', 'approved').gte('leave_date', from).lte('leave_date', day),
+    ]).then(([{ data, error: he }, hol, lv]) => {
       if (!alive) return
+      const e = he || hol.error || lv.error
+      setOff({ holidays: new Set((hol.data || []).map((h) => h.holiday_date)), leave: new Set((lv.data || []).filter((l) => !l.is_half_day).map((l) => l.user_id + '|' + l.leave_date)) })
       if (e) { setHistErr(e.message || 'Could not load the chart'); setHist([]) } else setHist(data || [])
     })
     return () => { alive = false }
   }, [day, span])
   const series = useMemo(() => {
     const days = Array.from({ length: span }, (_, i) => addDaysISO(day, i - (span - 1)))
-    const pick = hist.filter((h) => !person || h.user_id === person)
+    const pick = hist.filter((h) => (!person || h.user_id === person) && !offLabel(h.day, h.user_id, off))
     const avg = (arr) => { const v = arr.filter((x) => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null }
     return days.map((d) => {
       const rowsD = pick.filter((h) => h.day === d)
@@ -105,7 +114,7 @@ export default function CoachTeamV2({ plain }) {
         done: avg(rowsD.map((h) => (h.checked > 0 ? Math.round(100 * h.done / h.checked) : null))),
       }
     })
-  }, [hist, person, day, span])
+  }, [hist, person, day, span, off])
 
   // Phase 616 - send this person their AI tip + next-day actions on WhatsApp (in the page language)
   const shareOnWhatsApp = (r) => {
@@ -121,9 +130,11 @@ export default function CoachTeamV2({ plain }) {
   }
 
   // Phase 921: new office look (admin_minimal.html tm_eve). Same data, same buttons; only the look changed.
+  // off day or approved leave: the saved day score is a 0 that means nothing (office cards show the month, so not them)
+  const away = (r) => (r.score_kind === 'ontime' ? null : offLabel(day, r.id, off))
   const mainScore = (r) => (r.score_kind === 'ontime'
     ? { v: office[r.id]?.score == null ? null : Math.round(Number(office[r.id].score)), good: 85, ok: 60 }
-    : { v: r.score_today, good: 70, ok: 40 })
+    : { v: away(r) ? null : r.score_today, good: 70, ok: 40 })
   const band = (r) => {
     const { v, good, ok } = mainScore(r)
     if (v == null) return null
@@ -231,6 +242,7 @@ export default function CoachTeamV2({ plain }) {
                       <span>{ROLE_LABEL[r.role] || String(r.role || '').replace(/_/g, ' ')}</span>
                     </div>
                     {b && <span className={`tag ${b[1]}`}>{b[0]}</span>}
+                    {away(r) && <span className="tag t-grey">{away(r)}</span>}
                     {(tips[r.id] || (r.next_actions || []).length > 0) && (
                       <button type="button" className="btn o sm" onClick={() => shareOnWhatsApp(r)}
                         title={phones[r.id] ? `Send to ${r.name} on WhatsApp` : 'No WhatsApp number saved - pick the chat'}
@@ -244,7 +256,7 @@ export default function CoachTeamV2({ plain }) {
                     {[
                       r.score_kind === 'ontime'
                         ? ['month score', off?.score == null ? '–' : `${Math.round(off.score)}`, tone(off?.score == null ? null : Number(off.score), 85, 60)]
-                        : [r.score_kind === 'uptime' ? (day === today ? 'uptime today' : 'uptime') : (day === today ? 'score today' : 'day score'), r.score_today == null ? '–' : `${r.score_today}%`, tone(r.score_today, 70, 40)],
+                        : [r.score_kind === 'uptime' ? (day === today ? 'uptime today' : 'uptime') : (day === today ? 'score today' : 'day score'), mainScore(r).v == null ? '–' : `${mainScore(r).v}%`, tone(mainScore(r).v, 70, 40)],
                       beforeCheck ? ['to do today', r.actions_today ? `${r.actions_today}` : '–', undefined] : [day === today ? 'done today' : 'done that day', r.actions_today ? `${r.done_today}/${r.actions_today}` : '–', undefined],
                       ['done in 14 days', r.done_rate_14d == null ? '–' : `${r.done_rate_14d}%`, tone(r.done_rate_14d, 70, 40)],
                     ].map(([label, val, color]) => (
