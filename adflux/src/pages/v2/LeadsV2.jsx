@@ -109,7 +109,8 @@ import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import V2Hero from '../../components/v2/V2Hero'
 import SegmentToggle from '../../components/v2/SegmentToggle'
 import DateRangeFilter, { presetToRange } from '../../components/v2/DateRangeFilter'
-import { istDayOf } from '../../utils/istDate'  // Phase 311 — IST-bucket won_at/created_at to match /quotes' server IST filter
+import { istDayOf, istTodayISO } from '../../utils/istDate'  // Phase 311 — IST-bucket won_at/created_at to match /quotes' server IST filter
+import { isAdminNew } from '../../utils/adminTrial'
 import FilterDrawer, { ActiveFilterChips } from '../../components/v2/FilterDrawer'
 // Phase 44.1 — daily leads-collected bar chart at top of /leads.
 import LeadsCollectedChart from '../../components/leads/LeadsCollectedChart'
@@ -119,6 +120,14 @@ import { LeadScoreRing } from '../../components/leads/LeadScore'   // Phase 625 
    underlying STAGE_GROUPS from useLeads but drop "in_progress"
    so QuoteSent/Negotiating only appear under "All". */
 const VISIBLE_GROUPS = ALL_STAGE_GROUPS.filter(g => g.key !== 'in_progress')
+
+// Phase 963.66 - owner: admin gets the two buttons sales already have (same rules as TcLeadsV2 SALES_FILTERS).
+// They sit across the stages: these leads are still counted in New / Follow-up / ... too.
+const QUICK = {
+  meeting_today: { key: 'meeting_today', label: 'Meeting today', test: (l, meet) => meet.has(l.id) },
+  interested: { key: 'interested', label: 'Interested', test: l => l.stage === 'Working' && l.heat === 'hot' },
+}
+const ADMIN_GROUPS = [QUICK.meeting_today, ...VISIBLE_GROUPS.flatMap(g => g.key === 'new' ? [g, QUICK.interested] : [g])]
 
 // Phase 132 — owner removed the /leads AI briefing card (the "5 SLA
 // breaches on hand-offs" panel). He thought it was the dashboard one
@@ -393,6 +402,23 @@ export default function LeadsV2({ headSlot = null }) {
     return g ? g.stages : null
   }, [stageFilter])
 
+  // Phase 963.66 - admin only: the Interested / Meeting today buttons.
+  const adminNew = isAdminNew(profile)
+  const quick = adminNew ? QUICK[stageFilter] : null
+  const [meetIds, setMeetIds] = useState(() => new Set())   // leads with an open meeting booked today, whole team
+  useEffect(() => {
+    if (!adminNew) return
+    let cancelled = false
+    supabase.from('follow_ups').select('lead_id').eq('is_done', false)
+      .eq('follow_up_date', istTodayISO()).ilike('note', 'Meeting%').not('lead_id', 'is', null)
+      .then(({ data, error: err }) => {
+        if (cancelled) return
+        if (err) { toastError(err, 'Could not load today\'s meetings.'); return }
+        setMeetIds(new Set(data.map(r => r.lead_id)))
+      })
+    return () => { cancelled = true }
+  }, [adminNew, location.key, stageFilter])
+
   // Phase 32N — owner reported (11 May 2026) Open queue button on the
   // AI Briefing card did nothing. The handler cleared filters but
   // never narrowed the list to the hot-idle leads the card was
@@ -411,6 +437,7 @@ export default function LeadsV2({ headSlot = null }) {
     return leads.filter(l => {
       if (queueIds && !queueIds.has(l.id)) return false
       if (stagesInGroup && !stagesInGroup.includes(l.stage)) return false
+      if (quick && !quick.test(l, meetIds)) return false
       if (segmentFilter  !== 'all' && l.segment  !== segmentFilter)  return false
       if (sourceFilter   !== 'all' && l.source   !== sourceFilter)   return false
       if (cityFilter     !== 'all' && l.city     !== cityFilter)     return false
@@ -424,7 +451,7 @@ export default function LeadsV2({ headSlot = null }) {
         // Phase 311 (leads) — the Won tab dates by the WON date (won_at), not the
         // captured date (created_at): a lead captured in July but Won in August
         // shows under August. Every other tab keeps created_at. Mirrors QuotesV2.
-        const basis = (stageFilter === 'won' && l.won_at) ? l.won_at : l.created_at
+        const basis = ((stageFilter === 'won' || (quick && l.stage === 'Won')) && l.won_at) ? l.won_at : l.created_at
         const created = istDayOf(basis)  // Phase 311 — IST day, matches /quotes' server IST filter
         if (fromIso && created < fromIso) return false
         if (toIso   && created > toIso)   return false
@@ -438,7 +465,7 @@ export default function LeadsV2({ headSlot = null }) {
         (l.industry || '').toLowerCase().includes(q)
       )
     })
-  }, [leads, queueIds, search, stageFilter, stagesInGroup, segmentFilter, sourceFilter, cityFilter, industryFilter, repFilter, outcomeFilter, leadOutcomeMap, lostReasonFilter, dateFrom, dateTo])
+  }, [leads, queueIds, search, stageFilter, stagesInGroup, quick, meetIds, segmentFilter, sourceFilter, cityFilter, industryFilter, repFilter, outcomeFilter, leadOutcomeMap, lostReasonFilter, dateFrom, dateTo])
 
   // Phase 62.8 — paginated slice. Filter computes the full set; the
   // table only renders one page worth. Reset to page 1 whenever the
@@ -640,8 +667,9 @@ export default function LeadsV2({ headSlot = null }) {
     ALL_STAGE_GROUPS.forEach(g => {
       groupCounts[g.key] = g.stages.reduce((s, st) => s + (counts[st] || 0), 0)
     })
+    if (adminNew) Object.values(QUICK).forEach(g => { groupCounts[g.key] = base.filter(l => g.test(l, meetIds)).length })
     return { total: base.length, groupCounts, wonCount: won, lostCount: lost }
-  }, [leads, queueIds, search, segmentFilter, sourceFilter, cityFilter, industryFilter, repFilter, outcomeFilter, leadOutcomeMap, lostReasonFilter, dateFrom, dateTo])
+  }, [leads, adminNew, meetIds, queueIds, search, segmentFilter, sourceFilter, cityFilter, industryFilter, repFilter, outcomeFilter, leadOutcomeMap, lostReasonFilter, dateFrom, dateTo])
   const winRate = useMemo(() => {
     const decided = totals.wonCount + totals.lostCount
     return decided === 0 ? null : Math.round((totals.wonCount / decided) * 100)
@@ -1128,7 +1156,7 @@ export default function LeadsV2({ headSlot = null }) {
             All
             <span className="lead-filter-tab-badge">{tabCounts.total}</span>
           </span>
-          {VISIBLE_GROUPS.map(g => {
+          {(adminNew ? ADMIN_GROUPS : VISIBLE_GROUPS).map(g => {
             // Phase 34Z.13 — inline count badge per tab (owner: "move
             // into tab pills as count badges").
             // Phase 136 — badges read from tabCounts (filter-aware) so

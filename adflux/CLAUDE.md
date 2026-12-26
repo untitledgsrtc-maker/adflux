@@ -22757,3 +22757,6 @@ Owner's new Team page (`/a/team`) had lost two things the old TeamDashboardV2 ha
 ## 963.65 · Laptop check of every new admin page (25-12-2026)
 
 People > Team: the list is ~796 px wide at 1440, just over the 760 px container limit, so the old uneven columns applied; the laptop rule now runs to 860 px with minmax(0,fr) columns, and the 963.64 phone rule is limited to max-width 1300 px. Money > Cost per lead: name stays beside the photo. Team > Office work "Day report" names use the full width (`neat` only). Ankit's photo is NOT a code fault: the stored file (1792738956844.jpg) is cut short (no JPEG end marker), Chrome cannot always decode it and shows initials; an older complete copy is 1792737942277.jpg in the same folder. Test at 1440 px, not only at the Mac's own 1512. 963.65.1: People > Approvals > Travel keeps date and name on one line at laptop width (cell side padding 14 -> 10 px so it still fits).
+
+### 963.66 · Admin Leads: Meeting today + Interested buttons (26-12-2026)
+Owner: admin did not have the same options as TC and sales. `LeadsV2.jsx` shows both buttons for `isAdminNew` only; rules copy `TcLeadsV2` SALES_FILTERS (keep the two in step). They sit across the stages, so those leads are also counted in New / Follow-up. Ankit's photo link was put back to the earlier complete file on 25 Dec (963.65).
