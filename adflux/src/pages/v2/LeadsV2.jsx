@@ -124,7 +124,7 @@ const VISIBLE_GROUPS = ALL_STAGE_GROUPS.filter(g => g.key !== 'in_progress')
 // Phase 963.66 - owner: admin gets the two buttons sales already have (same rules as TcLeadsV2 SALES_FILTERS).
 // They sit across the stages: these leads are still counted in New / Follow-up / ... too.
 const QUICK = {
-  meeting_today: { key: 'meeting_today', label: 'Meeting today', test: (l, meet) => meet.has(l.id) },
+  meeting_today: { key: 'meeting_today', label: 'Meeting today', test: (l, meet) => !!meet?.has(l.id) },
   interested: { key: 'interested', label: 'Interested', test: l => l.stage === 'Working' && l.heat === 'hot' },
 }
 const ADMIN_GROUPS = [QUICK.meeting_today, ...VISIBLE_GROUPS.flatMap(g => g.key === 'new' ? [g, QUICK.interested] : [g])]
@@ -405,7 +405,7 @@ export default function LeadsV2({ headSlot = null }) {
   // Phase 963.66 - admin only: the Interested / Meeting today buttons.
   const adminNew = isAdminNew(profile)
   const quick = adminNew ? QUICK[stageFilter] : null
-  const [meetIds, setMeetIds] = useState(() => new Set())   // leads with an open meeting booked today, whole team
+  const [meetIds, setMeetIds] = useState(null)   // leads with an open meeting booked today, whole team; null = not loaded yet
   useEffect(() => {
     if (!adminNew) return
     let cancelled = false
@@ -413,11 +413,13 @@ export default function LeadsV2({ headSlot = null }) {
       .eq('follow_up_date', istTodayISO()).ilike('note', 'Meeting%').not('lead_id', 'is', null)
       .then(({ data, error: err }) => {
         if (cancelled) return
-        if (err) { toastError(err, 'Could not load today\'s meetings.'); return }
+        if (err) { toastError(err, 'Could not load today\'s meetings.'); setMeetIds(prev => prev || new Set()); return }
         setMeetIds(new Set(data.map(r => r.lead_id)))
       })
     return () => { cancelled = true }
   }, [adminNew, location.key, stageFilter])
+  // A remembered admin-only button must not stay picked after another login in the same tab.
+  useEffect(() => { if (profile && !adminNew && QUICK[stageFilter]) setStageFilter('all') }, [profile, adminNew, stageFilter, setStageFilter])
 
   // Phase 32N — owner reported (11 May 2026) Open queue button on the
   // AI Briefing card did nothing. The handler cleared filters but
@@ -1246,7 +1248,7 @@ export default function LeadsV2({ headSlot = null }) {
         </div>
       )}
 
-      {loading ? (
+      {loading || (quick === QUICK.meeting_today && !meetIds) ? (
         <div className="lead-card lead-card-pad" style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
           Loading leads…
         </div>
