@@ -1,21 +1,22 @@
 // Media plan PDF, new design (_design_reference/media_plan_click.html, final 28 Dec 2026). Used for quotes whose lines
 // carry `plan` (made on /a/media-plan): the same pages on the screen, in Download and in WhatsApp.
+// A4 standing up (owner, 28 Dec 2026, chosen from a picture; the design file still shows it lying down).
 // Older Other Media quotes keep MediaPlanPDF.jsx. The money comes from the saved quote, never worked out again here.
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { formatCurrency, formatDate } from '../../utils/formatters'
 import { rupeesToWords } from '../../utils/numberToWords'
-import { med, planOf, pkg, cits, cityText, reach, reachText, amount, qtyText, rateText, subText, extraText, optText, steps, span, monthAt, packPages, inr } from '../../utils/mediaPlan'
+import { med, planOf, pkg, cits, cityText, reach, reachText, amount, qtyText, rateText, subText, extraText, optText, steps, span, period, packPages, inr } from '../../utils/mediaPlan'
 import '../../styles/plan-pdf.css'
 
-const INNER = 794 - 34 - 44   // room for blocks on one page
+const INNER = 1123 - 34 - 44   // room for blocks on one page
 const num = n => Math.round(n).toLocaleString('en-IN')
 const short = n => n >= 1e7 ? `${+(n / 1e7).toFixed(2)} crore` : n >= 1e5 ? `${+(n / 1e5).toFixed(2)} lakh` : num(n)
 const Pic = ({ m, i = 0 }) => m.im[i] ? <img src={`/media/${m.im[i]}.jpg`} alt="" /> : <span className="ph" />
 
 function blocks(quote, rows, company) {
-  const p = planOf(quote, rows), L = p.lines, N = Math.min(12, Math.max(p.mo, ...L.map(l => Number(l.mo) || 1)))
-  const digital = l => ['pkg', 'ads'].includes(med(l.m).t), grid = { '--m': `${Math.max(70, N * 24)}px` }
+  const p = planOf(quote, rows), L = p.lines
+  const digital = l => ['pkg', 'ads'].includes(med(l.m).t)
   const sub = Number(quote.subtotal) || 0, gst = Number(quote.gst_amount) || 0, total = Number(quote.total_amount) || 0, re = L.reduce((s, l) => s + reach(l), 0)
   const half = gst % 2 ? `₹${(gst / 2).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : formatCurrency(gst / 2)   // odd GST: paise shown, so the two halves add up
   const top = title => (
@@ -25,16 +26,15 @@ function blocks(quote, rows, company) {
     { el: top('MEDIA PLAN') },
     { el: <div className="sm">{[['Campaign', span(p.st, p.mo, true)], ['Media', new Set(L.map(l => l.m)).size], ['Cities', new Set(L.filter(l => !digital(l)).flatMap(l => cits(l).map(z => z.c))).size || '-'],
       ['Reach a day (approx)', re ? short(re) : '-'], [p.gst ? 'Total with GST' : 'Total', formatCurrency(total)]].map(([a, b]) => <div key={a}><span>{a}</span><b>{b}</b></div>)}</div> },
-    { head: true, el: <div className="pr h" style={grid}><span>Photo</span><span>Media</span><span>Place</span><span className="q">Quantity</span><span className="q">Rate</span>
-      <span className="mh">{Array.from({ length: N }, (_, i) => <span key={i}>{monthAt(p.st, i).m}</span>)}</span><span className="q">Reach a day</span><span className="q">Amount</span></div> },
+    { head: true, el: <div className="pr h"><span>Photo</span><span>Media</span><span>Place</span><span className="q">Quantity</span><span className="q">Rate</span><span className="q">Amount</span></div> },
   ]
   for (const g of new Set(L.map(l => med(l.m).g))) L.filter(l => med(l.m).g === g).forEach((l, i) => {
-    const m = med(l.m), r = reach(l), on = ['month', 'pkg', 'ads'].includes(m.t) ? Number(l.mo) : 1, ex = extraText(l)
-    out.push({ row: true, el: <>{!i && <div className="gp">{g}</div>}<div className="pr" style={grid}><Pic m={m} />
-      <div><b>{l.m}</b><small>{digital(l) ? subText(l) : optText(m, l.o) || m.s}</small>{ex && <small>{ex}</small>}</div>
-      <span>{digital(l) ? 'Online' : cityText(l)}</span><span className="q">{qtyText(l)}</span><span className="q">{rateText(l)}</span>
-      <div className="ms">{Array.from({ length: N }, (_, k) => <i key={k} className={k < on ? 'on' : ''} />)}</div>
-      <span className="q">{r ? num(r) : m.rcT || '-'}</span><b className="q">{inr(amount(l))}</b></div></> })
+    const m = med(l.m), r = reach(l), when = ['day', 'once'].includes(m.t) ? period(l, p.st) : span(p.st, l.mo, true), ex = extraText(l)
+    out.push({ row: true, el: <>{!i && <div className="gp">{g}</div>}<div className="pr"><Pic m={m} />
+      <div><b>{l.m}</b><small>{digital(l) ? subText(l) : optText(m, l.o) || m.s}</small>
+        <small>{when}{r ? ` · Reach ${num(r)} a day` : m.rcT ? ` · Reach: ${m.rcT}` : ''}</small>{ex && <small>{ex}</small>}</div>
+      <span>{digital(l) ? 'Online' : cits(l).length > 1 ? cits(l).map(z => <div key={z.c}>{z.c} {num(z.q)}</div>) : cityText(l)}</span><span className="q">{qtyText(l)}</span><span className="q">{rateText(l)}</span>
+      <b className="q">{inr(amount(l))}</b></div></> })
   })
   const bank = [company.bank_name, company.bank_acc_name, company.bank_acc_number && `A/C ${company.bank_acc_number}`, company.bank_ifsc && `IFSC ${company.bank_ifsc}`, company.upi_id && `UPI ${company.upi_id}`].filter(Boolean)
   out.push({ el: <div className="end"><div>

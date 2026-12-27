@@ -83,13 +83,13 @@ function Preview({ quote, rows, back, save, busy }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- made once when the page opens; the plan cannot change here
   }, [n])
   useEffect(() => {
-    const ro = new ResizeObserver(() => box.current && setK(Math.min(1, box.current.clientWidth / 1123)))
+    const ro = new ResizeObserver(() => box.current && setK(Math.min(1, box.current.clientWidth / 794)))
     ro.observe(box.current)
     return () => ro.disconnect()
   }, [])
   return <><Hd back={back} label="Back to the plan"><button type="button" className="btn y" disabled={!!busy || !pages} onClick={save}>{busy ? <Loader2 {...I} className="spin" /> : <Download {...I} />}Save PDF</button></Hd>
     <div ref={box} className="pw">{err ? <div className="ban bad" role="alert"><span>{err}</span><button type="button" className="btn o sm" onClick={() => setN(n + 1)}>Try again</button></div>
-      : !pages ? <Loading /> : pages.map((x, i) => <div key={i} className="pgw" style={{ width: 1123 * k, height: 794 * k }}><div style={{ transform: `scale(${k})`, transformOrigin: '0 0' }}>{x}</div></div>)}</div></>
+      : !pages ? <Loading /> : pages.map((x, i) => <div key={i} className="pgw" style={{ width: 794 * k, height: 1123 * k }}><div style={{ transform: `scale(${k})`, transformOrigin: '0 0' }}>{x}</div></div>)}</div></>
 }
 
 // Unsaved work survives the menu and the browser Back button; it stays in this tab only.
