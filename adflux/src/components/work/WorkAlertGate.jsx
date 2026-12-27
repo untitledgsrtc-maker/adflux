@@ -48,13 +48,7 @@ export default function WorkAlertGate() {
     const q = [...(data.nudges || []).map((n) => ({ ...n, kind: 'nudge' })), ...(data.thanks || []).map((t) => ({ ...t, kind: 'thanks' })),
       ...(data.meet || []).map((t) => ({ ...t, kind: 'meet', emoji: '\u{1F64F}' }))]   // Phase 941.2: Monday-meeting thank-yous
       .sort((a, b) => String(a.at).localeCompare(String(b.at)))
-    // Phase 959: the giver's id, so the thank-you card can show their photo (thank_yous is readable by all signed-in)
-    const tids = q.filter((x) => x.kind === 'meet').map((x) => x.thank_id)
-    if (tids.length) {
-      const { data: ty } = await supabase.from('thank_yous').select('id, from_user_id').in('id', tids)
-      const by = Object.fromEntries((ty || []).map((r) => [r.id, r.from_user_id]))
-      q.forEach((x) => { if (x.kind === 'meet') x.from_id = by[x.thank_id] })
-    }
+    // Phase 959.1: work_my_alerts returns from_id (giver photo) and team thank-yous too
     setQueue(q)
   }, [uid])
 
