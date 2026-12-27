@@ -10,6 +10,7 @@ import { useAuthStore } from '../../store/authStore'
 import { toastError } from '../v2/Toast'
 import { fmtTimeIST } from '../../utils/workUtils'
 import '../../styles/work-alert.css'
+import { ThanksBurst } from '../v2/ThanksPopup'
 
 const fmtDue = (ymd, hhmm) => {
   if (!ymd) return ''
@@ -32,6 +33,7 @@ function beep() {
 
 export default function WorkAlertGate() {
   const uid = useAuthStore((s) => s.profile?.id)
+  const myName = useAuthStore((s) => s.profile?.name)
   const navigate = useNavigate()
   const [queue, setQueue] = useState([])
   const [busy, setBusy] = useState(false)
@@ -46,6 +48,13 @@ export default function WorkAlertGate() {
     const q = [...(data.nudges || []).map((n) => ({ ...n, kind: 'nudge' })), ...(data.thanks || []).map((t) => ({ ...t, kind: 'thanks' })),
       ...(data.meet || []).map((t) => ({ ...t, kind: 'meet', emoji: '\u{1F64F}' }))]   // Phase 941.2: Monday-meeting thank-yous
       .sort((a, b) => String(a.at).localeCompare(String(b.at)))
+    // Phase 959: the giver's id, so the thank-you card can show their photo (thank_yous is readable by all signed-in)
+    const tids = q.filter((x) => x.kind === 'meet').map((x) => x.thank_id)
+    if (tids.length) {
+      const { data: ty } = await supabase.from('thank_yous').select('id, from_user_id').in('id', tids)
+      const by = Object.fromEntries((ty || []).map((r) => [r.id, r.from_user_id]))
+      q.forEach((x) => { if (x.kind === 'meet') x.from_id = by[x.thank_id] })
+    }
     setQueue(q)
   }, [uid])
 
@@ -141,6 +150,13 @@ export default function WorkAlertGate() {
         </div>
       </div>
     )
+  }
+  if (top.kind === 'meet') {   // Phase 959: photo card (design _design_reference/thankyou_animation.html), stays until Close
+    const giver = { name: top.sender || 'A teammate', userId: top.from_id }
+    const me = (myName || '').trim().split(/\s+/)[0] || ''
+    const mine = me && me === me.toUpperCase() ? me.charAt(0) + me.slice(1).toLowerCase() : me
+    return <ThanksBurst key={top.id} pics={[giver]} from={giver} kicker={`${giver.name} thanked you`} title={mine ? `Thank you, ${mine}!` : 'Thank you!'}
+      reason={top.line} fromLine={`from ${giver.name} · Monday meeting`} busy={busy} onClose={closeThanks} />
   }
   // on time = finished on/before the due day, and by the due time on that day (IST)
   const finIST = top.finished_at ? new Date(top.finished_at).toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }) : ''

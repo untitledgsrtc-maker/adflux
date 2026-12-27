@@ -8,6 +8,7 @@ import DateField from '../../components/work/DateField'
 import { useSearchParams } from 'react-router-dom'
 import { Heart, Check, Clock, MessageSquare, Plus, User, Users, X, RotateCw } from 'lucide-react'
 import UserAvatar from '../../components/common/UserAvatar'
+import { ThanksBurst } from '../../components/v2/ThanksPopup'
 import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import HrSheet from '../../components/hr/HrSheet'
@@ -99,6 +100,7 @@ function Thanks({ d, date, today, reload, Tiles }) {
   const [to, setTo] = useState([]) // [{ kind: 'user'|'team', id }]
   const [why, setWhy] = useState('')
   const s = useSave()
+  const [sent, setSent] = useState(null)   // Phase 959: 'Thank-you sent' card after save
   const byId = useMemo(() => Object.fromEntries(d.users.map(u => [u.id, u])), [d.users])
   const teams = useMemo(() => [...new Set(d.users.map(u => teamKey(u.team_role)).filter(k => TEAMS[k]))], [d.users])
   const label = (p) => p.kind === 'team' ? TEAMS[p.id] || p.id : byId[p.id]?.name || 'Former staff'
@@ -123,7 +125,8 @@ function Thanks({ d, date, today, reload, Tiles }) {
     if (error) throw error
     const { error: e2 } = await supabase.from('thank_you_recipients').insert(to.map(p => p.kind === 'team' ? { thank_you_id: data.id, team_role: p.id } : { thank_you_id: data.id, user_id: p.id }))
     if (e2) { await supabase.from('thank_yous').delete().eq('id', data.id); throw e2 }
-    toastSuccess('Thank-you added'); setFrom(''); setTo([]); setWhy(''); reload()
+    setSent({ pics: to.map(p => ({ name: label(p), userId: p.kind === 'user' ? p.id : undefined })), names: to.map(p => p.kind === 'user' ? firstName(label(p)) : label(p)), from: { name: byId[from]?.name || '', userId: from }, why: why.trim() })
+    setFrom(''); setTo([]); setWhy(''); reload()
   })
   async function remove(t) {
     if (!(await confirmDialog({ title: 'Delete thank-you?', message: `Delete "${t.reason}"? This cannot be undone.`, confirmLabel: 'Delete', danger: true }))) return
@@ -132,6 +135,8 @@ function Thanks({ d, date, today, reload, Tiles }) {
   }
 
   return <>
+    {sent && <ThanksBurst pics={sent.pics} from={sent.from} kicker="Thank-you sent" title={sent.names.length > 2 ? `${sent.names.slice(0, -1).join(', ')} and ${sent.names.at(-1)}` : sent.names.join(' and ')} reason={sent.why}
+      fromLine={`from ${firstName(sent.from.name)} · ${sent.names.length > 1 ? 'each gets their own popup' : 'they get a popup'}`} ms={4200} onClose={() => setSent(null)} />}
     {Tiles && <div className="adm"><Tiles items={[
       ['Thank-yous this meeting', today.length, 'rose', Heart],
       ['People thanked', new Set(today.flatMap(t => t.to.map(r => r.user_id || r.team_role))).size, 'green', Users, 'a team counts once'],
