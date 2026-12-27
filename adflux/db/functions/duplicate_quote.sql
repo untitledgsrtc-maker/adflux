@@ -6,6 +6,8 @@
 --   fresh number (generate_quote_number trigger), status draft, today's proposal date;
 --   NOT copied: payments, price approvals, follow-ups, costs (quote_costs = actual vendor
 --   spend of the old campaign), locked PDF, won/lost dates, expiry.
+-- Phase 963.80: also copies media_type_id, media_rate_id, price_type and plan, so a copied media plan stays a plan.
+--   Needs supabase_phase963_80_media_plan.sql first (quote_cities.plan).
 -- SECURITY INVOKER: the caller's own RLS decides what they may read and insert.
 -- ============================================================================
 CREATE OR REPLACE FUNCTION public.duplicate_quote(p_quote_id uuid)
@@ -38,12 +40,14 @@ BEGIN
     quote_id, city_id, city_name, screens, grade, listed_rate, offered_rate, override_reason, campaign_total,
     duration_months, slot_seconds, slots_per_day, slots_override_reason, ref_kind, ref_id, description, qty,
     unit_rate, amount, daily_spots_override, days_override, spot_duration_sec_override, hsn_sac, cgst_pct,
-    sgst_pct, cgst_amount, sgst_amount, rate_override, impressions_month, impressions_day, duration_days)
+    sgst_pct, cgst_amount, sgst_amount, rate_override, impressions_month, impressions_day, duration_days,
+    media_type_id, media_rate_id, price_type, plan)
   SELECT
     v_new, city_id, city_name, screens, grade, listed_rate, offered_rate, override_reason, campaign_total,
     duration_months, slot_seconds, slots_per_day, slots_override_reason, ref_kind, ref_id, description, qty,
     unit_rate, amount, daily_spots_override, days_override, spot_duration_sec_override, hsn_sac, cgst_pct,
-    sgst_pct, cgst_amount, sgst_amount, rate_override, impressions_month, impressions_day, duration_days
+    sgst_pct, cgst_amount, sgst_amount, rate_override, impressions_month, impressions_day, duration_days,
+    media_type_id, media_rate_id, price_type, plan
   FROM public.quote_cities WHERE quote_id = p_quote_id;
 
   RETURN v_new;

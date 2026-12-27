@@ -40,7 +40,7 @@ const SOFT   = '#f8f9fc'
 
 /* ─── Company fetch (mirror QuotePDF) ────────────────────────────── */
 
-async function fetchCompanyForQuote(quote) {
+export async function fetchCompanyForQuote(quote) {
   const seg = quote?.segment === 'GOVERNMENT' ? 'GOVERNMENT' : 'PRIVATE'
   const { data } = await supabase
     .from('companies')
@@ -1297,7 +1297,6 @@ async function renderToPdfBlob(quote, cities, company) {
     if (!company?.name || !company?.gstin) throw new Error('Company details missing (name or GSTIN) in Master > Companies. The media plan cannot be made.')
     if (company.segment && quote.segment && company.segment !== quote.segment) throw new Error(`Company row is ${company.segment} but the quote is ${quote.segment}.`)
     if (!(Number(quote.total_amount) > 0)) throw new Error('This quote has no amount yet. Add its lines first.')
-    const info = await fetchMediaInfo(cities)
     const plan = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
     let firstPage = true
     const put = (canvas, portrait = false) => {
@@ -1305,6 +1304,13 @@ async function renderToPdfBlob(quote, cities, company) {
       firstPage = false
       plan.addImage(canvas.toDataURL('image/jpeg', 0.85), 'JPEG', 0, 0, portrait ? 210 : 297, portrait ? 297 : 210, undefined, 'FAST')
     }
+    // Phase 963.80 - plans made on the new media plan page have their own pages; same download, same WhatsApp file.
+    if (cities?.length && cities.every(c => c.plan?.h)) {
+      const { planPages } = await import('./PlanPDF')   // loaded only for these plans, so quote pages stay as light as before
+      for (const page of await planPages(quote, cities, company)) put(await captureToCanvas(page, { width: PLAN_W, fixedHeight: PLAN_H }))
+      return plan.output('blob')   // approved design is wide pages only, so no upright thank-you page
+    }
+    const info = await fetchMediaInfo(cities)
     const pages = paginateMediaPlan(cities || [], l => info[l.media_type_id]?.group_name || 'Other media')
     for (let i = 0; i < pages.length; i++) {
       put(await captureToCanvas(

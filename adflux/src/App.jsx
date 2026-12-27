@@ -1,7 +1,8 @@
 import { NewUi } from './components/work/Face'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth'
+import { supabase } from './lib/supabase'
 import { V2AppShell } from './components/v2/V2AppShell'
 const Login = lazyWithRetry(() => import('./pages/Login'))
 // Public candidate-facing offer form — NO auth, NO shell.
@@ -133,6 +134,9 @@ const AdminOperationsV2 = lazyWithRetry(() => import('./pages/a/OperationsV2'))
 const AdminSetupV2 = lazyWithRetry(() => import('./pages/a/SetupV2'))
 const AdminWebsiteV2 = lazyWithRetry(() => import('./pages/a/WebsiteV2'))   // Phase 968
 const AdminMoreV2 = lazyWithRetry(() => import('./pages/a/MoreV2'))
+const MediaPlanV2 = lazyWithRetry(() => import('./pages/a/MediaPlanV2'))
+const MediaPlanList = lazyWithRetry(() => import('./pages/a/MediaPlanV2').then(m => ({ default: m.MediaPlanList })))
+const MediaPlanPrices = lazyWithRetry(() => import('./pages/a/MediaPlanPrices'))
 const TcLeaveV2 = lazyWithRetry(() => import('./pages/v2/TcLeaveV2'))
 const TcCallsV2 = lazyWithRetry(() => import('./pages/v2/TcCallsV2'))
 const TcFollowUpsV2 = lazyWithRetry(() => import('./pages/v2/TcFollowUpsV2'))
@@ -483,6 +487,17 @@ function AdminNewRedirect({ children }) {
 }
 
 // New admin pages (admin_minimal.html): admin only (adminTrial.js).
+// Edit of an Other Media quote: one made as a media plan opens on the plan page (owner only), the rest in the old form.
+function EditOtherMedia() {
+  const { id } = useParams(), { profile } = useAuth(), owner = isAdminNew(profile), [plan, setPlan] = useState(owner ? null : false)
+  useEffect(() => {
+    if (!owner) return
+    supabase.from('quote_cities').select('id').eq('quote_id', id).not('plan', 'is', null).limit(1)
+      .then(({ data, error }) => setPlan(!!error || !!data?.length))   // cannot tell = the plan page, which shows Try again; the old form would drop the plan
+  }, [id, owner])
+  if (plan === null) return null
+  return plan ? <Navigate to={`/a/media-plan/${id}`} replace /> : <CreateQuoteOtherMediaV2 />
+}
 function AdminNewOnly({ children }) {
   const { profile, loading } = useAuth()
   if (loading) return <LoadingScreen />
@@ -611,7 +626,7 @@ export default function App() {
               MUST be registered BEFORE /quotes/:id so React Router
               matches the more-specific path first. */}
           <Route path="/quotes/edit/:id"              element={<CreateQuoteV2 />} />
-          <Route path="/quotes/edit/:id/other-media"  element={<CreateQuoteOtherMediaV2 />} />
+          <Route path="/quotes/edit/:id/other-media"  element={<EditOtherMedia />} />
           <Route path="/quotes/renew/:id"             element={<CreateQuoteV2 />} />
           <Route path="/quotes/:id"                element={<TcRedirect to="/tc/quote/:id"><SalesNewRedirect to="/tc/quote/:id"><QuoteDetail /></SalesNewRedirect></TcRedirect>} />
           {/* Quote chooser — Step 0 of new-quote flow. Sales reps
@@ -691,6 +706,9 @@ export default function App() {
           <Route path="/a/setup/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Setup (new)"><AdminSetupV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/website" element={<AdminNewOnly><ErrorBoundary label="Admin Website (new)"><AdminWebsiteV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/website/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Website (new)"><AdminWebsiteV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/media-plan" element={<AdminNewOnly><ErrorBoundary label="Media plan"><MediaPlanList /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/media-plan/prices" element={<AdminNewOnly><ErrorBoundary label="Media plan"><MediaPlanPrices /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/media-plan/:id" element={<AdminNewOnly><ErrorBoundary label="Media plan"><MediaPlanV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/more" element={<AdminNewOnly><ErrorBoundary label="Admin More (new)"><AdminMoreV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/sales" element={<AdminNewOnly><ErrorBoundary label="Admin Sales (new)"><AdminSalesV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/sales/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Sales (new)"><AdminSalesV2 /></ErrorBoundary></AdminNewOnly>} />

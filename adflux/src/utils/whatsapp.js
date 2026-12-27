@@ -140,12 +140,14 @@ export async function shortenUrl(longUrl) {
  * @returns {string} message text ready for encodeURIComponent
  */
 export function buildWhatsAppMessage(quote, cities = [], opts = {}) {
+  const isMediaPlan = cities.some(c => c.plan)   // Phase 963.80: plan lines are media names, not LED cities
   const { pdfUrl } = opts
   const lines = []
 
   lines.push(`Dear ${quote.client_name || 'Sir/Madam'},`)
   lines.push('')
-  lines.push(`Thank you for your interest in Untitled Adflux's outdoor LED advertising network.`)
+  lines.push(isMediaPlan ? 'Thank you for your interest in Untitled Adflux. Please find your media plan.'
+    : `Thank you for your interest in Untitled Adflux's outdoor LED advertising network.`)
   lines.push('')
 
   if (quote.quote_number) {
@@ -158,7 +160,7 @@ export function buildWhatsAppMessage(quote, cities = [], opts = {}) {
   if (cities.length) {
     const names = cities.map(cityLabel).filter(Boolean)
     if (names.length) {
-      lines.push(`Locations (${names.length}):`)
+      lines.push(`${isMediaPlan ? 'Media' : 'Locations'} (${names.length}):`)
       const shown = names.slice(0, 8)
       for (const n of shown) lines.push(`• ${n}`)
       if (names.length > shown.length) {
