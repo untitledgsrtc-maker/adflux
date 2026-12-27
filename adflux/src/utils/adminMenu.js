@@ -39,6 +39,12 @@ export const menuCounts = {
     if (error) throw error
     return data.length
   },
+  // Website hero: enquiries not marked done
+  '/a/website': async () => {
+    const { count, error } = await supabase.from('website_enquiries').select('id', { count: 'exact', head: true }).eq('done', false)
+    if (error) throw error
+    return count
+  },
 }
 
 // Approvals page waiting items the shared menu read does not count: location off, internet off, office check-in, meeting place, forgotten time, HR offers, pay and role changes.

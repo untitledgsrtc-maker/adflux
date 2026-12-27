@@ -89,7 +89,7 @@ import {
   TrendingUp, UserCircle2, UserPlus, Contact2, MapPin, Tv, FileBox,
   Inbox, Sparkles, Phone, Sun, Mic, Clock as ClockIcon, Wallet, Megaphone, MessageCircle,
   IndianRupee, GraduationCap, Activity, Gauge, Briefcase,
-  ClipboardList, Lightbulb, Calculator, HeartHandshake, UserRound, List as ListIcon, MoreHorizontal,
+  ClipboardList, Lightbulb, Calculator, HeartHandshake, UserRound, List as ListIcon, MoreHorizontal, Globe,
 } from 'lucide-react'
 import { isSalesNew } from '../../utils/salesTrial'
 import { isOfficeNew } from '../../utils/officeTrial'
@@ -421,6 +421,7 @@ const ADMIN_NEW_NAV = [
   { to: '/a/money',           label: 'Money',      icon: IndianRupee },
   { to: '/a/campaigns',       label: 'Campaigns',  icon: Megaphone },
   { to: '/a/operations',      label: 'Operations', icon: Tv },
+  { to: '/a/website',         label: 'Website',    icon: Globe },   // Phase 968
   { to: '/a/setup',           label: 'Set-up',     icon: FileBox },
 ]
 // /a/ pages hide the old top bar (no menu button); More lists the other pages and the old Dashboard (full old menu).

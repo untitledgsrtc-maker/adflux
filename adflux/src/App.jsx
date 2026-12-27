@@ -131,6 +131,7 @@ const AdminMoneyV2 = lazyWithRetry(() => import('./pages/a/MoneyV2'))
 const AdminCampaignsV2 = lazyWithRetry(() => import('./pages/a/CampaignsV2'))
 const AdminOperationsV2 = lazyWithRetry(() => import('./pages/a/OperationsV2'))
 const AdminSetupV2 = lazyWithRetry(() => import('./pages/a/SetupV2'))
+const AdminWebsiteV2 = lazyWithRetry(() => import('./pages/a/WebsiteV2'))   // Phase 968
 const AdminMoreV2 = lazyWithRetry(() => import('./pages/a/MoreV2'))
 const TcLeaveV2 = lazyWithRetry(() => import('./pages/v2/TcLeaveV2'))
 const TcCallsV2 = lazyWithRetry(() => import('./pages/v2/TcCallsV2'))
@@ -688,6 +689,8 @@ export default function App() {
           <Route path="/a/operations/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Operations (new)"><AdminOperationsV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/setup" element={<AdminNewOnly><ErrorBoundary label="Admin Setup (new)"><AdminSetupV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/setup/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Setup (new)"><AdminSetupV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/website" element={<AdminNewOnly><ErrorBoundary label="Admin Website (new)"><AdminWebsiteV2 /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/website/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Website (new)"><AdminWebsiteV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/more" element={<AdminNewOnly><ErrorBoundary label="Admin More (new)"><AdminMoreV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/sales" element={<AdminNewOnly><ErrorBoundary label="Admin Sales (new)"><AdminSalesV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/sales/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Sales (new)"><AdminSalesV2 /></ErrorBoundary></AdminNewOnly>} />

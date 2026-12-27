@@ -830,3 +830,25 @@ body:has(.hrn .adm) .v2d-mnav-item{letter-spacing:0;text-transform:none}
 /* Phase 963.65.1 - Travel list on a laptop: date and name on one line */
 @media(min-width:1301px){.adm-old .pl-approvals .ta-days :is(td[data-label="Date"],td[data-label="Rep"]>span){white-space:nowrap}
 .adm-old .pl-approvals .ta-days :is(td,th){padding-left:10px!important;padding-right:10px!important}}
+
+/* Website (/a/website): enquiries and articles */
+.hrn .adm .web .row{flex-wrap:wrap}
+.hrn .adm .web .row .tx{flex:1 1 220px;cursor:default}
+.hrn .adm .web .row .tx b{white-space:normal;overflow-wrap:anywhere}
+.hrn .adm .web .row .tx p{margin-top:6px;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}
+.hrn .adm .web-ed{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+.hrn .adm .web-ed .lbl{display:block}
+.hrn .adm .web-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.hrn .adm .web-top .note{margin:0}
+.hrn .adm .web-top .lnk{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.hrn .adm .web-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.hrn .adm .web-btns{display:flex;flex-wrap:wrap;gap:8px}
+.hrn .adm .web-btns .btn{flex:1 1 140px}
+.hrn .adm .web-pre{overflow-wrap:anywhere;line-height:1.6}
+.hrn .adm .web-pre h1{font-family:var(--display);font-size:22px;line-height:1.25;margin-bottom:10px}
+.hrn .adm .web-pre h2{font-family:var(--display);font-size:17px;margin:18px 0 6px}
+.hrn .adm .web-pre p{margin-bottom:10px}
+.hrn .adm .web-pre ul{list-style:disc;padding-left:20px;margin-bottom:10px}
+.hrn .adm .web-pre a{text-decoration:underline}
+@media(max-width:900px){.hrn .adm .web-ed{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.hrn .adm .web-two{grid-template-columns:minmax(0,1fr)}.hrn .adm .web .row .btn{flex:1 1 auto}}
