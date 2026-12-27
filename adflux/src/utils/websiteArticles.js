@@ -1,6 +1,5 @@
 // Articles of untitledad.in, written on /a/website. The text rules are the same as the website's app/blog/article.js: change both together.
-// shortcut: the test address, change to https://untitledad.in when the domain moves.
-export const SITE = 'https://untitledad-website.vercel.app'
+export const SITE = 'https://untitledad.in'
 // Photos and service pages that exist on the website (its app/campaigns.js and app/services.js).
 export const PHOTOS = [['auto', 'Auto hood branding'], ['led', 'GSRTC LED screens'], ['hoarding', 'Hoarding'], ['noparking', 'No parking board'], ['shelter', 'Bus shelter'], ['social', 'Digital marketing'], ['mall', 'Mall branding'], ['cinema', 'Cinema advertising'], ['bicycle', 'Bicycle branding']]
 export const SERVICES = [['auto', 'Auto hood branding'], ['led', 'GSRTC LED screens'], ['hoarding', 'Hoardings'], ['multiplex', 'Cinema advertising'], ['mall', 'Mall branding'], ['radio', 'Radio advertising'], ['newspaper', 'Newspaper advertising'],
