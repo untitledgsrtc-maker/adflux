@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase'
 import HrFrame from '../../components/hr/HrFrame'
 import HrSheet from '../../components/hr/HrSheet'
 import { toastSuccess, toastError } from '../../components/v2/Toast'
+import { confirmDialog } from '../../components/v2/ConfirmDialog'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
 import { groupLeaves } from '../../utils/peopleWaiting'
@@ -134,7 +135,9 @@ export default function ApprovalsV2() {
       if (g.status === 'pending') return { key: 'h' + g.ids[0], kind: 'leave', g, st: 'pending', uid: g.user_id, name: name(g.user_id), first: dates[0], since: g.created_at, label: 'Leave', line, own: g.user_id === me?.id && me?.role === 'hr' }
       return {
         key: 'h' + g.ids[0], st: g.status, hist: true, ok: g.status === 'approved', uid: g.user_id, name: name(g.user_id), first: dates[0],
-        label: g.status === 'approved' ? 'Approved' : 'Rejected', line,
+        label: g.status === 'approved' ? 'Approved' : 'Rejected', line, ids: g.ids,
+        // Phase 960: HR can send back or delete leave of this month or later; older months may already be paid, own leave stays with the owner
+        edit: dates[0].slice(0, 7) >= today.slice(0, 7) && g.user_id !== me?.id,
       }
     }).sort((a, b) => b.first.localeCompare(a.first))
     const histCount = { pending: 0, approved: 0, rejected: 0, all: histAll.length }
@@ -175,8 +178,21 @@ export default function ApprovalsV2() {
   const { all, leaveItems, timeItems, histItems, histCount, mineTime, month } = view
   const first = all.find(x => !x.own)
   const list = tab === 'lv' ? leaveItems : tab === 'wk' ? timeItems : tab === 'hist' ? histItems : all
+  async function remove(x) {
+    if (busy) return
+    if (!(await confirmDialog({ title: 'Delete this leave?', message: `Delete ${x.name}'s leave (${x.line.split(' · ').slice(0, 2).join(', ')})? To change the date or type, delete it and use Add leave.`, confirmLabel: 'Delete', danger: true }))) return
+    setBusy(true)
+    const { data, error: e } = await supabase.from('leaves').delete().in('id', x.ids).eq('status', x.st).select('id')
+    setBusy(false)
+    if (e) return toastError(e, 'Could not delete.')
+    toastSuccess(data?.length ? `${x.name}'s leave deleted` : 'Someone already changed this leave'); load()
+  }
   const buttons = (x, big) => x.hist
-    ? <span style={{ color: `var(--${x.ok ? 'green' : 'rose'}-t)`, fontWeight: 600 }}>{x.label}</span>
+    ? <>
+      <span style={{ color: `var(--${x.ok ? 'green' : 'rose'}-t)`, fontWeight: 600 }}>{x.label}</span>
+      {x.edit && <button type="button" className="btn o sm" disabled={busy} onClick={() => undo(x)}><RotateCw size={16} strokeWidth={1.6} />Send back</button>}
+      {x.edit && <button type="button" className="btn o sm" disabled={busy} onClick={() => remove(x)}><X size={16} strokeWidth={1.6} />Delete</button>}
+    </>
     : x.own
     ? <span className="s2">The owner decides your own {x.kind === 'leave' ? 'leave' : 'time'}.</span>
     : <>
