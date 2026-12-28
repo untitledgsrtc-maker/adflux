@@ -7,7 +7,7 @@ import { supabase } from '../../lib/supabase'
 const MAX = 1600   // long edge in px; keeps a full-screen grab readable and small
 
 // Re-encode as JPEG (smaller than a PNG print screen, and drops anything hidden in the file).
-async function toJpeg(file) {
+export async function toJpeg(file) {
   const img = await createImageBitmap(file)
   const k = Math.min(1, MAX / Math.max(img.width, img.height))
   const c = document.createElement('canvas')
@@ -32,7 +32,7 @@ export async function saveFinishShot(uid, partId, file) {
 }
 
 // Paste / choose box with a preview. Ctrl+V works anywhere while the box is on screen.
-export function ShotPick({ file, setFile, disabled, needed }) {
+export function ShotPick({ file, setFile, disabled, needed, label }) {
   const input = useRef(null)
   const [url, setUrl] = useState('')
   const [err, setErr] = useState('')
@@ -61,7 +61,7 @@ export function ShotPick({ file, setFile, disabled, needed }) {
               style={{ position: 'absolute', top: 6, right: 6, width: 44, height: 44, background: 'var(--bg)', borderRadius: 999 }}><X size={18} strokeWidth={1.6} /></button>
           </div>
         : <button type="button" className="btn o" style={{ width: '100%' }} disabled={disabled} onClick={() => input.current?.click()}>
-            <ImagePlus size={18} strokeWidth={1.6} aria-hidden="true" />Screenshot{needed ? ' (needed)' : ' (optional)'}: press Ctrl+V or choose</button>}
+            <ImagePlus size={18} strokeWidth={1.6} aria-hidden="true" />{label || `Screenshot${needed ? ' (needed)' : ' (optional)'}: press Ctrl+V or choose`}</button>}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { take(e.target.files?.[0]); e.target.value = '' }} />
       {err && <div className="err" role="alert">{err}</div>}
     </div>

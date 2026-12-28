@@ -12,7 +12,7 @@ export const slugOf = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 export function readArticle(from, publish) {
   const row = Object.fromEntries(Object.keys(LIMITS).map(k => [k, (from[k] || '').trim()]))
   if (!slugOf(row.title)) return { error: 'Write a title in English letters.' }
-  const missing = publish && [['summary', 'short answer'], ['body', 'article'], ['author', "writer's name"]].find(([k]) => !row[k])
+  const missing = publish && [['summary', 'short answer'], ['body', 'article'], ['author', "writer's name"], ['photo', 'photo']].find(([k]) => !row[k])
   return missing ? { error: `Add the ${missing[1]} before you publish.` } : { row }
 }
 

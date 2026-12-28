@@ -47,7 +47,7 @@ export default function AdminWebsiteV2() {
         <div className="lst web">{!d.articles.length && <p className="emp">No articles yet.</p>}{d.articles.map((a, i) => (
           <div className="row" key={a.id} style={{ '--i': Math.min(i, 8) }}>
             <div className="tx"><b>{a.title}</b><span>Changed {day(a.updated_at)}</span></div>
-            <State live={a.published_at} />
+            <State live={a.published_at} photo={a.photo} />
             <button type="button" className="btn o sm" aria-label={`Open ${a.title}`} onClick={() => setOpen(a)}><Pencil size={16} strokeWidth={1.6} />Open</button>
           </div>))}</div>
       </>}
@@ -55,7 +55,7 @@ export default function AdminWebsiteV2() {
   )
 }
 
-const State = ({ live }) => <span className={'tag ' + (live ? 't-green' : 't-amber')}>{live ? 'On the website' : 'Draft'}</span>
+const State = ({ live, photo }) => <span className={'tag ' + (live ? 't-green' : 't-amber')}>{live ? 'On the website' : photo ? 'Draft' : 'Needs a photo'}</span>
 
 function Enquiries({ list, onDone }) {
   const { busy, err, run } = useSave()
@@ -94,12 +94,12 @@ function Editor({ first, onClose }) {
     ? <textarea id={'wa-' + k} className="fld ta" rows={rows} maxLength={LIMITS[k]} value={a[k]} onChange={set(k)} />
     : <input id={'wa-' + k} className="fld" maxLength={LIMITS[k]} value={a[k]} onChange={set(k)} />}</>
   const pick = (k, label, none, list) => <div><label className="lbl" htmlFor={'wa-' + k}>{label}</label><select id={'wa-' + k} className="fld" value={a[k]} onChange={set(k)}>
-    <option value="">{none}</option>{a[k] && !list.some(([v]) => v === a[k]) && <option value={a[k]}>{a[k]}</option>}{list.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+    <option value="">{none}</option>{a[k] && !list.some(([v]) => v === a[k]) && <option value={a[k]}>{/\.jpg$/.test(a[k]) ? 'Photo added by the team' : a[k]}</option>}{list.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
   return (
     <Page title={a.id ? 'Article' : 'New article'} sub="Website" action={<button type="button" className="btn o" disabled={busy} onClick={back}><ArrowLeft size={16} strokeWidth={1.6} />All articles</button>}>
       <div className="web-ed">
         <div className="box">
-          <div className="web-top"><State live={live} />{changed && <span className="note">Not saved yet</span>}{live && <a className="lnk" href={`${SITE}/blog/${a.slug}`} target="_blank" rel="noreferrer">See it on the website <ExternalLink size={14} strokeWidth={1.6} /></a>}</div>
+          <div className="web-top"><State live={live} photo={a.photo} />{changed && <span className="note">Not saved yet</span>}{live && <a className="lnk" href={`${SITE}/blog/${a.slug}`} target="_blank" rel="noreferrer">See it on the website <ExternalLink size={14} strokeWidth={1.6} /></a>}</div>
           {text('title', 'Title')}
           {text('summary', 'Short answer, shown first and in Google', 3)}
           {text('body', 'Article', 16)}

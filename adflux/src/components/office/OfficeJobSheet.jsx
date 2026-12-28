@@ -3,7 +3,7 @@
 import { Face } from '../work/Face'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Play, Pause, Check, Send, Undo2, FileText, Clock } from 'lucide-react'
+import { Play, Pause, Check, Send, Undo2, FileText, Clock, ImagePlus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { workRpc } from '../../utils/workFinish'
 import { toastError, toastSuccess } from '../v2/Toast'
@@ -18,6 +18,9 @@ import { ShotPick, ShotView, saveFinishShot } from './FinishShot'
 
 const TIMES = [['11:00', '11 AM'], ['14:00', '2 PM'], ['17:00', '5 PM'], ['19:00', '7 PM']]
 const DECLINE = ['Too busy right now', 'Not my skill', 'Missing details', 'Wrong person']
+
+// Phase 969: a blog photo job carries its page in the note.
+const photoPage = (task) => task?.note?.match(/\/website-photo\/\d+/)?.[0]
 
 export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, runId, onStart, onPause, onClose, onChanged }) {
   const navigate = useNavigate()
@@ -90,6 +93,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
   }
 
   const task = d?.task
+  const photoFor = photoPage(task)
   const mine = d?.parts.find((p) => p.assignee_id === uid)
   const by = task && task.created_by !== uid ? nameOf(task.created_by) : ''
   const open = mine && mine.status !== 'finished' && mine.status !== 'postponed'
@@ -146,6 +150,7 @@ export default function OfficeJobSheet({ taskId, uid, users, nameOf, projName, r
           <button type="button" className="btn o" style={{ height: 44 }} onClick={() => { onClose(); navigate(quote.segment === 'GOVERNMENT' ? `/proposal/${quote.id}` : `/quotes/${quote.id}`) }}><FileText size={18} strokeWidth={1.6} aria-hidden="true" />Open quote</button></div>}
         {mine?.reject_kind === 'sent_back' && mine.reject_reason && <div className="rule"><span><Undo2 size={16} strokeWidth={1.6} /></span><div>Sent back to you: {mine.reject_reason}</div></div>}
         {task.note && <><div className="lbl">Note</div><p style={{ whiteSpace: 'pre-wrap', fontSize: 14 }}>{task.note}</p></>}
+        {photoFor && <button type="button" className="btn y" style={{ width: '100%', marginTop: 8 }} onClick={() => { onClose(); navigate(photoFor) }}><ImagePlus size={18} strokeWidth={1.6} aria-hidden="true" />Add the photo</button>}
         {task.template_id && <><div className="lbl">Repeats</div>
           <p style={{ fontSize: 14 }}>{tpl?.repeat_kind === 'daily' ? 'Every working day, made at 7 AM.' : tpl?.repeat_kind === 'weekly' ? 'Every week on its day, made at 7 AM.' : tpl?.repeat_kind === 'monthly' ? 'Every month on its date, made at 7 AM.' : 'A new copy is made on its days, at 7 AM.'}{task.created_by !== uid ? ' The person who made it, or your head, can stop it.' : ''}</p>
           {!open && task.created_by === uid && tpl?.is_active !== false && <button type="button" className="btn o" style={{ width: '100%' }} disabled={busy} onClick={stopRepeat}>Stop repeating</button>}</>}
