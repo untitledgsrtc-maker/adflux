@@ -52,6 +52,13 @@ export default function ThankedCard() {
     return () => { alive = false }
   }, [profile?.id, profile?.team_role])
 
+  // Phase 959.3: the photo popup closed this thank-you, so stop showing it here too
+  useEffect(() => {
+    const on = () => setSeen(readSeen())
+    window.addEventListener('thanked-seen', on)
+    return () => window.removeEventListener('thanked-seen', on)
+  }, [])
+
   if (!data) return null
   const show = data.cards.filter(c => !seen.has(c.thank_yous.id)).slice(0, 1)   // one at a time, so the home page moves at most one card
   if (!show.length) return null

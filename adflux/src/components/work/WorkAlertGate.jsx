@@ -116,6 +116,7 @@ export default function WorkAlertGate() {
         await supabase.rpc('work_meeting_thanks_seen', { p_rec: top.id })
         // the home-page "You were thanked" card should not show this one again
         try { const k = 'thanked_seen_v1'; const a = JSON.parse(localStorage.getItem(k) || '[]'); if (!a.includes(top.thank_id)) localStorage.setItem(k, JSON.stringify([...a, top.thank_id].slice(-200))) } catch { /* storage blocked */ }
+        window.dispatchEvent(new Event('thanked-seen'))   // Phase 959.3: home card hides it too
       } else await supabase.rpc('work_thanks_seen', { p_thanks: top.id })
       drop()
     } finally { setBusy(false) }
