@@ -68,7 +68,7 @@ export default function WorkAlertGate() {
   const top = queue[0]
   useEffect(() => {
     if (!top) return undefined
-    const other = () => [...document.querySelectorAll('[aria-modal="true"]')].some((el) => !el.closest('.wa-full'))
+    const other = () => [...document.querySelectorAll('[aria-modal="true"]')].some((el) => !el.closest('.wa-full, .tyb'))   // Phase 959.2: the photo card (.tyb) is this gate's own screen, not another popup
     setHeld(other())
     const t = setInterval(() => setHeld(other()), 1500)
     return () => clearInterval(t)
