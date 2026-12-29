@@ -50,8 +50,7 @@ export default function WhatsAppPromptModal({ open, stage, lead, profile, onClos
   // Company-number sending is telecaller-first during the pilot; the server
   // enforces the same gate, this only avoids showing a button that would 403.
   const canSendFromCompany =
-    !!lead?.id && ['telecaller', 'admin', 'co_owner'].includes(profile?.role)
-    && stage !== 'no_answer'   // no Meta-approved 'not answered' template yet; server would refuse
+    !!lead?.id && ['telecaller', 'admin', 'co_owner'].includes(profile?.role)   // Phase 969.3: Not answered too (post_call_not_answered)
 
   useEffect(() => {
     if (!open || !stage) return
