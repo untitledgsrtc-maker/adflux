@@ -36,6 +36,8 @@ export default function CreateQuoteChooserV2() {
   // wizard. Now we pass the prefill through to whichever wizard the
   // user picks, so client info auto-fills Step 1.
   const incomingState = location.state || null
+  // Phase 968.2: a Govt lead (or the Govt quote button) shows only the two Govt tiles
+  const govtOnly = govtAllowed && (location.pathname === '/quotes/new/government' || incomingState?.prefill?.segment === 'GOVERNMENT')
   function go(path) {
     navigate(path, incomingState ? { state: incomingState } : undefined)
   }
@@ -155,7 +157,7 @@ export default function CreateQuoteChooserV2() {
         />
 
         {/* PRIVATE × LED CITIES */}
-        <Tile
+        {!govtOnly && <Tile
           allowed={privateAllowed}
           onClick={() => go('/quotes/new/private')}
           variant="private"
@@ -166,7 +168,7 @@ export default function CreateQuoteChooserV2() {
             { text: 'Agency rates', accent: true },
             { text: 'LED Cities' },
           ]}
-        />
+        />}
 
         {/* PRIVATE × OTHER MEDIA — Phase 12 rev2.
             Owner spec: "private rep create quote he need to see 2 thing
@@ -174,7 +176,7 @@ export default function CreateQuoteChooserV2() {
             different". This tile covers newspaper / hoarding / cinema /
             mall / digital — anything that isn't LED. Single-page form
             with media-type picker + line items + total. */}
-        <Tile
+        {!govtOnly && <Tile
           allowed={privateAllowed}
           onClick={() => go('/quotes/new/private/other-media')}
           variant="private"
@@ -189,7 +191,7 @@ export default function CreateQuoteChooserV2() {
             { text: 'Mall' },
             { text: 'Digital' },
           ]}
-        />
+        />}
       </div>
 
       {!govtAllowed && (
