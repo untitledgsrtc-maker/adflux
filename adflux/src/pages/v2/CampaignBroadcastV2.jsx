@@ -54,6 +54,7 @@ export default function CampaignBroadcastV2() {
   const [showForm, setShowForm] = useState(false)
   const [name, setName] = useState('')
   const [category, setCategory] = useState('MARKETING')
+  const [tplLang, setTplLang] = useState('en')   // Gujarati call messages are 'gu'
   const [bodyText, setBodyText] = useState(DEFAULT_BODY)
   const [example, setExample] = useState('Rajesh')
   const [submitting, setSubmitting] = useState(false)
@@ -169,7 +170,7 @@ export default function CampaignBroadcastV2() {
       const r = await authedFetch('/api/wa/templates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: nm, category, body_text: bodyText.trim(), example: example.trim() || 'Rajesh', header_format, header_handle }),
+        body: JSON.stringify({ name: nm, category, language: tplLang, body_text: bodyText.trim(), example: example.trim() || 'Rajesh', header_format, header_handle }),
       })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { toastError(new Error(j?.detail || j?.error || 'Submit failed'), 'Meta rejected the template.'); return }
@@ -438,6 +439,13 @@ export default function CampaignBroadcastV2() {
                 <select style={inp} value={category} onChange={(e) => setCategory(e.target.value)}>
                   <option value="MARKETING">Marketing (promotions)</option>
                   <option value="UTILITY">Utility (transactional)</option>
+                </select>
+              </div>
+              <div>
+                <label style={lbl}>Language</label>
+                <select style={inp} value={tplLang} onChange={(e) => setTplLang(e.target.value)}>
+                  <option value="en">English</option>
+                  <option value="gu">Gujarati</option>
                 </select>
               </div>
               <div>
