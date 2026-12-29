@@ -55,6 +55,7 @@ export default function TcQuotesV2() {
   const design = sales || profile?.team_role === 'telecaller'   // Phase 863: telecaller design has the same chips + client picker
   const FL = design ? SALES_FILTERS : FILTERS
   const [pick, setPick] = useState(null)   // sales: 'Quote for which client?' sheet, null | 'loading' | leads[]
+  const [pickSeg, setPickSeg] = useState(null)   // 'GOVERNMENT' when opened from Govt quote: only Govt leads, new client saved as Govt
   const [newClient, setNewClient] = useState(false)   // design newClientQ: mobile checked first, the quote gets a lead
 
   async function load() {
@@ -104,11 +105,12 @@ export default function TcQuotesV2() {
     return () => { live = false }
   }, [leadKey, rows]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function openPick() {
-    setPick('loading')
-    const { data, error } = await supabase.from('leads').select('id, name, company, phone, email, notes, stage, segment')
+  async function openPick(seg = null) {
+    setPickSeg(seg); setPick('loading')
+    let q = supabase.from('leads').select('id, name, company, phone, email, notes, stage, segment')
       .or(`assigned_to.eq.${profile.id},telecaller_id.eq.${profile.id}`).not('stage', 'in', '(Won,Lost)')
-      .order('updated_at', { ascending: false }).limit(200)
+    if (seg) q = q.eq('segment', seg)
+    const { data, error } = await q.order('updated_at', { ascending: false }).limit(200)
     if (error) { setPick(null); setErr(error.message); return }
     setPick(data || [])
   }
@@ -132,7 +134,7 @@ export default function TcQuotesV2() {
     <div className="tcn pg">
       <TcBar title="My quotes" />
       {design && pick !== null && (
-        <Sheet open onClose={() => setPick(null)} title="Quote for which client?">
+        <Sheet open onClose={() => setPick(null)} title={pickSeg === 'GOVERNMENT' ? 'Govt quote for which client?' : 'Quote for which client?'}>
           <div className="tcn tcl-sheet">
             <button type="button" className="sec" style={{ width: '100%', marginBottom: 12 }} onClick={() => quoteFor(null)}><Plus size={16} strokeWidth={1.6} />New client, not in my leads</button>
             {pick === 'loading' ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
@@ -145,7 +147,7 @@ export default function TcQuotesV2() {
           </div>
         </Sheet>
       )}
-      {newClient && <TcLeadFormSheet open onClose={() => setNewClient(false)} onSaved={id => quoteForId(id)} />}
+      {newClient && <TcLeadFormSheet open segment={pickSeg} onClose={() => setNewClient(false)} onSaved={id => quoteForId(id)} />}
       {err ? <div className="err" role="alert">Could not load quotes: {err}<button type="button" onClick={load}>Try again</button></div>
         : rows === null ? <div className="done"><Loader2 size={18} strokeWidth={1.6} className="spin" /><span>Loading…</span></div>
         : <>
@@ -167,9 +169,9 @@ export default function TcQuotesV2() {
           <div className="sh">
             <b>Latest first</b>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <button type="button" className="add" onClick={() => design ? openPick() : navigate(profile?.segment_access === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new')}><Plus size={14} strokeWidth={1.6} />New quote</button>
+            <button type="button" className="add" onClick={() => design ? openPick(null) : navigate(profile?.segment_access === 'GOVERNMENT' ? '/quotes/new' : '/tc/quote/new')}><Plus size={14} strokeWidth={1.6} />New quote</button>
             {/* ALL access: New quote (or New client) opens the Private form, so Govt needs its own way in */}
-            {profile?.segment_access === 'ALL' && <button type="button" className="add" onClick={() => navigate('/quotes/new/government')}><Plus size={14} strokeWidth={1.6} />Govt quote</button>}
+            {profile?.segment_access === 'ALL' && <button type="button" className="add" onClick={() => design ? openPick('GOVERNMENT') : navigate('/quotes/new/government')}><Plus size={14} strokeWidth={1.6} />Govt quote</button>}
             </div>
           </div>
           {shown.length === 0

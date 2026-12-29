@@ -20,9 +20,11 @@ export default function TcLeadFormSheet(props) {
   return isSalesNew(profile) ? <SalesLeadForm {...props} /> : <TcLeadForm {...props} />
 }
 
-function TcLeadForm({ open, onClose, onSaved }) {
+function TcLeadForm({ open, onClose, onSaved, segment: segPick }) {
   const profile = useAuthStore(s => s.profile)
-  const blank = () => ({ company: '', name: '', phone: '', city: profile?.city || '', source: 'Manual' })
+  const access = profile?.segment_access || 'ALL'
+  const segs = access === 'GOVERNMENT' ? ['GOVERNMENT'] : access === 'PRIVATE' ? ['PRIVATE'] : ['PRIVATE', 'GOVERNMENT']
+  const blank = () => ({ company: '', name: '', phone: '', city: profile?.city || '', source: 'Manual', segment: segs.includes(segPick) ? segPick : segs[0] })
   const [f, setF] = useState(blank)
   const [err, setErr] = useState('')
   const [dupId, setDupId] = useState(null)
@@ -39,8 +41,7 @@ function TcLeadForm({ open, onClose, onSaved }) {
       : phone10.length !== 10 ? 'Mobile must be 10 digits.'
       : !f.city.trim() ? 'Add the city.' : ''
     if (e) { setErr(e); return }
-    const access = profile?.segment_access || 'ALL'
-    const segment = access === 'GOVERNMENT' ? 'GOVERNMENT' : 'PRIVATE'
+    const segment = segs.includes(f.segment) ? f.segment : segs[0]
     busyRef.current = true; setBusy(true); setErr(''); setDupId(null)
     try {
       const dup = await findLeadByPhone(f.phone)
@@ -76,6 +77,10 @@ function TcLeadForm({ open, onClose, onSaved }) {
           <div className="chips" style={{ flexWrap: 'wrap' }}>{SOURCES.map(s => (
             <button key={s} type="button" className={`chip${f.source === s ? ' on' : ''}`} aria-pressed={f.source === s} onClick={() => setF(x => ({ ...x, source: s }))}>{s}</button>
           ))}</div></div>
+        {segs.length > 1 && <div><span className="fl">Segment *</span>
+          <div className="chips" style={{ flexWrap: 'wrap' }}>{[['PRIVATE', 'Private'], ['GOVERNMENT', 'Government']].map(([v, l]) => (
+            <button key={v} type="button" className={`chip${f.segment === v ? ' on' : ''}`} aria-pressed={f.segment === v} onClick={() => setF(x => ({ ...x, segment: v }))}>{l}</button>
+          ))}</div></div>}
         {err && <p className="tcl-err" role="alert">{err}{dupId && <> <button type="button" className="linkbtn" onClick={() => { const id = dupId; close(); onSaved?.(id, true) }}>Open it</button></>}</p>}
         <button type="button" className="cta" disabled={busy} onClick={save}>{busy ? <Loader2 size={18} strokeWidth={1.6} className="spin" /> : 'Save lead'}</button>
       </div>
@@ -91,11 +96,11 @@ const SALES_SOURCES = ['Manual', 'Referral', 'Walk-in', 'Field Meeting', 'Websit
 const AT_CLIENT = ['Walk-in', 'Field Meeting']
 const HEATS = [['hot', 'Hot'], ['warm', 'Warm'], ['cold', 'Cold']]
 
-function SalesLeadForm({ open, onClose, onSaved, onAdded }) {
+function SalesLeadForm({ open, onClose, onSaved, onAdded, segment: segPick }) {
   const profile = useAuthStore(s => s.profile)
   const access = profile?.segment_access || 'ALL'
   const segs = access === 'GOVERNMENT' ? ['GOVERNMENT'] : access === 'PRIVATE' ? ['PRIVATE'] : ['PRIVATE', 'GOVERNMENT']
-  const blank = () => ({ company: '', name: '', phone: '', city: profile?.city || '', source: 'Manual', segment: segs[0], heat: 'warm',
+  const blank = () => ({ company: '', name: '', phone: '', city: profile?.city || '', source: 'Manual', segment: segs.includes(segPick) ? segPick : segs[0], heat: 'warm',
     notes: '', designation: '', email: '', website: '', industry: '', value: '' })
   const [f, setF] = useState(blank)
   const [more, setMore] = useState(false)
