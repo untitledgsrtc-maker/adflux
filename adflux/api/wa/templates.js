@@ -68,6 +68,7 @@ export default async function handler(req, res) {
     const category = String(body?.category || 'MARKETING').toUpperCase()
     const language = String(body?.language || 'en')
     const example = String(body?.example || 'Rajesh').trim() || 'Rajesh'
+    const example2 = String(body?.example2 || 'Aarti').trim() || 'Aarti'
     // Phase 199 — optional media header (image/video/document). header_handle
     // comes from api/wa/media-sample (Meta resumable upload of a sample file).
     const headerFormat = String(body?.header_format || '').trim().toUpperCase()
@@ -92,7 +93,8 @@ export default async function handler(req, res) {
     components.push({
       type: 'BODY',
       text: bodyText,
-      ...(hasVar ? { example: { body_text: [[example]] } } : {}),
+      // Phase 969.2: {{2}} (the rep's name on call messages) needs its own sample too
+      ...(hasVar ? { example: { body_text: [/\{\{\s*2\s*\}\}/.test(bodyText) ? [example, example2] : [example]] } } : {}),
     })
 
     const r = await fetch(`${GRAPH}/${wabaId}/message_templates`, {

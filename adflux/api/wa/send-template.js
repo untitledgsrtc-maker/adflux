@@ -327,7 +327,6 @@ async function sendToLead({ uid, role, callerName, isSalesHead = false, leadId, 
   const leadName = cleanLeadName(lead.name)
   const repName = (callerName || 'our team').slice(0, 60)
   let vars = [leadName, repName]
-  if (outcome === 'no_answer') vars = [leadName]   // Phase 969: post_call_no_answer has only {{1}}
   if (outcome === 'callback' || outcome === 'meeting') {
     // Both templates CONFIRM a specific date + time, so neither can be sent
     // without one — and it MUST be the one the rep JUST saved in the outcome

@@ -57,6 +57,7 @@ export default function CampaignBroadcastV2() {
   const [tplLang, setTplLang] = useState('en')   // Gujarati call messages are 'gu'
   const [bodyText, setBodyText] = useState(DEFAULT_BODY)
   const [example, setExample] = useState('Rajesh')
+  const [example2, setExample2] = useState('Aarti')   // sample for {{2}}, the rep's name
   const [submitting, setSubmitting] = useState(false)
   // Phase 199 — media header (image/video/document). headerFormat is for the
   // CREATE form (sample); bcMediaFile is the actual creative sent on a broadcast.
@@ -170,7 +171,7 @@ export default function CampaignBroadcastV2() {
       const r = await authedFetch('/api/wa/templates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: nm, category, language: tplLang, body_text: bodyText.trim(), example: example.trim() || 'Rajesh', header_format, header_handle }),
+        body: JSON.stringify({ name: nm, category, language: tplLang, body_text: bodyText.trim(), example: example.trim() || 'Rajesh', example2: example2.trim() || 'Aarti', header_format, header_handle }),
       })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { toastError(new Error(j?.detail || j?.error || 'Submit failed'), 'Meta rejected the template.'); return }
@@ -452,9 +453,13 @@ export default function CampaignBroadcastV2() {
                 <label style={lbl}>Sample for {'{{1}}'}</label>
                 <input style={inp} value={example} onChange={(e) => setExample(e.target.value)} placeholder="Rajesh" />
               </div>
+              {/\{\{\s*2\s*\}\}/.test(bodyText) && <div>
+                <label style={lbl}>Sample for {'{{2}}'} (rep name)</label>
+                <input style={inp} value={example2} onChange={(e) => setExample2(e.target.value)} placeholder="Aarti" />
+              </div>}
             </div>
             <div style={{ marginTop: 12 }}>
-              <label style={lbl}>Message body — use {'{{1}}'} for the lead&rsquo;s name</label>
+              <label style={lbl}>Message body — use {'{{1}}'} for the lead&rsquo;s name, {'{{2}}'} for the rep&rsquo;s name</label>
               <textarea style={{ ...inp, height: 96, padding: '9px 12px', resize: 'vertical' }} value={bodyText} onChange={(e) => setBodyText(e.target.value)} />
             </div>
             {/* Phase 199 — optional media header (image / video / PDF at the top of the message) */}
