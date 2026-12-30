@@ -50,9 +50,9 @@ CREATE POLICY ta_da_requests_accounts_all ON public.ta_da_requests
   WITH CHECK (public.get_my_role() = 'accounts');
 
 DROP POLICY IF EXISTS leaves_accounts_all ON public.leaves;
+-- Phase 961: accounts is READ-ONLY on leaves now (see supabase_phase961_accounts_leaves_read_only.sql).
 CREATE POLICY leaves_accounts_all ON public.leaves
-  FOR ALL USING (public.get_my_role() = 'accounts')
-  WITH CHECK (public.get_my_role() = 'accounts');
+  FOR SELECT USING (public.get_my_role() = 'accounts');
 
 DROP POLICY IF EXISTS staff_incentive_profiles_accounts_all ON public.staff_incentive_profiles;
 CREATE POLICY staff_incentive_profiles_accounts_all ON public.staff_incentive_profiles

@@ -80,6 +80,8 @@ export default function LeavesAdminV2({ embedded = false }) {
   // Phase 644 - a sales head (team_role) approves HIS reps only, via the same gated RPCs.
   const isTeamHead = profile?.team_role === 'sales_manager' && !isAdmin
   const canApprove = isAdmin || isSalesHead || isTeamHead
+  // Phase 961 - accounts sees leave (for pay) but cannot add, approve, reject or delete it (owner, 30 Dec 2026).
+  const canEdit = isAdmin && profile?.role !== 'accounts'
   const viaRpc = (isSalesHead || isTeamHead) && !isAdmin
 
   // Role gate — admin / co_owner / accounts / hr / sales-head see this page.
@@ -354,9 +356,9 @@ export default function LeavesAdminV2({ embedded = false }) {
       )}
 
       {/* ─── Add leave form ─────────────────────────────── */}
-      {(isAdmin || err) && (
+      {(canEdit || err) && (
       <div className="v2d-panel" style={{ padding: 16 }}>
-        {isAdmin && (
+        {canEdit && (
         <div style={{
           display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
           gap: 10, alignItems: 'end',
@@ -633,7 +635,7 @@ export default function LeavesAdminV2({ embedded = false }) {
                       </td>
                       <td style={{ ...tdStyle, textAlign: 'right' }}>
                         <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'flex-end' }}>
-                          {status === 'pending' && (['admin', 'co_owner'].includes(profile?.role) || row.user_id !== profile?.id) && (
+                          {status === 'pending' && profile?.role !== 'accounts' && (['admin', 'co_owner'].includes(profile?.role) || row.user_id !== profile?.id) && (
                             <>
                               <button
                                 onClick={() => handleApprove(row)}
@@ -663,7 +665,7 @@ export default function LeavesAdminV2({ embedded = false }) {
                               </button>
                             </>
                           )}
-                          {isAdmin && <button
+                          {canEdit && <button
                             onClick={() => handleDelete(row)}
                             className="v2d-ghost"
                             title="Delete leave"
