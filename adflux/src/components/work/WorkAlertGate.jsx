@@ -34,6 +34,7 @@ function beep() {
 export default function WorkAlertGate() {
   const uid = useAuthStore((s) => s.profile?.id)
   const myName = useAuthStore((s) => s.profile?.name)
+  const tech = useAuthStore((s) => s.profile?.role === 'operation_executive')   // Phase 970: station nudges
   const navigate = useNavigate()
   const [queue, setQueue] = useState([])
   const [busy, setBusy] = useState(false)
@@ -43,19 +44,21 @@ export default function WorkAlertGate() {
 
   const load = useCallback(async () => {
     if (!uid) return
-    const { data, error } = await supabase.rpc('work_my_alerts')
+    const [{ data, error }, ops] = await Promise.all([supabase.rpc('work_my_alerts'), tech ? supabase.rpc('ops_my_nudges') : {}])
     if (error || !data) return
-    const q = [...(data.nudges || []).map((n) => ({ ...n, kind: 'nudge' })), ...(data.thanks || []).map((t) => ({ ...t, kind: 'thanks' })),
+    const q = [...(ops.data || []).map((n) => ({ ...n, kind: 'ops' })), ...(data.nudges || []).map((n) => ({ ...n, kind: 'nudge' })), ...(data.thanks || []).map((t) => ({ ...t, kind: 'thanks' })),
       ...(data.meet || []).map((t) => ({ ...t, kind: 'meet', emoji: '\u{1F64F}' }))]   // Phase 941.2: Monday-meeting thank-yous
       .sort((a, b) => String(a.at).localeCompare(String(b.at)))
     // Phase 959.1: work_my_alerts returns from_id (giver photo) and team thank-yous too
     setQueue(q)
-  }, [uid])
+  }, [uid, tech])
 
   useEffect(() => {
     if (!uid) return undefined
     load()
     const ch = supabase.channel(`work-alerts-${uid}`)
+    if (tech) ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ops_nudges', filter: `user_id=eq.${uid}` }, load)
+    ch
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'work_task_nudges', filter: `user_id=eq.${uid}` }, load)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'work_task_thanks', filter: `user_id=eq.${uid}` }, load)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'thank_you_recipients', filter: `user_id=eq.${uid}` }, load)
@@ -63,7 +66,7 @@ export default function WorkAlertGate() {
     const onVis = () => { if (document.visibilityState === 'visible') load() }
     document.addEventListener('visibilitychange', onVis)
     return () => { supabase.removeChannel(ch); document.removeEventListener('visibilitychange', onVis) }
-  }, [uid, load])
+  }, [uid, tech, load])
 
   const top = queue[0]
   useEffect(() => {
@@ -75,7 +78,7 @@ export default function WorkAlertGate() {
   }, [top])
   // the urgent screen ignores Escape, and Escape must not reach a popup behind it either
   useEffect(() => {
-    if (!top || held || top.kind !== 'nudge') return undefined
+    if (!top || held || !['nudge', 'ops'].includes(top.kind)) return undefined
     const k = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault() } }
     document.addEventListener('keydown', k, true)
     return () => document.removeEventListener('keydown', k, true)
@@ -83,7 +86,7 @@ export default function WorkAlertGate() {
   useEffect(() => {
     if (!top || held || shown.current.has(top.id)) return
     shown.current.add(top.id)
-    if (top.kind === 'nudge') beep()
+    if (top.kind === 'nudge' || top.kind === 'ops') beep()
     // Windows app: bring its window in front of other programs
     const T = window.__TAURI_INTERNALS__
     if (T) { try { T.invoke('show_window', { label: 'main' }).then(() => T.invoke('bring_to_front', { label: 'main' })).catch(() => {}) } catch { /* not the Windows app */ } }
@@ -122,6 +125,40 @@ export default function WorkAlertGate() {
     } finally { setBusy(false) }
   }
 
+  if (top.kind === 'ops') {   // Phase 970: "Nudge" on the Operations page, in the technician's own language
+    const gu = localStorage.getItem('ops2_lang') === 'gu'
+    const L = (g, e) => (gu ? g : e)
+    const from = top.sender || L('ઓફિસ', 'Office')
+    const close = async (open) => {
+      if (busy) return
+      setBusy(true)
+      try {
+        await supabase.rpc('ops_nudge_seen', { p_nudge: top.id })   // best effort: the screen closes either way
+        drop()
+        if (open) navigate(`/ops-home?station=${top.depot_id}`)
+      } finally { setBusy(false) }
+    }
+    return (
+      <div className="wa-full wa-red" role="alertdialog" aria-modal="true" aria-labelledby="wa-who">
+        {more}
+        <div className="wa-box">
+          <div className="wa-ring"><Bell size={40} strokeWidth={1.6} aria-hidden="true" /></div>
+          <div className="wa-big">{L('તાત્કાલિક કામ', 'Urgent task')}</div>
+          <div className="wa-who" id="wa-who">{L(`${from} તમારી રાહ જુએ છે`, `${from} is waiting on you`)}</div>
+          <div className="wa-task">
+            <div className="wa-t">{top.title}</div>
+            <div className="wa-kv"><span>{L('બંધ સ્ક્રીન', 'Screens off')}</span><b>{top.off}</b></div>
+            <div className="wa-kv"><span>{L('યાદ કરાવ્યું', 'Nudged')}</span><b>{fmtTimeIST(top.at)}</b></div>
+          </div>
+          <div className="wa-acts">
+            <button ref={btn} type="button" className="wa-btn y" disabled={busy} onClick={() => close(true)}><ExternalLink size={18} strokeWidth={1.6} aria-hidden="true" />{L('કામ ખોલો', 'Open the fault')}</button>
+            <button type="button" className="wa-btn ghost" disabled={busy} onClick={() => close(false)}>{L('જોયું, હવે આ જ કરીશ', 'Seen, I will do it next')}</button>
+          </div>
+          <div className="wa-note">{L(`તમે જોયું તે ${from} ને દેખાશે.`, `${from} sees that you have seen it.`)}</div>
+        </div>
+      </div>
+    )
+  }
   if (top.kind === 'nudge') {
     return (
       <div className="wa-full wa-red" role="alertdialog" aria-modal="true" aria-labelledby="wa-who">

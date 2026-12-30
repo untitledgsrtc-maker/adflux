@@ -7,7 +7,7 @@
 // Not built on purpose: offline queue, planned visit order by distance, spare parts, GPS arrival
 // ("I reached" is saved as a note on the tickets).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
@@ -186,6 +186,13 @@ export default function OpsTechApp() {
 
   const openFault = openId && faults.find(f => f.id === openId)
   useEffect(() => { if (openId && !openFault && !loading) setOpenId(null) }, [openId, openFault, loading])
+  // Phase 970: a nudge opens that station's screen-off fault
+  const [sp, setSp] = useSearchParams(), nudged = sp.get('station')
+  useEffect(() => { if (nudged) load() }, [nudged, load])   // the app may have been open with older data
+  useEffect(() => {
+    const f = nudged && !loading && faults.find(x => x.st === nudged && x.src === 'auto' && x.status !== 'fixed')
+    if (f) { setOpenId(f.id); setSp({}, { replace: true }) }
+  }, [nudged, loading, faults, setSp])
 
   const offN = stations.reduce((a, s) => a + s.scr.filter(x => x.status === 'offline').length, 0)
   const totalScr = stations.reduce((a, s) => a + s.n, 0)

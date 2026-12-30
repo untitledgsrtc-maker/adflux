@@ -144,6 +144,11 @@
 .ox .tabn{background:var(--yTint);color:var(--yT);border-radius:999px;padding:0 8px;font-size:12px;line-height:20px}
 .ox .nrow{display:flex;align-items:center;gap:14px;width:100%;padding:12px 18px;background:none;border:0;color:var(--tx);cursor:pointer;font:inherit;min-height:64px}
 .ox .nrow:hover,.ox .trow:hover{background:#243248}
+/* Phase 970: Needs you row + its Nudge button */
+.ox .nline{display:flex;align-items:center}
+.ox .nline>.nrow{flex:1;min-width:0}
+.ox .nline>.btn{margin-right:18px;flex:none}
+@media(max-width:720px){.ox .nline{flex-wrap:wrap}.ox .nline>.nrow{flex:1 1 100%}.ox .nline>.btn{margin:0 12px 12px;flex:1}}
 .ox .thead{display:grid;gap:16px;padding:12px 20px;border-bottom:1px solid var(--bd)}
 .ox .trow{display:grid;gap:16px;width:100%;padding:12px 20px;align-items:center;background:none;border:0;color:var(--tx);font:14px 'DM Sans';cursor:pointer;text-align:left;min-height:60px}
 .ox .swc{display:grid;gap:10px;padding:12px;text-align:left;color:var(--tx);cursor:pointer;font:inherit;background:var(--bg)}

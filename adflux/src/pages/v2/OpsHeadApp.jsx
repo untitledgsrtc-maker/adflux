@@ -1,7 +1,7 @@
 // src/pages/v2/OpsHeadApp.jsx — the head / owner console, built to the owner's Claude Design
 // ("Adflux Operations v2"): header with Network / Faults / Team / Reports tabs + side panels
 // (Fault, Station, Screen, Give work). Real data only: ops_depots / ops_screens / ops_tickets /
-// ops_screen_faults / ops_depot_contacts / ops_admin_cockpit / ops_head_fault_report /
+// ops_screen_faults / ops_depot_contacts / ops_admin_cockpit / ops_head_fault_report / ops_nudges /
 // ops_pending_approvals / ops_office_lookup + ops_office_assign. Fixed full-screen layer (.ox,
 // z-index 100) INSIDE V2AppShell so the shell stays mounted. Pay is shown to the owner (admin) only.
 import { Face } from '../../components/work/Face'
@@ -51,7 +51,7 @@ export default function OpsHeadApp({ nw = false, view, onView, top }) {
   const [toast, show] = useToast()
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
-  const [d, setD] = useState({ techs: [], depots: [], screens: [], tickets: [], names: {}, phones: {}, cockpit: {}, fr: null, appr: { leaves: [], ta: [] }, issues: {} })
+  const [d, setD] = useState({ techs: [], depots: [], screens: [], tickets: [], names: {}, phones: {}, cockpit: {}, fr: null, appr: { leaves: [], ta: [] }, issues: {}, nudges: {} })
   const [ownTab, setOwnTab] = useState(nw ? 'today' : 'network')
   const tab = view || ownTab, setTab = onView || setOwnTab
   const [panel, setPanel] = useState(null)
@@ -62,7 +62,7 @@ export default function OpsHeadApp({ nw = false, view, onView, top }) {
     try {
       const today = istTodayISO()
       const dayStart = `${today}T00:00:00+05:30`
-      const [dRes, sRes, tRes, cRes, frRes, apRes, iRes] = await Promise.all([
+      const [dRes, sRes, tRes, cRes, frRes, apRes, iRes, nRes] = await Promise.all([
         supabase.from('ops_depots').select('id, name, assigned_to, lat, lng').eq('is_active', true).order('name'),
         supabase.from('ops_screens').select('id, name, status, camera_active, last_response_at, depot_id').eq('is_active', true),
         supabase.from('ops_tickets').select('id, depot_id, screen_id, type, source, status, cause, notes, created_at, resolved_at, assigned_to, cant_fix_reason, issue_type_id').in('status', ['open', 'in_progress', 'resolved']).gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString()).limit(1000),
@@ -70,6 +70,7 @@ export default function OpsHeadApp({ nw = false, view, onView, top }) {
         supabase.rpc('ops_head_fault_report'),
         supabase.rpc('ops_pending_approvals'),
         supabase.from('ops_issue_types').select('id, issue_en'),
+        nw ? supabase.from('ops_nudges').select('depot_id, user_id, created_at, seen_at').gte('created_at', new Date(Date.now() - 2 * 86400000).toISOString()).order('created_at') : {},
       ])
       if (dRes.error) throw dRes.error
       if (sRes.error) throw sRes.error
@@ -87,6 +88,7 @@ export default function OpsHeadApp({ nw = false, view, onView, top }) {
         fr: frRes.error || !frRes.data?.ok ? null : frRes.data,
         appr: apRes.error ? { leaves: [], ta: [] } : { leaves: apRes.data?.leaves || [], ta: apRes.data?.ta || [] },
         issues: Object.fromEntries((iRes.data || []).map(i => [i.id, i.issue_en])),
+        nudges: Object.fromEntries((nRes.data || []).map(n => [n.depot_id + n.user_id, n])), // latest per station + technician
       })
       setErr('')
       void dayStart
@@ -153,6 +155,25 @@ export default function OpsHeadApp({ nw = false, view, onView, top }) {
   const apprN = d.appr.leaves.length + d.appr.ta.length
   const techName = id => d.names[id] || 'No technician'
 
+  // Phase 970: phone alert + full red screen for the technician who has the station
+  const [nudging, setNudging] = useState(null)
+  const nudge = async f => {
+    setNudging(f.st)
+    const { data, error } = await supabase.rpc('ops_nudge_station', { p_depot: f.st })
+    setNudging(null)
+    if (error) show({ t: error.message || 'Could not nudge', icon: 'alert' })
+    else show({ t: `${first(techName(f.tech))} is nudged${data?.phone ? '' : '. It shows on the app screen; phone alerts go 9 AM to 9 PM'}` })
+    load()
+  }
+  const lastNudge = f => d.nudges[f.st + f.tech]
+  const canNudge = f => nw && f.tech && f.src === 'auto' && ['open', 'work'].includes(f.status) // "work" too: started but not finished
+  const NudgeBtn = f => {
+    if (!canNudge(f)) return null
+    const wait = ago(lastNudge(f)?.created_at) < 120 && !!lastNudge(f) // one nudge per 2 hours, same rule as the database
+    return <Btn icon="bell" disabled={wait || nudging === f.st} title={`Nudge ${first(techName(f.tech))}`} onClick={() => nudge(f)}>{wait ? 'Nudged' : 'Nudge'}</Btn>
+  }
+  const nudgeLine = f => { const n = canNudge(f) && lastNudge(f); return n ? `Nudged ${dd(n.created_at)} ${hhmm(n.created_at)} · ${n.seen_at ? `seen ${hhmm(n.seen_at)}` : 'not seen yet'}` : '' }
+
   const openF = f => setPanel({ k: 'f', f })
   const openS = s => setPanel({ k: 's', s })
   const openScr = (s, n) => setPanel({ k: 'scr', s, n })
@@ -183,13 +204,13 @@ export default function OpsHeadApp({ nw = false, view, onView, top }) {
         <main style={{ padding: 28 }}>
           {err && <div className="errrow" style={{ marginBottom: 16 }}><Ic n="alert" /><span style={{ flex: 1 }}>{err}</span><Btn sm onClick={load}>Retry</Btn></div>}
           {tab === 'network' && <Network {...{ faults, live, needs, stations, openF, openS, go: setTab, onHours, offN, totalScr, cp, sc, d, apprN, techName }} />}
-          {tab === 'today' && <Network nw bare={!!top} {...{ faults, live, needs, stations, openF, openS, go: setTab, onHours, offN, totalScr, cp, sc, d, apprN, techName }} />}
+          {tab === 'today' && <Network nw bare={!!top} {...{ NudgeBtn, nudgeLine, faults, live, needs, stations, openF, openS, go: setTab, onHours, offN, totalScr, cp, sc, d, apprN, techName }} />}
           {tab === 'stations' && <Stations {...{ stations, d, techName, onHours, show, reload: load }} />}
           {tab === 'faults' && <Faults {...{ faults, openF, techList, techName }} />}
           {tab === 'team' && <Team {...{ cp, d, stations, live, isAdmin, show, load, own: !!top }} />}
           {tab === 'reports' && <Reports {...{ d, cp, stations, isAdmin, onHours, totalScr, offN, show, own: !!top }} />}
         </main>
-        {panel?.k === 'f' && <FaultPanel own={!!top} f={panel.f} stations={stById} d={d} techList={techList} techName={techName} onClose={() => setPanel(null)} openScr={openScr} show={show} reload={load} />}
+        {panel?.k === 'f' && <FaultPanel own={!!top} nudgeBtn={NudgeBtn(panel.f)} nudged={nudgeLine(panel.f)} f={panel.f} stations={stById} d={d} techList={techList} techName={techName} onClose={() => setPanel(null)} openScr={openScr} show={show} reload={load} />}
         {panel?.k === 's' && <StationPanel s={panel.s} onClose={() => setPanel(null)} openScr={openScr} techName={techName} onHours={onHours} />}
         {panel?.k === 'scr' && <ScreenPanel s={panel.s} n={panel.n} onClose={() => setPanel(null)} />}
         {panel?.k === 'give' && <GiveWork onClose={() => setPanel(null)} show={show} reload={load} />}
@@ -199,7 +220,7 @@ export default function OpsHeadApp({ nw = false, view, onView, top }) {
   )
 }
 
-function Network({ nw, bare, faults, live, needs, stations, openF, openS, go, onHours, offN, totalScr, cp, sc, d, apprN, techName }) {
+function Network({ nw, bare, NudgeBtn, nudgeLine, faults, live, needs, stations, openF, openS, go, onHours, offN, totalScr, cp, sc, d, apprN, techName }) {
   const [all, setAll] = useState(false)
   const upToday = sc.total ? Math.round(((sc.online || 0) / Math.max(1, (sc.online || 0) + (sc.offline || 0))) * 1000) / 10 : 0
   const upMonth = Number(cp.uptime_month || 0)
@@ -227,8 +248,8 @@ function Network({ nw, bare, faults, live, needs, stations, openF, openS, go, on
         <div style={sp(3)}><StatTile icon="warn" tone="da" label="Still open" value={live.filter(f => f.status === 'open' || f.status === 'cant').length} sub={`${stOff} station${stOff === 1 ? '' : 's'}`} onClick={() => go('faults')} /></div></>}
         <div style={sp(7)}>
           <Card title="Needs you" icon="alert" tone="da" sub={<span className="num">{rows.length}</span>} pad={false}>
-            {rows.length ? <div className="list">{rows.slice(0, bare && all ? undefined : 8).map(([t, i, l, h, s, f, g], k) => <button key={k} className="nrow" onClick={() => f ? openF(f) : go(g)}>
-              <Tile n={i} tone={t} s={40} /><div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}><div style={{ fontWeight: 600 }}>{h}</div><div className="mu sm">{s}</div></div><Pill tone={t}>{l}</Pill>{bare && f ? <span className="btn sm">Give to</span> : <Ic n="cr" style={{ color: 'var(--mu)' }} />}</button>)}</div>
+            {rows.length ? <div className="list">{rows.slice(0, bare && all ? undefined : 8).map(([t, i, l, h, s, f, g], k) => <div key={k} className="nline"><button className="nrow" onClick={() => f ? openF(f) : go(g)}>
+              <Tile n={i} tone={t} s={40} /><div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}><div style={{ fontWeight: 600 }}>{h}</div><div className="mu sm">{s}</div>{f && nudgeLine?.(f) && <div className="mu sm">{nudgeLine(f)}</div>}</div><Pill tone={t}>{l}</Pill>{bare && f ? <span className="btn sm">Give to</span> : <Ic n="cr" style={{ color: 'var(--mu)' }} />}</button>{f && NudgeBtn?.(f)}</div>)}</div>
               : <div className="mu" style={{ padding: 28, textAlign: 'center' }}>Nothing needs you right now.</div>}
             {bare && rows.length > 8 && <div style={{ padding: 12 }}><Btn sm kind="gh" onClick={() => setAll(v => !v)}>{all ? 'Show less' : `Show all ${rows.length}`}</Btn></div>}
           </Card>
@@ -380,7 +401,7 @@ function Reports({ d, cp, stations, isAdmin, totalScr, offN, show, own }) {
   )
 }
 
-function FaultPanel({ own, f, stations, d, techList, techName, onClose, openScr, show, reload }) {
+function FaultPanel({ own, nudgeBtn, nudged, f, stations, d, techList, techName, onClose, openScr, show, reload }) {
   const st = stations[f.st] || { name: 'Station', scr: [] }
   // real screen name from the CMS (e.g. "ANKLESHWAR P2" -> "P2"); a plain number stays "Screen 5"
   const scrLabel = n => { const nm = (st.scr.find(x => x.n === n)?.name || '').trim(), tok = nm.split(/\s+/).pop(); return !tok ? 'Screen ' + n : /^\d+$/.test(tok) ? 'Screen ' + tok : tok }
@@ -409,11 +430,13 @@ function FaultPanel({ own, f, stations, d, techList, techName, onClose, openScr,
     <Sheet side title={`${st.name} · ${f.scr.length ? f.scr.map(scrLabel).join(', ') : SRC[f.src][0]}`} onClose={onClose}
       footer={f.status !== 'fixed' && <>
         <div style={{ width: 200 }}><Sel label="Reassign" value="" onChange={reassign} opts={[['', 'Reassign to...'], ...techList.map(t => [t.id, t.n])]} /></div>
+        {nudgeBtn}
         {phone && <Btn icon="phone" onClick={() => dialPhone(phone)}>Call {first(techName(f.tech))}</Btn>}
         <div style={{ flex: 1 }} />
         {f.tickets.some(t => t.type !== 'photo_request') && <Btn kind="pri" icon="check" disabled={busy} onClick={markFixed}>Mark fixed</Btn>}</>}>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><StatPill s={f.status} /><SrcTag s={f.src} />{f.age > 0 && <Pill icon="clock"><span className="mono">{age(f.age)}</span></Pill>}</div>
       {f.esc && <div className={f.escT === 'da' ? 'errrow' : 'warnrow'}><Ic n="flag" /><span>{f.esc}</span></div>}
+      {nudged && <div className="mu sm">{nudged}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>{[['Technician', f.tech ? <><Face id={f.tech} name={techName(f.tech)} size={24} />{techName(f.tech)}</> : 'None'], ['What is wrong', reasonOf || 'Not picked yet'], ['Opened', f.tickets[0] ? `${dd(f.tickets[0].created_at)} ${hhmm(f.tickets[0].created_at)}` : '–'], ['Notes', f.tickets[0]?.notes || f.note || '–']].map(([l, v]) => <div key={l}><div className="lbl">{l}</div><div>{v}</div></div>)}</div>
       {f.scr.length > 0 && <div style={{ display: 'grid', gap: 8 }}><span className="lbl">Screens</span><div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{f.scr.map(n => <Btn key={n} sm icon="mon" onClick={() => openScr(st, n)}>{scrLabel(n)}</Btn>)}</div></div>}
       {f.st && <StationNumbers depotId={f.st} />}
