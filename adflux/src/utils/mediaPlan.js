@@ -149,6 +149,7 @@ export function newLine(n, cat, plan) {
   if (cat.x[n] && !m.led) { const { packages, spec: _s, off: _o, ...x } = structuredClone(cat.x[n]); l.x = x; if (packages) Object.assign(l, { ps: packages, pk: 0, pf: PROFILES.slice(0, packages[0].pf), ads: '', pay: 'client' }) }
   if (m.t === 'ads') Object.assign(l, { r: l.x.fee, ads: '', pay: 'client' })
   if (m.van) Object.assign(l, { days: 30, km: 0, food: true })
+  else if (m.t === 'day') l.days = 1   // Phase 975: per-day media added in Set-up (e.g. Auto miking)
   if (multi(m)) l.cs = [{ c: l.city, q: l.q }]
   return reprice(l, cat)
 }
