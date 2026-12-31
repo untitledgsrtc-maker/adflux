@@ -6,13 +6,13 @@ import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { formatCurrency, formatDate } from '../../utils/formatters'
 import { rupeesToWords } from '../../utils/numberToWords'
-import { med, planOf, pkg, cits, cityText, reach, reachText, amount, qtyText, rateText, subText, extraText, optText, steps, span, period, packPages, inr } from '../../utils/mediaPlan'
+import { med, picSrc, planOf, pkg, cits, cityText, reach, reachText, amount, qtyText, rateText, subText, extraText, optText, steps, span, period, packPages, inr } from '../../utils/mediaPlan'
 import '../../styles/plan-pdf.css'
 
 const INNER = 1123 - 34 - 44   // room for blocks on one page
 const num = n => Math.round(n).toLocaleString('en-IN')
 const short = n => n >= 1e7 ? `${+(n / 1e7).toFixed(2)} crore` : n >= 1e5 ? `${+(n / 1e5).toFixed(2)} lakh` : num(n)
-const Pic = ({ m, i = 0 }) => m.im[i] ? <img src={`/media/${m.im[i]}.jpg`} alt="" /> : <span className="ph" />
+const Pic = ({ m, i = 0 }) => m.im[i] ? <img src={picSrc(m.im[i])} alt="" /> : <span className="ph" />
 
 function blocks(quote, rows, company) {
   const p = planOf(quote, rows), L = p.lines

@@ -9,12 +9,13 @@ import { shortDay } from '../../utils/adminApprovals'
 import { Failed, Gh, Hero, Loading, Old, Page, Tiles } from './adminUi'
 
 const Master = lazy(() => import('../v2/MasterV2'))
+const MediaList = lazy(() => import('./MediaListSetup'))   // Phase 975: own page (title, back button)
 const PAGES = { cities: lazy(() => import('../v2/CitiesV2')), auto: lazy(() => import('../v2/AutoDistrictsV2')), gsrtc: lazy(() => import('../v2/GsrtcStationsV2')) }
 // address -> title, one line about it. Keys not in PAGES are the Master page's own tab names.
 const GROUPS = [
   ['Company', { companies: ['Company, bank and letterhead', 'name, address, tax number, bank account, files'], signers: ['Who can sign', 'people who sign government proposals'] }],
   ['Rates', { cities: ['City LED rates', 'screens and price in each city'], auto: ['Auto districts', 'share of autos in each district'], gsrtc: ['GSRTC stations', 'bus stands and screens'],
-    media: ['Government media', 'auto hood and GSRTC LED'], media_types: ['Other media list', 'choices in the Other media quote form'], media_prices: ['Media prices', 'price by quantity, and your own cost'] }],
+    media: ['Government media', 'auto hood and GSRTC LED'], media_types: ['Other media list', 'media in the media plan: details, photos, sizes, on or off'], media_prices: ['Media prices', 'price by quantity, and your own cost'] }],
   ['Letters', { attachments: ['Government attachments', 'auto hood and GSRTC LED lists'], documents: ['Letter wording', 'active and draft versions'] }],
   ['Messages', { templates: ['Customer messages', 'sent by stage, switch each on or off'], wa_templates: ['Quick WhatsApp replies', 'telecallers pick these'], call_scripts: ['Call scripts', 'shown on the next-call card'] }],
   ['People rules', { designations: ['Job titles', 'login, team, incentive, daily targets'], holidays: ['Holidays', 'check-in, scores and follow-ups read this'] }],
@@ -44,6 +45,7 @@ export default function AdminSetupV2() {
   const [word, setWord] = useState('') // old files: the buttons stay off until DELETE is typed
   useEffect(() => { setWord('') }, [tab])
   if (tab === 'incentives') return <Navigate to="/a/people/settings?sub=incentives" replace />
+  if (tab === 'media_types') return <Suspense fallback={<Loading />}><MediaList /></Suspense>
   const open = (k) => nav(k === 'incentives' ? '/a/people/settings?sub=incentives' : '/a/setup/' + k)
   if (item) {
     const Tool = PAGES[tab]

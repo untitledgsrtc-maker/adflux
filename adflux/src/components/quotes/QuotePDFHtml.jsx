@@ -1308,6 +1308,7 @@ async function renderToPdfBlob(quote, cities, company) {
     // Phase 963.80 - plans made on the new media plan page have their own pages; same download, same WhatsApp file.
     if (own) {
       const { planPages } = await import('./PlanPDF')   // loaded only for these plans, so quote pages stay as light as before
+      await (await import('../../hooks/useMediaCat')).loadPlanMedia()   // Phase 975: media details edited in Set-up
       for (const page of await planPages(quote, cities, company)) put(await captureToCanvas(page, { width: A4_WIDTH_PX, fixedHeight: A4_HEIGHT_PX }), true)
       return plan.output('blob')
     }

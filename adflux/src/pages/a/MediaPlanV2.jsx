@@ -50,7 +50,7 @@ function Client({ p, set, locked, saved }) {
 }
 
 function AddMedia({ cat, back, pick }) {
-  const [q, setQ] = useState(''), L = MEDIA.filter(m => (m.led ? Object.keys(cat.led).length : cat.x[m.n]) && m.n.toLowerCase().includes(q.trim().toLowerCase()))
+  const [q, setQ] = useState(''), L = MEDIA.filter(m => !m.off && (m.led ? Object.keys(cat.led).length : cat.x[m.n]) && m.n.toLowerCase().includes(q.trim().toLowerCase()))
   return <><Hd back={back} label="Back to the plan" /><div className="f"><input className="in" value={q} placeholder="Search media" aria-label="Search media" onChange={e => setQ(e.target.value)} /></div>
     <div className="cat">{L.map(m => <button type="button" className="mc" key={m.n} onClick={() => pick(m.n)}><Pic m={m} c="p" /><span className="b"><b>{m.n}</b><span>{fromText(m.n, cat)}</span></span></button>)}</div>
     {!L.length && <div className="card empty">No media with that name.</div>}</>

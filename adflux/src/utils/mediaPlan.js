@@ -32,7 +32,24 @@ export const MEDIA = [
   { n: 'Influencer', g: 'Digital', im: [], u: 'post', t: 'once', rte: true, ol: 'Influencer name or type', s: 'Posts or reels by the influencer. Client approves the content first.', rep: 'Links of every post', p: ['Pick the influencer', 'Client approves the content', 'Influencer posts', 'Links shared with the client'] },
 ]
 const BY = Object.fromEntries(MEDIA.map(m => [m.n, m]))
+export const BUILT_IN = new Set(MEDIA.map(m => m.n))   // written in this file: can be hidden, not deleted
 export const med = (n) => BY[n]
+// Phase 975: the owner edits media in Set-up > Other media list. A media_types row's plan.spec
+// overrides the built-in entry above (or adds a new media); plan.off hides it from new plans.
+// Saved plans still find a hidden or renamed media by name. Call before reading MEDIA / med().
+export const SPEC_KEYS = ['g', 'im', 'u', 't', 's', 'rep', 'rc', 'b', 'p', 'w', 'q0', 'o0']
+export function applySpecs(types = []) {
+  for (const t of types) {
+    const sp = t.plan?.spec
+    let m = BY[t.name]
+    if (sp) {
+      if (!m) { m = { n: t.name, g: 'Other', im: [], u: 'piece', t: 'once' }; MEDIA.push(m); BY[t.name] = m }
+      for (const k of SPEC_KEYS) if (k in sp) m[k] = sp[k]
+    }
+    if (m) m.off = !!t.plan?.off
+  }
+}
+export const picSrc = (k) => (String(k).includes('/') ? k : `/media/${k}.jpg`)   // built-in photo key or an uploaded photo link
 
 const num = (n) => Math.round(Number(n) || 0).toLocaleString('en-IN')
 export const inr = (n) => `₹${num(n)}`
@@ -129,7 +146,7 @@ export function newLine(n, cat, plan) {
   if (m.led) { const c = Object.keys(cat.led); l.city = c.find(z => z === place) || c.find(z => place && z.startsWith(place)) || c.find(z => z === 'Vadodara') || c[0]; l.q = cat.led[l.city].s || 1; l.imp = cat.led[l.city].imp }
   else if (CITIES.includes(place)) l.city = place
   if (cat.opt[n]) l.o = Object.keys(cat.opt[n])[0] || ''
-  if (cat.x[n] && !m.led) { const { packages, ...x } = structuredClone(cat.x[n]); l.x = x; if (packages) Object.assign(l, { ps: packages, pk: 0, pf: PROFILES.slice(0, packages[0].pf), ads: '', pay: 'client' }) }
+  if (cat.x[n] && !m.led) { const { packages, spec: _s, off: _o, ...x } = structuredClone(cat.x[n]); l.x = x; if (packages) Object.assign(l, { ps: packages, pk: 0, pf: PROFILES.slice(0, packages[0].pf), ads: '', pay: 'client' }) }
   if (m.t === 'ads') Object.assign(l, { r: l.x.fee, ads: '', pay: 'client' })
   if (m.van) Object.assign(l, { days: 30, km: 0, food: true })
   if (multi(m)) l.cs = [{ c: l.city, q: l.q }]

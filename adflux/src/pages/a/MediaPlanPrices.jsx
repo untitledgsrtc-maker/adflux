@@ -9,7 +9,8 @@ import { pushToast, toastError, toastSuccess } from '../../components/v2/Toast'
 import { Failed, Loading, Page } from './adminUi'
 import { F, Hd, Num, Sel } from './planUi'
 
-const LIST = MEDIA.filter(m => !m.led && m.t !== 'ads' && m.n !== 'Influencer')
+// Read after the price list loads (it adds media made in Set-up).
+const list = () => MEDIA.filter(m => !m.led && m.t !== 'ads' && m.n !== 'Influencer')
 const VAN = [['fab', 'Fabrication with prints, one time a van'], ['fuel', 'Fuel above 70 km, a km'], ['food', 'Food and stay, a day']]
 const warn = t => pushToast(t, 'warning')
 // Zero rows back = the database refused without an error (not the owner's login).
@@ -51,7 +52,7 @@ function Pack({ q, i, save }) {
 }
 
 export default function MediaPlanPrices() {
-  const nav = useNavigate(), { cat, error, reload } = useMediaCat(), [n, setN] = useState(LIST[0].n), [x, setX] = useState({}), now = useRef({}), line = useRef(Promise.resolve())
+  const nav = useNavigate(), { cat, error, reload } = useMediaCat(), [n, setN] = useState(list()[0].n), [x, setX] = useState({}), now = useRef({}), line = useRef(Promise.resolve())
   useEffect(() => { if (cat) { now.current = cat.x; setX(cat.x) } }, [cat])
   const m = med(n), plan = x[n]
   // Boxes keep what was typed when a save fails, so nothing has to be typed again.
@@ -68,7 +69,7 @@ export default function MediaPlanPrices() {
   return <Page title="Media prices" sub="Only you see the lowest price"><div className="mpl">
     <Hd back={() => nav('/a/more')} label="Back to More" />
     {error ? <Failed retry={reload} /> : !cat || !plan ? <Loading /> : <>
-      <Sel id="plm" t="Media" v={n} on={setN} list={LIST.filter(z => cat.x[z.n]).map(z => z.n)} />
+      <Sel id="plm" t="Media" v={n} on={setN} list={list().filter(z => cat.x[z.n]).map(z => z.n)} />
       <div className="nt">{m.t === 'pkg' ? 'New plans use these from now. Plans already made keep the old package and price.' : 'Lowest is 10% below the list price. Auto sticker follows your sheet.'}</div>
       {m.van && <div className="card"><h2>Canter, other charges</h2><div className="g2">{VAN.map(([k, t]) => extra(k, t))}</div></div>}
       {'each' in plan && <div className="card"><h2>{n}, other charges</h2><div className="g2">{extra('each', 'Printing, one time each')}</div></div>}
