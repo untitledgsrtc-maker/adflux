@@ -22,9 +22,9 @@ const blank = { n: '', g: 'Outdoor', u: '', t: 'month', r: '' }
 
 // The editable copy of one media: text boxes hold lists one item per line.
 const draftOf = m => ({ n: m.n, g: m.g || '', u: m.u || '', t: m.t, s: m.s || '', rep: m.rep || '', b: (m.b || []).join('\n'), p: (m.p || []).join('\n'),
-  w: m.w || '', q0: m.q0 ?? '', o0: m.o0 || '', rc: [0, 1, 2].map(i => m.rc?.[i] ?? ''), im: [...(m.im || [])] })
+  w: m.w || '', ex: m.ex || '', q0: m.q0 ?? '', o0: m.o0 || '', rc: [0, 1, 2].map(i => m.rc?.[i] ?? ''), im: [...(m.im || [])] })
 const specOf = (d, m) => ({ g: d.g.trim() || 'Other', im: d.im, u: d.u.trim() || 'piece', t: ['month', 'once', 'day'].includes(m.t) ? d.t : m.t,
-  s: d.s.trim(), rep: d.rep.trim(), b: lines(d.b), p: lines(d.p), w: d.w.trim(), q0: d.q0 === '' ? null : Number(d.q0), o0: d.o0.trim() || null,
+  s: d.s.trim(), rep: d.rep.trim(), b: lines(d.b), p: lines(d.p), w: d.w.trim(), ex: d.ex.trim() || null, q0: d.q0 === '' ? null : Number(d.q0), o0: d.o0.trim() || null,
   rc: d.rc.every(x => x === '') ? null : d.rc.map(x => Number(x) || 0) })
 
 function Editor({ m, id, plan, sizes, groups, onSaved }) {
@@ -101,6 +101,7 @@ function Editor({ m, id, plan, sizes, groups, onSaved }) {
     {ta('b', 'Why it works, one point on each line', 3)}
     {ta('p', 'Steps, one on each line (blank = our usual 5 steps)', 3)}
     {ta('w', 'Note in small print', 2)}
+    {'each' in plan && <F id="e-ex" t="Name of the one-time charge (amount is in Prices)"><input className="in" id="e-ex" placeholder="printing" value={d.ex} onChange={e => up('ex', e.target.value)} /></F>}
     <span className="lb">Reach a day for one {d.u || 'piece'} (blank = not shown)</span>
     <div className="g2">{['Big city', 'Medium city', 'Small town'].map((t, i) => <Num key={t} id={`e-rc${i}`} t={t} v={d.rc[i]} on={v => up('rc', d.rc.map((x, j) => j === i ? v : x))} />)}</div>
     {pricedType && <>

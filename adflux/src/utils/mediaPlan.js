@@ -37,7 +37,7 @@ export const med = (n) => BY[n]
 // Phase 975: the owner edits media in Set-up > Other media list. A media_types row's plan.spec
 // overrides the built-in entry above (or adds a new media); plan.off hides it from new plans.
 // Saved plans still find a hidden or renamed media by name. Call before reading MEDIA / med().
-export const SPEC_KEYS = ['g', 'im', 'u', 't', 's', 'rep', 'rc', 'b', 'p', 'w', 'q0', 'o0']
+export const SPEC_KEYS = ['g', 'im', 'u', 't', 's', 'rep', 'rc', 'b', 'p', 'w', 'q0', 'o0', 'ex']   // ex = name of the one-time charge
 export function applySpecs(types = []) {
   for (const t of types) {
     const sp = t.plan?.spec
@@ -194,7 +194,7 @@ export function extraText(l) {
   const m = med(l.m)
   if (m.t === 'pkg') return Number(l.ads) ? `Ad money ${inr(l.ads)} a month${l.pay === 'client' ? ', paid by client to Meta' : ', included'}. Agency fee ${pkg(l).fee}%.` : ''
   if (m.van) return `Fabrication with prints ${inr(oneTime(l))}, one time.${daily(l) ? ` ${[Number(l.km) && 'Extra fuel', l.food && 'Food and stay'].filter(Boolean).join(', ')} ${inr(daily(l))}.` : ''} ${vanText(l)} Permission and taxes extra.`
-  return oneTime(l) ? `Includes one-time printing ${inr(oneTime(l))}.` : ''
+  return oneTime(l) ? `Includes one-time ${m.ex || 'printing'} ${inr(oneTime(l))}.` : ''
 }
 export const steps = (l) => { const m = med(l.m); return m.t === 'pkg' ? ['Calendar shared before the month', 'Client approves the posts', 'We post on time', ...(pkg(l).l.some(z => z[1] && /report/i.test(z[0])) ? ['Spending report at month end'] : [])] : m.p || STEPS }
 
