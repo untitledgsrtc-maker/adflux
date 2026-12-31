@@ -249,7 +249,7 @@ export default async function handler(req, res) {
   // thread so it never talks over the rep. SEPARATE update + tolerant so a
   // missing ai_paused column (before the Phase 246 SQL is run) can NEVER break
   // the thread-bump above (§45 no-regression). Result intentionally unchecked.
-  try { await admin.from('whatsapp_conversations').update({ ai_paused: true }).eq('id', conv.id) } catch { /* column may be unrun */ }
+  try { await admin.from('whatsapp_conversations').update({ ai_paused: true, ai_reply_ok: false }).eq('id', conv.id) } catch { /* column may be unrun */ }
 
   return res.status(200).json({
     ok: true, wamid,

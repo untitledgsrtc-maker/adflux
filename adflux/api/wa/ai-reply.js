@@ -52,6 +52,13 @@ const sb = (path, init = {}) => fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
 const GU_DIGITS = '૦૧૨૩૪૫૬૭૮૯', HI_DIGITS = '०१२३४५६७८९'
 // no 'a' — "a month ago" / "in a month" are idioms, not a stated 1-month duration.
 const NUM_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }
+// Phase 970 — a WhatsApp Business auto-reply / greeting / away note (see q3 samples 31 Dec).
+const AUTO_MSG = /thank(s| you)?\s*(to|for)\s*(contacting|your (message|interest)|connecting|reaching|showing interest)|we(\u2019|')?re (currently )?(unavailable|closed|away)|will (respond|reply|get back)|as soon as possible|out of (the )?office|welcome to|greetings from|hello from|for inquiry call|please let us know how we can help/i
+function isAutoMessage(text) {
+  const t = String(text || '')
+  return AUTO_MSG.test(t) || t.length > 280
+}
+
 function extractMonths(text) {
   const t = String(text || '')
     .replace(/[૦-૯]/g, (d) => String(GU_DIGITS.indexOf(d)))
@@ -122,7 +129,7 @@ export default async function handler(req) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(convId)) return nope('bad_conversation')
 
   // ── load conversation + account ──
-  const conv = (await (await sb(`whatsapp_conversations?id=eq.${convId}&select=id,customer_wa_id,whatsapp_account_id,window_expires_at,ai_paused,lead_id,location_id&limit=1`)).json())?.[0]
+  const conv = (await (await sb(`whatsapp_conversations?id=eq.${convId}&select=id,customer_wa_id,whatsapp_account_id,window_expires_at,ai_paused,ai_reply_ok,lead_id,location_id&limit=1`)).json())?.[0]
   if (!conv) return nope('conv_not_found')
   if (conv.window_expires_at && new Date(conv.window_expires_at).getTime() < Date.now()) return nope('window_closed')  // 24h policy window
 
@@ -154,7 +161,12 @@ export default async function handler(req) {
   // may auto-resume. A bare paused conversation stays paused forever — for a
   // conversation with no lead row, the pause may BE its only opt-out record
   // (honourStopKeyword pauses bare threads on STOP, §120).
-  if (conv.ai_paused) {
+  // Phase 970 — a telecaller's company template chat: ai_paused stays true (no auto-chase
+  // crons, the telecaller keeps the follow-ups) but the AI may answer the client's reply.
+  // Same guard rails as the auto-resume: lead-linked + confirmed not opted out. No unpause.
+  const replyOnly = conv.ai_paused && conv.ai_reply_ok === true
+  if (replyOnly && (!conv.lead_id || leadOptedOut !== false)) return nope('ai_paused')
+  if (conv.ai_paused && !replyOnly) {
     if (!conv.lead_id || leadOptedOut !== false) return nope('ai_paused')
     let lastOut = null
     try {
@@ -202,6 +214,16 @@ export default async function handler(req) {
   // Idempotency + don't-talk-over-human: only act when the NEWEST message is
   // inbound. If we (or a human) already replied after the last inbound, stop.
   if (rows[0].direction !== 'in') return nope('already_handled')
+
+  // Phase 970 — on a template chat, skip the client's business auto-message ("Thank you for
+  // contacting X", away notes, greeting promos). Answering one = bot talking to bot (spam risk).
+  // Real people seen replying no faster than 18 s; auto-messages mostly arrive in under 10 s.
+  // Only for the reply right after the template; later turns are a normal chat.
+  const lastOutRow = rows.find((m) => m.direction === 'out')
+  if (replyOnly && lastOutRow?.type === 'template') {
+    const gapS = (new Date(rows[0].at).getTime() - new Date(lastOutRow.at).getTime()) / 1000
+    if (gapS < 15 || isAutoMessage(rows[0].body)) return nope('auto_message')
+  }
 
   // Per-conversation rate cap (cost + anti-spam) — bail if this thread already
   // saw many outbound in the last hour. Uses the already-fetched window.
@@ -408,7 +430,7 @@ export default async function handler(req) {
     if (hotKind === 'human') {
       // hand the thread to the rep: this reply (the hand-off line) still sends; ai_paused
       // just stops FUTURE AI replies so a human closes.
-      try { await sb(`whatsapp_conversations?id=eq.${convId}`, { method: 'PATCH', body: JSON.stringify({ ai_paused: true }) }) } catch { /* best-effort */ }
+      try { await sb(`whatsapp_conversations?id=eq.${convId}`, { method: 'PATCH', body: JSON.stringify({ ai_paused: true, ai_reply_ok: false }) }) } catch { /* best-effort */ }
     }
   }
 
@@ -549,7 +571,7 @@ export default async function handler(req) {
   // hardLeak already catches any actual leaked NUMBER, so the benign phrase no longer kills the chat.
   if (hardLeak) {
     reply = 'Thanks for your interest! For exact pricing and to book, our team will share a tailored quote. Could you tell me the city/stations, the brand, and your rough timeline?'
-    try { await sb(`whatsapp_conversations?id=eq.${convId}`, { method: 'PATCH', body: JSON.stringify({ ai_paused: true }) }) } catch { /* hand-off is best-effort */ }
+    try { await sb(`whatsapp_conversations?id=eq.${convId}`, { method: 'PATCH', body: JSON.stringify({ ai_paused: true, ai_reply_ok: false }) }) } catch { /* hand-off is best-effort */ }
   }
 
   // Phase 275 — on the FIRST reply: append an opt-out (an opt-out is neutral to
@@ -682,7 +704,7 @@ export default async function handler(req) {
         const handoff = 'Thank you! For a government project our dedicated team will prepare this properly and reach out to you shortly.'
         const id = await sendWa({ type: 'text', text: { body: handoff } })
         await logOut('text', handoff, id)
-        try { await sb(`whatsapp_conversations?id=eq.${convId}`, { method: 'PATCH', body: JSON.stringify({ ai_paused: true }) }) } catch { /* best-effort */ }
+        try { await sb(`whatsapp_conversations?id=eq.${convId}`, { method: 'PATCH', body: JSON.stringify({ ai_paused: true, ai_reply_ok: false }) }) } catch { /* best-effort */ }
         quoteHandled = true
       }
       // city_not_found / no_rate / no_owner / internal → handled by the graceful fallback below.
@@ -701,7 +723,7 @@ export default async function handler(req) {
       const h = 'Thank you! Let me get our team to prepare and share your detailed quote with you shortly.'
       const id = await sendWa({ type: 'text', text: { body: h } })
       await logOut('text', h, id)
-      await sb(`whatsapp_conversations?id=eq.${convId}`, { method: 'PATCH', body: JSON.stringify({ ai_paused: true }) })
+      await sb(`whatsapp_conversations?id=eq.${convId}`, { method: 'PATCH', body: JSON.stringify({ ai_paused: true, ai_reply_ok: false }) })
     } catch { /* best-effort — never break the turn */ }
   }
 

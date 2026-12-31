@@ -181,7 +181,7 @@ async function honourStopKeyword(admin, convId, text) {
     // Pause the AI regardless of whether a lead is linked — a bare
     // conversation can still be mid-AI-thread.
     await admin.from('whatsapp_conversations')
-      .update({ ai_paused: true }).eq('id', convId)
+      .update({ ai_paused: true, ai_reply_ok: false }).eq('id', convId)
     if (!c?.lead_id) return
     if (exact && !phrase) {
       // Bare STOP / Stop promotions = a MARKETING opt-out (WhatsApp's own

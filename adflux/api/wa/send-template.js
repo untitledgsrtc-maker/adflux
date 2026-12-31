@@ -384,13 +384,15 @@ async function sendToLead({ uid, role, callerName, isSalesHead = false, leadId, 
 
   // ── the three fields that make replies come back (see header) ──
   const nowIso = new Date().toISOString()
+  // Phase 970 — telecaller sends: the AI may answer the client's reply (auto-chase stays off).
+  const aiReplyOk = role === 'telecaller'
   let convId = conv?.id || null
   let routingOk = true
   try {
     if (convId) {
       await sb(`whatsapp_conversations?id=eq.${convId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ lead_id: leadId, assigned_to: uid, ai_paused: true, updated_at: nowIso }),
+        body: JSON.stringify({ lead_id: leadId, assigned_to: uid, ai_paused: true, ai_reply_ok: aiReplyOk, updated_at: nowIso }),
       })
     } else {
       // lead_id MUST be present on INSERT — trg_campaign_conv_ensure_lead only
@@ -400,7 +402,7 @@ async function sendToLead({ uid, role, callerName, isSalesHead = false, leadId, 
         headers: { Prefer: 'return=representation,resolution=merge-duplicates' },
         body: JSON.stringify({
           whatsapp_account_id: acct.id, customer_wa_id: to, lead_id: leadId,
-          assigned_to: uid, ai_paused: true, status: 'open',
+          assigned_to: uid, ai_paused: true, ai_reply_ok: aiReplyOk, status: 'open',
         }),
       })
       const rows = await r.json().catch(() => [])
