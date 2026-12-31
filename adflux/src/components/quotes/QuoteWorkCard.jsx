@@ -16,8 +16,9 @@ const Who = ({ id, label, people, v, on, busy }) => <div className="fg"><label h
   <select id={id} value={v} disabled={busy} onChange={e => on(e.target.value)}>{!people.some(u => u.id === v) && <option value={v}>{v ? 'Person who left' : 'Choose person'}</option>}{people.map(u => <option key={u.id} value={u.id}>{pretty(u.name)}</option>)}</select></div>
 
 function GiveWork({ quote, lines, people, onClose, onGiven }) {
-  const first = people.find(u => /^safika/i.test(u.name))?.id || ''   // owner's choice, 31 Dec 2026: Safika first, can be changed
-  const [all, setAll] = useState(first), [steps, setSteps] = useState(() => planSteps(lines, quote.campaign_start_date, quote.campaign_end_date, istTodayISO()).map(s => ({ ...s, to: first })))
+  // owner's choice, 31 Dec 2026: Safika first, vendor follow-up Dixita; both can be changed. own = a row with its own person, the top box leaves it alone
+  const first = people.find(u => /^safika/i.test(u.name))?.id || '', dixita = people.find(u => /^dixita/i.test(u.name))?.id
+  const [all, setAll] = useState(first), [steps, setSteps] = useState(() => planSteps(lines, quote.campaign_start_date, quote.campaign_end_date, istTodayISO()).map(s => s.k === 'plan_follow' && dixita ? { ...s, to: dixita, own: true } : { ...s, to: first }))
   const [open, setOpen] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), latch = useRef(false)
   const put = (k, x) => setSteps(a => a.map(s => s.k === k ? { ...s, ...x } : s)), groups = [...new Set(steps.map(s => s.g))], nameOf = id => pretty(people.find(u => u.id === id)?.name) || 'Choose person'
   useEffect(() => { const f = e => { if (e.key === 'Escape' && !latch.current) onClose() }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f) }, [onClose])
@@ -35,11 +36,11 @@ function GiveWork({ quote, lines, people, onClose, onGiven }) {
     <div className="md-h"><div><div className="md-t">Who will do this work?</div><div className="pw-tx"><span>{quote.client_company || quote.client_name} · {fmtDateShort(quote.campaign_start_date)} to {fmtDateShort(quote.campaign_end_date)}</span></div></div>
       <button type="button" className="md-x" aria-label="Close" disabled={busy} onClick={onClose}><X size={16} strokeWidth={1.6} /></button></div>
     <div className="md-b">
-      <Who id="pw-all" label="Give the work to" people={people} v={all} busy={busy} on={v => { setSteps(a => a.map(s => s.to === all ? { ...s, to: v } : s)); setAll(v) }} />
+      <Who id="pw-all" label="Give the work to" people={people} v={all} busy={busy} on={v => { setSteps(a => a.map(s => s.own ? s : { ...s, to: v })); setAll(v) }} />
       {groups.map(g => <div key={g}>{groups.length > 1 && <div className="pw-g">{GROUPS[g]}</div>}{steps.filter(s => s.g === g).map(s => <div key={s.k}>
         <button type="button" className="pw-row" aria-expanded={open === s.k} disabled={busy} onClick={() => setOpen(open === s.k ? '' : s.k)}><Face id={s.to} name={nameOf(s.to)} size={34} />
           <span className="pw-tx"><b>{s.t}</b><span>{nameOf(s.to)} · {s.every || fmtDateShort(s.due)}</span></span><span className="pw-tag">Change</span></button>
-        {open === s.k && <div className="pw-ed"><Who id="pw-one" label="Person" people={people} v={s.to} busy={busy} on={v => put(s.k, { to: v })} />
+        {open === s.k && <div className="pw-ed"><Who id="pw-one" label="Person" people={people} v={s.to} busy={busy} on={v => put(s.k, { to: v, own: true })} />
           {'due' in s && <div className="fg"><label htmlFor="pw-due">Due date</label><input id="pw-due" type="date" min={istTodayISO()} value={s.due} disabled={busy} onChange={e => put(s.k, { due: e.target.value })} /></div>}</div>}
       </div>)}</div>)}
       {err && <p className="pw-er" role="alert">{err}</p>}
