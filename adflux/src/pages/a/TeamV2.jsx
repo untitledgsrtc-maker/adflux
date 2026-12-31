@@ -225,7 +225,7 @@ function Card({ c, onLeave, per, nav, onAlert }) {
         <Tag c={c.app === 'web' ? 'amber' : 'grey'}>{c.app === 'web' ? 'Browser, not the app' : `App ${c.app || 'not known'}`}</Tag></div>
       <Bar label={`${c.tc ? 'Calls' : 'Meetings'} · ${per}`} value={Math.round(pct) + '%'} pct={pct} />
       <p className="note">{c.tc ? '' : c.ping ? `Last location ${ago(c.ping.captured_at)} · ` : 'No location yet · '}Leads: {c.leads}</p>
-      <div className="tm-acts"><button type="button" className="btn o sm" onClick={() => nav(track)}><MapPin size={16} strokeWidth={1.6} />{c.tc ? 'Open day' : 'View track'}</button><button type="button" className="btn o sm" onClick={() => nav(calls)}><Phone size={16} strokeWidth={1.6} />Calls and recordings</button></div>
+      <div className="tm-acts"><button type="button" className="btn o sm" onClick={() => nav(track)}><MapPin size={16} strokeWidth={1.6} />{c.tc ? 'Open day' : 'View track'}</button><button type="button" className="btn o sm" onClick={() => nav(calls)}><Phone size={16} strokeWidth={1.6} />Calls and recordings</button><button type="button" className="btn o sm" onClick={onAlert}><Bell size={16} strokeWidth={1.6} />Nudge</button></div>
     </div>
   )
 }
