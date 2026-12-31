@@ -136,7 +136,6 @@ const WebsitePhotoV2 = lazyWithRetry(() => import('./pages/WebsitePhotoV2'))   /
 const AdminWebsiteV2 = lazyWithRetry(() => import('./pages/a/WebsiteV2'))   // Phase 968
 const AdminMoreV2 = lazyWithRetry(() => import('./pages/a/MoreV2'))
 const MediaPlanV2 = lazyWithRetry(() => import('./pages/a/MediaPlanV2'))
-const MediaPlanList = lazyWithRetry(() => import('./pages/a/MediaPlanV2').then(m => ({ default: m.MediaPlanList })))
 const MediaPlanPrices = lazyWithRetry(() => import('./pages/a/MediaPlanPrices'))
 const TcLeaveV2 = lazyWithRetry(() => import('./pages/v2/TcLeaveV2'))
 const TcCallsV2 = lazyWithRetry(() => import('./pages/v2/TcCallsV2'))
@@ -493,11 +492,17 @@ function EditOtherMedia() {
   const { id } = useParams(), { profile } = useAuth(), owner = isAdminNew(profile), [plan, setPlan] = useState(owner ? null : false)
   useEffect(() => {
     if (!owner) return
+    if (sessionStorage.getItem(`media-plan-draft:${id}`)) { setPlan(true); return }   // a half-saved plan has no lines yet
     supabase.from('quote_cities').select('id').eq('quote_id', id).not('plan', 'is', null).limit(1)
       .then(({ data, error }) => setPlan(!!error || !!data?.length))   // cannot tell = the plan page, which shows Try again; the old form would drop the plan
   }, [id, owner])
   if (plan === null) return null
   return plan ? <Navigate to={`/a/media-plan/${id}`} replace /> : <CreateQuoteOtherMediaV2 />
+}
+// New quote > Other Media: the owner gets the plan form (31 Dec 2026), everyone else the old one.
+function NewOtherMedia() {
+  const { profile } = useAuth(), { state } = useLocation()
+  return isAdminNew(profile) ? <Navigate to="/a/media-plan/new" state={state} replace /> : <CreateQuoteOtherMediaV2 />
 }
 function AdminNewOnly({ children }) {
   const { profile, loading } = useAuth()
@@ -637,7 +642,7 @@ export default function App() {
           {/* Private LED quote (existing wizard) */}
           <Route path="/quotes/new/private"                  element={<CreateQuoteV2 />} />
           {/* Phase 12 rev2 — owner spec: private rep needs LED OR Other Media */}
-          <Route path="/quotes/new/private/other-media"      element={<CreateQuoteOtherMediaV2 />} />
+          <Route path="/quotes/new/private/other-media"      element={<NewOtherMedia />} />
           {/* Government module — Auto Hood + GSRTC LED */}
           <Route path="/quotes/new/government"     element={<RequireGovtAccess><CreateQuoteChooserV2 /></RequireGovtAccess>} />
           <Route path="/quotes/new/government/auto-hood" element={<RequireGovtAccess><CreateGovtAutoHoodV2 /></RequireGovtAccess>} />
@@ -708,7 +713,7 @@ export default function App() {
           <Route path="/website-photo/:id" element={<ErrorBoundary label="Website photo"><WebsitePhotoV2 /></ErrorBoundary>} />
           <Route path="/a/website" element={<AdminNewOnly><ErrorBoundary label="Admin Website (new)"><AdminWebsiteV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/website/:tab" element={<AdminNewOnly><ErrorBoundary label="Admin Website (new)"><AdminWebsiteV2 /></ErrorBoundary></AdminNewOnly>} />
-          <Route path="/a/media-plan" element={<AdminNewOnly><ErrorBoundary label="Media plan"><MediaPlanList /></ErrorBoundary></AdminNewOnly>} />
+          <Route path="/a/media-plan" element={<Navigate to="/a/sales/quotes" replace />} />
           <Route path="/a/media-plan/prices" element={<AdminNewOnly><ErrorBoundary label="Media plan"><MediaPlanPrices /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/media-plan/:id" element={<AdminNewOnly><ErrorBoundary label="Media plan"><MediaPlanV2 /></ErrorBoundary></AdminNewOnly>} />
           <Route path="/a/more" element={<AdminNewOnly><ErrorBoundary label="Admin More (new)"><AdminMoreV2 /></ErrorBoundary></AdminNewOnly>} />

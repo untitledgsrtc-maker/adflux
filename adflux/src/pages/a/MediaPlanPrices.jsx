@@ -66,7 +66,7 @@ export default function MediaPlanPrices() {
     if (v !== plan[k]) put(o => ({ ...o, [k]: v }))
   }} /></F>
   return <Page title="Media prices" sub="Only you see the lowest price"><div className="mpl">
-    <Hd back={() => nav('/a/media-plan')} label="Back to media plans" />
+    <Hd back={() => nav('/a/more')} label="Back to More" />
     {error ? <Failed retry={reload} /> : !cat || !plan ? <Loading /> : <>
       <Sel id="plm" t="Media" v={n} on={setN} list={LIST.filter(z => cat.x[z.n]).map(z => z.n)} />
       <div className="nt">{m.t === 'pkg' ? 'New plans use these from now. Plans already made keep the old package and price.' : 'Lowest is 10% below the list price. Auto sticker follows your sheet.'}</div>

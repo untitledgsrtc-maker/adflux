@@ -11,7 +11,7 @@ const CopilotModal = lazy(() => import('../../components/copilot/CopilotModal'))
 
 const NEW = [['/a/team', 'Team', 'who is working, scores, evening reports'], ['/a/sales', 'Sales', 'leads, quotes, clients, follow-ups'], ['/a/money', 'Money', 'profit, bank work, to collect'],
   ['/a/campaigns', 'Campaigns', 'WhatsApp and QR boards'], ['/a/operations', 'Operations', 'screens and technicians'], ['/a/website', 'Website', 'enquiries and articles'], ['/a/setup', 'Set-up', 'companies, rates, letters, holidays']]
-const TOOLS = [['/quotes/new', 'New quote', 'opens the quote form'], ['/a/media-plan', 'Media plan', 'outdoor, LED and social media in one plan'], ['/messages', 'My messages', 'sent to you'], ['/push-debug', 'Alerts on this device', 'turn on or test'],
+const TOOLS = [['/quotes/new', 'New quote', 'opens the quote form'], ['/a/media-plan/prices', 'Media prices', 'rates used in Other Media quotes'], ['/messages', 'My messages', 'sent to you'], ['/push-debug', 'Alerts on this device', 'turn on or test'],
   ['/my-performance', 'My performance', 'your own quotes and money'], ['/lead-dashboard', 'Lead report', 'leads by source, person and stage'], ['/settings', 'My settings', 'alerts and app version'], ['/my-offer', 'My profile', 'photo and offer'], ['/dashboard?old=1', 'Old dashboard', 'opens the old menu with every old page']]
 export default function AdminMoreV2() {
   const nav = useNavigate(), signOut = useAuthStore(s => s.signOut), name = useAuthStore(s => s.profile?.name)

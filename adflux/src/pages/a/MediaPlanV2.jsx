@@ -2,7 +2,7 @@
 // A plan is a normal Other Media quote: same number, client, lead, PDF, WhatsApp and payments. Its lines carry `plan`.
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Download, ExternalLink, FileText, Loader2, Plus, Save, Send, Tag, UserRound } from 'lucide-react'
+import { Download, ExternalLink, FileText, Loader2, Plus, Save, Send, UserRound } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useQuotes } from '../../hooks/useQuotes'
 import { useMediaCat } from '../../hooks/useMediaCat'
@@ -22,23 +22,6 @@ const warn = t => pushToast(t, 'warning')
 const ST = { draft: ['Draft', ''], sent: ['Sent', 'tb'], negotiating: ['Talking', 'ta'], won: ['Won', 'tg'], lost: ['Lost', 'tr'] }
 const Tg = ({ s }) => <span className={'tag ' + (ST[s]?.[1] || '')}>{ST[s]?.[0] || s}</span>
 
-export function MediaPlanList() {
-  const nav = useNavigate(), [d, setD] = useState({ rows: null, error: null })
-  const load = async () => {
-    setD({ rows: null, error: null })
-    const { data, error } = await supabase.from('quotes').select('id, quote_number, client_name, client_company, client_phone, status, total_amount, duration_months, gst_rate, quote_cities(plan)')
-      .eq('media_type', 'OTHER_MEDIA').order('created_at', { ascending: false }).limit(200)
-    setD({ rows: (data || []).filter(q => isPlan(q.quote_cities) || (!q.quote_cities.length && draftOf(q.id))), error })
-  }
-  useEffect(() => { load() }, [])
-  return <Page title="Media plans" sub="Only you see this page"><div className="mpl">
-    <div className="mp-hd"><span className="sp" /><button type="button" className="btn o" onClick={() => nav('/a/media-plan/prices')}><Tag {...I} />Media prices</button><button type="button" className="btn y" onClick={() => nav('/a/media-plan/new')}><Plus {...I} />New media plan</button></div>
-    {d.error ? <Failed retry={load} /> : !d.rows ? <Loading /> : !d.rows.length ? <div className="card empty">No media plan yet. Tap New media plan to make the first one.</div>
-      : <div className="card">{d.rows.map(q => { const p = q.quote_cities.length ? planOf(q, q.quote_cities) : draftOf(q.id); return <button type="button" className="mrow" key={q.id} onClick={() => nav(`/a/media-plan/${q.id}`)}>
-        <span className="tx"><b>{p.cl || 'New client'}</b><span>{q.quote_number} · {p.lines.length} media · {span(p.st, p.mo, true)}</span></span><Tg s={q.status} /><span className="am num">{inr(q.total_amount)}</span></button> })}</div>}
-  </div></Page>
-}
-
 function Client({ p, set, locked, saved }) {
   const [hand, setHand] = useState(false), [q, setQ] = useState(''), [hits, setHits] = useState(null)
   const t = q.replace(/[,()%*\\"]/g, ' ').trim()
@@ -55,15 +38,15 @@ function Client({ p, set, locked, saved }) {
     return () => { live = false; clearTimeout(id) }
   }, [t])
   // A Won lead stays Won: the plan takes the client details but not the lead (same as a renewal quote).
-  const pick = h => { set({ cl: h.company || h.name || '', person: h.company ? h.name || '' : '', ph: h.phone || '', place: h.city || '', lead_id: h.stage === 'Won' ? null : h.id }); setQ(''); setHand(false) }
-  if (p.cl && !hand) return <div className="mrow flat"><span className="tx"><b>{p.cl}</b><span>{[p.person, p.ph, p.place].filter(Boolean).join(' · ') || 'No mobile yet'}</span></span>{!locked && <button type="button" className="btn o sm" onClick={() => { setHand(true) }}>Change</button>}</div>
-  // A saved plan keeps its lead: the lead already points to this quote.
-  if (hand || saved) return <><div className="g3">{[['cl', 'Client'], ['ph', 'Mobile'], ['place', 'City']].map(([k, l]) => <F key={k} id={`c-${k}`} t={l}><input className="in" id={`c-${k}`} inputMode={k === 'ph' ? 'tel' : undefined} value={p[k]} onChange={e => set({ [k]: e.target.value })} /></F>)}</div>
-    <div className="chips">{!saved && <button type="button" className="chip" onClick={() => { set({ cl: '', person: '', ph: '', place: '', lead_id: null }); setHand(false) }}><UserRound {...I} />Pick from my leads</button>}{p.cl && <button type="button" className="chip" onClick={() => setHand(false)}>Done</button>}</div></>
+  const pick = h => { set({ cl: h.company || h.name || '', person: h.company ? h.name || '' : '', ph: h.phone || '', place: h.city || '', lead_id: h.stage === 'Won' ? null : h.id, more: {} }); setQ(''); setHand(false) }
+  if (p.cl && !hand) return <div className="mrow flat"><span className="tx"><b>{p.cl}</b><span>{[p.person, p.ph, p.place, p.more?.client_gst && `GST ${p.more.client_gst}`].filter(Boolean).join(' · ') || 'No mobile yet'}</span></span>{!locked && <button type="button" className="btn o sm" onClick={() => { setHand(true) }}>Change</button>}</div>
+  // A saved plan keeps its lead: the lead already points to this quote. Before that, another name = another client.
+  if (hand || saved) return <><div className="g3">{[['cl', 'Client'], ['ph', 'Mobile'], ['place', 'City']].map(([k, l]) => <F key={k} id={`c-${k}`} t={l}><input className="in" id={`c-${k}`} inputMode={k === 'ph' ? 'tel' : undefined} value={p[k]} onChange={e => set({ [k]: e.target.value, ...(k === 'cl' && !saved ? { person: '', lead_id: null, more: {} } : {}) })} /></F>)}</div>
+    <div className="chips">{!saved && <button type="button" className="chip" onClick={() => { set({ cl: '', person: '', ph: '', place: '', lead_id: null, more: {} }); setHand(false) }}><UserRound {...I} />Pick from my leads</button>}{p.cl && <button type="button" className="chip" onClick={() => setHand(false)}>Done</button>}</div></>
   return <><F id="c-find" t="Pick the lead"><input className="in" id="c-find" value={q} placeholder="Search name or mobile" autoComplete="off" onChange={e => setQ(e.target.value)} /></F>
     {hits?.map(h => <button type="button" className="mrow" key={h.id} onClick={() => pick(h)}><span className="tx"><b>{h.company || h.name}</b><span>{[h.company && h.name, h.phone, h.city, h.stage].filter(Boolean).join(' · ')}</span></span></button>)}
     {hits && !hits.length && <div className="mu pad">No lead with that name or number.</div>}
-    <div className="chips"><button type="button" className="chip" onClick={() => { set({ cl: '' }); setHand(true) }}><Plus {...I} />New client</button></div></>
+    <div className="chips"><button type="button" className="chip" onClick={() => { set({ cl: '', more: {} }); setHand(true) }}><Plus {...I} />New client</button></div></>
 }
 
 function AddMedia({ cat, back, pick }) {
@@ -101,7 +84,9 @@ const draftOf = (id, rows = []) => {
     return d && (d.base.length ? d.base.every(x => ids.includes(x)) : !ids.length) ? d.p : null
   } catch { return null }
 }
-const blank = (pre) => ({ cl: pre.client_company || pre.client_name || '', person: pre.client_company ? pre.client_name || '' : '', ph: pre.client_phone || '', place: pre.city || '', lead_id: pre.lead_id || null,
+// more: details the client already has (opened from Clients). Not shown as boxes here, only saved with the new quote.
+const blank = (pre) => ({ cl: pre.client_company || pre.client_name || '', person: pre.client_company ? pre.client_name || '' : '', ph: pre.client_phone || '', place: pre.city || '', lead_id: pre.renewal_of_quote_id ? null : pre.lead_id || null,
+  more: Object.fromEntries(['client_email', 'client_address', 'client_gst'].map(k => [k, pre[k]?.trim() || null])),
   st: istTodayISO().slice(0, 7), mo: 3, gst: true, lines: [] })
 
 export default function MediaPlanV2() {
@@ -112,7 +97,7 @@ export default function MediaPlanV2() {
 
   async function load() {
     setBad(false)
-    if (isNew) { loaded.current = 'new'; setQ0(null); const d = loc.state?.prefill ? null : draftOf(id); setP(d || blank(loc.state?.prefill || {})); setDirty(!!d); return }
+    if (isNew) { loaded.current = 'new'; setQ0(null); const pre = loc.state?.prefill, d0 = draftOf(id), d = pre && d0?.from !== loc.key ? null : d0; setP(d || { ...blank(pre || {}), from: loc.key }); setDirty(!!d); return }
     setP(null)
     const { data, error: e } = await fetchQuoteById(id)
     const d = !data || ['won', 'lost'].includes(data.status) ? null : draftOf(id, data.quote_cities)
@@ -131,7 +116,7 @@ export default function MediaPlanV2() {
     return () => window.removeEventListener('beforeunload', f)
   }, [dirty])
 
-  if (error || bad) return <Page title="Media plan"><div className="mpl"><Hd back={() => nav('/a/media-plan')} label="Back to media plans" /><Failed retry={error ? reload : load} /></div></Page>
+  if (error || bad) return <Page title="Media plan"><div className="mpl"><Hd back={() => nav('/a/sales/quotes')} label="Back to quotes" /><Failed retry={error ? reload : load} /></div></Page>
   if (!cat || !p) return <Page title="Media plan"><div className="mpl"><Loading /></div></Page>
 
   const status = q0?.status || 'draft', locked = status === 'won' || status === 'lost', t = totals(p), none = !p.lines.length
@@ -159,7 +144,7 @@ export default function MediaPlanV2() {
     let quote = { ...q0, ...head(), quote_cities: r }
     if (!q0) {
       // Lines go in below, not through createQuote: if they fail, Save again continues on this quote instead of making a second one.
-      const { data, error: e } = await createQuote({ ...head(), revenue_type: 'new', status: 'draft', proposal_date: istTodayISO(), lead_id: p.lead_id }, [])
+      const { data, error: e } = await createQuote({ ...p.more, ...head(), revenue_type: 'new', status: 'draft', proposal_date: istTodayISO(), lead_id: p.lead_id }, [])
       if (e || !data) { toastError(e, 'Could not save the plan.'); return null }
       quote = { ...data, quote_cities: r }
       sessionStorage.removeItem(draftKey(id))
@@ -213,7 +198,7 @@ export default function MediaPlanV2() {
   if (step === 'pdf' && !none) return <Page title="Plan for the client" sub={[q0?.quote_number, p.cl || 'New client'].filter(Boolean).join(' · ')}><div className="mpl"><Preview quote={{ ...q0, ...head() }} rows={rows()} back={back} save={pdf} busy={busy} /></div></Page>
 
   return <Page title="Media plan" sub={q0?.quote_number || 'New plan'}><div className="mpl">
-    <Hd back={() => leave('/a/media-plan')} label="Back to media plans" tag={<Tg s={status} />}>{q0 && <button type="button" className="btn o" onClick={() => leave(`/quotes/${q0.id}`)}><ExternalLink {...I} />Quote page</button>}</Hd>
+    <Hd back={() => leave('/a/sales/quotes')} label="Back to quotes" tag={<Tg s={status} />}>{q0 && <button type="button" className="btn o" onClick={() => leave(`/quotes/${q0.id}`)}><ExternalLink {...I} />Quote page</button>}</Hd>
     {locked && <div className="nt">This plan is {status}, so it cannot be changed here.</div>}
     <div className={'two' + (none ? ' solo' : '')}><div>
       <div className="card"><h2>Client and dates</h2><Client p={p} set={set} locked={locked} saved={!!q0} />
