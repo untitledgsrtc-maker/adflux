@@ -33,6 +33,7 @@ import { PaymentHistory } from '../components/payments/PaymentHistory'
 import { PaymentSummary } from '../components/payments/PaymentSummary'
 import IncentiveForecastCard from '../components/quotes/IncentiveForecastCard'
 import QuoteProfitCard from '../components/quotes/QuoteProfitCard'
+import QuoteWorkCard from '../components/quotes/QuoteWorkCard'
 import { setPendingEditOf, setPendingRenewalOf } from '../lib/quoteIntent'
 import { openExternalUrl, openEmail } from '../utils/openExternal'
 import { shareEmailDirect } from '../utils/shareDirect'
@@ -136,6 +137,7 @@ export default function QuoteDetail() {
   const [statusMsg, setStatusMsg]           = useState('')
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [showWonModal, setShowWonModal]     = useState(false)
+  const [justWon, setJustWon]               = useState('')   // the quote just marked Won: opens "Who will do this work?"
   const [showCampaignModal, setShowCampaignModal] = useState(false)
   const [showEditPayment, setShowEditPayment] = useState(false)
   const [editingPayment, setEditingPayment] = useState(null)
@@ -288,6 +290,7 @@ export default function QuoteDetail() {
       setStatusMsg(hasPayment && !isAdmin
         ? 'Quote marked Won · payment submitted for admin approval'
         : 'Quote marked as Won!')
+      if (isAdminViewer && quote.media_type === 'OTHER_MEDIA') { setActiveTab('overview'); setJustWon(quote.id) }
       fetchPayments()
       fetchQuoteById(id)
       setTimeout(() => setStatusMsg(''), 3000)
@@ -993,6 +996,9 @@ export default function QuoteDetail() {
               )
             })()}
           </div>
+
+          {/* Phase 963.83 — owner only: who does the work of a Won Other Media quote, and how far it is. */}
+          {isAdminViewer && quote.status === 'won' && quote.segment === 'PRIVATE' && quote.media_type === 'OTHER_MEDIA' && <QuoteWorkCard key={quote.id} quote={quote} lines={cities} justWon={justWon === quote.id} onAsked={() => setJustWon('')} />}
 
           {/* Payment Summary */}
           <PaymentSummary totalAmount={quote.total_amount} totalPaid={totalPaid} hasFinalPayment={hasFinalPayment} payments={payments} />
