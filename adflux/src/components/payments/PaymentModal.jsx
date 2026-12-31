@@ -104,20 +104,27 @@ export function PaymentModal({
     if (isEdit) {
       const g = Number(initialPayment?.amount_received) || 0
       const t = Number(initialPayment?.tds_amount) || 0
-      return g > 0 ? String(Math.max(0, g - t)) : ''
+      const d = Number(initialPayment?.discount_amount) || 0
+      return g > 0 ? String(Math.max(0, g - t - d)) : ''
     }
     return effectiveOutstanding > 0 ? String(effectiveOutstanding) : ''
   })
   const [tdsRate, setTdsRate] = useState('')
-  // Keep amount_received (the GROSS) = net + tds on govt.
+  // Phase 976 — discount (with reason) on the settling govt payment. Counted
+  // inside amount_received like TDS so the balance closes; rebuild_monthly_sales
+  // takes its ex-GST share off the incentive credit.
+  const [disc, setDisc] = useState(() => (isGovt && initialPayment?.discount_amount ? String(initialPayment.discount_amount) : ''))
+  const [discReason, setDiscReason] = useState(() => initialPayment?.discount_reason || '')
+  const discNum = isGovt ? (parseFloat(disc) || 0) : 0
+  // Keep amount_received (the GROSS) = net + tds + discount on govt.
   useEffect(() => {
     if (!isGovt) return
     const net = parseFloat(govtNet) || 0
     const tds = parseFloat(form.tds_amount) || 0
-    const gross = net + tds
+    const gross = net + tds + (parseFloat(disc) || 0)
     const next = gross > 0 ? String(gross) : ''
     setForm(f => (f.amount_received === next ? f : { ...f, amount_received: next }))
-  }, [isGovt, govtNet, form.tds_amount])
+  }, [isGovt, govtNet, form.tds_amount, disc])
   function applyTdsRate(rate) {
     setTdsRate(String(rate))
     const tds = Math.round((rate / 100) * govtBaseRemaining * govtBaseRatio)  // rate% of the ex-GST base
@@ -184,6 +191,11 @@ export function PaymentModal({
     } else if (!isNaN(tds) && !isNaN(amt) && tds > amt) {
       errs.tds_amount = 'TDS cannot exceed the amount received'
     }
+    if (isGovt && disc !== '') {
+      if (isNaN(parseFloat(disc)) || parseFloat(disc) < 0) errs.discount = 'Enter a valid discount amount'
+      else if (discNum > 0 && !discReason.trim()) errs.discount = 'Write why the discount was given'
+      else if (discNum > 0 && !form.is_final_payment) errs.discount = 'A discount closes the quote: cash + TDS + discount must equal the balance, and tick Final Payment'
+    }
     return errs
   }
 
@@ -224,7 +236,10 @@ export function PaymentModal({
     const _sub  = Number(quote?.subtotal) || 0
     const _tot  = Number(quote?.total_amount) || 0
     const _ratio = _sub > 0 && _tot > 0 ? _sub / _tot : 1   // ex-GST share of the payment
-    const _camt = isGovt && _cpct > 0 && _amt > 0 ? Math.round(_amt * _ratio * _cpct / 100) : null
+    const _camt = isGovt && _cpct > 0 && _amt > 0 ? Math.round((_amt - discNum) * _ratio * _cpct / 100) : null
+    // only write the discount columns when there is (or was) a discount
+    const discFields = isGovt && (discNum > 0 || initialPayment?.discount_amount)
+      ? { discount_amount: discNum > 0 ? discNum : null, discount_reason: discNum > 0 ? discReason.trim() : null } : {}
     const { commission_pct: _dropCpct, ...formRest } = form
     const commFields = _camt != null ? { commission_pct: _cpct, commission_amount: _camt } : {}
     // Phase 529 — upload the client proof first; no proof saved = no payment.
@@ -246,6 +261,7 @@ export function PaymentModal({
       // gross stays in amount_received; TDS is the withheld breakdown
       tds_amount: form.tds_amount === '' ? null : parseFloat(form.tds_amount),
       ...commFields,
+      ...discFields,
     })
     setSaving(false)
     if (error) {
@@ -273,7 +289,7 @@ export function PaymentModal({
   const commBaseRatio = (Number(quote?.subtotal) || 0) > 0 && (Number(quote?.total_amount) || 0) > 0
     ? (Number(quote.subtotal) / Number(quote.total_amount)) : 1
   const commAmount = isGovt && commPct > 0 && enteredAmt > 0
-    ? Math.round(enteredAmt * commBaseRatio * commPct / 100) : 0
+    ? Math.round((enteredAmt - discNum) * commBaseRatio * commPct / 100) : 0
 
   return (
     <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
@@ -469,8 +485,43 @@ export function PaymentModal({
                       <span className="field-error">{errors.amount_received}</span>
                     )}
                     <span className="pm-balance-preview">
-                      Invoice applied: <strong>{formatCurrency(enteredAmt)}</strong> (cash {formatCurrency(parseFloat(govtNet) || 0)} + TDS {formatCurrency(parseFloat(form.tds_amount) || 0)})
+                      Invoice applied: <strong>{formatCurrency(enteredAmt)}</strong> (cash {formatCurrency(parseFloat(govtNet) || 0)} + TDS {formatCurrency(parseFloat(form.tds_amount) || 0)}{discNum > 0 && <> + discount {formatCurrency(discNum)}</>})
                       {enteredAmt > 0 && newBalance >= 0 && <> · remaining {formatCurrency(newBalance)}</>}
+                    </span>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Discount given (₹)</label>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        type="number"
+                        className={`form-input${errors.discount ? ' input-error' : ''}`}
+                        value={disc}
+                        onChange={e => { setDisc(e.target.value); setErrors(er => ({ ...er, discount: '' })) }}
+                        placeholder="Leave blank if none"
+                        min="0"
+                        step="1"
+                        style={{ flex: 1 }}
+                      />
+                      {newBalance > 0.5 && (
+                        <button type="button" className="btn btn-ghost" onClick={() => { setDisc(String(Math.round(discNum + newBalance))); setErrors(er => ({ ...er, discount: '' })) }}>
+                          Rest as discount
+                        </button>
+                      )}
+                    </div>
+                    {discNum > 0 && (
+                      <input
+                        type="text"
+                        className={`form-input${errors.discount ? ' input-error' : ''}`}
+                        value={discReason}
+                        onChange={e => { setDiscReason(e.target.value); setErrors(er => ({ ...er, discount: '' })) }}
+                        placeholder="Reason for the discount (required)"
+                        style={{ marginTop: 8 }}
+                      />
+                    )}
+                    {errors.discount && <span className="field-error">{errors.discount}</span>}
+                    <span className="pm-balance-preview">
+                      Money the client will not pay. It closes the balance, but is not cash in, and the incentive is worked out on the quote minus this.
                     </span>
                   </div>
                 </>

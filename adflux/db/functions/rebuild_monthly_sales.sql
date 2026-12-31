@@ -33,6 +33,7 @@
 --      phase2_additions.sql                 (the older no-approval-filter version)
 --      supabase_phase3c.sql                 (the live approved-only version)
 --
+-- Phase 976 (31-12-2026): subtract approved payments.discount_amount (ex-GST share).
 -- REVERT: re-run this file. TRIPWIRE: VERIFY block at the bottom.
 -- ============================================================================
 
@@ -45,11 +46,15 @@ DECLARE
   ren_rev numeric := 0;
 BEGIN
   SELECT
-    COALESCE(SUM(CASE WHEN q.revenue_type = 'new'     THEN q.subtotal ELSE 0 END), 0),
-    COALESCE(SUM(CASE WHEN q.revenue_type = 'renewal' THEN q.subtotal ELSE 0 END), 0)
+    -- Phase 976: an approved discount lowers the credit by its ex-GST share.
+    COALESCE(SUM(CASE WHEN q.revenue_type = 'new'     THEN q.subtotal - COALESCE(d.disc,0) * q.subtotal / NULLIF(q.total_amount,0) ELSE 0 END), 0),
+    COALESCE(SUM(CASE WHEN q.revenue_type = 'renewal' THEN q.subtotal - COALESCE(d.disc,0) * q.subtotal / NULLIF(q.total_amount,0) ELSE 0 END), 0)
   INTO new_rev, ren_rev
   FROM payments p
   JOIN quotes q ON q.id = p.quote_id
+  LEFT JOIN (SELECT quote_id, SUM(discount_amount) AS disc FROM payments
+              WHERE approval_status = 'approved' AND discount_amount > 0
+              GROUP BY quote_id) d ON d.quote_id = q.id
   WHERE p.is_final_payment = true
     AND p.approval_status  = 'approved'   -- NEW: approved only
     AND q.created_by       = p_staff

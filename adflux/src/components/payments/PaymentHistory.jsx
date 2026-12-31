@@ -127,12 +127,18 @@ export function PaymentHistory({ payments = [], loading, onEdit, onDelete }) {
               </div>
               {/* Phase 273.2 — govt money breakdown on the row: TDS + cash
                   banked + commission (our cost). Only shows when set. */}
-              {(Number(p.tds_amount) > 0 || Number(p.commission_amount) > 0) && (
+              {(Number(p.tds_amount) > 0 || Number(p.commission_amount) > 0 || Number(p.discount_amount) > 0) && (
                 <div className="ph-meta" style={{ marginTop: 4, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                  {Number(p.tds_amount) > 0 && (
+                  {(Number(p.tds_amount) > 0 || Number(p.discount_amount) > 0) && (
                     <span>
-                      <strong style={{ color: 'var(--text)', fontWeight: 600 }}>TDS</strong> {formatCurrency(p.tds_amount)}
-                      {' · '}Cash banked {formatCurrency(Math.max(0, Number(p.amount_received) - Number(p.tds_amount)))}
+                      {Number(p.tds_amount) > 0 && <><strong style={{ color: 'var(--text)', fontWeight: 600 }}>TDS</strong> {formatCurrency(p.tds_amount)}{' · '}</>}
+                      Cash banked {formatCurrency(Math.max(0, Number(p.amount_received) - (Number(p.tds_amount) || 0) - (Number(p.discount_amount) || 0)))}
+                    </span>
+                  )}
+                  {Number(p.discount_amount) > 0 && (
+                    <span>
+                      <strong style={{ color: 'var(--text)', fontWeight: 600 }}>Discount</strong> {formatCurrency(p.discount_amount)}
+                      {p.discount_reason ? ` · ${p.discount_reason}` : ''}
                     </span>
                   )}
                   {Number(p.commission_amount) > 0 && (

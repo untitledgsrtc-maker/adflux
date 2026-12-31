@@ -64,7 +64,7 @@ export async function loadApprovals() {
   return [
     ...pp.map(x => ({ key: 'p' + x.id, g: 'money', kind: 'Payment', c: 't-green', uid: x.received_by, who: x.quotes?.client_name || 'Client', by: x.users?.name || who(x.received_by), amt: Number(x.amount_received) || 0, row: x, since: x.created_at, yes: 'Approve', no: 'Reject',
       line: [x.payment_mode && cap(x.payment_mode), x.reference_number, `added by ${x.users?.name || who(x.received_by)}`].filter(Boolean).join(' · '), to: quoteTo(x.quotes), toLabel: x.quotes?.quote_number,
-      w: x.is_final_payment ? 'Final payment: approving marks the quote Won and counts the incentive.' : null })),
+      w: [Number(x.discount_amount) > 0 && `Includes a discount of ${rs(x.discount_amount)}: ${x.discount_reason}. It lowers the incentive.`, x.is_final_payment && 'Final payment: approving marks the quote Won and counts the incentive.'].filter(Boolean).join(' ') || null })),
     ...qp.map(x => { const q = quote[x.quote_id]; return { key: 'q' + x.id, g: 'money', kind: 'Quote price', c: 't-amber', uid: x.requested_by, who: q?.client_name || 'Client', by: who(x.requested_by), price: Number(x.min_rate), row: x, since: x.created_at, yes: 'Approve', no: 'Reject',
       line: `from ${rs(x.min_rate)} a screen, the lowest is ${rs(PRICE_FLOOR)} · asked by ${who(x.requested_by)}`, to: quoteTo(q), toLabel: q?.quote_number,
       lines: qc.filter(c => c.quote_id === x.quote_id).map(c => ({ low: Number(c.offered_rate) < PRICE_FLOOR, t: `${c.city_name} · ${c.screens} screens · ${durationShort(c)} · ${rs(c.offered_rate)} a screen` })) } }),
