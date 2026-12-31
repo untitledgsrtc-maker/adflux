@@ -56,14 +56,15 @@ export default function QuoteWorkCard({ quote, lines, justWon, onAsked }) {
   const load = useCallback(async () => {
     setBad(false)
     const [t, r, u] = await Promise.all([
-      supabase.from('work_tasks').select('id, title, source_kind, work_task_parts(id, assignee_id, due_date, status)').eq('source_quote_id', id),
+      // work_tasks.source_quote_id and source_kind are not readable by the app role, so find the quote by its number in the title; template_id null = no daily copies of a repeating task
+      supabase.from('work_tasks').select('id, title, work_task_parts(id, assignee_id, due_date, status)').eq('is_auto', true).is('template_id', null).ilike('title', `%(${quote.quote_number})`),
       supabase.from('work_templates').select('id, title, assignee_id, govt_kind, is_active, paused_at, end_date, weekday, weekdays, due_time').eq('govt_quote_id', id).order('govt_kind'),
       supabase.from('users').select('id, name').eq('is_active', true).neq('role', 'agency').order('name')])
     if (t.error || r.error || u.error) { setBad(true); return }
     setD({ rows: givenRows(t.data, r.data, istTodayISO()), people: u.data })
-  }, [id])
+  }, [id, quote.quote_number])
   useEffect(() => { load() }, [load])
-  const given = d?.rows.some(r => r.k.startsWith('plan_'))
+  const given = d?.rows.some(r => r.plan)
   useEffect(() => { if (justWon && d) { if (!given) setAsk(true); onAsked() } /* eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the list is ready */ }, [justWon, !d])
 
   const move = async (r, to) => {

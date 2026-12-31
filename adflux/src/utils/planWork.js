@@ -32,14 +32,18 @@ export function planSteps(lines, start, end, today) {
   return s
 }
 
+// Titles as work_give_plan writes them.
+const GIVEN = ['Design approved', 'Quantity approved', 'Work given to vendor', 'Approve video from client', 'Share start-date campaign photos and report', 'End-date report and remove campaign', 'Start the online work']
+
 // What was given, for the list on the quote page. The 3 follow-up times show as one row.
 export function givenRows(tasks, templates, today) {
-  const one = tasks.flatMap(t => (t.work_task_parts || []).map(p => ({ id: p.id, k: t.source_kind, t: t.title.replace(/ - .*$/, ''), who: p.assignee_id, due: p.due_date, st: p.status, late: p.status !== 'finished' && !!p.due_date && p.due_date < today })))
+  const name = t => t.title.replace(/ - .*$/, '')
+  const one = tasks.flatMap(t => (t.work_task_parts || []).map(p => ({ id: p.id, plan: GIVEN.includes(name(t)), t: name(t), who: p.assignee_id, due: p.due_date, st: p.status, late: p.status !== 'finished' && !!p.due_date && p.due_date < today })))
   const rep = []
   for (const x of templates) {
     const k = x.govt_kind.replace(/_[123]$/, ''), same = rep.find(r => r.k === k)
     if (same) { same.tpl.push(x); continue }
-    rep.push({ id: x.id, k, t: x.title.replace(/ \(\d+ [AP]M\)/, '').replace(/ - .*$/, ''), who: x.assignee_id, tpl: [x], st: !x.is_active ? 'stopped' : x.paused_at ? 'paused' : x.end_date && x.end_date < today ? 'ended' : 'repeats', till: x.end_date })
+    rep.push({ id: x.id, k, plan: k.startsWith('plan_'), t: x.title.replace(/ \(\d+ [AP]M\)/, '').replace(/ - .*$/, ''), who: x.assignee_id, tpl: [x], st: !x.is_active ? 'stopped' : x.paused_at ? 'paused' : x.end_date && x.end_date < today ? 'ended' : 'repeats', till: x.end_date })
   }
   return [...one.sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), ...rep]
 }
