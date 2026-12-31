@@ -25,6 +25,9 @@
 .wa-btn:disabled{opacity:.5;cursor:not-allowed}
 .wa-btn:focus-visible,.wa-emo button:focus-visible,.wa-lines button:focus-visible{outline:2px solid var(--accent,#FFE600);outline-offset:2px}
 .wa-note{margin-top:14px;font-size:13px;color:var(--text-muted,#94a3b8)}
+.wa-x{position:absolute;top:16px;left:16px;width:44px;height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(2,6,23,.5);color:var(--text,#f1f5f9);display:grid;place-items:center;cursor:pointer}
+.wa-x:hover:not(:disabled){background:rgba(2,6,23,.8)}
+.wa-x:focus-visible{outline:2px solid var(--accent,#FFE600);outline-offset:2px}
 .wa-count{position:absolute;top:16px;right:20px;font-size:13px;background:rgba(2,6,23,.5);padding:6px 12px;border-radius:999px}
 .wa-emoji{font-size:110px;line-height:1;margin-bottom:14px;animation:wa-pop .7s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes wa-pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}

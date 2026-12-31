@@ -257,7 +257,7 @@ export function MessageSheet({ open, onClose, to }) {
     const t = title.trim() || 'Message', b = body.trim()
     must(await supabase.from('admin_messages').insert(ids.map(id => ({ recipient_id: id, sender_id: me.id, title: t, body: b, url: '/messages' }))))
     const tag = `admin-msg-${Date.now()}`
-    const res = await Promise.allSettled(ids.map(id => supabase.functions.invoke('notify-rep', { body: { user_id: id, title: t, body: b, url: '/messages', tag, require_interaction: true } })))
+    const res = await Promise.allSettled(ids.map(id => supabase.functions.invoke('notify-rep', { body: { user_id: id, title: t, body: b, url: '/', tag, require_interaction: true } })))
     const rang = res.filter(r => r.status === 'fulfilled' && Number(r.value.data?.sent) > 0).length
     toastSuccess(`Sent to ${people(ids.length)}. ${rang} ${rang === 1 ? 'phone' : 'phones'} alerted, the rest see it in the app.`)
     onClose()

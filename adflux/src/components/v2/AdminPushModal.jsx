@@ -108,7 +108,7 @@ export default function AdminPushModal({ target, onClose }) {
             user_id: target.id,
             title: cleanTitle,
             body: cleanBody,
-            url: '/messages',
+            url: '/',
             tag,
             require_interaction: true,
           },
