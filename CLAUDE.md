@@ -362,3 +362,31 @@ Owner approved `_design_reference/meeting_flow_sample.html` ("Yes, build it"). M
 ## 949 · Monday thank-you sends a phone notification (22-12-2026)
 
 Owner: Riya's thank-yous reached nobody. Monday-meeting thank-yous never sent a push; the "You were thanked" card only showed on the old home pages. Now: `adflux/supabase_phase949_thanks_push.sql` APPLIED live (fn + trigger true, enabled, clients cannot execute): AFTER INSERT on thank_you_recipients -> work_push to the person thanked, or every active member of the thanked team (sales_manager counts as sales), title "You were thanked" / "Your team was thanked", body "From <first name>: <reason>", tag thanks-<id>, opens '/'. Quiet hours 09:00-20:59 IST (outside = dropped, card still shows), meetings older than 7 days send nothing, never blocks the save. V2AppShell ThankedCard path list + /s/today, /tc/today, /o/today, /h/hiring (guardian PASS). Commit 606369ca. Thank-yous saved before the switch-on did not notify. Not checked: a real phone receiving one.
+
+## 951 · GSRTC task chain: design / approve video finished -> photos + report task (24-12-2026)
+
+Owner: "both". `adflux/supabase_phase951_gsrtc_task_chain.sql` APPLIED live. Trigger `trg_work_next_campaign_task` (AFTER UPDATE OF status on work_tasks, design / approve_video turning finished) re-runs work_make_govt_tasks + work_make_campaign_tasks and pushes the new task. Government GSRTC no longer gets its start-date report at Won. New task "Share start-date campaign photos and report - <label>", due = start date (today if passed), assignee = govt report assignee / campaign assignee. Old running campaigns get none (only start date >= today or finished from 24 Dec). Known gap: finishing then reopening the video task (Phase 514) keeps the photos task (GREEN RIDE UA-2026-1113, 24 Dec 13:32).
+
+## 952 · Ask for proof when giving a task (24-12-2026)
+
+`adflux/supabase_phase952_task_proof.sql` APPLIED live: work_tasks.needs_proof; work_create_task(+p_needs_proof), work_finish_part(+p_image) refuse the assignee without a screenshot ('SHOT_NEEDED'); a head finishing someone else's part may skip it. Tick on office Ask form + work New task form (one-time, given to others). Office finish sheet uploads the picture first; every other finish path gets a screenshot box via workRpc. 952.1: work_tasks is read through COLUMN grants - a new column needs `GRANT SELECT (col) ... TO authenticated` or every page selecting it gets "permission denied for table work_tasks" (office Today was down ~50 min for all office staff). Screen-tested as Safika (refused without, finished with). Test picture left in work-done storage (direct delete blocked).
+
+## 953 · Postponed tasks not late (24-12-2026)
+
+OfficeMonthCal (My hours calendar) counted postponed parts with a past date as Late; TaskDetailModal header went red when every open part was postponed. Both fixed. Checked live as Safika (23 Dec grey dot, "Postponed").
+
+## 954 · Reopen removes the untouched photos task (24-12-2026)
+
+`adflux/supabase_phase954_campaign_task_reopen.sql` APPLIED live: trg_work_undo_campaign_task (design / approve_video finished -> reopened) deletes the start_report made at that finish if all parts are assigned, no time, no comments; finishing again recreates it (Phase 951). One-time: GREEN RIDE UA-2026-1113 photos task removed. Closes the 951 known gap.
+
+## 955 · My hours + Me for office new-page people on other menus (25-12-2026)
+
+Dixita (office_admin), Diya (accounts), Riya (hr) are in OFFICE_NEW_IDS (My Work -> /o/today) but kept their role's side menu, which had the old "My profile" (/work-profile) and no My hours. V2AppShell `withOfficeHours` (desktop menu + phone drawer, only isOfficeNew and not role staff): /work-profile replaced by My hours (/o/hours) + Me (/o/me); no /work-profile = added after My Work; Riya keeps her own HR Me. Phone bottom bars unchanged (Diya's still shows My profile). Guardian PASS twice. Commit b4843614, live. Not checked on screen as Dixita.
+
+## 956 · Campaign photo + report tasks ask for a screenshot (25-12-2026)
+
+Owner: "Yes, ask on those". `adflux/supabase_phase956_campaign_report_proof.sql` APPLIED live (VERIFY trigger_on true, open_without_proof 0): BEFORE INSERT / UPDATE OF source_kind on work_tasks sets needs_proof for source_kind start_report + end_report; 18 open ones switched on. The Phase 952 SHOT_NEEDED rule does the asking. workFinish.jsx: the early-finish reason retry now goes through workRpc so an end-date report finished early asks the reason, then the screenshot. Tested as Safika in rolled-back blocks (no picture refused, picture finishes; new report task true, design task false). Other automatic tasks (design, approve video, log report) stay one tap. Message text still says "The person who gave this task asked for a screenshot".
+
+## 957 · Log reports, play reports and blog photo tasks ask for a screenshot (31-12-2026)
+
+Owner: "Yes, all three". `adflux/supabase_phase957_more_report_proof.sql` APPLIED live (VERIFY trigger_on true, open_without_proof 0): the Phase 956 trigger `tg_work_report_needs_proof` now also sets needs_proof for titles 'Share log report - %', 'Play report to the client - %', 'Blog photo:%' (fires on INSERT or UPDATE OF source_kind, title). No open ones existed. Tested in a rolled-back block (log/play/blog/start true, design false). Why Safika saw no ask after 956: she finished no start/end report since 25 Dec; her finished tasks were log/play reports, design approved, blog photos, own tasks. Reason is asked only when a dated task is finished before its day (none were).
