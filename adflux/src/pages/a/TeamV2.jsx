@@ -221,11 +221,11 @@ function Card({ c, onLeave, per, nav, onAlert }) {
           <Tile label="Follow-ups today" value={`${c.fuDone} of ${c.fuAll}`} onClick={() => nav(fus)} /><Tile label="Quote chase" value={c.qChase} onClick={() => nav(`/a/sales/quotes?rep=${c.id}&status=sent`)} /><Tile label="Payment chase" value={c.pChase} onClick={() => nav(`/a/sales/quotes?rep=${c.id}&status=won`)} /></>}
       </div>
       <div className="tm-pills">{!c.tc && <Tag c={c.gps ? 'green' : 'red'}>{c.gps ? 'GPS on' : 'GPS off'}</Tag>}<Tag c={c.online ? 'green' : 'red'}>{c.online ? 'Online' : 'Offline'}</Tag>
-        <button type="button" className={'tag tm-tap t-' + (c.alerts ? 'green' : 'red')} onClick={onAlert} title={`Send an alert to ${c.name}`}>{c.alerts ? 'Alerts on' : 'Alerts off'}</button>
+        <button type="button" className={'tag tm-tap t-' + (c.alerts ? 'green' : 'red')} onClick={onAlert} title={`Nudge ${c.name}: type a message, it goes to their phone and bell`}><Bell size={14} strokeWidth={1.6} />Nudge · {c.alerts ? 'alerts on' : 'alerts off'}</button>
         <Tag c={c.app === 'web' ? 'amber' : 'grey'}>{c.app === 'web' ? 'Browser, not the app' : `App ${c.app || 'not known'}`}</Tag></div>
       <Bar label={`${c.tc ? 'Calls' : 'Meetings'} · ${per}`} value={Math.round(pct) + '%'} pct={pct} />
       <p className="note">{c.tc ? '' : c.ping ? `Last location ${ago(c.ping.captured_at)} · ` : 'No location yet · '}Leads: {c.leads}</p>
-      <div className="tm-acts"><button type="button" className="btn o sm" onClick={() => nav(track)}><MapPin size={16} strokeWidth={1.6} />{c.tc ? 'Open day' : 'View track'}</button><button type="button" className="btn o sm" onClick={() => nav(calls)}><Phone size={16} strokeWidth={1.6} />Calls and recordings</button><button type="button" className="btn o sm" onClick={onAlert}><Bell size={16} strokeWidth={1.6} />Nudge</button></div>
+      <div className="tm-acts"><button type="button" className="btn o sm" onClick={() => nav(track)}><MapPin size={16} strokeWidth={1.6} />{c.tc ? 'Open day' : 'View track'}</button><button type="button" className="btn o sm" onClick={() => nav(calls)}><Phone size={16} strokeWidth={1.6} />Calls and recordings</button></div>
     </div>
   )
 }
