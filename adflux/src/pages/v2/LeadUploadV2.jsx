@@ -31,6 +31,7 @@ import {
 import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { useAuthStore } from '../../store/authStore'
+import { isSalesNew } from '../../utils/salesTrial'
 import { pushToast, toastError, toastSuccess } from '../../components/v2/Toast'
 
 /* ─── Hand-rolled CSV parser ───
@@ -119,14 +120,50 @@ function cleanMobile(raw) {
 
 /* ─── Header auto-detect ─── */
 const HEADER_ALIASES = {
-  name:    ['name', 'lead name', 'customer name', 'contact'],
+  name:    ['name', 'lead name', 'customer name', 'contact', 'contact name', 'contact person', 'client name', 'person name'],
   phone:   ['mobile', 'phone', 'contact number', 'mobile number', 'phone number'],
   email:   ['email', 'email id', 'mail'],
-  company: ['company', 'company name', 'organization', 'firm'],
+  company: ['company', 'company name', 'organization', 'firm', 'business name', 'shop name', 'firm name'],
   city:    ['city', 'location', 'area'],
   address: ['address', 'addr'],
   remarks: ['remarks', 'notes', 'comments', 'note'],
   source:  ['source', 'lead source', 'channel'],
+  // Phase 971 — the other lead fields shown on the lead page, so an admin export maps itself.
+  industry:    ['industry', 'category', 'sector', 'business type'],
+  designation: ['designation', 'position', 'job title'],
+  website:     ['website', 'web site', 'url'],
+}
+
+/* Phase 971 — pasted rows (from Excel, Sheets, WhatsApp, the lead page). Tabs if
+   any line has one, else commas. A first line with no valid mobile number and at
+   least one known column name is the header; otherwise columns are guessed from
+   what is in them (mobile, email, then name / company / city in that order). */
+function parsePasted(text) {
+  const t = String(text || '').replace(/^\uFEFF/, '').trim()
+  if (!t) return null
+  const all = /\t/.test(t)
+    ? t.split(/\r?\n/).filter(l => l.trim()).map(l => l.split('\t').map(c => c.trim()))
+    : parseCsv(t).map(r => r.map(c => String(c).trim()))
+  if (!all.length) return null
+  const isMobile = c => !!normalizeMobile10(c)
+  const first = all[0]
+  const looksHeader = !first.some(isMobile) && Object.keys(buildColumnMap(first, true)).length > 0
+  if (looksHeader) return { headers: first, data: all.slice(1) }
+  const width = Math.max(...all.map(r => r.length))
+  const headers = Array.from({ length: width }, (_, i) => `Column ${i + 1}`)
+  const share = (i, test) => all.filter(r => r[i] && test(r[i])).length / all.length
+  let phoneCol = -1, emailCol = -1
+  for (let i = 0; i < width; i++) {
+    if (phoneCol < 0 && share(i, isMobile) >= 0.5) phoneCol = i
+    else if (emailCol < 0 && share(i, c => /@/.test(c)) >= 0.5) emailCol = i
+  }
+  if (phoneCol >= 0) headers[phoneCol] = 'Mobile'
+  if (emailCol >= 0) headers[emailCol] = 'Email'
+  const rest = ['Name', 'Company', 'City']
+  for (let i = 0; i < width && rest.length; i++) {
+    if (i !== phoneCol && i !== emailCol) headers[i] = rest.shift()
+  }
+  return { headers, data: all }
 }
 
 function detectColumn(header, target) {
@@ -188,6 +225,8 @@ const SELF_EXAMPLE_CSV =
 export default function LeadUploadV2() {
   const navigate = useNavigate()
   const profile = useAuthStore(s => s.profile)
+  // Phase 971 — telecallers + new-page sales reps come from /tc/leads; send them back there.
+  const leadsHome = (profile?.team_role === 'telecaller' || isSalesNew(profile)) ? '/tc/leads' : '/leads'
   const isPrivileged = ['admin', 'co_owner'].includes(profile?.role)
   // Phase 330 — a sales / telecaller rep uploading their OWN leads. Agency and
   // every other role fall through to the access-denied panel (route guard
@@ -223,6 +262,7 @@ export default function LeadUploadV2() {
   const [importing, setImporting]       = useState(false)
   const [progress, setProgress]         = useState({ done: 0, total: 0 })
   const [result, setResult]             = useState(null)
+  const [pasteText, setPasteText]       = useState('')
   // Phase 330 — synchronous re-entrancy latch (§47): a WebView ghost-click can
   // fire the import button several times in one tick; `importing` STATE flips
   // only after a render, so a second tap would start a second 500-row import.
@@ -234,11 +274,8 @@ export default function LeadUploadV2() {
   async function handleFile(f) {
     if (!f) return
     // Phase 330 — self mode: friendly guards BEFORE reading the file.
+    const isExcel = /\.xlsx?$/i.test(f.name || '')
     if (selfMode) {
-      if (/\.xlsx?$/i.test(f.name || '')) {
-        toastError(null, 'Excel files are not supported yet. In Excel choose File → Save As → CSV UTF-8, then pick that file.')
-        return
-      }
       if (f.size > SELF_MAX_BYTES) {
         toastError(null, 'That file is larger than 2 MB. Split it into smaller files (500 leads each) and upload them one by one.')
         return
@@ -251,20 +288,24 @@ export default function LeadUploadV2() {
     try {
       // Phase 330 — strip the UTF-8 BOM Excel adds, or the first header
       // ("name") reads as "﻿name" and never maps.
-      const text = (await f.text()).replace(/^﻿/, '')
-      const all = parseCsv(text)
+      let all
+      if (isExcel) {
+        // Phase 971 — Excel read in the browser (same lazy xlsx load as the HR add-many sheet).
+        let XLSX, wb
+        try { XLSX = await import('xlsx'); wb = XLSX.read(await f.arrayBuffer()) }
+        catch { throw new Error('Could not read this Excel file. Save it as .xlsx or CSV, or paste the rows instead.') }
+        all = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false })
+          .map(r => r.map(c => String(c ?? '')))
+          .filter(r => r.some(c => c.trim()))
+      } else {
+        all = parseCsv((await f.text()).replace(/^﻿/, ''))
+      }
       if (all.length < 2) throw new Error('File has no data rows.')
       const hdrs = all[0].map(h => String(h || '').trim())
-      const data = all.slice(1)
       if (selfMode && hdrs.length === 1 && /[;\t|]/.test(hdrs[0])) {
         throw new Error('This file separates columns with ; or tabs. Save it as "CSV UTF-8 (comma delimited)" and pick it again.')
       }
-      if (selfMode && data.length > SELF_MAX_ROWS) {
-        throw new Error(`This file has ${data.length} leads. The limit is ${SELF_MAX_ROWS} per file — split it and upload again.`)
-      }
-      setHeaders(hdrs)
-      setColumnMap(buildColumnMap(hdrs, selfMode))
-      setRows(data)
+      loadGrid(hdrs, all.slice(1))
     } catch (e) {
       // Phase 34a — was browser alert(); now surfaces in the v2 toast
       // viewport so the rep can keep working while reading the error.
@@ -272,6 +313,30 @@ export default function LeadUploadV2() {
       setFile(null)
     } finally {
       setParsing(false)
+    }
+  }
+
+  // Phase 971 — one entry for a file and for pasted rows.
+  function loadGrid(hdrs, data) {
+    if (selfMode && data.length > SELF_MAX_ROWS) {
+      throw new Error(`This list has ${data.length} leads. The limit is ${SELF_MAX_ROWS} at a time — split it and add the rest after.`)
+    }
+    setHeaders(hdrs)
+    setColumnMap(buildColumnMap(hdrs, selfMode))
+    setRows(data)
+  }
+
+  function handlePaste() {
+    setResult(null)
+    try {
+      const g = parsePasted(pasteText)
+      if (!g || !g.data.length) throw new Error('Nothing to add. Paste at least one row with a name and a mobile number.')
+      setFile({ name: 'Pasted rows' })
+      loadGrid(g.headers, g.data)
+      setPasteText('')
+    } catch (e) {
+      toastError(e, 'Could not read the pasted rows.')
+      setFile(null)
     }
   }
 
@@ -361,7 +426,8 @@ export default function LeadUploadV2() {
     const items = []
     let ready = 0, noName = 0, badPhone = 0, dupInFile = 0
     rows.forEach((r, i) => {
-      const name = cell(r, 'name')
+      // Phase 971 — same rule as the new-lead form: the person, else the company.
+      const name = cell(r, 'name') || cell(r, 'company')
       const phone = normalizeMobile10(columnMap.phone !== undefined ? r[columnMap.phone] : null)
       let status = 'ok'
       if (!name) { status = 'noName'; noName++ }
@@ -374,6 +440,10 @@ export default function LeadUploadV2() {
         email: cell(r, 'email') || null,
         city: cell(r, 'city') || null,
         notes: cell(r, 'remarks') || null,
+        industry: cell(r, 'industry') || null,
+        designation: cell(r, 'designation') || null,
+        website: cell(r, 'website') || null,
+        source: cell(r, 'source') || SELF_SOURCE,
       })
     })
     // Same column for Name and Mobile, or a Name column full of phone numbers =
@@ -446,39 +516,44 @@ export default function LeadUploadV2() {
       }
       const importId = importRow.id
 
-      // Phones this rep already owns (created, assigned or telecaller-owned; paged
-      // with a stable order — PostgREST caps one request at ~1000 rows, §66).
-      // Compared on the LAST 10 DIGITS so "+91 98…" and "98…" are the same number.
-      // A failed read stops the import: carrying on with a partial list would let
-      // already-owned numbers through as duplicates.
-      const own = new Set()
-      for (let from = 0; from < 20000; from += 1000) {
-        const { data: ex, error: exErr } = await supabase
-          .from('leads')
-          .select('phone')
-          .or(`created_by.eq.${profile.id},assigned_to.eq.${profile.id},telecaller_id.eq.${profile.id}`)
-          .order('id')
-          .range(from, from + 999)
-        if (exErr) {
+      // Phase 971 — a number that already belongs to ANY lead (any owner, open or
+      // closed) is skipped and listed with its owner. find_lead_by_phone is the same
+      // whole-pipeline lookup the new-lead form uses (one phone per call, 8 at a time).
+      // A failed check stops the upload: going on would let duplicates through.
+      const okItems = selfCheck.items.filter(it => it.status === 'ok')
+      const existing = new Map()
+      for (let i = 0; i < okItems.length; i += 8) {
+        const part = okItems.slice(i, i + 8)
+        const res = await Promise.all(part.map(it => supabase.rpc('find_lead_by_phone', { p_phone: it.phone })))
+        const bad = res.find(r => r.error)
+        if (bad) {
           await supabase.from('lead_imports').update({ status: 'failed', completed_at: new Date().toISOString() }).eq('id', importId)
-          toastError(exErr, 'Could not check your existing leads. Nothing was added — please try again.')
+          toastError(bad.error, 'Could not check for numbers already in the app. Nothing was added — please try again.')
           return
         }
-        ;(ex || []).forEach(x => { const p = normalizeMobile10(x.phone); if (p) own.add(p) })
-        if (!ex || ex.length < 1000) break
+        res.forEach((r, k) => { const hit = Array.isArray(r.data) && r.data[0]; if (hit) existing.set(part[k].phone, hit) })
       }
 
       let imported = 0, dupes = 0
       const skipped = selfCheck.noName
       const skippedPhone = selfCheck.badPhone
       const errors = []
+      const skippedRows = []
       const toInsert = []
       for (const it of selfCheck.items) {
-        if (it.status === 'dupInFile') { dupes++; continue }
-        if (it.status !== 'ok') continue
-        if (own.has(it.phone)) { dupes++; continue }
+        const label = it.name || it.phone || ''
+        if (it.status === 'noName') { skippedRows.push({ row: it.row, label, why: 'No name' }); continue }
+        if (it.status === 'badPhone') { skippedRows.push({ row: it.row, label, why: 'No valid 10-digit mobile' }); continue }
+        if (it.status === 'dupInFile') { dupes++; skippedRows.push({ row: it.row, label, why: 'Same number twice in this list' }); continue }
+        const hit = existing.get(it.phone)
+        if (hit) {
+          dupes++
+          const whose = hit.owner_id === profile.id ? 'your list' : (hit.owner_name || 'another person')
+          skippedRows.push({ row: it.row, label, why: `Already a lead: ${hit.name || hit.company || 'no name'} · ${whose} · ${hit.stage}` })
+          continue
+        }
         toInsert.push({
-          source: SELF_SOURCE,
+          source: it.source,
           name: it.name,
           company: it.company,
           phone: it.phone,
@@ -489,6 +564,9 @@ export default function LeadUploadV2() {
           assigned_to: profile.id,
           telecaller_id: profile.role === 'telecaller' ? profile.id : null,
           notes: it.notes,
+          industry: it.industry,
+          designation: it.designation,
+          website: it.website,
           import_id: importId,
           created_by: profile.id,
           _row: it.row,
@@ -556,7 +634,7 @@ export default function LeadUploadV2() {
       if (finErr) toastError(finErr, 'Upload finished but the record could not be closed.')
 
       setProgress({ done: selfCheck.items.length, total: selfCheck.items.length })
-      setResult({ imported, skipped, skippedPhone, dupes, errors })
+      setResult({ imported, skipped, skippedPhone, dupes, errors, skippedRows })
       if (imported > 0) toastSuccess(`Added ${imported} lead${imported === 1 ? '' : 's'} to your list.`)
       else pushToast('No leads were added. See the summary below.', 'warning')
     } catch (e) {
@@ -659,6 +737,8 @@ export default function LeadUploadV2() {
         const city = columnMap.city !== undefined ? String(r[columnMap.city] || '').trim() || null : null
         const remarks = columnMap.remarks !== undefined ? String(r[columnMap.remarks] || '').trim() || null : null
         const source = columnMap.source !== undefined ? String(r[columnMap.source] || '').trim() || 'Excel' : 'Excel'
+        // Phase 971 — the other lead-page fields, when the file has them.
+        const extra = k => columnMap[k] !== undefined ? String(r[columnMap[k]] || '').trim() || null : null
 
         const parsed = parseRemarks(remarks)
         const classified = parsed?.statusText ? classifyStatus(parsed.statusText) : { stage: 'New' }
@@ -689,6 +769,9 @@ export default function LeadUploadV2() {
           phone,
           email,
           city,
+          industry: extra('industry'),
+          designation: extra('designation'),
+          website: extra('website'),
           segment: defaultSegment,
           stage,
           lost_reason,
@@ -802,10 +885,10 @@ export default function LeadUploadV2() {
     <div className="lead-root">
       <button
         className="lead-btn lead-btn-sm"
-        onClick={() => navigate('/leads')}
+        onClick={() => navigate(leadsHome)}
         style={{ marginBottom: 16 }}
       >
-        <ArrowLeft size={12} /> All Leads
+        <ArrowLeft size={12} /> {leadsHome === '/leads' ? 'All Leads' : 'My leads'}
       </button>
 
       <div className="lead-page-head">
@@ -813,10 +896,10 @@ export default function LeadUploadV2() {
           <div className="lead-page-eyebrow">
             {selfMode ? 'Bulk import · your own leads' : 'Bulk import · admin only'}
           </div>
-          <div className="lead-page-title">{selfMode ? 'Upload leads (CSV)' : 'Upload CSV'}</div>
+          <div className="lead-page-title">{selfMode ? 'Add many leads' : 'Upload CSV'}</div>
           <div className="lead-page-sub">
             {selfMode
-              ? `Add many of your own contacts at once · up to ${SELF_MAX_ROWS} per file · they go quietly into your list (no alerts, no follow-ups created)`
+              ? `Pick a CSV or Excel file, or paste rows · up to ${SELF_MAX_ROWS} at a time · they go quietly into your list (no alerts, no follow-ups created)`
               : 'Cronberry / Excel exports · auto-classifies stage from Remarks'}
           </div>
         </div>
@@ -873,29 +956,52 @@ export default function LeadUploadV2() {
         <div className="v2d-panel" style={{ padding: 28, textAlign: 'center' }}>
           <FileSpreadsheet size={22} style={{ color: 'var(--v2-yellow, #FFE600)', margin: '0 auto 12px' }} />
           <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>
-            {selfMode ? 'Choose your CSV file' : 'Drop file or click to browse'}
+            {selfMode ? 'Choose a CSV or Excel file' : 'Drop file or click to browse'}
           </div>
           <div style={{ fontSize: 12, color: 'var(--v2-ink-2)', marginBottom: 16 }}>
             {selfMode
-              ? 'CSV files only. In Excel or Google Sheets choose File → Save As → CSV UTF-8. Each row needs a name and a 10-digit mobile number.'
-              : 'Accepts .csv files. For .xlsx, save as CSV in Excel first. Cronberry\'s "Download Data" exports CSV directly.'}
+              ? 'First row = column names (Name, Mobile, Company, City, Email, Industry, Source, Notes). Columns are matched automatically. Each row needs a name or company and a 10-digit mobile number.'
+              : 'Accepts .csv and .xlsx files. Cronberry\'s "Download Data" exports CSV directly.'}
           </div>
           <label className="v2d-cta" style={{ display: 'inline-flex', cursor: parsing ? 'wait' : 'pointer' }}>
             {parsing ? (
               <><Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> Reading…</>
             ) : (
-              <><Upload size={14} /> Choose CSV</>
+              <><Upload size={14} /> Choose file</>
             )}
             <input
               type="file"
               accept={selfMode
-                ? '.csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain'
-                : '.csv,text/csv'}
+                ? '.csv,.xlsx,.xls,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain'
+                : '.csv,.xlsx,.xls,text/csv'}
               style={{ display: 'none' }}
               disabled={parsing}
               onChange={e => { handleFile(e.target.files?.[0]); e.target.value = '' }}
             />
           </label>
+
+          {/* Phase 971 — paste rows copied from Excel / Sheets / anywhere. */}
+          <div style={{ marginTop: 22, textAlign: 'left', maxWidth: 560, marginLeft: 'auto', marginRight: 'auto' }}>
+            <label htmlFor="lead-paste" style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Or paste rows</label>
+            <textarea
+              id="lead-paste"
+              value={pasteText}
+              onChange={e => setPasteText(e.target.value)}
+              rows={5}
+              placeholder={'Copy rows from Excel or Google Sheets and paste here.\nWith the column names row, or one lead per line: Name, Mobile, Company, City'}
+              style={{ width: '100%', boxSizing: 'border-box', padding: 12, fontSize: 13, lineHeight: 1.5, resize: 'vertical',
+                background: 'var(--v2-bg-2, var(--surface-2))', color: 'var(--v2-ink-0, var(--text))',
+                border: '1px solid var(--v2-line, var(--border))', borderRadius: 10, fontFamily: 'inherit' }}
+            />
+            <button
+              className="v2d-ghost v2d-ghost--btn"
+              onClick={handlePaste}
+              disabled={!pasteText.trim()}
+              style={{ marginTop: 8 }}
+            >
+              Use pasted rows
+            </button>
+          </div>
 
           {selfMode && (
             <div style={{ marginTop: 22, textAlign: 'left', maxWidth: 560, marginLeft: 'auto', marginRight: 'auto' }}>
@@ -930,8 +1036,9 @@ export default function LeadUploadV2() {
               We matched the columns automatically. Change a box only if it is wrong.
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
-              {[['name', 'Name *'], ['phone', 'Mobile *'], ['email', 'Email'],
-                ['company', 'Company'], ['city', 'City'], ['remarks', 'Notes']].map(([target, label]) => (
+              {[['name', 'Contact name'], ['company', 'Company'], ['phone', 'Mobile *'], ['email', 'Email'],
+                ['city', 'City'], ['industry', 'Industry'], ['source', 'Source'], ['designation', 'Designation'],
+                ['website', 'Website'], ['remarks', 'Notes']].map(([target, label]) => (
                 <div key={target} className="fg" style={{ marginBottom: 0 }}>
                   <label>{label}</label>
                   <select
@@ -969,7 +1076,7 @@ export default function LeadUploadV2() {
             )}
             <div style={{ fontSize: 12, color: 'var(--v2-ink-2)' }}>
               Every lead goes into <strong>your own list</strong> as <strong>New</strong>. No alerts are sent and no
-              follow-up is created until you start working a lead. Numbers already in your list are skipped.
+              follow-up is created until you start working a lead. Numbers that are already a lead in the app are skipped and listed after the upload.
             </div>
           </div>
 
@@ -989,7 +1096,7 @@ export default function LeadUploadV2() {
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
                 {[
                   { n: selfCheck.ready,     label: 'ready to import',            tone: 'success' },
-                  { n: selfCheck.noName,    label: 'without a name',             tone: 'warning' },
+                  { n: selfCheck.noName,    label: 'without a name or company',  tone: 'warning' },
                   { n: selfCheck.badPhone,  label: 'without a valid 10-digit mobile', tone: 'warning' },
                   { n: selfCheck.dupInFile, label: 'repeated in this file',      tone: 'warning' },
                 ].filter(c => c.n > 0).map(c => (
@@ -1077,7 +1184,7 @@ export default function LeadUploadV2() {
               Column mapping ({rows.length} data rows in {file?.name})
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
-              {['name','phone','email','company','city','remarks','source'].map(target => (
+              {['name','phone','email','company','city','remarks','source','industry','designation','website'].map(target => (
                 <div key={target} className="fg" style={{ marginBottom: 0 }}>
                   <label style={{ textTransform: 'capitalize' }}>{target}</label>
                   <select
@@ -1297,6 +1404,18 @@ export default function LeadUploadV2() {
               A number listed under Errors is usually already in an open lead — the message says whose it is.
             </div>
           )}
+          {/* Phase 971 — every skipped row, with the reason (open so the rep sees it). */}
+          {result.skippedRows?.length > 0 && (
+            <details open style={{ textAlign: 'left', marginTop: 12, fontSize: 12 }}>
+              <summary style={{ cursor: 'pointer', color: 'var(--warning, #F59E0B)' }}>{result.skippedRows.length} rows not added</summary>
+              <ul style={{ marginTop: 8, paddingLeft: 18, color: 'var(--v2-ink-2)' }}>
+                {result.skippedRows.slice(0, 200).map((r, i) => (
+                  <li key={i}>Row {r.row}{r.label ? ` · ${r.label}` : ''}: {r.why}</li>
+                ))}
+              </ul>
+              {result.skippedRows.length > 200 && <div style={{ color: 'var(--v2-ink-2)' }}>Showing the first 200.</div>}
+            </details>
+          )}
           {result.errors.length > 0 && (
             <details style={{ textAlign: 'left', marginTop: 12, fontSize: 12 }}>
               <summary style={{ cursor: 'pointer', color: '#f87171' }}>View {result.errors.length} errors</summary>
@@ -1311,7 +1430,7 @@ export default function LeadUploadV2() {
             <button className="v2d-ghost v2d-ghost--btn" onClick={() => { setRows([]); setFile(null); setResult(null); setColumnMap({}) }}>
               Import another file
             </button>
-            <button className="v2d-cta" onClick={() => navigate('/leads')}>
+            <button className="v2d-cta" onClick={() => navigate(leadsHome)}>
               View leads
             </button>
           </div>

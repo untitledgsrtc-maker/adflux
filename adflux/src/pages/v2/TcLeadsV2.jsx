@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Loader2, Search, Plus } from 'lucide-react'
+import { Loader2, Search, Plus, Upload } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../store/authStore'
 import useAutoRefresh from '../../hooks/useAutoRefresh'
@@ -151,7 +151,11 @@ export default function TcLeadsV2() {
       {day && <div className="tplbar" role="status"><span>Leads added on <b>{new Date(day + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</b></span><button type="button" onClick={() => setDay('')}>Show all</button></div>}
       <div className="sh" style={{ marginTop: 0 }}>
         <b>Your leads</b>
-        <button type="button" className="add" onClick={() => setNewOpen(true)}><Plus size={14} strokeWidth={1.6} />New lead</button>
+        <span style={{ display: 'inline-flex', gap: 8 }}>
+          {/* Phase 971 — paste rows or a CSV / Excel file, into this person's own list. */}
+          <button type="button" className="add" onClick={() => navigate('/leads/upload')}><Upload size={14} strokeWidth={1.6} />Add many</button>
+          <button type="button" className="add" onClick={() => setNewOpen(true)}><Plus size={14} strokeWidth={1.6} />New lead</button>
+        </span>
       </div>
       <p className="lead-in">The number in the ring is the chance the lead buys, out of 100. Open a lead to see why.</p>
       <div className="chips">
