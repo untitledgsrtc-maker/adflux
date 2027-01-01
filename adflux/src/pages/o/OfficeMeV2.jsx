@@ -1,7 +1,7 @@
 // src/pages/o/OfficeMeV2.jsx - new office "Me" page (design office_simple.html me()), Safika trial (utils/officeTrial.js).
 // Read-only: work score (same office_scores call the pay uses), clock-in this week + month calendar (first approved timer
 // of the day, hand-added time not counted for clock-in, in by 10:15 = same rule as office_scores), photo, links.
-// Leave uses the same RequestLeaveModal as My Offer.
+// Leave uses OfficeLeaveSheet (same saves as RequestLeaveModal on My Offer).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, Plus, GraduationCap } from 'lucide-react'
@@ -17,7 +17,7 @@ import NotificationPanel from '../../components/v2/NotificationPanel'
 import { compressTo512 } from '../../components/profile/ProfilePicUploader'
 import { useAuthStore } from '../../store/authStore'
 import { savePdfBlob } from '../../utils/savePdf'
-import { RequestLeaveModal } from '../../components/leads/RepDayTools'
+import OfficeLeaveSheet from '../../components/office/OfficeLeaveSheet'
 import { loadOfficeScores } from '../../components/work/OnTimeScoreCard'
 import { toastSuccess, toastError } from '../../components/v2/Toast'
 import OfficeUrgentAlert from '../../components/office/OfficeUrgentAlert'
@@ -229,7 +229,7 @@ export default function OfficeMeV2() {
 
       </div>
 
-      {leave && <RequestLeaveModal userId={uid} onClose={() => setLeave(false)} onSaved={() => { setLeave(false); toastSuccess('Leave request sent to HR.'); load() }} />}
+      {leave && <OfficeLeaveSheet userId={uid} onClose={() => setLeave(false)} onSaved={() => { setLeave(false); toastSuccess('Leave request sent to HR.'); load() }} />}
     </div>
   )
 }

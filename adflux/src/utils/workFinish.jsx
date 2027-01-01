@@ -5,7 +5,51 @@ import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Check, ImagePlus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { uploadFinishShot } from '../components/office/FinishShot'
+import { uploadFinishShot, ShotPick } from '../components/office/FinishShot'
+import OfficeSheet from '../components/office/OfficeSheet'
+
+// Phase 977: on the new office pages these backup boxes use the office sheet, not the old work popup.
+const onOffice = () => !!document.querySelector('.ofn')
+
+function OfficeProofBox({ hint, onDone }) {
+  const [v, setV] = useState('')
+  const ok = v.trim().length >= 5
+  return (
+    <OfficeSheet title="What did you do?" onClose={() => onDone(null)} foot={<>
+      <button type="button" className="btn o" onClick={() => onDone(null)}>Cancel</button>
+      <button type="button" className="btn y" disabled={!ok} onClick={() => onDone(v.trim())}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Finish</button></>}>
+      {hint && <p style={{ color: 'var(--muted)' }}>{hint}</p>}
+      <input className="fld" autoFocus maxLength={300} value={v} onChange={(e) => setV(e.target.value)} aria-label="What you did"
+        placeholder="One line. It goes in your day report." style={{ marginTop: 12 }} onKeyDown={(e) => { if (e.key === 'Enter' && ok) onDone(v.trim()) }} />
+    </OfficeSheet>
+  )
+}
+
+function OfficeShotBox({ onDone }) {
+  const [f, setF] = useState(null)
+  return (
+    <OfficeSheet title="Add a screenshot" onClose={() => onDone(null)} foot={<>
+      <button type="button" className="btn o" onClick={() => onDone(null)}>Cancel</button>
+      <button type="button" className="btn y" disabled={!f} onClick={() => onDone(f)}><Check size={18} strokeWidth={1.6} aria-hidden="true" />Finish</button></>}>
+      <p style={{ color: 'var(--muted)' }}>The person who gave this task asked for a screenshot.</p>
+      <ShotPick file={f} setFile={setF} needed />
+    </OfficeSheet>
+  )
+}
+
+// Mounts a box on top of the page; resolves with what it returns (null when closed).
+function mountBox(Old, New, props) {
+  return new Promise((resolve) => {
+    const office = onOffice()
+    const host = document.createElement('div')
+    host.className = office ? 'ofn' : 'wk'
+    if (office) host.style.background = 'transparent'
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    const Box = office ? New : Old
+    root.render(<Box {...props} onDone={(v) => { root.unmount(); host.remove(); resolve(v) }} />)
+  })
+}
 
 function ProofBox({ hint, onDone }) {
   const [v, setV] = useState('')
@@ -28,15 +72,7 @@ function ProofBox({ hint, onDone }) {
 }
 
 // Opens the box on top of the page and resolves with the typed line, or null when closed.
-export function askProof(hint) {
-  return new Promise((resolve) => {
-    const host = document.createElement('div')
-    host.className = 'wk'
-    document.body.appendChild(host)
-    const root = createRoot(host)
-    root.render(<ProofBox hint={hint} onDone={(v) => { root.unmount(); host.remove(); resolve(v) }} />)
-  })
-}
+export function askProof(hint) { return mountBox(ProofBox, OfficeProofBox, { hint }) }
 
 // Phase 952: the giver asked for proof. Choose or paste a screenshot; resolves with the file, or null when closed.
 function ShotBox({ onDone }) {
@@ -60,15 +96,7 @@ function ShotBox({ onDone }) {
   )
 }
 
-function askShot() {
-  return new Promise((resolve) => {
-    const host = document.createElement('div')
-    host.className = 'wk'
-    document.body.appendChild(host)
-    const root = createRoot(host)
-    root.render(<ShotBox onDone={(v) => { root.unmount(); host.remove(); resolve(v) }} />)
-  })
-}
+function askShot() { return mountBox(ShotBox, OfficeShotBox, {}) }
 
 // Drop-in for supabase.rpc on work_finish_part / work_move_part.
 export async function workRpc(name, args) {
