@@ -21,6 +21,7 @@ import { OfferSheet, OwnerSheet, LinkSheet, CancelOfferSheet, LoginSheet, Joinin
 const IC = { call: Phone, fixint: Calendar, result: Calendar, offer: Send, fix: MessageSquare, send: Send, owner: User, link: Send, login: UserPlus, joining: List, move: CalendarClock }
 const TONE = { blue: 'var(--blue-t)', amber: 'var(--amber-t)', violet: 'var(--violet-t)', rose: 'var(--rose-t)', green: 'var(--green-t)', muted: 'var(--muted)' }
 const OPEN = new Set(['call', 'again', 'later', 'interview', 'offer', 'owner', 'candidate', 'login'])
+const CALL_ASK = new Set(['call', 'again', 'later', 'interview']) // Phase 979: after Selected a call needs no result, so the offer button stays
 const ist = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', ...o })
 const istDay = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(ts))
 const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN')
@@ -140,7 +141,7 @@ export default function HiringV2({ embedded }) {
     for (const r of rows) { const p = last10(r.c.phone); if (p && (!rowByPhone[p] || Date.parse(r.c.created_at) > Date.parse(rowByPhone[p].c.created_at))) rowByPhone[p] = r }
     const phoneList = Object.values(byPhone).sort((a, b) => Date.parse(b.last) - Date.parse(a.last))
     const unknownCalls = phoneList.filter(x => !rowByPhone[x.phone] && !data.teamPhones.has(x.phone))
-    const unsaved = phoneList.map(x => ({ x, r: rowByPhone[x.phone] })).filter(({ r }) => r && OPEN.has(r.step.stage) && !r.calls.some(k => istDay(k.call_at) === today))
+    const unsaved = phoneList.map(x => ({ x, r: rowByPhone[x.phone] })).filter(({ r }) => r && CALL_ASK.has(r.step.stage) && !r.calls.some(k => istDay(k.call_at) === today))
     for (const u of unsaved) u.r.phoneToday = u.x // the file shows the call and asks What happened?
     return {
       rows, mine, jobs, unknownCalls, unsaved,
