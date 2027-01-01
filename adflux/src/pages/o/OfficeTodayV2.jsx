@@ -292,7 +292,8 @@ export default function OfficeTodayV2({ embedded = false }) {
       setReopen(i); return undefined
     }
     // one line (+ optional screenshot) before finishing; owner 16 Dec 2026: own jobs too. Daily repeats and app-made jobs (owner 22 Dec 2026) stay one tap
-    if (!i.repeat && !i.auto) { setDoneAsk(i); return undefined }
+    // Phase 977: a job that asks for a screenshot opens the same sheet, auto or not (the old popup was the fallback)
+    if ((!i.repeat && !i.auto) || i.proof) { setDoneAsk(i); return undefined }
     return rpc('work_finish_part', { p_part: i.id, p_note: null }, 'Done.')
   }
   // Jobs she gave others: one row per other person's part; open, or finished today.
@@ -745,9 +746,10 @@ function DoneSheet({ own, item, busy, onClose, onSave }) {
   const [err, setErr] = useState('')
   const [shot, setShot] = useState(null)
   const save = () => {
-    if (v.trim().length < 5) return setErr('Write one line, 5 letters or more.')
+    const lineOk = item.auto || item.repeat ? !v.trim() || v.trim().length >= 5 : v.trim().length >= 5   // app-made jobs: the line is optional
+    if (!lineOk) return setErr('Write one line, 5 letters or more.')
     if (item.proof && !shot) return setErr(`${item.by ? item.by.split(' ')[0] : 'The person who gave this'} asked for a screenshot. Add one to finish.`)
-    setErr(''); onSave(v.trim(), shot)
+    setErr(''); onSave(v.trim() || null, shot)
   }
   return (
     <OfficeSheet title="What did you do?" onClose={onClose} foot={<>
