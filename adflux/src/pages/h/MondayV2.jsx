@@ -42,7 +42,7 @@ export default function MondayV2({ Tiles }) {
   const latest = new Date(t0 + 'T00:00:00Z').getUTCDay() === 0 ? addDays(t0, 1) : weekStart(t0)
   // A past meeting can be picked (?d=), so missed weeks can be filled in. Any day picks that week's Monday.
   const picked = /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') || '') ? weekStart(params.get('d')) : latest
-  const date = picked > latest ? latest : picked
+  const date = picked // Phase 978: future Mondays allowed (owner, 1 Jan 2027)
   const setDate = (v) => { const p = Object.fromEntries(params); if (v && weekStart(v) !== latest) p.d = weekStart(v); else delete p.d; setParams(p) }
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
@@ -83,7 +83,7 @@ export default function MondayV2({ Tiles }) {
         ))}
       </div>
         <label className="gd" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Meeting
-          <DateField className="fld" style={{ margin: 0, width: 'auto' }} aria-label="Meeting date" value={date} max={latest} onChange={e => setDate(e.target.value)} />
+          <DateField className="fld" style={{ margin: 0, width: 'auto' }} aria-label="Meeting date" value={date} onChange={e => setDate(e.target.value)} />
         </label>
         {date !== latest && <button type="button" className="btn o" onClick={() => setDate(null)}>Back to this week</button>}
       </div>
