@@ -223,12 +223,12 @@ export default function OfficeTodayV2({ embedded = false }) {
   const partSecs = useMemo(() => { const m = {}; entries.forEach((e) => { if (e.part_id && e.ended_at && e.status === 'approved') m[e.part_id] = (m[e.part_id] || 0) + Math.max(0, (new Date(e.ended_at) - new Date(e.started_at)) / 1000 - (e.break_seconds || 0)) }); return m }, [entries])
   const items = useMemo(() => parts.map((p) => ({
     id: p.id, taskId: p.task_id, status: p.status, title: (p.task?.title || 'Job').replace(QREF, '') || 'Job', quote: (p.task?.title || '').match(QREF)?.[1] || '', client: projName(p.task?.project_id),
-    by: p.task?.created_by && p.task.created_by !== uid ? nameOf(p.task.created_by) : '', urgent: !!p.task?.is_urgent, proof: !!p.task?.needs_proof, auto: !!p.task?.is_auto, repeat: !!p.task?.template_id,
+    by: p.task?.created_by && p.task.created_by !== uid ? nameOf(p.task.created_by) : '', urgent: !!p.task?.is_urgent, proof: !!p.task?.needs_proof && profile?.role !== 'hr', auto: !!p.task?.is_auto, repeat: !!p.task?.template_id,
     due: p.due_date || p.task?.due_date, dueTime: p.due_time, postponedUntil: p.postponed_until, finishedAt: p.finished_at, finishNote: p.finish_note,
     seconds: p.status === 'finished' ? (p.seconds || 0) : (partSecs[p.id] || 0), cm: extra.cm[p.task_id] || 0,
     createdDay: p.created_at ? new Date(p.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : null,
     finishedDay: p.finished_at ? new Date(p.finished_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : null,
-  })), [parts, projName, nameOf, uid, extra, partSecs])
+  })), [parts, projName, nameOf, uid, extra, partSecs, profile?.role])
   const isOpen = (i) => i.status !== 'finished' && i.status !== 'postponed'
   // Same "on today's list" rule as the old board (MyWorkV2 showNow): no date / due within 2 days / given by hand today / nudged.
   const showNow = (i) => !i.due || i.due <= addDaysISO(today, 2) || (!i.auto && i.createdDay === today) || nudgedSet.has(i.id)
