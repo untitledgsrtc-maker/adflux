@@ -19,6 +19,7 @@ import { youtubeId } from '../../utils/youtube'
 import { istTodayISO } from '../../utils/istDate'
 import { useSave, must, Footer, rejectPatch } from './CandidateSheets'
 import { loadHireJobs, hireKey, jobsDone } from '../../utils/hrHireJobs'
+import { workRpc } from '../../utils/workFinish'
 
 const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN')
 const dmy = (d) => d ? new Date(String(d).slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : 'not set'
@@ -630,7 +631,7 @@ export function JoiningSheet({ r, onClose, onSaved }) {
   // a job ticks the same My Work task: finished, or reopened (allowed for its owner; admin is a work head)
   const tickJob = (j) => s.run(async () => {
     const done = j.status !== 'finished'
-    must(await supabase.rpc('work_move_part', { p_part: j.partId, p_to: done ? 'finished' : 'in_process' }))
+    must(await workRpc('work_move_part', { p_part: j.partId, p_to: done ? 'finished' : 'in_process' }))   // Phase 977.2: asks for the screenshot
     setJobs(xs => xs.map(y => y.partId === j.partId ? { ...y, status: done ? 'finished' : 'in_process' } : y))
   })
   const who = { hire: [fn, 'blue'], hr: ['You', 'violet'], manager: ['Manager', 'grey'] }
